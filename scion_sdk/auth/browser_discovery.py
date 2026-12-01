@@ -34,10 +34,22 @@ class _OidcDiscovery:
     def _fetch_discovery(self) -> dict[str, Any]:
         import httpx
 
+        from scion_sdk.http.egress_validation import (
+            validate_base_url_resolved,
+        )
+
+        url = self.oidc_discovery_url or ""
+        if not url:
+            raise ValueError("OIDC discovery URL is not configured")
+
+        # Enforce egress validation: block private IPs, loopback, cloud metadata.
+        validate_base_url_resolved(url, allow_loopback=True)
+
         response = httpx.get(
-            self.oidc_discovery_url or "",
+            url,
             headers={"Accept": "application/json"},
             timeout=15.0,
+            follow_redirects=False,
         )
         response.raise_for_status()
         payload: dict[str, Any] = response.json()
