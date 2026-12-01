@@ -18,10 +18,30 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
+from scion_sdk.http.egress_validation import (
+    EgressDecision,
+    validate_base_url,
+)
+
 from .models import A2AMessage, A2ATask, AgentCard
 
 CARD_PATH = "/.well-known/agent-card.json"
 _MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+
+
+class _EgressError(Exception):
+    """Raised when the A2A peer URL is not permitted for egress."""
+
+
+def _check_egress(url: str) -> EgressDecision:
+    """Validate that *url* is syntactically safe for egress.
+
+    Uses :func:`~scion_sdk.http.egress_validation.validate_base_url`
+    (no DNS resolution) because the transport may be injected for testing.
+    The caller who controls the transport is responsible for preventing
+    DNS rebinding after this point.
+    """
+    return validate_base_url(url, allow_loopback=False)
 
 
 def _validate_rpc_response(data: Any, request_id: int) -> dict[str, Any]:
@@ -84,6 +104,16 @@ class A2AClient:
             follow_redirects=False,
         )
 
+    def _egress_error(self, url: str, decision: EgressDecision) -> ValueError:
+        return ValueError(f"A2A egress blocked for {url}: {decision.reason}")
+
+    async def _ensure_allowed(self, url: str) -> str:
+        """Validate *url* egress and return the resolved URL (or raise)."""
+        decision = _check_egress(url)
+        if not decision.allowed:
+            raise self._egress_error(url, decision)
+        return url
+
     @staticmethod
     async def _json(response: httpx.Response) -> Any:
         response.raise_for_status()
@@ -103,6 +133,10 @@ class A2AClient:
 
     async def fetch_card(self, base_url: str) -> AgentCard | None:
         """Fetch and validate a peer's agent card; ``None`` when unusable."""
+        try:
+            base_url = await self._ensure_allowed(base_url)
+        except ValueError:
+            return None
         try:
             async with (
                 asyncio.timeout(self.timeout),
@@ -159,6 +193,10 @@ class A2AClient:
 
     async def send(self, url: str, text: str) -> A2AResult:
         """Send one user text message and wait for the task's agent reply."""
+        try:
+            url = await self._ensure_allowed(url)
+        except ValueError as exc:
+            return A2AResult(error=f"A2A egress blocked ({exc})")
         message = A2AMessage.user_text(text)
         try:
             async with asyncio.timeout(self.timeout), self._client() as client:

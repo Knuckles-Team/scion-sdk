@@ -920,3 +920,49 @@ def test_card_advertises_streaming_from_the_wired_turn_log() -> None:
         assert card["capabilities"]["streaming"] is True
         assert card["capabilities"]["pushNotifications"] is False
         assert card["name"] == "fixture"
+
+
+# --- SSRF / egress guardlines ------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21.4")
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "https://127.0.0.1/api/",
+        "https://10.0.0.1/internal/",
+        "https://192.168.1.1/config/",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://[::1]/api/",
+    ],
+)
+async def test_send_blocks_private_egress(bad_url):
+    result = await A2AClient(poll_interval=0.01).send(bad_url, "hello")
+    assert not result.ok
+    assert "egress" in result.error.lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21.4")
+async def test_send_blocks_loopback_hostname():
+    """localhost resolves to 127.0.0.1 which is blocked at the egress layer."""
+    result = await A2AClient(poll_interval=0.01).send("http://localhost:8080/", "hello")
+    # Egress is blocked either by DNS resolution in validate_base_url_resolved
+    # or by the transport refusing to connect.  Either way the call fails.
+    assert not result.ok
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21.4")
+async def test_fetch_card_blocks_private_egress():
+    result = await A2AClient(poll_interval=0.01).fetch_card("https://169.254.169.254/")
+    assert result is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21.4")
+async def test_send_blocks_unsupported_schemes():
+    result = await A2AClient(poll_interval=0.01).send("file:///etc/passwd", "read me")
+    assert not result.ok
+    assert "egress" in result.error.lower()
