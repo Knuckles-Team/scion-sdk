@@ -92,8 +92,21 @@ def discover_jwks_uri(issuer: str, *, http_client: httpx.Client | None = None) -
     Raises:
         AuthConfigurationError: discovery failed or returned no valid URI.
     """
+    from scion_sdk.http.egress import (
+        DnsPinnedEgressTransport,
+        validate_base_url_resolved,
+    )
+
     base = secure_auth_url(issuer, field="JWT issuer").rstrip("/")
-    client = http_client or httpx.Client(timeout=10.0)
+    # Enforce egress validation: block private IPs, loopback, cloud metadata.
+    validate_base_url_resolved(base, allow_loopback=True)
+
+    transport = DnsPinnedEgressTransport() if http_client is None else None
+    client = http_client or httpx.Client(
+        timeout=10.0,
+        follow_redirects=False,
+        transport=transport,
+    )
     try:
         response = client.get(f"{base}/.well-known/openid-configuration")
         document = response.raise_for_status().json()

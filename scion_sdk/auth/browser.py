@@ -116,12 +116,20 @@ class BaseBrowserAuthManager(_AuthorizationCodeFlow, _OidcDiscovery):
 
         import httpx
 
+        from scion_sdk.http.egress_validation import (
+            validate_base_url_resolved,
+        )
+
+        # Enforce egress validation: block private IPs, loopback, cloud metadata.
+        validate_base_url_resolved(token_endpoint, allow_loopback=True)
+
         try:
             response = httpx.post(
                 token_endpoint,
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 data=data,
                 timeout=20.0,
+                follow_redirects=False,
             )
             response.raise_for_status()
             payload = response.json()
