@@ -180,3 +180,17 @@ def test_secret_field_rule_and_stamping_unit() -> None:
     assert is_secret_field("runners_token") and not is_secret_field("page_token")
     stamp_secret_bearing([])
     assert SecretRedactionMiddleware is not None
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.3")
+def test_the_build_scan_runs_behind_the_served_security_profile() -> None:
+    from scion_sdk.mcp.served_security import ServedSecurityMiddleware
+
+    server = FastMCP("served")
+    server.add_middleware(ServedSecurityMiddleware())
+
+    @server.tool
+    def ping() -> str:
+        return "pong"
+
+    install_secret_redaction(server)

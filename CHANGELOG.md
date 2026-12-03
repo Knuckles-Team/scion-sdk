@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.1
+
+### Fixed
+
+- A connector served over a network transport with an auth provider no longer refuses to start. The build-time
+  secret-redaction scan listed tools through the served-security middleware and was refused as an anonymous
+  caller (`access denied: authenticated identity is required`); it now reads the tool list directly.
+
 ## 0.14.0
 
 ### Added

@@ -175,4 +175,6 @@ def install(mcp: Any) -> None:
 
 
 async def _list_tools(mcp: Any) -> list[Any]:
-    return list(await mcp.list_tools())
+    # The build-time scan is internal: it carries no caller, so it must not run
+    # through the served-security middleware that refuses an anonymous request.
+    return list(await mcp.list_tools(run_middleware=False))
