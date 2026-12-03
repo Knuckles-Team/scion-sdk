@@ -47,9 +47,35 @@ __all__ = [
     "GraphQLAuth",
     "GraphQLClient",
     "GraphQLExecutionError",
+    "GraphQLMutationRefused",
 ]
 
 _logger = logging.getLogger(__name__)
+
+
+class GraphQLMutationRefused(ParameterError):
+    """A read-only client was given a mutation or subscription document."""
+
+    code = "GRAPHQL_MUTATION_REFUSED"
+
+    def __init__(self) -> None:
+        super().__init__(self.code)
+
+
+def _refuse_non_query(document: str) -> None:
+    """Refuse a document that holds a mutation or subscription (SCION-SOURCE-INGEST-R911.1)."""
+    from graphql import GraphQLError, OperationDefinitionNode, OperationType, parse
+
+    try:
+        parsed = parse(document)
+    except GraphQLError:
+        return  # a malformed document fails in ``gql`` before any request
+    for definition in parsed.definitions:
+        if (
+            isinstance(definition, OperationDefinitionNode)
+            and definition.operation is not OperationType.QUERY
+        ):
+            raise GraphQLMutationRefused
 
 
 class GraphQLClient:
@@ -68,6 +94,8 @@ class GraphQLClient:
         fetch_schema: Fetch the schema by introspection on first use and
             validate documents locally; :attr:`schema` then holds it.
         sleep: Injected for tests.
+        read_only: Refuse any mutation or subscription document with
+            ``GRAPHQL_MUTATION_REFUSED`` before a request is made.
         error_classifier: Optional pure function from the query-error entries
             to one closed category, for servers that send no error codes;
             only the returned category is kept.
@@ -87,6 +115,7 @@ class GraphQLClient:
         fetch_schema: bool = False,
         sleep: Callable[[float], None] = time.sleep,
         error_classifier: ErrorClassifier | None = None,
+        read_only: bool = False,
     ) -> None:
         if not endpoint:
             raise ParameterError("GraphQL endpoint is required")
@@ -102,6 +131,7 @@ class GraphQLClient:
         self.fetch_schema = fetch_schema
         self._sleep = sleep
         self._classifier = error_classifier
+        self.read_only = read_only
         self.last_partial_error_count = 0
         self._client: Any = None
 
@@ -180,6 +210,8 @@ class GraphQLClient:
         Raises:
             GraphQLExecutionError: the request failed after bounded retries.
         """
+        if self.read_only:
+            _refuse_non_query(document)
         attempt = 0
         while True:
             try:
