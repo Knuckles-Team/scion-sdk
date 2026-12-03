@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -26,7 +27,10 @@ from fastmcp.tools import ToolResult
 from mcp.types import TextContent
 
 __all__ = [
+    "EVENTS_FILE",
+    "EVENTS_TOOL",
     "FIXTURE_DIRECTORY",
+    "FixtureEventsInvalid",
     "FixtureMiddleware",
     "FixtureNotFound",
     "FixtureStore",
@@ -34,6 +38,8 @@ __all__ = [
 ]
 
 FIXTURE_DIRECTORY = "fixtures"
+EVENTS_FILE = "events.json"
+EVENTS_TOOL = "fixture_events"
 _REFUSAL_CODE = -32000
 
 
@@ -42,6 +48,80 @@ class FixtureNotFound(Exception):
 
     code = _REFUSAL_CODE
     reason = "fixture_not_found"
+
+
+class FixtureEventsInvalid(ValueError):
+    """``events.json`` breaks the scenario step format (SCION-CONNECTOR-CONTROL-R931.1).
+
+    The message is ``fixture_events_invalid: <json path of the first fault>``.
+    """
+
+    reason = "fixture_events_invalid"
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        super().__init__(f"{self.reason}: {path}")
+
+
+_SECRET_KEY = re.compile(r"secret|token|passw|credential|api[_-]?key", re.IGNORECASE)
+_HOST = re.compile(r"[a-z][a-z0-9+.-]*://(?:[^/@\s]*@)?([^/:?#\s]+)", re.IGNORECASE)
+
+
+def _public_safe(value: Any, path: str) -> None:
+    """Refuse a credential-named field or a host outside ``example.test``."""
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if _SECRET_KEY.search(str(key)):
+                raise FixtureEventsInvalid(f"{path}.{key}")
+            _public_safe(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _public_safe(item, f"{path}[{index}]")
+    elif isinstance(value, str):
+        for host in _HOST.findall(value):
+            if host != "example.test" and not host.endswith(".example.test"):
+                raise FixtureEventsInvalid(path)
+
+
+def load_events(path: Path) -> list[dict[str, Any]]:
+    """Read and validate ``events.json``; the first fault names its JSON path."""
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise FixtureEventsInvalid("$") from exc
+    if not isinstance(document, dict) or document.get("version") != 1:
+        raise FixtureEventsInvalid("$.version")
+    events = document.get("events")
+    if not isinstance(events, list):
+        raise FixtureEventsInvalid("$.events")
+    served: list[dict[str, Any]] = []
+    previous = 0.0
+    for ordinal, item in enumerate(events):
+        base = f"$.events[{ordinal}]"
+        if not isinstance(item, dict):
+            raise FixtureEventsInvalid(base)
+        at_s = item.get("at_s")
+        if (
+            isinstance(at_s, bool)
+            or not isinstance(at_s, int | float)
+            or at_s < previous
+        ):
+            raise FixtureEventsInvalid(f"{base}.at_s")
+        if not isinstance(item.get("stream"), str) or not item["stream"]:
+            raise FixtureEventsInvalid(f"{base}.stream")
+        if not isinstance(item.get("entry"), dict):
+            raise FixtureEventsInvalid(f"{base}.entry")
+        _public_safe(item["entry"], f"{base}.entry")
+        previous = float(at_s)
+        served.append(
+            {
+                "ordinal": ordinal,
+                "at_s": at_s,
+                "stream": item["stream"],
+                "entry": item["entry"],
+            }
+        )
+    return served
 
 
 def argument_digest(arguments: Mapping[str, Any] | None) -> str:
@@ -55,14 +135,21 @@ def argument_digest(arguments: Mapping[str, Any] | None) -> str:
 class FixtureStore:
     """Recorded answers keyed by tool name and canonical argument digest."""
 
-    def __init__(self, answers: Mapping[tuple[str, str], Mapping[str, Any]]) -> None:
+    def __init__(
+        self,
+        answers: Mapping[tuple[str, str], Mapping[str, Any]],
+        events: list[dict[str, Any]] | None = None,
+    ) -> None:
         self._answers = dict(answers)
+        self.events: list[dict[str, Any]] = list(events or [])
 
     @classmethod
     def load(cls, directory: Path) -> FixtureStore:
         """Read every ``*.json`` fixture file; a malformed file refuses to load."""
         answers: dict[tuple[str, str], Mapping[str, Any]] = {}
         for path in sorted(directory.glob("*.json")):
+            if path.name == EVENTS_FILE:
+                continue
             entries = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(entries, list):
                 raise ValueError(f"{path.name}: a fixture file is a list of entries")
@@ -71,7 +158,9 @@ class FixtureStore:
                 if not isinstance(tool, str) or not isinstance(result, dict):
                     raise ValueError(f"{path.name}: an entry needs a tool and a result")
                 answers[(tool, argument_digest(entry.get("arguments")))] = result
-        return cls(answers)
+        events_path = directory / EVENTS_FILE
+        events = load_events(events_path) if events_path.is_file() else []
+        return cls(answers, events)
 
     def __len__(self) -> int:
         return len(self._answers)
@@ -104,4 +193,6 @@ class FixtureMiddleware(Middleware):
         self, context: MiddlewareContext[Any], call_next: Any
     ) -> ToolResult:
         message = context.message
+        if message.name == EVENTS_TOOL and self._store.events:
+            return await call_next(context)  # type: ignore[no-any-return]
         return self._store.answer(message.name, message.arguments)
