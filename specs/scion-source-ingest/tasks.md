@@ -278,3 +278,10 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T271 [US1] SCION-SOURCE-INGEST-R907 Sync scheduler submits ingest jobs through the engine queue.
 - [ ] T272 [US1] SCION-SOURCE-INGEST-R908 Runner provides an OCR extractor for scanned images.
 - [ ] T273 [US1] SCION-SOURCE-INGEST-R909 External graph and GraphQL discovery probe.
+- [ ] T274 [US1] SCION-SOURCE-INGEST-R910 Database source honors a custom CA and a client certificate on the SQL Server transport
+- [ ] T275 [US1] SCION-SOURCE-INGEST-R910.1 Behavior: the profile paths become connection string keywords.
+- [ ] T276 [US1] SCION-SOURCE-INGEST-R910.2 Wiring: the profile resolver output reaches the SQL Server connect call.
+- [ ] T277 [US1] SCION-SOURCE-INGEST-R910.3 Hot-path proof: a read over a profile with a CA and a client certificate connects.
+- [ ] T278 [US1] SCION-SOURCE-INGEST-R911 The GraphQL transport is the bound driver for a GraphQL foreign source
+- [ ] T279 [US1] SCION-SOURCE-INGEST-R911.1 Wiring: the transport registry resolves `graphql_query` to the client.
+- [ ] T280 [US1] SCION-SOURCE-INGEST-R911.2 Hot-path proof: the registered transport answers one bounded read-only query.
