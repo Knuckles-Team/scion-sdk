@@ -336,3 +336,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T333 [US1] SCION-CONNECTOR-CONTROL-R931.1 A fixture connector serves its timed events in order.
 - [ ] T334 [US1] SCION-CONNECTOR-CONTROL-R932 A bundled fixture fleet serves one profile per city role.
 - [ ] T335 [US1] SCION-CONNECTOR-CONTROL-R075.8 A source declares its incident mapping.
+- [ ] T336 [US1] SCION-CONNECTOR-CONTROL-R933 Person redaction is decided by the semantic type of the owning record, never by a bare field name.

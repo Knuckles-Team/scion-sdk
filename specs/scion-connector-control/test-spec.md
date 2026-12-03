@@ -660,3 +660,4 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R931.1` | `tests/test_fixture_mode.py::test_fixture_events_serve_in_order_and_a_bad_file_fails_the_start` (L3). |
 | Planned | `SCION-CONNECTOR-CONTROL-R932` | `tests/test_fixture_fleet.py::test_fleet_covers_every_role_capability_and_stream_of_the_manifest` (L3). |
 | Planned | `SCION-CONNECTOR-CONTROL-R075.8` | `tests/test_single_declaration.py::test_incident_mapping_is_served_and_refuses_bad_severity_or_wrong_class` (L2). |
+| Planned | `SCION-CONNECTOR-CONTROL-R933` | `tests/test_record_type_redaction.py::test_team_and_channel_display_names_are_not_personal` and `::test_a_person_display_name_is_still_redacted` (L2). |

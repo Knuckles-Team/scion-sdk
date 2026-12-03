@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import socket
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -19,6 +19,7 @@ __all__ = [
     "field_name",
     "field_redaction",
     "is_secret_field",
+    "record_type",
     "runtime_deny_terms",
     "usable_terms",
 ]
@@ -123,7 +124,6 @@ _PERSON_FIELDS = frozenset(
         "birth_date",
         "created_by",
         "date_of_birth",
-        "display_name",
         "employee_id",
         "first_name",
         "full_name",
@@ -242,8 +242,137 @@ def runtime_deny_terms() -> tuple[str, ...]:
     return usable_terms([*_local_identity_terms(), *_policy_terms()])
 
 
+#: Record-type vocabulary: the words that name what a record IS, read from its
+#: own class marker or the field that holds it. Person wins when one label names
+#: both (``team_member``), because a person's data must stay redacted.
+_PERSON_TYPES = frozenset(
+    {
+        "actor",
+        "assignee",
+        "author",
+        "contact",
+        "customer",
+        "employee",
+        "individual",
+        "member",
+        "owner",
+        "patient",
+        "person",
+        "requester",
+        "user",
+    }
+)
+_ORGANIZATION_TYPES = frozenset(
+    {
+        "board",
+        "channel",
+        "company",
+        "department",
+        "group",
+        "organisation",
+        "organization",
+        "org",
+        "project",
+        "team",
+        "workspace",
+    }
+)
+_INFRASTRUCTURE_TYPES = frozenset(
+    {
+        "cluster",
+        "container",
+        "deployment",
+        "endpoint",
+        "environment",
+        "host",
+        "ingress",
+        "instance",
+        "namespace",
+        "network",
+        "node",
+        "pod",
+        "registry",
+        "repository",
+        "server",
+        "service",
+        "stack",
+        "swarm",
+        "volume",
+    }
+)
+#: Keys whose string value declares the class of the record that holds them.
+_CLASS_MARKERS = (
+    "type",
+    "@type",
+    "class",
+    "kind",
+    "record_type",
+    "entity_type",
+    "ontology_class",
+)
+#: Sibling fields that only a person record carries.
+_PERSON_EVIDENCE = frozenset(
+    {
+        "birth_date",
+        "date_of_birth",
+        "email",
+        "employee_id",
+        "first_name",
+        "full_name",
+        "last_name",
+        "person_name",
+        "user_email",
+        "user_name",
+        "username",
+    }
+)
+
+
+def _type_of(label: str) -> str | None:
+    words = {word for word in field_name(label).split("_") if word}
+    words |= {word.removesuffix("s") for word in words}
+    for kind, vocabulary in (
+        ("person", _PERSON_TYPES),
+        ("organization", _ORGANIZATION_TYPES),
+        ("infrastructure", _INFRASTRUCTURE_TYPES),
+    ):
+        if words & vocabulary:
+            return kind
+    return None
+
+
+def record_type(
+    context: tuple[str, ...], record: Mapping[str, Any] | None = None
+) -> str:
+    """Semantic type of the record that owns a field.
+
+    One of ``person``, ``organization``, ``infrastructure`` or ``unknown``.
+    Read, in order, from the record's own class marker, from the nearest
+    enclosing field that names a type, and from sibling fields only a person
+    carries. Never from the name of the field being classified.
+    """
+    if record is not None:
+        for key, value in record.items():
+            if field_name(key) in _CLASS_MARKERS and isinstance(value, str):
+                found = _type_of(value)
+                if found is not None:
+                    return found
+    for ancestor in reversed(context):
+        found = _type_of(ancestor)
+        if found is not None:
+            return found
+    if record is not None and any(
+        field_name(key) in _PERSON_EVIDENCE for key in record
+    ):
+        return "person"
+    return "unknown"
+
+
 def field_redaction(
-    field: str, item: Any, context: tuple[str, ...]
+    field: str,
+    item: Any,
+    context: tuple[str, ...],
+    record: Mapping[str, Any] | None = None,
 ) -> tuple[str, str] | None:
     if not populated(item):
         return None
@@ -252,7 +381,9 @@ def field_redaction(
     for fields, label, replacement in _FIELD_REDACTIONS:
         if field in fields:
             return label, replacement
-    personal = field in _PERSON_FIELDS or (
-        field == "name" and any(part in _PERSON_CONTEXT for part in context)
+    personal = (
+        field in _PERSON_FIELDS
+        or (field == "name" and any(part in _PERSON_CONTEXT for part in context))
+        or (field == "display_name" and record_type(context, record) == "person")
     )
     return ("personal_field", "[REDACTED_PERSON]") if personal else None

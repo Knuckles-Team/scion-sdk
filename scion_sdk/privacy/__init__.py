@@ -115,7 +115,7 @@ class PersistencePrivacyGuard:
             return self._text(value, counts)
         if isinstance(value, dict):
             return {
-                key: self._entry(str(key), item, counts, context)
+                key: self._entry(str(key), item, counts, context, value)
                 for key, item in value.items()
             }
         if isinstance(value, list | tuple | set | frozenset):
@@ -126,12 +126,17 @@ class PersistencePrivacyGuard:
         return f"[REDACTED_OBJECT:{type(value).__name__}]"
 
     def _entry(
-        self, key: str, item: Any, counts: dict[str, int], context: tuple[str, ...]
+        self,
+        key: str,
+        item: Any,
+        counts: dict[str, int],
+        context: tuple[str, ...],
+        record: dict[Any, Any],
     ) -> Any:
         field = field_name(key)
         if field in self._citable and public_http_url(item):
             return item
-        redaction = field_redaction(field, item, context)
+        redaction = field_redaction(field, item, context, record)
         if redaction is not None:
             label, replacement = redaction
             counts[label] = counts.get(label, 0) + 1
