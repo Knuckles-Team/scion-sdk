@@ -10,6 +10,10 @@ from urllib.parse import unquote, urlparse
 
 from scion_sdk.credentials.resolver import CredentialResolver
 from scion_sdk.privacy_reference import persistence_reference
+from scion_sdk.source_connectors._mssql_trust import (
+    _MSSQL_TLS_KEYWORDS,
+    mssql_trust_environment,
+)
 from scion_sdk.source_connectors._universal_cells import _CellChecks
 from scion_sdk.tls.errors import TransportSecurityError
 from scion_sdk.tls.resolve import resolve_tls_profile
@@ -162,15 +166,24 @@ class _Connections(_CellChecks):
         )
 
     def _connect_mssql(self, driver: Any, trust: Any) -> Any:
-        if (
-            trust.proxy_url
-            or trust.ca_bundle_path is not None
-            or trust.ca_directory is not None
-            or trust.client_cert_path is not None
-        ):
+        """Connect with the profile trust (SCION-SOURCE-INGEST-R910.1).
+
+        ODBC Driver 18 has no CA-chain keyword: ``ServerCertificate`` pins one
+        certificate and ``ClientCertificate`` is for Linux loopback sign-in. The
+        driver validates through OpenSSL, so a profile CA is supplied as
+        ``SSL_CERT_FILE`` and ``SSL_CERT_DIR`` for the duration of the connect.
+        """
+        if trust.proxy_url:
             raise TransportSecurityError("mssql_tls_profile_unsupported")
-        connection = self.dsn.rstrip(";")
-        return driver.connect(f"{connection};Encrypt=yes;TrustServerCertificate=no")
+        if trust.client_cert_path is not None or trust.client_bundle_path is not None:
+            raise TransportSecurityError("mssql_tls_client_certificate_unsupported")
+        compact = self.dsn.replace(" ", "").lower()
+        keywords = {part.split("=", 1)[0] for part in compact.split(";")}
+        if keywords & _MSSQL_TLS_KEYWORDS or "trustservercertificate=yes" in compact:
+            raise TransportSecurityError("mssql_tls_profile_conflict")
+        connection = f"{self.dsn.rstrip(';')};Encrypt=yes;TrustServerCertificate=no"
+        with mssql_trust_environment(trust):
+            return driver.connect(connection)
 
     def _connect_oracle(self, driver: Any, trust: Any) -> Any:
         if trust.proxy_url:
