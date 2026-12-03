@@ -18,7 +18,7 @@ from typing import Annotated, Any
 
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware, MiddlewareContext
-from fastmcp.tools import ToolResult
+from fastmcp.tools import InputRequiredToolResult, ToolResult
 from mcp import types as mt
 from pydantic import Field, PlainSerializer
 
@@ -128,7 +128,9 @@ class SecretRedactionMiddleware(Middleware):
                 },
             )
             raise ToolError(message) from None
-        if not isinstance(result, ToolResult):
+        if not isinstance(result, ToolResult) or isinstance(
+            result, InputRequiredToolResult
+        ):
             # An input-required round trip carries no tool output to redact.
             return result
         server = context.fastmcp_context.fastmcp if context.fastmcp_context else None

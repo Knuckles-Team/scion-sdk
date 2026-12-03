@@ -325,3 +325,28 @@ async def test_elicitation_unavailable_reads_the_live_client_capability(
     assert ("reason" in refusal) is (not elicits)
     assert refusal["cancelled"] is True and refusal["operation"] == "x"
     assert elicitation_unavailable(None) is False
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
+async def test_confirmation_round_trip_survives_secret_redaction() -> None:
+    from scion_sdk.mcp.secret_redaction import install as install_secret_redaction
+
+    effects: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        effects.append(request.url.path)
+        return httpx.Response(204)
+
+    async def elicit(
+        message: str, response_type: Any, params: Any, context: Any
+    ) -> Any:
+        return {"confirmed": True}
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as provider:
+        api = _Api(provider)
+        server = FastMCP("redaction-confirmation")
+        register_method_tools(server, _Api, lambda: api, prefix="provider")
+        install_secret_redaction(server)
+        async with Client(server, mode="auto", elicitation_handler=elicit) as client:
+            await client.call_tool("provider_delete_item", {"item_id": "x"})
+    assert effects == ["/items/x"]
