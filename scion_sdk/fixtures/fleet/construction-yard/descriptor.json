@@ -1,0 +1,15 @@
+{
+  "server": "fixture-construction-yard",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Issue",
+    "https://knuckles-team.github.io/ontology/core#Iteration",
+    "https://knuckles-team.github.io/ontology/core#WorkItem"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#ITSMCapability",
+    "work_construction_sites"
+  ],
+  "streams": [
+    "work.items.list"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "server": "fixture-exchange",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#ExchangeBackend",
+    "https://knuckles-team.github.io/ontology/core#Order",
+    "https://knuckles-team.github.io/ontology/core#TradeJournalEntry"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#FinancialExchangeCapability"
+  ],
+  "streams": []
+}

@@ -1,0 +1,15 @@
+{
+  "server": "fixture-transit-tunnels",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Tunnel",
+    "https://knuckles-team.github.io/ontology/core#VPNTunnel"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#TransportCapability",
+    "https://knuckles-team.github.io/ontology/core#VPNCapability",
+    "tunnels_subway"
+  ],
+  "streams": [
+    "inventory.machines.list"
+  ]
+}

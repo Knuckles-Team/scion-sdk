@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "fleet.status",
+      "entry": {
+        "subject": {
+          "role": "observatory"
+        },
+        "state": "ok",
+        "label": "observatory fleet.status sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "server": "fixture-studio",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Artifact",
+    "https://knuckles-team.github.io/ontology/core#CreativeWork"
+  ],
+  "capabilities": [
+    "forced_analogies_are_scenery"
+  ],
+  "streams": []
+}

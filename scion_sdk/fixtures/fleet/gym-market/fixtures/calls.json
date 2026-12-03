@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-gym-market serves the gym-market role from recorded data.",
+      "structured": {
+        "server": "fixture-gym-market",
+        "role": "gym-market",
+        "capabilities": []
+      }
+    }
+  }
+]

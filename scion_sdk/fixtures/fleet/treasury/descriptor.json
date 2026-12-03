@@ -1,0 +1,13 @@
+{
+  "server": "fixture-treasury",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Credential"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#SecretManagementCapability",
+    "vault_treasury"
+  ],
+  "streams": [
+    "events.list"
+  ]
+}

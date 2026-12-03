@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-office-towers serves the office-towers role from recorded data.",
+      "structured": {
+        "server": "fixture-office-towers",
+        "role": "office-towers",
+        "capabilities": [
+          "agents_citizens"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_agents_citizens",
+    "arguments": {},
+    "result": {
+      "text": "recorded agents_citizens records",
+      "structured": {
+        "capability": "agents_citizens",
+        "records": [
+          {
+            "id": "office-towers-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

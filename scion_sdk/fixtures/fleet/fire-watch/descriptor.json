@@ -1,0 +1,19 @@
+{
+  "server": "fixture-fire-watch",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Alert",
+    "https://knuckles-team.github.io/ontology/core#Dashboard",
+    "https://knuckles-team.github.io/ontology/core#Heartbeat",
+    "https://knuckles-team.github.io/ontology/core#Monitor"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#MonitoringCapability",
+    "https://knuckles-team.github.io/ontology/core#UptimeMonitoringCapability",
+    "alerts_fires",
+    "incident_disaster",
+    "weather_follows_alert_level"
+  ],
+  "streams": [
+    "events.list"
+  ]
+}

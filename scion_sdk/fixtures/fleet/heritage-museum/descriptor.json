@@ -1,0 +1,8 @@
+{
+  "server": "fixture-heritage-museum",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Family"
+  ],
+  "capabilities": [],
+  "streams": []
+}

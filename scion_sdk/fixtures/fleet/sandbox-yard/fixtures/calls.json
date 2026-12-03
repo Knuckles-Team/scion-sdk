@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-sandbox-yard serves the sandbox-yard role from recorded data.",
+      "structured": {
+        "server": "fixture-sandbox-yard",
+        "role": "sandbox-yard",
+        "capabilities": [
+          "sandbox_test_track"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_sandbox_test_track",
+    "arguments": {},
+    "result": {
+      "text": "recorded sandbox_test_track records",
+      "structured": {
+        "capability": "sandbox_test_track",
+        "records": [
+          {
+            "id": "sandbox-yard-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

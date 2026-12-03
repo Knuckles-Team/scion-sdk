@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "runs.events",
+      "entry": {
+        "subject": {
+          "role": "stadium-lab"
+        },
+        "state": "ok",
+        "label": "stadium-lab runs.events sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

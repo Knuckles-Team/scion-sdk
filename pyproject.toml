@@ -161,7 +161,7 @@ where = ["."]
 include = ["scion_sdk*"]
 
 [tool.setuptools.package-data]
-scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl"]
+scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "fixtures/fleet/**/*.json"]
 
 [dependency-groups]
 test = [
@@ -258,6 +258,9 @@ exclude_dirs = ["tests", "scripts"]
 # The documented public surface. scripts/check_wiring.py orphans treats these and
 # every entry-point target as roots; every other module must be imported by one.
 public_modules = [
+    "scion_sdk.fixtures.coverage",
+    "scion_sdk.fixtures.fleet",
+    "scion_sdk.fixtures.fleet.__main__",
     "scion_sdk.machine",
     "scion_sdk.cli",
     "scion_sdk.runner.ingest_worker_cli",
@@ -756,7 +759,7 @@ units = [
 
 [[tool.pipelines_hooks.coupling.layers]]
 name = "composition"
-units = ["__init__", "cli", "runner", "testing"]
+units = ["__init__", "cli", "fixtures", "runner", "testing"]
 
 [tool.pipelines_hooks.env_sprawl]
 allow_files = ["scion_sdk/config.py"]

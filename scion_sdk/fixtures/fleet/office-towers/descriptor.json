@@ -1,0 +1,14 @@
+{
+  "server": "fixture-office-towers",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Customer",
+    "https://knuckles-team.github.io/ontology/core#Opportunity"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#CRMCapability",
+    "agents_citizens"
+  ],
+  "streams": [
+    "fleet.city.presence"
+  ]
+}

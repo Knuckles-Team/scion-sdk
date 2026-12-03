@@ -192,11 +192,11 @@ def create_mcp_server(
         register_connector_content(mcp, content)
     middlewares = build_middleware(no_auth=no_auth, connector_id=name)
     if args.fixture_mode:
-        middlewares.append(_fixture_middleware(content))
+        middlewares.append(_fixture_middleware(mcp, content))
     return args, mcp, middlewares
 
 
-def _fixture_middleware(content: ConnectorContent | None) -> Any:
+def _fixture_middleware(mcp: FastMCP[Any], content: ConnectorContent | None) -> Any:
     """The fixture dispatcher for ``--fixture-mode`` (SCION-CONNECTOR-CONTROL-R931).
 
     The fixtures live in the connector package's ``fixtures/`` directory. A
@@ -204,7 +204,9 @@ def _fixture_middleware(content: ConnectorContent | None) -> Any:
     this mode rather than serving nothing.
     """
     from scion_sdk.mcp.fixture_mode import (
+        EVENTS_TOOL,
         FIXTURE_DIRECTORY,
+        FixtureEventsInvalid,
         FixtureMiddleware,
         FixtureStore,
     )
@@ -212,10 +214,21 @@ def _fixture_middleware(content: ConnectorContent | None) -> Any:
     if content is None:
         _logger.error("Refusing fixture mode: the connector declares no content root")
         raise SystemExit(1)
-    store = FixtureStore.load(content.package_root / FIXTURE_DIRECTORY)
+    try:
+        store = FixtureStore.load(content.package_root / FIXTURE_DIRECTORY)
+    except FixtureEventsInvalid as exc:
+        _logger.error("Refusing fixture mode: %s", exc)
+        raise SystemExit(1) from exc
     if not len(store):
         _logger.error("Refusing fixture mode: the connector ships no fixtures")
         raise SystemExit(1)
+    if store.events:
+
+        @mcp.tool(name=EVENTS_TOOL, annotations={"readOnlyHint": True})
+        def fixture_events() -> dict[str, Any]:
+            """The recorded timed events in file order; the caller keeps the clock."""
+            return {"events": store.events}
+
     return FixtureMiddleware(store)
 
 

@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-studio serves the studio role from recorded data.",
+      "structured": {
+        "server": "fixture-studio",
+        "role": "studio",
+        "capabilities": [
+          "forced_analogies_are_scenery"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_forced_analogies_are_scenery",
+    "arguments": {},
+    "result": {
+      "text": "recorded forced_analogies_are_scenery records",
+      "structured": {
+        "capability": "forced_analogies_are_scenery",
+        "records": [
+          {
+            "id": "studio-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

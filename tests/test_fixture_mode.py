@@ -13,6 +13,8 @@ from fastmcp import Client
 
 from scion_sdk.mcp.content import ConnectorContent
 from scion_sdk.mcp.fixture_mode import (
+    EVENTS_FILE,
+    EVENTS_TOOL,
     FIXTURE_DIRECTORY,
     FixtureMiddleware,
     FixtureNotFound,
@@ -25,6 +27,7 @@ _RECORDED = {"city": "Lyon"}
 
 
 def _package(tmp_path: Path) -> ConnectorContent:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     fixtures = tmp_path / "fixtures"
     fixtures.mkdir()
     (fixtures / "weather.json").write_text(
@@ -163,3 +166,76 @@ def test_an_unrecorded_call_is_the_typed_refusal(tmp_path: Path) -> None:
         store.answer("weather", {"city": "Oslo"})
     assert refused.value.reason == "fixture_not_found"
     assert refused.value.code == -32000
+
+
+def _events_package(tmp_path: Path, events: Any) -> ConnectorContent:
+    content = _package(tmp_path)
+    if events is not None:
+        (tmp_path / FIXTURE_DIRECTORY / EVENTS_FILE).write_text(
+            json.dumps(events), encoding="utf-8"
+        )
+    return content
+
+
+def _step(at_s: float, name: str) -> dict[str, Any]:
+    return {
+        "at_s": at_s,
+        "stream": "events.list",
+        "entry": {"kind": "alert", "host": "https://api.example.test/x", "label": name},
+    }
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R931.1")
+def test_fixture_events_serve_in_order_and_a_bad_file_fails_the_start(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    three = {"version": 1, "events": [_step(0, "a"), _step(0, "b"), _step(2.5, "c")]}
+
+    async def listed(content: ConnectorContent) -> tuple[set[str], Any]:
+        mcp, _calls = _server(content, ["--fixture-mode"])
+        async with Client(mcp) as client:
+            names = {t.name for t in await client.list_tools()}
+            data = None
+            if EVENTS_TOOL in names:
+                data = (await client.call_tool(EVENTS_TOOL, {})).structured_content
+            return names, data
+
+    # Three events come back in file order with a stable ordinal.
+    names, data = asyncio.run(listed(_events_package(tmp_path / "a", three)))
+    assert EVENTS_TOOL in names
+    assert [e["ordinal"] for e in data["events"]] == [0, 1, 2]
+    assert [e["entry"]["label"] for e in data["events"]] == ["a", "b", "c"]
+    assert [e["at_s"] for e in data["events"]] == [0, 0, 2.5]
+    # Without the file the tool is not registered.
+    names, _ = asyncio.run(listed(_events_package(tmp_path / "b", None)))
+    assert EVENTS_TOOL not in names
+    # An unsorted step fails the start and names its path.
+    bad = {"version": 1, "events": [_step(5, "a"), _step(1, "b")]}
+    with pytest.raises(SystemExit):
+        create_mcp_server(
+            "demo",
+            version="1",
+            command_args=["--fixture-mode"],
+            content=_events_package(tmp_path / "c", bad),
+        )
+    assert "fixture_events_invalid: $.events[1].at_s" in capsys.readouterr().err
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R931.1")
+def test_fixture_events_stay_public_safe(tmp_path: Path) -> None:
+    from scion_sdk.mcp.fixture_mode import FixtureEventsInvalid, load_events
+
+    path = tmp_path / "events.json"
+    host: dict[str, Any] = {"version": 1, "events": [_step(0, "a")]}
+    host["events"][0]["entry"]["host"] = "https://prod.example.com/x"
+    path.write_text(json.dumps(host), encoding="utf-8")
+    with pytest.raises(FixtureEventsInvalid, match=r"\$\.events\[0\]\.entry\.host"):
+        load_events(path)
+    secret: dict[str, Any] = {"version": 1, "events": [_step(0, "a")]}
+    secret["events"][0]["entry"]["api_token"] = "x"
+    path.write_text(json.dumps(secret), encoding="utf-8")
+    with pytest.raises(FixtureEventsInvalid, match="api_token"):
+        load_events(path)
+    path.write_text('{"version": 2, "events": []}', encoding="utf-8")
+    with pytest.raises(FixtureEventsInvalid, match=r"\$\.version"):
+        load_events(path)

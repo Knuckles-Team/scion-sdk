@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "fleet.city.presence",
+      "entry": {
+        "subject": {
+          "role": "office-towers"
+        },
+        "state": "ok",
+        "label": "office-towers fleet.city.presence sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-passport-office serves the passport-office role from recorded data.",
+      "structured": {
+        "server": "fixture-passport-office",
+        "role": "passport-office",
+        "capabilities": []
+      }
+    }
+  }
+]

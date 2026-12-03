@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-port serves the port role from recorded data.",
+      "structured": {
+        "server": "fixture-port",
+        "role": "port",
+        "capabilities": [
+          "connector_buildings"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_connector_buildings",
+    "arguments": {},
+    "result": {
+      "text": "recorded connector_buildings records",
+      "structured": {
+        "capability": "connector_buildings",
+        "records": [
+          {
+            "id": "port-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

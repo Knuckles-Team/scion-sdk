@@ -1,0 +1,12 @@
+{
+  "server": "fixture-gym-market",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Exercise",
+    "https://knuckles-team.github.io/ontology/core#NutritionalRequirement",
+    "https://knuckles-team.github.io/ontology/core#Recipe",
+    "https://knuckles-team.github.io/ontology/core#WorkoutRoutine",
+    "https://knuckles-team.github.io/ontology/core#WorkoutSession"
+  ],
+  "capabilities": [],
+  "streams": []
+}

@@ -1,0 +1,18 @@
+{
+  "server": "fixture-workshop",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Commit",
+    "https://knuckles-team.github.io/ontology/core#MergeRequest",
+    "https://knuckles-team.github.io/ontology/core#PipelineRun"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#CICDCapability",
+    "https://knuckles-team.github.io/ontology/core#SourceControlCapability",
+    "release_gate_drawbridge",
+    "ci_gate_booths",
+    "release_festival"
+  ],
+  "streams": [
+    "events.list"
+  ]
+}

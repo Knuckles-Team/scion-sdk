@@ -1,0 +1,12 @@
+{
+  "server": "fixture-cooling-plant",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#CoolingUnit"
+  ],
+  "capabilities": [
+    "fan_cooling_towers"
+  ],
+  "streams": [
+    "inventory.machines.list"
+  ]
+}

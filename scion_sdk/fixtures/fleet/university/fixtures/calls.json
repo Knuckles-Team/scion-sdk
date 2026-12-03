@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-university serves the university role from recorded data.",
+      "structured": {
+        "server": "fixture-university",
+        "role": "university",
+        "capabilities": [
+          "skills_school"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_skills_school",
+    "arguments": {},
+    "result": {
+      "text": "recorded skills_school records",
+      "structured": {
+        "capability": "skills_school",
+        "records": [
+          {
+            "id": "university-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

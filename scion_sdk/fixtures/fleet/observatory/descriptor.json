@@ -1,0 +1,13 @@
+{
+  "server": "fixture-observatory",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Metric",
+    "https://knuckles-team.github.io/ontology/core#Observation"
+  ],
+  "capabilities": [
+    "fleet_health_power"
+  ],
+  "streams": [
+    "fleet.status"
+  ]
+}

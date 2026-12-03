@@ -1,0 +1,16 @@
+{
+  "server": "fixture-storage-depot",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#StorageArray",
+    "https://knuckles-team.github.io/ontology/core#StorageContainer",
+    "https://knuckles-team.github.io/ontology/infrastructure#Volume"
+  ],
+  "capabilities": [
+    "ingest_cargo_rail",
+    "disk_landfill"
+  ],
+  "streams": [
+    "ingest.jobs.list",
+    "inventory.machines.list"
+  ]
+}

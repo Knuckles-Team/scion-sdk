@@ -1,0 +1,17 @@
+{
+  "server": "fixture-planning-bureau",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#ArchiMateElement",
+    "https://knuckles-team.github.io/ontology/core#BpmnFlowElement",
+    "https://knuckles-team.github.io/ontology/core#ProcessModel",
+    "https://knuckles-team.github.io/ontology/core#StateMachine"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#EnterpriseArchitectureCapability",
+    "evolution_planning_office"
+  ],
+  "streams": [
+    "events.list",
+    "evolution.proposals.list"
+  ]
+}

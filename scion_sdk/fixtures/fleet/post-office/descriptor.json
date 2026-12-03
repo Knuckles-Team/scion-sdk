@@ -1,0 +1,16 @@
+{
+  "server": "fixture-post-office",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#EmailCampaign",
+    "https://knuckles-team.github.io/ontology/core#MailingList",
+    "https://knuckles-team.github.io/ontology/core#Message"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#MailingCapability",
+    "a2a_airport"
+  ],
+  "streams": [
+    "a2a.peer.list",
+    "events.list"
+  ]
+}

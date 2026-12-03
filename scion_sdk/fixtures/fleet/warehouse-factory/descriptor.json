@@ -1,0 +1,15 @@
+{
+  "server": "fixture-warehouse-factory",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#PayrollRecord",
+    "https://knuckles-team.github.io/ontology/core#Supplier",
+    "https://knuckles-team.github.io/ontology/core#SupplyChainItem"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#ERPCapability",
+    "tool_call_vans"
+  ],
+  "streams": [
+    "fleet.city.activity"
+  ]
+}

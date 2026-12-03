@@ -1,0 +1,14 @@
+{
+  "server": "fixture-maintenance-depot",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#ActionInvocation",
+    "https://knuckles-team.github.io/ontology/core#Job",
+    "https://knuckles-team.github.io/ontology/core#WorkflowDefinition"
+  ],
+  "capabilities": [
+    "remediation_ambulance"
+  ],
+  "streams": [
+    "events.list"
+  ]
+}

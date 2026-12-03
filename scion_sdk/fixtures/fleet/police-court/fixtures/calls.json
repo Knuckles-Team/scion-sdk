@@ -1,0 +1,69 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-police-court serves the police-court role from recorded data.",
+      "structured": {
+        "server": "fixture-police-court",
+        "role": "police-court",
+        "capabilities": [
+          "security_police",
+          "intrusion_pirates",
+          "decisions_courthouse"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_security_police",
+    "arguments": {},
+    "result": {
+      "text": "recorded security_police records",
+      "structured": {
+        "capability": "security_police",
+        "records": [
+          {
+            "id": "police-court-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_intrusion_pirates",
+    "arguments": {},
+    "result": {
+      "text": "recorded intrusion_pirates records",
+      "structured": {
+        "capability": "intrusion_pirates",
+        "records": [
+          {
+            "id": "police-court-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_decisions_courthouse",
+    "arguments": {},
+    "result": {
+      "text": "recorded decisions_courthouse records",
+      "structured": {
+        "capability": "decisions_courthouse",
+        "records": [
+          {
+            "id": "police-court-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

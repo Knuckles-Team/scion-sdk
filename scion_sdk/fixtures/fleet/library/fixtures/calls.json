@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-library serves the library role from recorded data.",
+      "structured": {
+        "server": "fixture-library",
+        "role": "library",
+        "capabilities": [
+          "queries_library"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_queries_library",
+    "arguments": {},
+    "result": {
+      "text": "recorded queries_library records",
+      "structured": {
+        "capability": "queries_library",
+        "records": [
+          {
+            "id": "library-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

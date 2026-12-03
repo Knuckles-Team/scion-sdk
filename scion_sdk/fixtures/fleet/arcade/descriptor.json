@@ -1,0 +1,10 @@
+{
+  "server": "fixture-arcade",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Game",
+    "https://knuckles-team.github.io/ontology/core#GameSave",
+    "https://knuckles-team.github.io/ontology/core#GameSystem"
+  ],
+  "capabilities": [],
+  "streams": []
+}

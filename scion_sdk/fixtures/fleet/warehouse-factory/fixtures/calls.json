@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-warehouse-factory serves the warehouse-factory role from recorded data.",
+      "structured": {
+        "server": "fixture-warehouse-factory",
+        "role": "warehouse-factory",
+        "capabilities": [
+          "tool_call_vans"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_tool_call_vans",
+    "arguments": {},
+    "result": {
+      "text": "recorded tool_call_vans records",
+      "structured": {
+        "capability": "tool_call_vans",
+        "records": [
+          {
+            "id": "warehouse-factory-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

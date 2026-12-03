@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-observatory serves the observatory role from recorded data.",
+      "structured": {
+        "server": "fixture-observatory",
+        "role": "observatory",
+        "capabilities": [
+          "fleet_health_power"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_fleet_health_power",
+    "arguments": {},
+    "result": {
+      "text": "recorded fleet_health_power records",
+      "structured": {
+        "capability": "fleet_health_power",
+        "records": [
+          {
+            "id": "observatory-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

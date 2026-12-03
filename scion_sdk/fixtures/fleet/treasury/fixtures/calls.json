@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-treasury serves the treasury role from recorded data.",
+      "structured": {
+        "server": "fixture-treasury",
+        "role": "treasury",
+        "capabilities": [
+          "vault_treasury"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_vault_treasury",
+    "arguments": {},
+    "result": {
+      "text": "recorded vault_treasury records",
+      "structured": {
+        "capability": "vault_treasury",
+        "records": [
+          {
+            "id": "treasury-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

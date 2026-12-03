@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-suburbs serves the suburbs role from recorded data.",
+      "structured": {
+        "server": "fixture-suburbs",
+        "role": "suburbs",
+        "capabilities": []
+      }
+    }
+  }
+]

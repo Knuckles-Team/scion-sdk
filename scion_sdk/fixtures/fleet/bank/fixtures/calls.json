@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-bank serves the bank role from recorded data.",
+      "structured": {
+        "server": "fixture-bank",
+        "role": "bank",
+        "capabilities": []
+      }
+    }
+  }
+]

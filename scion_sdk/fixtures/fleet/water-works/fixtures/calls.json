@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-water-works serves the water-works role from recorded data.",
+      "structured": {
+        "server": "fixture-water-works",
+        "role": "water-works",
+        "capabilities": []
+      }
+    }
+  }
+]

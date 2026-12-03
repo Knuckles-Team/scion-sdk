@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-post-office serves the post-office role from recorded data.",
+      "structured": {
+        "server": "fixture-post-office",
+        "role": "post-office",
+        "capabilities": [
+          "a2a_airport"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_a2a_airport",
+    "arguments": {},
+    "result": {
+      "text": "recorded a2a_airport records",
+      "structured": {
+        "capability": "a2a_airport",
+        "records": [
+          {
+            "id": "post-office-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

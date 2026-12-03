@@ -1,0 +1,18 @@
+{
+  "server": "fixture-police-court",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Assessment",
+    "https://knuckles-team.github.io/ontology/core#GovernanceRule",
+    "https://knuckles-team.github.io/ontology/core#LegalEntity",
+    "https://knuckles-team.github.io/ontology/core#Regulation",
+    "https://knuckles-team.github.io/ontology/core#SecurityAuditEvent"
+  ],
+  "capabilities": [
+    "security_police",
+    "intrusion_pirates",
+    "decisions_courthouse"
+  ],
+  "streams": [
+    "events.list"
+  ]
+}

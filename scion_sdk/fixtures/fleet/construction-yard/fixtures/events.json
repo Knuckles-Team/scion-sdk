@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "work.items.list",
+      "entry": {
+        "subject": {
+          "role": "construction-yard"
+        },
+        "state": "ok",
+        "label": "construction-yard work.items.list sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

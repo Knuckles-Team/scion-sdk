@@ -1,0 +1,15 @@
+{
+  "server": "fixture-cinema",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Album",
+    "https://knuckles-team.github.io/ontology/core#Artist",
+    "https://knuckles-team.github.io/ontology/core#Book",
+    "https://knuckles-team.github.io/ontology/core#MediaCollection",
+    "https://knuckles-team.github.io/ontology/core#MediaFile",
+    "https://knuckles-team.github.io/ontology/core#MediaItem",
+    "https://knuckles-team.github.io/ontology/core#MediaLibrary",
+    "https://knuckles-team.github.io/ontology/core#Series"
+  ],
+  "capabilities": [],
+  "streams": []
+}

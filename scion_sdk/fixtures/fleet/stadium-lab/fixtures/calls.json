@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-stadium-lab serves the stadium-lab role from recorded data.",
+      "structured": {
+        "server": "fixture-stadium-lab",
+        "role": "stadium-lab",
+        "capabilities": [
+          "runs_bus_routes"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_runs_bus_routes",
+    "arguments": {},
+    "result": {
+      "text": "recorded runs_bus_routes records",
+      "structured": {
+        "capability": "runs_bus_routes",
+        "records": [
+          {
+            "id": "stadium-lab-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]
