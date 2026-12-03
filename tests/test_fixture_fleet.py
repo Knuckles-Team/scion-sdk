@@ -46,6 +46,24 @@ async def _answer_one_call(role: str) -> None:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932")
+def test_manifest_vector_is_the_city_coverage_manifest_shape() -> None:
+    manifest = _manifest()
+    assert set(manifest) == {
+        "version",
+        "catalogVersion",
+        "roles",
+        "capabilities",
+        "streamKinds",
+    }
+    assert manifest["version"] == 1
+    assert manifest["catalogVersion"] == 1
+    for section in ("roles", "capabilities"):
+        keys = [entry["key"] for entry in manifest[section]]
+        assert keys == sorted(keys)
+    assert manifest["streamKinds"] == sorted(manifest["streamKinds"])
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932")
 def test_fleet_covers_every_role_capability_and_stream_of_the_manifest() -> None:
     manifest = _manifest()
     roles = tuple(role["key"] for role in manifest["roles"])
