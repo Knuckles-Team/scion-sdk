@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "catalogVersion": "1",
+  "catalogVersion": 1,
   "roles": [
     {
       "key": "arcade",
@@ -377,6 +377,7 @@
     {
       "key": "a2a_airport",
       "ops": [
+        "a2a.peer.list",
         "events.list"
       ],
       "streams": [
