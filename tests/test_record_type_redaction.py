@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from scion_sdk.privacy import sanitize_for_persistence as s
+from scion_sdk.privacy_rules import infrastructure_value_field
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R933")
@@ -44,3 +45,49 @@ def test_a_person_display_name_is_still_redacted():
     assert out["p3"]["displayName"] == "[REDACTED_PERSON]"
     assert out["p2"]["username"] == "[REDACTED_PERSON]"
     assert report.changed
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R934")
+def test_infrastructure_urls_are_not_personal_locations():
+    out, _ = s(
+        {
+            "endpoints": [{"id": 1, "endpointUrl": "tcp://10.0.0.5:2375"}],
+            "env": {"kind": "Environment", "url": "https://portainer.example/api"},
+            "stack": {"id": 2, "base_url": "https://stack.example"},
+            "bare": {"id": 3, "endpoint_url": "unix:///var/run/docker.sock"},
+        },
+        deny_terms=[],
+    )
+    assert out["endpoints"][0]["endpointUrl"] == "tcp://10.0.0.5:2375"
+    assert out["env"]["url"] == "https://portainer.example/api"
+    assert out["stack"]["base_url"] == "https://stack.example"
+    assert out["bare"]["endpoint_url"] == "unix:///var/run/docker.sock"
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R934")
+def test_a_person_location_and_local_paths_are_still_redacted():
+    out, _ = s(
+        {
+            "user": {"url": "https://home.example/alice", "home": "/home/alice"},
+            "profile": {"username": "al", "web_url": "https://x.example/al"},
+            "doc": {"url": "https://x.example/doc", "file_path": "/srv/a"},
+            "endpoint": {"id": 1, "file_path": "/home/alice/x"},
+        },
+        deny_terms=[],
+    )
+    assert out["user"] == {"url": "[REDACTED_LOCATION]", "home": "[REDACTED_LOCATION]"}
+    assert out["profile"]["web_url"] == "[REDACTED_LOCATION]"
+    assert out["doc"] == {
+        "url": "[REDACTED_LOCATION]",
+        "file_path": "[REDACTED_LOCATION]",
+    }
+    assert out["endpoint"]["file_path"] == "[REDACTED_LOCATION]"
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R934")
+def test_the_predicate_types_a_url_field_by_subject_or_record():
+    assert infrastructure_value_field("endpoint_url", ())
+    assert infrastructure_value_field("url", ("stacks",))
+    assert not infrastructure_value_field("url", ("user",))
+    assert not infrastructure_value_field("url", ())
+    assert not infrastructure_value_field("file_path", ("endpoint",))

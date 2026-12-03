@@ -28,6 +28,7 @@ from scion_sdk.privacy_rules import (
     STRUCTURAL_ID_FIELDS,
     field_name,
     field_redaction,
+    infrastructure_value_field,
     is_secret_field,
     runtime_deny_terms,
     usable_terms,
@@ -41,6 +42,10 @@ __all__ = [
     "sanitize_for_persistence",
     "sanitize_tool_response",
 ]
+
+
+#: Patterns for addresses; an infrastructure URL keeps its host address.
+_ADDRESS_PATTERNS = frozenset({"ipv4"})
 
 
 @dataclass(frozen=True)
@@ -143,11 +148,18 @@ class PersistencePrivacyGuard:
             return replacement
         if field in STRUCTURAL_ID_FIELDS and isinstance(item, str):
             return item
+        if isinstance(item, str) and infrastructure_value_field(field, context, record):
+            # An infrastructure address is not personal; credentials still go.
+            return self._text(item, counts, skip=_ADDRESS_PATTERNS)
         return self._value(item, counts, (*context, field))
 
-    def _text(self, value: str, counts: dict[str, int]) -> str:
+    def _text(
+        self, value: str, counts: dict[str, int], skip: frozenset[str] = frozenset()
+    ) -> str:
         clean = value
         for label, pattern in self._patterns:
+            if label in skip:
+                continue
             clean, count = pattern.subn(f"[REDACTED_{label.upper()}]", clean)
             if count:
                 counts[label] = counts.get(label, 0) + count

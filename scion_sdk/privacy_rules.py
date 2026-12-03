@@ -18,6 +18,7 @@ __all__ = [
     "STRUCTURAL_ID_FIELDS",
     "field_name",
     "field_redaction",
+    "infrastructure_value_field",
     "is_secret_field",
     "record_type",
     "runtime_deny_terms",
@@ -368,6 +369,38 @@ def record_type(
     return "unknown"
 
 
+#: URL-valued location fields; a path on a local disk is never in this set.
+_URL_FIELDS = frozenset(
+    {
+        "base_url",
+        "endpoint",
+        "endpoint_url",
+        "host",
+        "hostname",
+        "uri",
+        "url",
+        "web_url",
+        "weburl",
+    }
+)
+
+
+def infrastructure_value_field(
+    field: str, context: tuple[str, ...], record: Mapping[str, Any] | None = None
+) -> bool:
+    """Whether ``field`` holds the URL of an organizational or infrastructure thing.
+
+    A compound URL field is typed by its subject word (``endpoint_url`` is the
+    URL of an endpoint); any other URL field by the record that owns it. Such a
+    value is not personal data. Local paths are never URL fields here.
+    """
+    if field not in _URL_FIELDS:
+        return False
+    subject = _type_of(field.rsplit("_", 1)[0]) if "_" in field else _type_of(field)
+    kind = subject or record_type(context, record)
+    return kind in {"infrastructure", "organization"}
+
+
 def field_redaction(
     field: str,
     item: Any,
@@ -378,6 +411,8 @@ def field_redaction(
         return None
     if is_secret_field(field):
         return "secret_field", "[REDACTED_SECRET]"
+    if infrastructure_value_field(field, context, record):
+        return None
     for fields, label, replacement in _FIELD_REDACTIONS:
         if field in fields:
             return label, replacement
