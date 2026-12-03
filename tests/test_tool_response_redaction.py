@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.tools import ToolResult
 from pydantic import BaseModel
 
 from scion_sdk.mcp.secret_redaction import (
@@ -194,3 +195,17 @@ def test_the_build_scan_runs_behind_the_served_security_profile() -> None:
         return "pong"
 
     install_secret_redaction(server)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.1")
+async def test_a_typed_refusal_stays_an_error_after_redaction() -> None:
+    server = FastMCP("refusal")
+
+    @server.tool
+    def refuse() -> ToolResult:
+        return ToolResult(content=["nope"], is_error=True)
+
+    install_secret_redaction(server)
+    async with Client(server) as client:
+        result = await client.call_tool("refuse", raise_on_error=False)
+    assert result.is_error is True

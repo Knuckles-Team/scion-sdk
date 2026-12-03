@@ -162,7 +162,7 @@ class ToolContextMiddleware(Middleware):
             raise
         finally:
             _state.reset(token)
-            self._remember(execution.request_id, outcome)
+            self._remember(_ledger_key(execution), outcome)
             await self._receipt(fast_ctx, state, tool, reason, outcome, meta)
         return _with_receipt(
             result, state, tool, reason, outcome, meta, self._connector
@@ -201,7 +201,7 @@ class ToolContextMiddleware(Middleware):
         execution: ToolExecutionContext,
         meta: dict[str, Any],
     ) -> None:
-        if execution.request_id in self._ledger:
+        if _ledger_key(execution) in self._ledger:
             raise ToolRefusal("recovery_unavailable")
         if await _is_destructive(fast_ctx, tool) and not meta.get(APPROVAL_META_KEY):
             raise ToolRefusal("approval_required")
@@ -257,6 +257,11 @@ def _message_meta(fast_ctx: Any) -> dict[str, Any]:
         return {}
     dump = raw.model_dump() if hasattr(raw, "model_dump") else dict(raw)
     return {k: v for k, v in dump.items() if v is not None}
+
+
+def _ledger_key(execution: ToolExecutionContext) -> str:
+    """A request id is only unique within one client's session, so key the ledger by both."""
+    return f"{execution.tenant_id}\x00{execution.session_id}\x00{execution.request_id}"
 
 
 def _session(fast_ctx: Any) -> str:

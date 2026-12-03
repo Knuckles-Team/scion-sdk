@@ -128,6 +128,9 @@ class SecretRedactionMiddleware(Middleware):
                 },
             )
             raise ToolError(message) from None
+        if not isinstance(result, ToolResult):
+            # An input-required round trip carries no tool output to redact.
+            return result
         server = context.fastmcp_context.fastmcp if context.fastmcp_context else None
         tool = await server.get_tool(name) if server is not None else None
         fields = _declared_fields(tool) if tool is not None else ()
@@ -152,6 +155,7 @@ class SecretRedactionMiddleware(Middleware):
             if structured is not None
             else None,
             meta=result.meta,
+            is_error=result.is_error,
         )
 
 

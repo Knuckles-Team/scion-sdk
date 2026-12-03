@@ -203,3 +203,14 @@ async def test_receipt_correlates_and_redacts() -> None:
         len(receipt["schema_digest"]) == 64 and receipt["counters"]["cache_hits"] == 0
     )
     assert SECRET_ARG not in json.dumps(receipt)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R050.4")
+async def test_a_second_session_reusing_a_request_id_is_not_a_replay() -> None:
+    backend = Backend()
+    server = _server(backend)
+    async with Client(server) as first:
+        await first.call_tool("work", {})
+    async with Client(server) as second:
+        await second.call_tool("work", {})
+    assert backend.effects == 2

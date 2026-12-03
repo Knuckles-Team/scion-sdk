@@ -7,6 +7,10 @@
 - A connector served over a network transport with an auth provider no longer refuses to start. The build-time
   secret-redaction scan listed tools through the served-security middleware and was refused as an anonymous
   caller (`access denied: authenticated identity is required`); it now reads the tool list directly.
+- The call ledger keys a request by tenant, session and request id. A JSON-RPC id is only unique within one
+  client's session, so a second session's first call was refused with `recovery_unavailable`.
+- Secret redaction keeps a typed refusal an error (`is_error`) and passes an input-required confirmation round
+  trip through untouched.
 
 ## 0.14.0
 
