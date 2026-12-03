@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from scion_sdk.manifest.sources import IngestSourceSpec
 
@@ -11,6 +13,22 @@ from scion_sdk.manifest.sources import IngestSourceSpec
 META_KEY = "connector_sources"
 #: The generated module a package may ship to declare sources by tool name.
 SOURCES_MODULE = "connector_sources"
+
+
+#: The ``ontology_class`` of a source that may declare an incident mapping.
+INCIDENT_CLASS = "Incident"
+
+
+class IncidentMapping(BaseModel):
+    """How a source's urgency and state values map onto incident severity and resolution.
+
+    SCION-CONNECTOR-CONTROL-R075.8.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    severity_map: dict[str, Literal["low", "medium", "high"]] = Field(min_length=1)
+    resolved_states: list[str]
 
 
 def source_meta(
@@ -21,6 +39,7 @@ def source_meta(
     ontology_class: str | None = None,
     fields: Mapping[str, str] | None = None,
     tool: str | None = None,
+    incident: Mapping[str, Any] | None = None,
     **options: Any,
 ) -> dict[str, Any]:
     """The ``meta=`` argument that declares a read tool as an ingestible source.
@@ -32,7 +51,23 @@ def source_meta(
     several with :func:`merge_meta`-style dict update on ``META_KEY`` lists.
     ``tool`` names the read tool when the declaration lives in a module that
     does not decorate the tool (``<package>.connector_sources.SOURCES``).
+    ``incident`` (``{"severity_map": ..., "resolved_states": [...]}``) is served
+    as the ``incident`` entry of the source's ``preset``; only a source whose
+    ``ontology_class`` is ``Incident`` may pass it (SCION-CONNECTOR-CONTROL-R075.8).
+
+    Raises:
+        ValueError: ``incident`` is malformed or the class is not ``Incident``.
     """
+    if incident is not None and ontology_class != INCIDENT_CLASS:
+        raise ValueError(
+            f"incident mapping requires ontology_class {INCIDENT_CLASS!r}, "
+            f"got {ontology_class!r}"
+        )
+    incident_entry = (
+        IncidentMapping.model_validate(incident).model_dump(mode="json")
+        if incident is not None
+        else None
+    )
     entry: dict[str, Any] = {
         "source_id": source_id,
         "record_type": record_type,
@@ -47,7 +82,9 @@ def source_meta(
     IngestSourceSpec.model_validate(
         {**{k: v for k, v in entry.items() if k != "mapping"}, "tools": ("x",)}
     )
-    entry.setdefault("preset", {})
+    entry["preset"] = dict(entry.get("preset") or {})
+    if incident_entry is not None:
+        entry["preset"]["incident"] = incident_entry
     if tool is not None:
         entry["tool"] = tool
     return {META_KEY: [entry]}

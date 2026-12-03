@@ -159,6 +159,62 @@ def test_build_declaration_maps_meta_without_any_file() -> None:
     }
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R075.8")
+def test_incident_mapping_is_served_and_refuses_bad_severity_or_wrong_class() -> None:
+    incident = {
+        "severity_map": {"1": "high", "3": "low"},
+        "resolved_states": ["resolved", "closed"],
+    }
+    mcp = FastMCP("demo-mcp")
+
+    @mcp.tool(
+        meta=source_meta(
+            source_id="incidents",
+            record_type="Incident",
+            id_field="id",
+            ontology_class="Incident",
+            incident=incident,
+            preset={"params_style": "args"},
+        )
+    )
+    def read_incidents() -> dict:
+        """Read incidents."""
+        return {"items": []}
+
+    @mcp.tool(
+        meta=source_meta(
+            source_id="bare",
+            record_type="Incident",
+            id_field="id",
+            ontology_class="Incident",
+        )
+    )
+    def read_bare() -> dict:
+        """Read incidents without a mapping."""
+        return {"items": []}
+
+    declaration = build_declaration("demo-mcp", registered_tools(mcp).values())
+    presets = {s.source_id: s.preset for s in declaration.sources}
+    assert presets["incidents"] == {"params_style": "args", "incident": incident}
+    assert presets["bare"] == {}
+
+    kwargs: dict[str, Any] = {
+        "source_id": "s",
+        "record_type": "Incident",
+        "id_field": "id",
+        "ontology_class": "Incident",
+    }
+    for bad in (
+        {"severity_map": {"1": "urgent"}, "resolved_states": []},
+        {"severity_map": {}, "resolved_states": []},
+        {"severity_map": {"1": "low"}},
+    ):
+        with pytest.raises(ValueError):
+            source_meta(**kwargs, incident=bad)
+    with pytest.raises(ValueError):
+        source_meta(**{**kwargs, "ontology_class": "demo:Item"}, incident=incident)
+
+
 class _Transport:
     def __init__(self, mcp: FastMCP) -> None:
         self._mcp = mcp
