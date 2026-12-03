@@ -13,6 +13,8 @@ from fastmcp import Client
 
 from scion_sdk.mcp.content import ConnectorContent
 from scion_sdk.mcp.fixture_mode import (
+    EVENTS_FILE,
+    EVENTS_TOOL,
     FIXTURE_DIRECTORY,
     FixtureMiddleware,
     FixtureNotFound,
@@ -169,7 +171,7 @@ def test_an_unrecorded_call_is_the_typed_refusal(tmp_path: Path) -> None:
 def _events_package(tmp_path: Path, events: Any) -> ConnectorContent:
     content = _package(tmp_path)
     if events is not None:
-        (tmp_path / "fixtures" / "events.json").write_text(
+        (tmp_path / FIXTURE_DIRECTORY / EVENTS_FILE).write_text(
             json.dumps(events), encoding="utf-8"
         )
     return content
@@ -194,19 +196,19 @@ def test_fixture_events_serve_in_order_and_a_bad_file_fails_the_start(
         async with Client(mcp) as client:
             names = {t.name for t in await client.list_tools()}
             data = None
-            if "fixture_events" in names:
-                data = (await client.call_tool("fixture_events", {})).structured_content
+            if EVENTS_TOOL in names:
+                data = (await client.call_tool(EVENTS_TOOL, {})).structured_content
             return names, data
 
     # Three events come back in file order with a stable ordinal.
     names, data = asyncio.run(listed(_events_package(tmp_path / "a", three)))
-    assert "fixture_events" in names
+    assert EVENTS_TOOL in names
     assert [e["ordinal"] for e in data["events"]] == [0, 1, 2]
     assert [e["entry"]["label"] for e in data["events"]] == ["a", "b", "c"]
     assert [e["at_s"] for e in data["events"]] == [0, 0, 2.5]
     # Without the file the tool is not registered.
     names, _ = asyncio.run(listed(_events_package(tmp_path / "b", None)))
-    assert "fixture_events" not in names
+    assert EVENTS_TOOL not in names
     # An unsorted step fails the start and names its path.
     bad = {"version": 1, "events": [_step(5, "a"), _step(1, "b")]}
     with pytest.raises(SystemExit):
