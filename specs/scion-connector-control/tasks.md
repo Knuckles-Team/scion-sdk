@@ -338,3 +338,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T335 [US1] SCION-CONNECTOR-CONTROL-R075.8 A source declares its incident mapping.
 - [ ] T336 [US1] SCION-CONNECTOR-CONTROL-R933 Person redaction is decided by the semantic type of the owning record, never by a bare field name.
 - [ ] T337 [US1] SCION-CONNECTOR-CONTROL-R934 An organizational or infrastructure URL is not a personal location.
+- [ ] T338 [US1] SCION-CONNECTOR-CONTROL-R935 A dry-run preview of a destructive tool needs no owner approval.

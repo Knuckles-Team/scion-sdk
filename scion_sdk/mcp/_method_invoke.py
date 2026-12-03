@@ -16,6 +16,7 @@ from scion_sdk.mcp._method_params import _ParamShape
 from scion_sdk.mcp.action_dispatch import parse_json_object
 from scion_sdk.mcp.concurrency import invoke_client_method
 from scion_sdk.mcp.context import confirmation_refusal, ctx_confirm_destructive
+from scion_sdk.mcp.destructive import is_dry_run
 
 #: Explicit-confirmation argument of every destructive operation tool, for
 #: clients that cannot elicit (SCION-CONNECTOR-CONTROL-R026.1).
@@ -108,12 +109,13 @@ async def _invoke(
     approval_ref: str | None = None,
     approval_required: bool = False,
 ) -> Any:
+    preview = is_dry_run(kwargs)
     if approval_required:
         if approval_ref is None:
             approval_ref = kwargs.pop(_APPROVAL_PARAMETER, None)
-        if not isinstance(approval_ref, str) or not approval_ref:
+        if not preview and (not isinstance(approval_ref, str) or not approval_ref):
             return _approval_refusal(method_name)
-    if destructive:
+    if destructive and not preview:
         confirmation = await ctx_confirm_destructive(
             ctx,
             method_name,

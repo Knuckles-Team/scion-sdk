@@ -38,6 +38,7 @@ __all__ = [
     "destructive_operation",
     "guard_destructive",
     "is_declared_destructive",
+    "is_dry_run",
     "operator_allows_destructive",
 ]
 
@@ -48,6 +49,19 @@ ALLOW_DESTRUCTIVE_SETTING = "SCION_ALLOW_DESTRUCTIVE"
 CONFIRM_PARAMETER = "confirm"
 _DECLARATION = "__scion_destructive_actions__"
 _OPERATION_DECLARATION = "__scion_destructive__"
+
+
+def is_dry_run(arguments: Mapping[str, Any] | None) -> bool:
+    """True only when the call explicitly asks for a dry-run preview.
+
+    A dry run changes nothing, so it needs no owner approval and no
+    destructive confirmation. The argument must be the boolean ``True`` under
+    ``dry_run`` or ``dryRun``; a string, a number or an absent argument is a
+    real execution.
+    """
+    if not arguments:
+        return False
+    return arguments.get("dry_run") is True or arguments.get("dryRun") is True
 
 
 def operator_allows_destructive() -> bool:

@@ -23,6 +23,7 @@ from scion_sdk.mcp.call_context import (
     current_tool_progress,
     record_effect,
 )
+from scion_sdk.mcp.destructive import is_dry_run
 from scion_sdk.mcp.tool_surface import register_tool_surface
 
 ALICE = ActorContext("alice", ActorType.HUMAN, tenant_id="t1", authenticated=True)
@@ -214,3 +215,84 @@ async def test_a_second_session_reusing_a_request_id_is_not_a_replay() -> None:
     async with Client(server) as second:
         await second.call_tool("work", {})
     assert backend.effects == 2
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R935")
+async def test_a_dry_run_preview_of_a_destructive_tool_needs_no_approval() -> None:
+    backend = Backend()
+    mcp: FastMCP[Any] = FastMCP("dry")
+    mcp.add_middleware(_As(ALICE))
+    mcp.add_middleware(ToolContextMiddleware("dry"))
+
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True))
+    async def prune(dry_run: bool = False) -> str:
+        if not dry_run:
+            backend.effects += 1
+        return "preview" if dry_run else "pruned"
+
+    async with Client(mcp) as client:
+        preview = await client.call_tool("prune", {"dry_run": True})
+        assert preview.data == "preview" and backend.effects == 0
+        for arguments in ({}, {"dry_run": False}, {"dry_run": "true"}):
+            with pytest.raises(MCPError) as caught:
+                await client.call_tool("prune", arguments)
+            assert "approval_required" in str(caught.value)
+        assert backend.effects == 0
+        real = await client.call_tool(
+            "prune", {}, meta={APPROVAL_META_KEY: "approval:1"}
+        )
+        assert real.data == "pruned" and backend.effects == 1
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R935")
+async def test_an_approval_flagged_operation_previews_without_approval() -> None:
+    calls: list[tuple[int, bool]] = []
+
+    class Client_:
+        def merge_pull_request(self, number: int = 1, dry_run: bool = False) -> str:
+            """Merge the pull request.
+
+            POST /merge
+            """
+            calls.append((number, dry_run))
+            return "preview" if dry_run else "merged"
+
+    mcp: FastMCP[Any] = FastMCP("opdry")
+    register_tool_surface(
+        mcp,
+        service="opdry",
+        client_cls=Client_,
+        get_client=Client_,
+        manifest=[
+            {
+                "method": "merge_pull_request",
+                "http": "POST /merge",
+                "owner_approval_required": True,
+            }
+        ],
+    )
+    async with Client(mcp) as client:
+        preview = await client.call_tool(
+            "opdry_merge_pull_request", {"number": 3, "dry_run": True}
+        )
+        refused = await client.call_tool("opdry_merge_pull_request", {"number": 3})
+        merged = await client.call_tool(
+            "opdry_merge_pull_request", {"number": 3, "approval_ref": "approval-1"}
+        )
+    assert "preview" in str(preview.content)
+    assert (refused.structured_content or {}).get("code") == "approval_required"
+    assert "merged" in str(merged.content)
+    assert calls == [(3, True), (3, False)]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R935")
+def test_only_a_boolean_true_is_a_dry_run() -> None:
+    assert is_dry_run({"dry_run": True}) and is_dry_run({"dryRun": True})
+    for arguments in (
+        None,
+        {},
+        {"dry_run": False},
+        {"dry_run": "true"},
+        {"dry_run": 1},
+    ):
+        assert not is_dry_run(arguments)

@@ -35,6 +35,7 @@ from scion_sdk.mcp.context import (
     ToolProgress,
     ctx_log,
 )
+from scion_sdk.mcp.destructive import is_dry_run
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
 
@@ -142,7 +143,9 @@ class ToolContextMiddleware(Middleware):
         meta = _message_meta(fast_ctx)
         try:
             execution = self._execution(fast_ctx, tool, meta)
-            await self._admit(fast_ctx, tool, execution, meta)
+            await self._admit(
+                fast_ctx, tool, execution, meta, context.message.arguments
+            )
         except ToolRefusal as refusal:
             raise refusal.to_error() from None
         state = self._state_for(execution, fast_ctx)
@@ -200,10 +203,13 @@ class ToolContextMiddleware(Middleware):
         tool: str,
         execution: ToolExecutionContext,
         meta: dict[str, Any],
+        arguments: dict[str, Any] | None = None,
     ) -> None:
         if _ledger_key(execution) in self._ledger:
             raise ToolRefusal("recovery_unavailable")
-        if await _is_destructive(fast_ctx, tool) and not meta.get(APPROVAL_META_KEY):
+        if meta.get(APPROVAL_META_KEY) or is_dry_run(arguments):
+            return
+        if await _is_destructive(fast_ctx, tool):
             raise ToolRefusal("approval_required")
 
     def _state_for(self, execution: ToolExecutionContext, fast_ctx: Any) -> _CallState:
