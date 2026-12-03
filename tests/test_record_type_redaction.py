@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from scion_sdk.privacy import PersistencePrivacyGuard
 from scion_sdk.privacy import sanitize_for_persistence as s
-from scion_sdk.privacy_rules import infrastructure_value_field
+from scion_sdk.privacy_rules import infrastructure_value_field, record_type
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R933")
@@ -91,3 +92,18 @@ def test_the_predicate_types_a_url_field_by_subject_or_record():
     assert not infrastructure_value_field("url", ("user",))
     assert not infrastructure_value_field("url", ())
     assert not infrastructure_value_field("file_path", ("endpoint",))
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R934")
+def test_a_declared_record_class_decides_before_any_field_subject():
+    guard = PersistencePrivacyGuard(deny_terms=[])
+    page, _ = guard.sanitize(
+        {"endpoint_url": "https://x.example/a", "displayName": "Doc"},
+        record_class="web_page",
+    )
+    assert page["endpoint_url"] == "[REDACTED_LOCATION]"
+    stack, _ = guard.sanitize({"url": "https://x.example/s"}, record_class="Stack")
+    assert stack["url"] == "https://x.example/s"
+    person, _ = guard.sanitize({"displayName": "Gus"}, record_class="Person")
+    assert person["displayName"] == "[REDACTED_PERSON]"
+    assert record_type((), None, "Team") == "organization"

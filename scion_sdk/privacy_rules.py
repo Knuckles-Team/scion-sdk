@@ -343,15 +343,21 @@ def _type_of(label: str) -> str | None:
 
 
 def record_type(
-    context: tuple[str, ...], record: Mapping[str, Any] | None = None
+    context: tuple[str, ...],
+    record: Mapping[str, Any] | None = None,
+    declared: str | None = None,
 ) -> str:
     """Semantic type of the record that owns a field.
 
-    One of ``person``, ``organization``, ``infrastructure`` or ``unknown``.
-    Read, in order, from the record's own class marker, from the nearest
+    One of ``person``, ``organization``, ``infrastructure``, ``other`` or
+    ``unknown``. A ``declared`` ontology class (the class a connector maps the
+    record to) decides first; a declared class outside the three vocabularies
+    is ``other``. Otherwise read from the record's own class marker, from the nearest
     enclosing field that names a type, and from sibling fields only a person
     carries. Never from the name of the field being classified.
     """
+    if declared:
+        return _type_of(declared) or "other"
     if record is not None:
         for key, value in record.items():
             if field_name(key) in _CLASS_MARKERS and isinstance(value, str):
@@ -386,18 +392,25 @@ _URL_FIELDS = frozenset(
 
 
 def infrastructure_value_field(
-    field: str, context: tuple[str, ...], record: Mapping[str, Any] | None = None
+    field: str,
+    context: tuple[str, ...],
+    record: Mapping[str, Any] | None = None,
+    declared: str | None = None,
 ) -> bool:
     """Whether ``field`` holds the URL of an organizational or infrastructure thing.
 
-    A compound URL field is typed by its subject word (``endpoint_url`` is the
-    URL of an endpoint); any other URL field by the record that owns it. Such a
-    value is not personal data. Local paths are never URL fields here.
+    The owning record decides. Only when the record's type is unknown is a
+    compound URL field typed by its subject word (``endpoint_url`` is the URL
+    of an endpoint). Such a value is not personal data. Local paths are never
+    URL fields here.
     """
     if field not in _URL_FIELDS:
         return False
-    subject = _type_of(field.rsplit("_", 1)[0]) if "_" in field else _type_of(field)
-    kind = subject or record_type(context, record)
+    kind = record_type(context, record, declared)
+    if kind == "unknown" and "_" in field:
+        kind = _type_of(field.rsplit("_", 1)[0]) or kind
+    elif kind == "unknown":
+        kind = _type_of(field) or kind
     return kind in {"infrastructure", "organization"}
 
 
@@ -406,12 +419,13 @@ def field_redaction(
     item: Any,
     context: tuple[str, ...],
     record: Mapping[str, Any] | None = None,
+    declared: str | None = None,
 ) -> tuple[str, str] | None:
     if not populated(item):
         return None
     if is_secret_field(field):
         return "secret_field", "[REDACTED_SECRET]"
-    if infrastructure_value_field(field, context, record):
+    if infrastructure_value_field(field, context, record, declared):
         return None
     for fields, label, replacement in _FIELD_REDACTIONS:
         if field in fields:
@@ -419,6 +433,9 @@ def field_redaction(
     personal = (
         field in _PERSON_FIELDS
         or (field == "name" and any(part in _PERSON_CONTEXT for part in context))
-        or (field == "display_name" and record_type(context, record) == "person")
+        or (
+            field == "display_name"
+            and record_type(context, record, declared) == "person"
+        )
     )
     return ("personal_field", "[REDACTED_PERSON]") if personal else None

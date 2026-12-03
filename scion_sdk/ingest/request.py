@@ -41,11 +41,15 @@ _JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 
 
 def _json_object(
-    value: Mapping[str, Any], *, what: str, guard: PersistencePrivacyGuard | None
+    value: Mapping[str, Any],
+    *,
+    what: str,
+    guard: PersistencePrivacyGuard | None,
+    record_class: str | None = None,
 ) -> dict[str, JsonValue]:
     present = {key: item for key, item in value.items() if item is not None}
     if guard is not None:
-        present, _ = guard.sanitize(present)
+        present, _ = guard.sanitize(present, record_class=record_class)
     try:
         return _JSON_OBJECT.validate_python(present)
     except ValidationError as exc:
@@ -79,7 +83,10 @@ def _record(
         record_id=entity.id,
         mapping_reference=binding.mapping_reference(entity.node_type),
         payload=_json_object(
-            entity.properties, what=f"entity {entity.id!r}", guard=guard
+            entity.properties,
+            what=f"entity {entity.id!r}",
+            guard=guard,
+            record_class=entity.node_type,
         ),
         updated_at=entity.updated_at,
         provenance=_provenance(binding, uri),

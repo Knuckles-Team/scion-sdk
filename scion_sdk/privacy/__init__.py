@@ -102,10 +102,16 @@ class PersistencePrivacyGuard:
             ),
         )
 
-    def sanitize(self, value: Any) -> tuple[Any, PrivacyReport]:
-        """A sanitized copy of ``value`` and what was redacted."""
+    def sanitize(
+        self, value: Any, *, record_class: str | None = None
+    ) -> tuple[Any, PrivacyReport]:
+        """A sanitized copy of ``value`` and what was redacted.
+
+        ``record_class`` is the ontology class of the top-level record, when
+        the caller knows it; redaction then decides from that class.
+        """
         counts: dict[str, int] = {}
-        clean = self._value(value, counts, ())
+        clean = self._value(value, counts, (), record_class)
         return clean, PrivacyReport(sum(counts.values()), tuple(sorted(counts)))
 
     def sanitize_text(self, value: str) -> tuple[str, PrivacyReport]:
@@ -114,13 +120,17 @@ class PersistencePrivacyGuard:
         return str(clean), report
 
     def _value(
-        self, value: Any, counts: dict[str, int], context: tuple[str, ...]
+        self,
+        value: Any,
+        counts: dict[str, int],
+        context: tuple[str, ...],
+        declared: str | None = None,
     ) -> Any:
         if isinstance(value, str):
             return self._text(value, counts)
         if isinstance(value, dict):
             return {
-                key: self._entry(str(key), item, counts, context, value)
+                key: self._entry(str(key), item, counts, context, value, declared)
                 for key, item in value.items()
             }
         if isinstance(value, list | tuple | set | frozenset):
@@ -137,18 +147,21 @@ class PersistencePrivacyGuard:
         counts: dict[str, int],
         context: tuple[str, ...],
         record: dict[Any, Any],
+        declared: str | None = None,
     ) -> Any:
         field = field_name(key)
         if field in self._citable and public_http_url(item):
             return item
-        redaction = field_redaction(field, item, context, record)
+        redaction = field_redaction(field, item, context, record, declared)
         if redaction is not None:
             label, replacement = redaction
             counts[label] = counts.get(label, 0) + 1
             return replacement
         if field in STRUCTURAL_ID_FIELDS and isinstance(item, str):
             return item
-        if isinstance(item, str) and infrastructure_value_field(field, context, record):
+        if isinstance(item, str) and infrastructure_value_field(
+            field, context, record, declared
+        ):
             # An infrastructure address is not personal; credentials still go.
             return self._text(item, counts, skip=_ADDRESS_PATTERNS)
         return self._value(item, counts, (*context, field))
