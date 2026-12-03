@@ -1,5 +1,9 @@
 """Profile trust for the SQL Server ODBC driver (SCION-SOURCE-INGEST-R910).
 
+Rows: R910.1 turns the profile CA into driver trust, R910.2 wires the resolved
+profile into the connect call and removes the temporary bundle afterwards, and
+R910.3 proves the path through ``UniversalConnector.read``.
+
 ODBC Driver 18 validates the server certificate through OpenSSL, which reads the
 ``SSL_CERT_FILE`` and ``SSL_CERT_DIR`` variables. The driver has no keyword for
 a CA chain, so the profile CA is placed in those variables for the connect call

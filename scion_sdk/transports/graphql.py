@@ -63,7 +63,11 @@ class GraphQLMutationRefused(ParameterError):
 
 
 def _refuse_non_query(document: str) -> None:
-    """Refuse a document that holds a mutation or subscription (SCION-SOURCE-INGEST-R911.1)."""
+    """Refuse a mutation or subscription document (SCION-SOURCE-INGEST-R911.1).
+
+    The ``graphql_query`` registration resolves to this client (R911.1), and the
+    served proof of one bounded read-only query is R911.2.
+    """
     from graphql import GraphQLError, OperationDefinitionNode, OperationType, parse
 
     try:
