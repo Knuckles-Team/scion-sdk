@@ -48,7 +48,13 @@ async def _answer_one_call(role: str) -> None:
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932")
 def test_manifest_vector_is_the_city_coverage_manifest_shape() -> None:
     manifest = _manifest()
-    assert set(manifest) == {"version", "catalogVersion", "roles", "capabilities", "streamKinds"}
+    assert set(manifest) == {
+        "version",
+        "catalogVersion",
+        "roles",
+        "capabilities",
+        "streamKinds",
+    }
     assert manifest["version"] == 1
     assert manifest["catalogVersion"] == 1
     for section in ("roles", "capabilities"):
