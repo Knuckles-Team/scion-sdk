@@ -68,7 +68,9 @@ def mssql_trust_environment(trust: Any) -> Iterator[None]:
                 dirs.append(paths.capath)
             values["SSL_CERT_DIR"] = os.pathsep.join(dirs)
         with _LOCK:
-            saved = {name: value for name, value in os.environ.items() if name in _VARIABLES}
+            saved = {
+                name: value for name, value in os.environ.items() if name in _VARIABLES
+            }
             os.environ.update(values)
             try:
                 yield
