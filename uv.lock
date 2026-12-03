@@ -5253,6 +5253,13 @@ workspace = [
 ]
 
 [package.dev-dependencies]
+dev = [
+    { name = "mkdocs" },
+    { name = "mkdocs-material" },
+    { name = "mypy" },
+    { name = "types-defusedxml" },
+    { name = "types-pyyaml" },
+]
 docs = [
     { name = "mkdocs-material" },
 ]
@@ -5318,6 +5325,13 @@ requires-dist = [
 provides-extras = ["fuse", "requests", "integrity", "mcp", "a2a", "feeds", "dataprep", "db", "mssql", "graphql", "market", "stream", "vector", "vector-chroma", "workspace", "storage-s3", "storage-gcs", "storage-azure"]
 
 [package.metadata.requires-dev]
+dev = [
+    { name = "mkdocs", specifier = ">=1.6.1" },
+    { name = "mkdocs-material", specifier = ">=9.7.7" },
+    { name = "mypy", specifier = ">=2.4.0" },
+    { name = "types-defusedxml", specifier = ">=0.7.0.20260504" },
+    { name = "types-pyyaml", specifier = ">=6.0.12.20260906" },
+]
 docs = [{ name = "mkdocs-material", specifier = "==9.7.7" }]
 test = [
     { name = "bump2version", specifier = ">=1.0.1" },
