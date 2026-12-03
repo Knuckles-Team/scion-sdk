@@ -13,6 +13,7 @@ from fastmcp import Client
 from scion_sdk.fixtures.coverage import FleetCoverageError, check_fleet_coverage
 from scion_sdk.fixtures.fleet import (
     FLEET_ROOT,
+    load_descriptor,
     load_descriptors,
     profile_roles,
 )
@@ -84,3 +85,6 @@ def test_list_prints_the_profile_names_and_serve_refuses_an_unknown_role(
     assert capsys.readouterr().out.split() == list(profile_roles())
     assert main(["serve", "no-such-role"]) == 2
     assert (FLEET_ROOT / "port" / "descriptor.json").is_file()
+    assert load_descriptor("port")["server"] == "fixture-port"
+    with pytest.raises(KeyError):
+        load_descriptor("no-such-role")
