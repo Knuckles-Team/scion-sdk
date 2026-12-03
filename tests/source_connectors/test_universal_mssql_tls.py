@@ -10,6 +10,10 @@ from typing import Any, ClassVar
 import pytest
 
 from scion_sdk.source_connectors import _universal_connect
+from scion_sdk.source_connectors._mssql_trust import (
+    _MSSQL_TLS_KEYWORDS,
+    mssql_trust_environment,
+)
 from scion_sdk.source_connectors.universal import UniversalConnector
 from scion_sdk.tls.errors import TransportSecurityError
 
@@ -167,3 +171,27 @@ def test_trust_cleanup_runs_after_the_mssql_connect(
     assert trust.cleaned == [True]
     # The combined bundle copy is gone once the connect returns.
     assert not Path(seen["file"]).exists()
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R910.1")
+def test_trust_environment_restores_the_variables_even_when_the_connect_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    assert {"servercertificate", "clientcertificate", "clientkey"} <= (
+        _MSSQL_TLS_KEYWORDS
+    )
+    monkeypatch.setenv("SSL_CERT_FILE", "/ambient/file")
+    monkeypatch.delenv("SSL_CERT_DIR", raising=False)
+    bundle = tmp_path / "ca.pem"
+    bundle.write_text("PEM", encoding="utf-8")
+    with (
+        pytest.raises(RuntimeError),
+        mssql_trust_environment(_trust(ca_bundle_path=bundle, ca_directory=tmp_path)),
+    ):
+        assert os.environ["SSL_CERT_FILE"] != "/ambient/file"
+        raise RuntimeError("connect failed")
+    assert os.environ["SSL_CERT_FILE"] == "/ambient/file"
+    assert "SSL_CERT_DIR" not in os.environ
+    # No profile CA leaves the environment untouched.
+    with mssql_trust_environment(_trust()):
+        assert os.environ["SSL_CERT_FILE"] == "/ambient/file"

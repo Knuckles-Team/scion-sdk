@@ -19,7 +19,9 @@ _QUERY = (
     "query($after: String) { items(after: $after) "
     "{ nodes { id } pageInfo { hasNextPage endCursor } } }"
 )
-_SECRET = "bearer-secret-value"  # sanitizer:ignore - synthetic bearer used to prove redaction
+_SECRET = (
+    "bearer-secret-value"  # sanitizer:ignore - synthetic bearer used to prove redaction
+)
 
 
 class _Stub(BaseHTTPRequestHandler):
