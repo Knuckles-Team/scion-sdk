@@ -1,0 +1,9 @@
+{
+  "server": "fixture-tv-tower",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#BroadcastChannel",
+    "https://knuckles-team.github.io/ontology/core#ChannelLineup"
+  ],
+  "capabilities": [],
+  "streams": []
+}

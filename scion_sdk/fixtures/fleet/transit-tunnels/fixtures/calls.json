@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-transit-tunnels serves the transit-tunnels role from recorded data.",
+      "structured": {
+        "server": "fixture-transit-tunnels",
+        "role": "transit-tunnels",
+        "capabilities": [
+          "tunnels_subway"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_tunnels_subway",
+    "arguments": {},
+    "result": {
+      "text": "recorded tunnels_subway records",
+      "structured": {
+        "capability": "tunnels_subway",
+        "records": [
+          {
+            "id": "transit-tunnels-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

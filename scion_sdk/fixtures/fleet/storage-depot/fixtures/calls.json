@@ -1,0 +1,51 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-storage-depot serves the storage-depot role from recorded data.",
+      "structured": {
+        "server": "fixture-storage-depot",
+        "role": "storage-depot",
+        "capabilities": [
+          "ingest_cargo_rail",
+          "disk_landfill"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_ingest_cargo_rail",
+    "arguments": {},
+    "result": {
+      "text": "recorded ingest_cargo_rail records",
+      "structured": {
+        "capability": "ingest_cargo_rail",
+        "records": [
+          {
+            "id": "storage-depot-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_disk_landfill",
+    "arguments": {},
+    "result": {
+      "text": "recorded disk_landfill records",
+      "structured": {
+        "capability": "disk_landfill",
+        "records": [
+          {
+            "id": "storage-depot-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

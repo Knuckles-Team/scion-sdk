@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-construction-yard serves the construction-yard role from recorded data.",
+      "structured": {
+        "server": "fixture-construction-yard",
+        "role": "construction-yard",
+        "capabilities": [
+          "work_construction_sites"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_work_construction_sites",
+    "arguments": {},
+    "result": {
+      "text": "recorded work_construction_sites records",
+      "structured": {
+        "capability": "work_construction_sites",
+        "records": [
+          {
+            "id": "construction-yard-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

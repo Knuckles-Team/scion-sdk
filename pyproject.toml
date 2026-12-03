@@ -161,7 +161,7 @@ where = ["."]
 include = ["scion_sdk*"]
 
 [tool.setuptools.package-data]
-scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl"]
+scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "fixtures/fleet/**/*.json"]
 
 [dependency-groups]
 test = [
@@ -756,7 +756,7 @@ units = [
 
 [[tool.pipelines_hooks.coupling.layers]]
 name = "composition"
-units = ["__init__", "cli", "runner", "testing"]
+units = ["__init__", "cli", "fixtures", "runner", "testing"]
 
 [tool.pipelines_hooks.env_sprawl]
 allow_files = ["scion_sdk/config.py"]

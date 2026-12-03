@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-radio-station serves the radio-station role from recorded data.",
+      "structured": {
+        "server": "fixture-radio-station",
+        "role": "radio-station",
+        "capabilities": []
+      }
+    }
+  }
+]

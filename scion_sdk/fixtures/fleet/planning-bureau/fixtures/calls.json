@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-planning-bureau serves the planning-bureau role from recorded data.",
+      "structured": {
+        "server": "fixture-planning-bureau",
+        "role": "planning-bureau",
+        "capabilities": [
+          "evolution_planning_office"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_evolution_planning_office",
+    "arguments": {},
+    "result": {
+      "text": "recorded evolution_planning_office records",
+      "structured": {
+        "capability": "evolution_planning_office",
+        "records": [
+          {
+            "id": "planning-bureau-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

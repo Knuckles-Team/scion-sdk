@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-cooling-plant serves the cooling-plant role from recorded data.",
+      "structured": {
+        "server": "fixture-cooling-plant",
+        "role": "cooling-plant",
+        "capabilities": [
+          "fan_cooling_towers"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_fan_cooling_towers",
+    "arguments": {},
+    "result": {
+      "text": "recorded fan_cooling_towers records",
+      "structured": {
+        "capability": "fan_cooling_towers",
+        "records": [
+          {
+            "id": "cooling-plant-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

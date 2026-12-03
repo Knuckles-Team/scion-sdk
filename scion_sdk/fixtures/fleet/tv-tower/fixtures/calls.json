@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-tv-tower serves the tv-tower role from recorded data.",
+      "structured": {
+        "server": "fixture-tv-tower",
+        "role": "tv-tower",
+        "capabilities": []
+      }
+    }
+  }
+]

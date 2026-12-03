@@ -165,6 +165,10 @@ class FixtureStore:
     def __len__(self) -> int:
         return len(self._answers)
 
+    def recorded(self) -> list[tuple[str, str]]:
+        """The ``(tool, argument digest)`` pairs that have a recorded answer."""
+        return list(self._answers)
+
     def answer(self, tool: str, arguments: Mapping[str, Any] | None) -> ToolResult:
         """The recorded result, flagged as a fixture, or ``FixtureNotFound``."""
         recorded = self._answers.get((tool, argument_digest(arguments)))

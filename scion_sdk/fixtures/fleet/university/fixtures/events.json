@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "fleet.city.activity",
+      "entry": {
+        "subject": {
+          "role": "university"
+        },
+        "state": "ok",
+        "label": "university fleet.city.activity sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

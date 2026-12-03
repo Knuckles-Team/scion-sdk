@@ -1,0 +1,11 @@
+{
+  "server": "fixture-passport-office",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#IdentityGroup",
+    "https://knuckles-team.github.io/ontology/core#IdentityUser"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#AuthenticationCapability"
+  ],
+  "streams": []
+}

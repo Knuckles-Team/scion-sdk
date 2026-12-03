@@ -1,0 +1,13 @@
+{
+  "server": "fixture-sandbox-yard",
+  "classes": [],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#ComputerUseCapability",
+    "https://knuckles-team.github.io/ontology/core#SandboxExecutionCapability",
+    "sandbox_test_track"
+  ],
+  "streams": [
+    "events.list",
+    "fleet.city.activity"
+  ]
+}

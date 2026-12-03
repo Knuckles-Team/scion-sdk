@@ -1,0 +1,13 @@
+{
+  "server": "fixture-billboards",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#SocialPost"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#SocialMediaCapability",
+    "news_ticker_event_stream"
+  ],
+  "streams": [
+    "events.list"
+  ]
+}

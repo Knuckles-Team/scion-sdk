@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "inventory.machines.list",
+      "entry": {
+        "subject": {
+          "role": "transit-tunnels"
+        },
+        "state": "ok",
+        "label": "transit-tunnels inventory.machines.list sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

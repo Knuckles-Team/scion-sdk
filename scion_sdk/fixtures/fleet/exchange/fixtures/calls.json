@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-exchange serves the exchange role from recorded data.",
+      "structured": {
+        "server": "fixture-exchange",
+        "role": "exchange",
+        "capabilities": []
+      }
+    }
+  }
+]

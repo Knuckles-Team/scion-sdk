@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-utility-works serves the utility-works role from recorded data.",
+      "structured": {
+        "server": "fixture-utility-works",
+        "role": "utility-works",
+        "capabilities": [
+          "machines_power_plants"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_machines_power_plants",
+    "arguments": {},
+    "result": {
+      "text": "recorded machines_power_plants records",
+      "structured": {
+        "capability": "machines_power_plants",
+        "records": [
+          {
+            "id": "utility-works-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

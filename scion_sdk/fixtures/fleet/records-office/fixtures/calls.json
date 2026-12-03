@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-records-office serves the records-office role from recorded data.",
+      "structured": {
+        "server": "fixture-records-office",
+        "role": "records-office",
+        "capabilities": []
+      }
+    }
+  }
+]

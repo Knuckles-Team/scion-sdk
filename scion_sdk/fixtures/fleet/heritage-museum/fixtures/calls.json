@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-heritage-museum serves the heritage-museum role from recorded data.",
+      "structured": {
+        "server": "fixture-heritage-museum",
+        "role": "heritage-museum",
+        "capabilities": []
+      }
+    }
+  }
+]

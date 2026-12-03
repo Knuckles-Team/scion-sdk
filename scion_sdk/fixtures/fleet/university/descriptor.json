@@ -1,0 +1,15 @@
+{
+  "server": "fixture-university",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Concept",
+    "https://knuckles-team.github.io/ontology/core#GlossaryTerm",
+    "https://knuckles-team.github.io/ontology/core#Module",
+    "https://knuckles-team.github.io/ontology/core#ReferenceTerm"
+  ],
+  "capabilities": [
+    "skills_school"
+  ],
+  "streams": [
+    "fleet.city.activity"
+  ]
+}

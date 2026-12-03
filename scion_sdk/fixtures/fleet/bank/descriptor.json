@@ -1,0 +1,10 @@
+{
+  "server": "fixture-bank",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Account",
+    "https://knuckles-team.github.io/ontology/core#Budget",
+    "https://knuckles-team.github.io/ontology/core#LedgerTransaction"
+  ],
+  "capabilities": [],
+  "streams": []
+}

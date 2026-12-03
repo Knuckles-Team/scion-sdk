@@ -1,0 +1,69 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-fire-watch serves the fire-watch role from recorded data.",
+      "structured": {
+        "server": "fixture-fire-watch",
+        "role": "fire-watch",
+        "capabilities": [
+          "alerts_fires",
+          "incident_disaster",
+          "weather_follows_alert_level"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_alerts_fires",
+    "arguments": {},
+    "result": {
+      "text": "recorded alerts_fires records",
+      "structured": {
+        "capability": "alerts_fires",
+        "records": [
+          {
+            "id": "fire-watch-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_incident_disaster",
+    "arguments": {},
+    "result": {
+      "text": "recorded incident_disaster records",
+      "structured": {
+        "capability": "incident_disaster",
+        "records": [
+          {
+            "id": "fire-watch-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_weather_follows_alert_level",
+    "arguments": {},
+    "result": {
+      "text": "recorded weather_follows_alert_level records",
+      "structured": {
+        "capability": "weather_follows_alert_level",
+        "records": [
+          {
+            "id": "fire-watch-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

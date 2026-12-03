@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-maintenance-depot serves the maintenance-depot role from recorded data.",
+      "structured": {
+        "server": "fixture-maintenance-depot",
+        "role": "maintenance-depot",
+        "capabilities": [
+          "remediation_ambulance"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_remediation_ambulance",
+    "arguments": {},
+    "result": {
+      "text": "recorded remediation_ambulance records",
+      "structured": {
+        "capability": "remediation_ambulance",
+        "records": [
+          {
+            "id": "maintenance-depot-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

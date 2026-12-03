@@ -1,0 +1,23 @@
+{
+  "server": "fixture-library",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Feed",
+    "https://knuckles-team.github.io/ontology/core#PaperSource",
+    "https://knuckles-team.github.io/ontology/core#ResearchPaper",
+    "https://knuckles-team.github.io/ontology/core#SearchEngine",
+    "https://knuckles-team.github.io/ontology/core#SearchIndex",
+    "https://knuckles-team.github.io/ontology/core#SearchQuery",
+    "https://knuckles-team.github.io/ontology/core#SearchResult",
+    "https://knuckles-team.github.io/ontology/core#Transcript",
+    "https://knuckles-team.github.io/ontology/core#VectorIndex",
+    "https://knuckles-team.github.io/ontology/core#WebCapture",
+    "https://knuckles-team.github.io/ontology/core#WebResource"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#ResearchCapability",
+    "queries_library"
+  ],
+  "streams": [
+    "events.list"
+  ]
+}

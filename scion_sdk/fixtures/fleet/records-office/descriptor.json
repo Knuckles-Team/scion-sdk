@@ -1,0 +1,11 @@
+{
+  "server": "fixture-records-office",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Document",
+    "https://knuckles-team.github.io/ontology/core#File"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#DocumentManagementCapability"
+  ],
+  "streams": []
+}

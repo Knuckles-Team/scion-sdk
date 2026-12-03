@@ -334,4 +334,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T330 [US1] SCION-CONNECTOR-CONTROL-R916.9 Declared upstream tools: a proxy connector declares the tools its upstream serves.
 - [x] T331 [US1] SCION-CONNECTOR-CONTROL-R931 Explicit fixture serving mode for any connector. It serves the declared surface from shipped fixtures with no credentials and no network, refuses unrecorded calls with `fixture_not_found`, and is never implicit.
 - [x] T333 [US1] SCION-CONNECTOR-CONTROL-R931.1 A fixture connector serves its timed events in order.
-- [ ] T334 [US1] SCION-CONNECTOR-CONTROL-R932 A bundled fixture fleet serves one profile per city role.
+- [x] T334 [US1] SCION-CONNECTOR-CONTROL-R932 A bundled fixture fleet serves one profile per city role.

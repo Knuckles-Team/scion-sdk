@@ -1,0 +1,15 @@
+{
+  "server": "fixture-stadium-lab",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#EvaluationRun",
+    "https://knuckles-team.github.io/ontology/core#Experiment",
+    "https://knuckles-team.github.io/ontology/core#Model",
+    "https://knuckles-team.github.io/ontology/core#ModelArtifact"
+  ],
+  "capabilities": [
+    "runs_bus_routes"
+  ],
+  "streams": [
+    "runs.events"
+  ]
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-billboards serves the billboards role from recorded data.",
+      "structured": {
+        "server": "fixture-billboards",
+        "role": "billboards",
+        "capabilities": [
+          "news_ticker_event_stream"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_news_ticker_event_stream",
+    "arguments": {},
+    "result": {
+      "text": "recorded news_ticker_event_stream records",
+      "structured": {
+        "capability": "news_ticker_event_stream",
+        "records": [
+          {
+            "id": "billboards-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

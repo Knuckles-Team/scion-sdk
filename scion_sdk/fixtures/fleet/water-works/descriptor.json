@@ -1,0 +1,16 @@
+{
+  "server": "fixture-water-works",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#DataCatalog",
+    "https://knuckles-team.github.io/ontology/core#Database",
+    "https://knuckles-team.github.io/ontology/core#Dataset",
+    "https://knuckles-team.github.io/ontology/core#Partition",
+    "https://knuckles-team.github.io/ontology/core#Table",
+    "https://knuckles-team.github.io/ontology/core#Topic",
+    "https://knuckles-team.github.io/ontology/core#Transformation",
+    "https://knuckles-team.github.io/ontology/core#TransformationRun",
+    "https://knuckles-team.github.io/ontology/core#Warehouse"
+  ],
+  "capabilities": [],
+  "streams": []
+}

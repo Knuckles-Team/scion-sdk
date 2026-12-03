@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "ingest.jobs.list",
+      "entry": {
+        "subject": {
+          "role": "storage-depot"
+        },
+        "state": "ok",
+        "label": "storage-depot ingest.jobs.list sample",
+        "host": "https://node1.example.test"
+      }
+    },
+    {
+      "at_s": 2.0,
+      "stream": "inventory.machines.list",
+      "entry": {
+        "subject": {
+          "role": "storage-depot"
+        },
+        "state": "ok",
+        "label": "storage-depot inventory.machines.list sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

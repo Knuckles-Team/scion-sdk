@@ -1,0 +1,17 @@
+{
+  "server": "fixture-port",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Deployment",
+    "https://knuckles-team.github.io/ontology/infrastructure#Container",
+    "https://knuckles-team.github.io/ontology/infrastructure#Network",
+    "https://knuckles-team.github.io/ontology/infrastructure#Node",
+    "https://knuckles-team.github.io/ontology/infrastructure#Pod",
+    "https://knuckles-team.github.io/ontology/infrastructure#Service",
+    "https://knuckles-team.github.io/ontology/infrastructure#Workload"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#ContainerOrchestrationCapability",
+    "connector_buildings"
+  ],
+  "streams": []
+}

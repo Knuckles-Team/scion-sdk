@@ -1,0 +1,9 @@
+{
+  "server": "fixture-suburbs",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Device",
+    "https://knuckles-team.github.io/ontology/infrastructure#Entity"
+  ],
+  "capabilities": [],
+  "streams": []
+}

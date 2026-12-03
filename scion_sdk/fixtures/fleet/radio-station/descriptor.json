@@ -1,0 +1,11 @@
+{
+  "server": "fixture-radio-station",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#ChatMessage",
+    "https://knuckles-team.github.io/ontology/core#MessageChannel"
+  ],
+  "capabilities": [
+    "https://knuckles-team.github.io/ontology/core#CollaborationCapability"
+  ],
+  "streams": []
+}

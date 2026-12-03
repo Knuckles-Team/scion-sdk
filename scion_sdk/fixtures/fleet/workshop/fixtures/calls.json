@@ -1,0 +1,69 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-workshop serves the workshop role from recorded data.",
+      "structured": {
+        "server": "fixture-workshop",
+        "role": "workshop",
+        "capabilities": [
+          "release_gate_drawbridge",
+          "ci_gate_booths",
+          "release_festival"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_release_gate_drawbridge",
+    "arguments": {},
+    "result": {
+      "text": "recorded release_gate_drawbridge records",
+      "structured": {
+        "capability": "release_gate_drawbridge",
+        "records": [
+          {
+            "id": "workshop-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_ci_gate_booths",
+    "arguments": {},
+    "result": {
+      "text": "recorded ci_gate_booths records",
+      "structured": {
+        "capability": "ci_gate_booths",
+        "records": [
+          {
+            "id": "workshop-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_release_festival",
+    "arguments": {},
+    "result": {
+      "text": "recorded release_festival records",
+      "structured": {
+        "capability": "release_festival",
+        "records": [
+          {
+            "id": "workshop-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]

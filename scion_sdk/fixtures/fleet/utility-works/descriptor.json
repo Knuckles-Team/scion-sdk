@@ -1,0 +1,14 @@
+{
+  "server": "fixture-utility-works",
+  "classes": [
+    "https://knuckles-team.github.io/ontology/core#Host",
+    "https://knuckles-team.github.io/ontology/core#InfrastructureHost",
+    "https://knuckles-team.github.io/ontology/core#PowerDistribution"
+  ],
+  "capabilities": [
+    "machines_power_plants"
+  ],
+  "streams": [
+    "inventory.machines.list"
+  ]
+}

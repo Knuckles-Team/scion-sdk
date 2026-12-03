@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "a2a.peer.list",
+      "entry": {
+        "subject": {
+          "role": "post-office"
+        },
+        "state": "ok",
+        "label": "post-office a2a.peer.list sample",
+        "host": "https://node1.example.test"
+      }
+    },
+    {
+      "at_s": 2.0,
+      "stream": "events.list",
+      "entry": {
+        "subject": {
+          "role": "post-office"
+        },
+        "state": "ok",
+        "label": "post-office events.list sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

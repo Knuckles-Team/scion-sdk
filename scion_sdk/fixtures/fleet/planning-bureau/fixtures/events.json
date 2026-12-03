@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "at_s": 0.0,
+      "stream": "events.list",
+      "entry": {
+        "subject": {
+          "role": "planning-bureau"
+        },
+        "state": "ok",
+        "label": "planning-bureau events.list sample",
+        "host": "https://node1.example.test"
+      }
+    },
+    {
+      "at_s": 2.0,
+      "stream": "evolution.proposals.list",
+      "entry": {
+        "subject": {
+          "role": "planning-bureau"
+        },
+        "state": "ok",
+        "label": "planning-bureau evolution.proposals.list sample",
+        "host": "https://node1.example.test"
+      }
+    }
+  ]
+}

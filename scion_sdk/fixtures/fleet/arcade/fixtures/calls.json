@@ -1,0 +1,14 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-arcade serves the arcade role from recorded data.",
+      "structured": {
+        "server": "fixture-arcade",
+        "role": "arcade",
+        "capabilities": []
+      }
+    }
+  }
+]

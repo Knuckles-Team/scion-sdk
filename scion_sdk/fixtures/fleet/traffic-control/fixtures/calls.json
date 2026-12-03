@@ -1,0 +1,51 @@
+[
+  {
+    "tool": "describe_role",
+    "arguments": {},
+    "result": {
+      "text": "fixture-traffic-control serves the traffic-control role from recorded data.",
+      "structured": {
+        "server": "fixture-traffic-control",
+        "role": "traffic-control",
+        "capabilities": [
+          "admission_toll_plaza",
+          "rate_limit_congestion"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_admission_toll_plaza",
+    "arguments": {},
+    "result": {
+      "text": "recorded admission_toll_plaza records",
+      "structured": {
+        "capability": "admission_toll_plaza",
+        "records": [
+          {
+            "id": "traffic-control-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "tool": "read_rate_limit_congestion",
+    "arguments": {},
+    "result": {
+      "text": "recorded rate_limit_congestion records",
+      "structured": {
+        "capability": "rate_limit_congestion",
+        "records": [
+          {
+            "id": "traffic-control-1",
+            "host": "node1.example.test",
+            "state": "ok"
+          }
+        ]
+      }
+    }
+  }
+]
