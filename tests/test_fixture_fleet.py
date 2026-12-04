@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,15 @@ from scion_sdk.fixtures.fleet import (
     profile_roles,
 )
 from scion_sdk.fixtures.fleet.__main__ import build_server, main
+from scion_sdk.manifest.release_digest import (
+    ReleaseDigestError,
+    ReleaseEvidence,
+    read_release_evidence,
+)
+from scion_sdk.mcp.content import RELEASE_URI
 from scion_sdk.mcp.fixture_mode import EVENTS_TOOL
+from scion_sdk.runner.errors import ReleaseVerificationError
+from scion_sdk.runner.provisioning import verify_release
 
 _MANIFEST = Path(__file__).parent / "fixtures" / "city_coverage_manifest.json"
 
@@ -106,3 +115,92 @@ def test_list_prints_the_profile_names_and_serve_refuses_an_unknown_role(
     assert load_descriptor("port")["server"] == "fixture-port"
     with pytest.raises(KeyError):
         load_descriptor("no-such-role")
+
+
+class _View:
+    """The two reads ``verify_release`` makes, over an in-process client."""
+
+    def __init__(self, client: Client[Any]) -> None:
+        self._client = client
+
+    async def list_resources(self) -> list[Any]:
+        return list(await self._client.list_resources())
+
+    async def read_resource(self, uri: str) -> str:
+        contents = await self._client.read_resource(uri)
+        return str(contents[0].text)  # type: ignore[union-attr]
+
+
+class _Pins:
+    def __init__(self, *digests: str) -> None:
+        self._digests = frozenset(digests)
+        self.asked: list[tuple[str, str]] = []
+
+    async def pinned_digests(self, distribution: str, version: str) -> frozenset[str]:
+        self.asked.append((distribution, version))
+        return self._digests
+
+
+_WHEEL_DIGEST = "ab" * 32
+
+
+def _serve_installed(
+    monkeypatch: pytest.MonkeyPatch, digest: str | None = _WHEEL_DIGEST
+) -> list[str]:
+    """Stand in for the installed wheel: the digest it would hash, or none for a source checkout."""
+    asked: list[str] = []
+
+    def installed(distribution: str) -> ReleaseEvidence:
+        asked.append(distribution)
+        if digest is None:
+            raise ReleaseDigestError("the distribution is not installed")
+        return ReleaseEvidence(distribution, metadata.version(distribution), digest)
+
+    monkeypatch.setattr("scion_sdk.mcp.content.installed_release_evidence", installed)
+    return asked
+
+
+async def _verify(role: str, pins: _Pins) -> None:
+    _args, mcp = build_server(role, 8000)
+    async with Client(mcp) as client:
+        await verify_release(_View(client), f"fixture-{role}", pins)  # type: ignore[arg-type]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932.1")
+async def test_every_profile_serves_the_scion_sdk_release_evidence_and_the_gate_admits_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked = _serve_installed(monkeypatch)
+    version = metadata.version("scion-sdk")
+    for role in profile_roles():
+        pins = _Pins(f"content-sha256:{_WHEEL_DIGEST}")
+        _args, mcp = build_server(role, 8000)
+        async with Client(mcp) as client:
+            view = _View(client)
+            evidence = read_release_evidence(await view.read_resource(RELEASE_URI))
+            assert evidence == ReleaseEvidence("scion-sdk", version, _WHEEL_DIGEST)
+            await verify_release(view, f"fixture-{role}", pins)  # type: ignore[arg-type]
+        assert pins.asked == [("scion-sdk", version)]
+    assert set(asked) == {"scion-sdk"}
+    assert len(profile_roles()) == 35
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932.1")
+async def test_tampered_or_missing_evidence_is_refused_by_the_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The served digest is not the one the release recorded.
+    _serve_installed(monkeypatch, digest="cd" * 32)
+    with pytest.raises(ReleaseVerificationError) as mismatch:
+        await _verify("bank", _Pins(f"content-sha256:{_WHEEL_DIGEST}"))
+    assert mismatch.value.code == "RELEASE_DIGEST_MISMATCH"
+    # No release record exists for the distribution.
+    _serve_installed(monkeypatch)
+    with pytest.raises(ReleaseVerificationError) as missing:
+        await _verify("bank", _Pins())
+    assert missing.value.code == "RELEASE_PIN_MISSING"
+    # A source checkout serves no evidence at all.
+    _serve_installed(monkeypatch, digest=None)
+    with pytest.raises(ReleaseVerificationError) as unreported:
+        await _verify("bank", _Pins(f"content-sha256:{_WHEEL_DIGEST}"))
+    assert unreported.value.code == "RELEASE_DIGEST_UNREPORTED"
