@@ -106,3 +106,10 @@ Generated from the active rows of [requirements.md](requirements.md); one line p
 - [x] T100 [US1] SCION-CENTRALIZED-CAPABILITIES-R057.1 Observer helper.
 - [x] T101 [US1] SCION-CENTRALIZED-CAPABILITIES-R057.2 Wiring.
 - [x] T102 [US1] SCION-CENTRALIZED-CAPABILITIES-R057.3 Hot-path proof: an observes relation reaches an ingestion request.
+- [ ] T103 [US1] SCION-CENTRALIZED-CAPABILITIES-R058 Pydantic-ai stack pinned in one place (rollup).
+- [ ] T104 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.1 Model: the agents and acp extras.
+- [ ] T105 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.2 Behavior: one release moves the whole stack.
+- [ ] T106 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.3 Wiring: consumers declare the SDK extra.
+- [ ] T107 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.4 Refusal: a consumer that pins the stack directly.
+- [ ] T108 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.5 Evidence: the lock reproduces the pair.
+- [ ] T109 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.6 Hot-path proof: the installed stack is the pinned pair.

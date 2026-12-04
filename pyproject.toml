@@ -55,6 +55,18 @@ a2a = [
     "starlette>=1.8.0,<2",
 ]
 
+# The pydantic-ai stack, pinned once at one lock-stepped release. Consumers
+# declare scion-sdk[agents] and pin none of these packages themselves.
+agents = [
+    "pydantic-ai-slim[openai]==2.78.0",
+    "pydantic-graph==2.78.0",
+    "pydantic-ai-harness==0.78.0",
+]
+# The agent-client-protocol surface of the harness, on top of `agents`.
+acp = [
+    "scion-sdk[agents]",
+    "pydantic-ai-harness[acp]==0.78.0",
+]
 feeds = [
     "feedparser>=6.0.12",
 ]
@@ -165,7 +177,7 @@ scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "fixtures/fleet/**/*.j
 
 [dependency-groups]
 test = [
-    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3]",
+    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp]",
     "moto[s3]>=5.2.4",
     "pandas>=2.2.0",
     "pytest>=9.1.1",
