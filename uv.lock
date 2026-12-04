@@ -5890,7 +5890,7 @@ wheels = [
 
 [[package]]
 name = "scion-sdk"
-version = "0.15.0"
+version = "0.15.1"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },
@@ -6108,7 +6108,7 @@ requires-dist = [
     { name = "google-cloud-storage", marker = "extra == 'storage-gcs'", specifier = ">=3.17.2" },
     { name = "gql", extras = ["requests"], marker = "extra == 'graphql'", specifier = ">=4.4.0" },
     { name = "graphql-core", marker = "extra == 'graphql'", specifier = ">=3.3.2" },
-    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "httpx2", specifier = ">=2.17.1" },
     { name = "joserfc", marker = "extra == 'auth'", specifier = ">=1.8.0" },
     { name = "jsonschema", marker = "extra == 'validation'", specifier = ">=4.26.0" },

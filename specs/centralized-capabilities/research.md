@@ -81,4 +81,3 @@ One package family is held below its newest release by an upstream cap that no c
 - `propcache`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `uvloop`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `yfinance`: held below 1.8 in the `market` extra. Release 1.8.0 needs `curl-cffi` 0.17, which needs `cffi` 2.1.1 or newer, while ccxt pins `cffi` to 2.0.0 (https://github.com/ccxt/ccxt/issues/31121). The floor stays `>=0.2.50` until ccxt lifts the cffi pin.
-- `httpx`: held below 0.29 for consumers. `python-telegram-bot` 22.8, which the arbora consumer installs, requires `httpx>=0.27,<0.29`, so a base floor of 0.29.0 makes `scion-sdk` and arbora unsatisfiable together (https://github.com/python-telegram-bot/python-telegram-bot). The base floor stays `>=0.28.1` until that package lifts the cap; the lock still resolves the newest release the extras allow.

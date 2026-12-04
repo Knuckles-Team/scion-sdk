@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.1
+
+### Changed
+
+- The base install requires `httpx>=0.29.0` again. 0.15.0 held the floor at 0.28.1 because the arbora consumer
+  installed a Telegram client that capped `httpx` below 0.29; arbora now takes `httpx` through `scion-sdk`, so
+  the hold and its dependency exception are gone.
+
 ## 0.15.0
 
 ### Added

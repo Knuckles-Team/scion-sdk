@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scion-sdk"
-version = "0.15.0"
+version = "0.15.1"
 description = "Scion SDK for the Arbora ecosystem: MCP server scaffolding, connector manifests, and typed source/content extension ports"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -26,7 +26,7 @@ dependencies = [
     "mcp-types>=2.3.0,<3",
     "pydantic>=2.14.4,<3",
     "PyYAML>=6.0.4",
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
     "httpx2>=2.17.1",
     "anyio>=4.16.0",
     "cryptography>=50.0.2",

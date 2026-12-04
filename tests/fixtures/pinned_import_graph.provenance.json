@@ -1,5 +1,5 @@
 {
-  "graph_sha256": "7bea5597416eabcb12683232e62d0613857c4bb9f89bbc3d0d783ac978485454",
+  "graph_sha256": "ee7aba46c60c5e7803f25893838461f2db5be56b17ea2d05697171e227973214",
   "installed_distributions": [
     "annotated-types==0.8.0",
     "anyio==4.16.0",
@@ -23,7 +23,7 @@
     "pyparsing==3.3.3",
     "pyyaml==6.0.4",
     "rdflib==7.6.0",
-    "scion-sdk==0.15.0",
+    "scion-sdk==0.15.1",
     "truststore==0.10.5",
     "typing-extensions==4.16.0",
     "typing-inspection==0.4.4"
