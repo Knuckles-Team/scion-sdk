@@ -5,11 +5,13 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from importlib import metadata
 from typing import Any
 
 from scion_sdk.fixtures.fleet import FLEET_ROOT, load_descriptor, profile_roles
 
-_VERSION = "0.0.0-fixture"
+#: The distribution the bundled profiles ship in (SCION-CONNECTOR-CONTROL-R932.1).
+_DISTRIBUTION = "scion-sdk"
 
 
 def build_server(role: str, port: int) -> tuple[Any, Any]:
@@ -22,12 +24,16 @@ def build_server(role: str, port: int) -> tuple[Any, Any]:
 
     descriptor = load_descriptor(role)
     root = FLEET_ROOT / role
+    version = metadata.version(_DISTRIBUTION)
     content = ConnectorContent(
-        connector=descriptor["server"], package_root=root, package_version=_VERSION
+        connector=descriptor["server"],
+        package_root=root,
+        package_version=version,
+        distribution=_DISTRIBUTION,
     )
     args, mcp, middlewares = create_mcp_server(
         descriptor["server"],
-        version=_VERSION,
+        version=version,
         command_args=[
             "--fixture-mode",
             "--auth-type",

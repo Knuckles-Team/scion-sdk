@@ -86,11 +86,16 @@ class ConnectorContent:
         package_root: The package directory holding ``skills/``, ``prompts/``
             and ``ontology/``.
         package_version: The publisher version recorded on ConnectorPack import.
+        distribution: The installed distribution that ships the package, when
+            its import name is not the package directory name. The bundled
+            fixture fleet ships inside ``scion-sdk`` and names it here
+            (SCION-CONNECTOR-CONTROL-R932.1).
     """
 
     connector: str
     package_root: Path
     package_version: str
+    distribution: str | None = None
 
     def __post_init__(self) -> None:
         if not self.connector.strip() or not self.package_version.strip():
@@ -239,7 +244,7 @@ def register_release_resource(
     mcp: Any,
     content: ConnectorContent,
     *,
-    evidence: Callable[[str], ReleaseEvidence] = installed_release_evidence,
+    evidence: Callable[[str], ReleaseEvidence] | None = None,
 ) -> bool:
     """Serve the installed wheel's content digest as ``connector://release``.
 
@@ -247,8 +252,9 @@ def register_release_resource(
     start, never read from a file shipped inside the wheel. A distribution that
     is not installed (a source checkout) serves nothing, and the runner refuses it.
     """
+    read = evidence if evidence is not None else installed_release_evidence
     try:
-        report = evidence(_distribution_name(content))
+        report = read(_distribution_name(content))
     except ReleaseDigestError:
         return False
     mcp.add_resource(
@@ -270,7 +276,9 @@ def register_release_resource(
 
 
 def _distribution_name(content: ConnectorContent) -> str:
-    """The distribution that ships the package, from the import name."""
+    """The distribution that ships the package: the one named, else from the import name."""
+    if content.distribution:
+        return content.distribution
     from importlib.metadata import packages_distributions
 
     found = packages_distributions().get(content.package_root.name, [])
@@ -281,7 +289,7 @@ def register_connector_content(
     mcp: Any,
     content: ConnectorContent,
     *,
-    release_evidence: Callable[[str], ReleaseEvidence] = installed_release_evidence,
+    release_evidence: Callable[[str], ReleaseEvidence] | None = None,
 ) -> ContentRegistration:
     """Register the connector's skills, prompts and content resources on ``mcp``.
 
