@@ -22,6 +22,7 @@ from scion_sdk.testing._conformance_declared import (
     _check_config_mounts,
     _check_one_entry_point,
     _check_ontology_rollup,
+    check_schema_vocabulary_only,
 )
 from scion_sdk.testing._conformance_static import (
     REMOVED_PROVIDER_GROUPS,
@@ -175,6 +176,11 @@ CHECKS: tuple[Check, ...] = (
     Check("prompts_served", _ROW, check_prompts_served),
     Check("connector_sources", _ROW, check_connector_sources),
     Check("ontology_rollup", _ROW, _check_ontology_rollup),
+    Check(
+        "schema_vocabulary_only",
+        "SCION-CONNECTOR-CONTROL-R936.5",
+        check_schema_vocabulary_only,
+    ),
     Check("kg_ingest", _ROW, check_kg_ingest),
     Check("one_entry_point", _ROW, _check_one_entry_point),
     Check("config_mounts", "SCION-CONNECTOR-CONTROL-R019.3", _check_config_mounts),

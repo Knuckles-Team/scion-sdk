@@ -69,11 +69,13 @@ async def test_native_status_does_not_block_packaged_content_capture(
     assert pack.resource_uris == {
         "connector://resources",
         "ontology://demo-agent/demo.ttl",
-        "seed://demo-agent/seed.ttl",
+        "seed://demo-agent/identity.ttl",
         "shapes://demo-agent/demo.shapes.ttl",
         "skill://demo-reader/SKILL.md",
     }
-    assert {entry.uri for entry in pack.archive.entries} == pack.resource_uris
+    assert {entry.uri for entry in pack.archive.entries} == (
+        pack.resource_uris - {"seed://demo-agent/identity.ttl"}
+    ) | {"seed://identity"}
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R005")

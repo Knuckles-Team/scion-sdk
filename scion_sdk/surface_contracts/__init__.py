@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import Any
 
+from scion_sdk.manifest.seed_graph import SeedTriple
 from scion_sdk.ontology_namespaces import (
     CORE_NAMESPACE,
     SURFACE_CONTRACT_NAMESPACE,
@@ -59,9 +60,9 @@ __all__ = [
     "load_surface",
     "prompt_agent_findings",
     "render_surface_turtle",
-    "render_surface_turtle_shards",
     "surface_contract_vocabulary",
     "surface_findings",
+    "surface_seed_triples",
 ]
 
 CONTRACT_NS = SURFACE_CONTRACT_NAMESPACE
@@ -278,24 +279,13 @@ class _Graph:
         return subject
 
     def turtle(self) -> str:
-        return self.turtle_shards(None)[0]
-
-    def turtle_shards(self, limit: int | None) -> list[str]:
-        """The Turtle text, cut at subject boundaries into documents of at most ``limit`` bytes (each self-contained)."""
-        header = self._header()
-        shards: list[list[str]] = [[]]
-        size = len(header.encode())
+        """The Turtle text, one block per subject in subject order."""
+        blocks = []
         for subject in sorted(self.subjects):
             pairs = sorted(self.subjects[subject], key=lambda p: (p[0] != "a", p))
             body = " ;\n    ".join(f"{p} {o}" for p, o in pairs)
-            block = f"{subject}\n    {body} .\n"
-            cost = len(block.encode()) + 1
-            if limit is not None and shards[-1] and size + cost > limit:
-                shards.append([])
-                size = len(header.encode())
-            shards[-1].append(block)
-            size += cost
-        return [header + "\n".join(blocks) for blocks in shards]
+            blocks.append(f"{subject}\n    {body} .\n")
+        return self._header() + "\n".join(blocks)
 
     def _header(self) -> str:
         lines = [
@@ -430,13 +420,42 @@ def render_surface_turtle(
     return _surface_graph(declaration, prompts).turtle()
 
 
-def render_surface_turtle_shards(
+def surface_seed_triples(
     declaration: SurfaceDeclaration,
     prompts: Mapping[str, Mapping[str, Any]] | None = None,
-    limit: int = 1_500_000,
-) -> list[str]:
-    """The same Turtle cut into self-contained documents of at most ``limit`` bytes (a connector pack bounds each body)."""
-    return _surface_graph(declaration, prompts).turtle_shards(limit)
+) -> tuple[SeedTriple, ...]:
+    """The rendered declaration as seed triples for the ``catalog`` part (SCION-CONNECTOR-CONTROL-R936.2).
+
+    Contracts, steps, links, locations, roles and prompt agents are individuals, so
+    they ship as seed catalog data and never as an ontology member. Each IRI is
+    written in full; a typed literal keeps its datatype. The result is sorted.
+    """
+    from rdflib import Graph, Literal, URIRef
+
+    graph = Graph()
+    graph.parse(data=render_surface_turtle(declaration, prompts), format="turtle")
+    triples: set[SeedTriple] = set()
+    for subject, predicate, obj in graph:
+        if not isinstance(subject, URIRef) or not isinstance(predicate, URIRef):
+            raise ValueError("a surface declaration renders only named subjects")
+        if isinstance(obj, Literal):
+            triples.add(
+                SeedTriple(
+                    str(subject),
+                    str(predicate),
+                    str(obj),
+                    literal=True,
+                    datatype=str(obj.datatype) if obj.datatype else None,
+                    language=obj.language,
+                )
+            )
+        elif isinstance(obj, URIRef):
+            triples.add(SeedTriple(str(subject), str(predicate), str(obj)))
+        else:
+            raise ValueError("a surface declaration renders no blank node")
+    return tuple(
+        sorted(triples, key=lambda t: (t.subject, t.predicate, t.literal, t.object))
+    )
 
 
 def _surface_graph(

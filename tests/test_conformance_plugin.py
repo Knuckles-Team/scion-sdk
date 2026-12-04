@@ -90,6 +90,26 @@ def test_breaking_one_property_fails_its_named_check(
         sys.modules.pop(name)
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.5")
+def test_a_package_ontology_with_an_individual_fails_schema_vocabulary_only(
+    tmp_path, monkeypatch
+) -> None:
+    from tests.connector_dist import ONTOLOGY
+
+    resolved = _install(
+        tmp_path,
+        monkeypatch,
+        ontology=ONTOLOGY + "demo:item1 a demo:DemoItem .\n",
+    )
+    from scion_sdk.testing._conformance_declared import check_schema_vocabulary_only
+
+    with pytest.raises(AssertionError) as failure:
+        check_schema_vocabulary_only(resolved)
+    assert "ATTACH_PACK_SCHEMA_INSTANCE_DATA" in str(failure.value)
+    for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+        sys.modules.pop(name)
+
+
 @pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R006.2")
 @pytest.mark.parametrize(
     ("source", "finding"),

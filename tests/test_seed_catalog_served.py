@@ -1,0 +1,220 @@
+"""Instance data ships as the seed catalog (SCION-CONNECTOR-CONTROL-R936)."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import pytest
+from fastmcp import Client
+
+from scion_sdk.artifacts.pack import build_connector_content_pack
+from scion_sdk.manifest.seed_graph import (
+    SeedGraphDeclaration,
+    SeedGraphError,
+    SeedTriple,
+)
+from scion_sdk.mcp._content_seed_files import (
+    ADMITTED_PART,
+    check_seed_predicates,
+    seed_file_triples,
+)
+from scion_sdk.mcp.content import ConnectorContent
+from scion_sdk.mcp.server import create_mcp_server
+from scion_sdk.ports.errors import SchemaInstanceDataError
+
+NS = "https://example.invalid/pack#"
+VOCAB = f"""\
+@prefix : <https://knuckles-team.github.io/ontology/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix x: <{NS}> .
+@prefix seed: <https://knuckles-team.github.io/ontology/connector-seed#> .
+<https://example.invalid/pack> a owl:Ontology .
+x:Flow a owl:Class ; rdfs:subClassOf :Task .
+x:usesStep a owl:ObjectProperty ; seed:admittedPart "catalog" .
+x:private a owl:DatatypeProperty .
+"""
+CATALOG = f"""\
+@prefix x: <{NS}> .
+x:flow1 a x:Flow ; x:usesStep x:step1 .
+x:step1 a x:Flow .
+"""
+
+
+def _package(root: Path, *, vocab: str = VOCAB, catalog: str | None = CATALOG) -> Path:
+    (root / "ontology").mkdir(parents=True)
+    (root / "ontology" / "pack.ttl").write_text(vocab, encoding="utf-8")
+    if catalog is not None:
+        (root / "seed" / "catalog").mkdir(parents=True)
+        (root / "seed" / "catalog" / "flows.ttl").write_text(catalog, encoding="utf-8")
+    return root
+
+
+def _content(root: Path) -> ConnectorContent:
+    return ConnectorContent("pack-mcp", root, "1.0.0")
+
+
+def _server(root: Path):  # type: ignore[no-untyped-def]
+    return create_mcp_server(
+        "pack-mcp", version="1.0.0", command_args=[], content=_content(root)
+    )[1]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.2")
+def test_connector_catalog_files_join_their_part(tmp_path: Path) -> None:
+    root = _package(tmp_path / "pkg")
+    triples = seed_file_triples(root, "catalog")
+    assert {t.subject for t in triples} == {NS + "flow1", NS + "step1"}
+    assert list(triples) == sorted(
+        triples, key=lambda t: (t.subject, t.predicate, t.literal, t.object)
+    )
+    assert seed_file_triples(root, "references") == ()
+    (root / "seed" / "catalog" / "bad.ttl").write_text(
+        f"@prefix x: <{NS}> .\nx:a x:p [ x:q 1 ] .\n", encoding="utf-8"
+    )
+    with pytest.raises(SeedGraphError) as blank:
+        seed_file_triples(root, "catalog")
+    assert blank.value.code == "seed_blank_node"
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.2")
+def test_surface_contracts_render_as_catalog_triples(tmp_path: Path) -> None:
+    from scion_sdk.surface_contracts import (
+        SurfaceDeclaration,
+        ToolStep,
+        ToolUseContract,
+        surface_seed_triples,
+    )
+
+    decl = SurfaceDeclaration(
+        connector="pack-mcp",
+        contracts=[
+            ToolUseContract(task="go", steps=[ToolStep("pack_get", ["id"], ["id"])])
+        ],
+    )
+    triples = surface_seed_triples(decl)
+    assert triples
+    assert all(not t.subject.startswith("_:") for t in triples)
+    assert any(t.predicate.endswith("#callsTool") for t in triples)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.2")
+def test_domain_predicates_need_the_part_annotation(tmp_path: Path) -> None:
+    root = _package(tmp_path / "pkg")
+    assert str(ADMITTED_PART).endswith("connector-seed#admittedPart")
+    admitted = SeedGraphDeclaration(
+        NS + "i", catalog=(SeedTriple(NS + "a", NS + "usesStep", NS + "b"),)
+    )
+    check_seed_predicates(root, admitted)
+    refused = SeedGraphDeclaration(
+        NS + "i", catalog=(SeedTriple(NS + "a", NS + "private", "v", literal=True),)
+    )
+    with pytest.raises(SeedGraphError) as error:
+        check_seed_predicates(root, refused)
+    assert error.value.code == "seed_domain_predicate"
+    wrong_part = SeedGraphDeclaration(
+        NS + "i", references=(SeedTriple(NS + "a", NS + "usesStep", NS + "b"),)
+    )
+    with pytest.raises(SeedGraphError):
+        check_seed_predicates(root, wrong_part)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.3")
+def test_server_serves_one_resource_per_non_empty_part(tmp_path: Path) -> None:
+    server = _server(_package(tmp_path / "pkg"))
+
+    async def listed() -> tuple[set[str], str]:
+        async with Client(server) as client:
+            uris = {str(r.uri) for r in await client.list_resources()}
+            body = (await client.read_resource("seed://pack-mcp/catalog.ttl"))[0].text
+            return uris, body
+
+    uris, body = asyncio.run(listed())
+    assert "seed://pack-mcp/identity.ttl" in uris
+    assert "seed://pack-mcp/catalog.ttl" in uris
+    assert "seed://pack-mcp/references.ttl" not in uris
+    assert "flow1" in body and "usesStep" in body
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.3")
+def test_no_contracts_ontology_resource_is_served(tmp_path: Path) -> None:
+    server = _server(_package(tmp_path / "pkg"))
+
+    async def uris() -> set[str]:
+        async with Client(server) as client:
+            return {str(r.uri) for r in await client.list_resources()}
+
+    assert not any(u.endswith("/contracts.ttl") for u in asyncio.run(uris()))
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.3")
+def test_pack_captures_each_part_as_a_seed_entry(tmp_path: Path) -> None:
+    pack = asyncio.run(
+        build_connector_content_pack(_content(_package(tmp_path / "pkg")))
+    )
+    uris = {entry.uri for entry in pack.archive.entries}
+    assert {"seed://identity", "seed://catalog"} <= uris
+    assert not any(u.startswith("seed://pack-mcp/") for u in uris)
+    assert "ontology://pack-mcp/pack.ttl" in uris
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.4")
+def test_a_schema_member_with_an_individual_fails_the_build_naming_subject_and_class(
+    tmp_path: Path,
+) -> None:
+    root = _package(tmp_path / "pkg", vocab=VOCAB + "x:leak a x:Flow .\n", catalog=None)
+    with pytest.raises(SchemaInstanceDataError) as error:
+        asyncio.run(build_connector_content_pack(_content(root)))
+    text = str(error.value)
+    assert error.value.code == "ATTACH_PACK_SCHEMA_INSTANCE_DATA"
+    assert "ontology://pack-mcp/pack.ttl" in text
+    assert NS + "leak" in text and NS + "Flow" in text
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.6")
+def test_contracts_and_catalog_files_ship_as_seed_catalog_and_the_pack_ontology_holds_vocabulary_only(
+    tmp_path: Path,
+) -> None:
+    from scion_sdk.artifacts.schema_individuals import schema_member_findings
+
+    pack = asyncio.run(
+        build_connector_content_pack(_content(_package(tmp_path / "pkg")))
+    )
+
+    def body(entry) -> bytes:  # type: ignore[no-untyped-def]
+        return pack.archive.data[
+            entry.body.offset : entry.body.offset + entry.body.length
+        ]
+
+    schema = [
+        (e.uri, body(e).decode())
+        for e in pack.archive.entries
+        if e.uri.startswith(("ontology://", "shapes://"))
+    ]
+    assert schema and schema_member_findings(schema) == []
+    catalog = next(e for e in pack.archive.entries if e.uri == "seed://catalog")
+    assert b"flow1" in body(catalog)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R936.2")
+def test_authored_structured_literals_are_values_but_long_ones_stay_refused(
+    tmp_path: Path,
+) -> None:
+    from scion_sdk.manifest.seed_graph import emit_seed_turtle
+
+    root = _package(
+        tmp_path / "pkg",
+        catalog=f'@prefix x: <{NS}> .\nx:a x:usesStep "[{{\\"t\\": 0}}]" .\n',
+    )
+    triples = seed_file_triples(root, "catalog")
+    emit_seed_turtle(SeedGraphDeclaration(NS + "i", catalog=triples))
+    long_value = "x" * 1025
+    (root / "seed" / "catalog" / "long.ttl").write_text(
+        f'@prefix x: <{NS}> .\nx:b x:usesStep "{long_value}" .\n', encoding="utf-8"
+    )
+    with pytest.raises(SeedGraphError) as error:
+        emit_seed_turtle(
+            SeedGraphDeclaration(NS + "i", catalog=seed_file_triples(root, "catalog"))
+        )
+    assert error.value.code == "seed_bulk_data"

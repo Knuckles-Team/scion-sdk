@@ -331,7 +331,7 @@ def test_prompt_agent_definitions_are_validated() -> None:
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916")
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.6")
-def test_served_contracts_resource_carries_the_declaration(demo) -> None:
+def test_served_catalog_carries_the_declaration(demo) -> None:
     from fastmcp import Client
 
     from scion_sdk.connector import build_server
@@ -342,14 +342,13 @@ def test_served_contracts_resource_carries_the_declaration(demo) -> None:
     async def read() -> tuple[set[str], str, dict]:
         async with Client(mcp) as client:
             uris = {str(r.uri) for r in await client.list_resources()}
-            text = (await client.read_resource("ontology://demo-mcp/contracts.ttl"))[
-                0
-            ].text
+            text = (await client.read_resource("seed://demo-mcp/catalog.ttl"))[0].text
             prompts = {p.name: p.meta for p in await client.list_prompts()}
             return uris, text, prompts
 
     uris, text, prompts = asyncio.run(read())
-    assert "ontology://demo-mcp/contracts.ttl" in uris
+    assert "seed://demo-mcp/catalog.ttl" in uris
+    assert "ontology://demo-mcp/contracts.ttl" not in uris
     triples = set(parse_triples(text))
     step = "urn:scion:demo-mcp:step:list-demo-items.1"
     assert (
@@ -448,31 +447,14 @@ def test_complete_keeps_hand_written_entries(demo) -> None:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.3")
-def test_no_declaration_serves_no_contracts_resource(demo, tmp_path: Path) -> None:
-    from scion_sdk.mcp.content import ConnectorContent, contracts_resource
+def test_no_declaration_adds_no_catalog_triples(demo, tmp_path: Path) -> None:
+    from scion_sdk.mcp.content import ConnectorContent, seed_declaration
 
     demo(contracts=None)
     content = ConnectorContent(
         connector="demo-mcp", package_root=tmp_path / "democonn", package_version="1"
     )
-    assert contracts_resource(content) is None
-    from scion_sdk.mcp.content import contracts_resources
-
-    assert contracts_resources(content) == []
-
-
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.3")
-def test_a_small_declaration_is_served_as_the_single_contracts_resource(
-    demo, tmp_path: Path
-) -> None:
-    from scion_sdk.mcp.content import ConnectorContent, contracts_resources
-
-    demo()
-    content = ConnectorContent(
-        connector="demo-mcp", package_root=tmp_path / "democonn", package_version="1"
-    )
-    served = contracts_resources(content)
-    assert [str(r.uri) for r in served] == ["ontology://demo-mcp/contracts.ttl"]
+    assert seed_declaration(content, []).catalog == ()
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.7")
@@ -587,16 +569,16 @@ def test_load_surface_reads_upstream_tools(demo) -> None:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.3")
-def test_contracts_are_cut_into_self_contained_shards_under_the_pack_bound() -> None:
-    from scion_sdk.surface_contracts import render_surface_turtle_shards
+def test_catalog_triples_equal_the_rendered_declaration() -> None:
+    from scion_sdk.surface_contracts import surface_seed_triples
 
     decl = _declaration()
-    whole = set(parse_triples(render_surface_turtle(decl)))
-    shards = render_surface_turtle_shards(decl, limit=600)
-    assert len(shards) > 1
-    assert all(len(text.encode()) <= 600 + 400 for text in shards)
-    assert set().union(*(set(parse_triples(text)) for text in shards)) == whole
-    assert render_surface_turtle_shards(decl) == [render_surface_turtle(decl)]
+    rendered = {s for s, _, _ in parse_triples(render_surface_turtle(decl))}
+    seeded = surface_seed_triples(decl)
+    assert seeded and {t.subject for t in seeded} == rendered
+    assert list(seeded) == sorted(
+        seeded, key=lambda t: (t.subject, t.predicate, t.literal, t.object)
+    )
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.4")

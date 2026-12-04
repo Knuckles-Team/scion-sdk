@@ -11,7 +11,8 @@ Package path                        Served as
 ``prompts/<name>.json``             MCP prompt ``<name>`` (``prompts/list``)
 ``ontology/<file>.ttl``             ``ontology://<connector>/<file>.ttl``
 ``ontology/shapes/<file>.ttl``      ``shapes://<connector>/<file>.ttl``
-``connector_contracts.py``          ``ontology://<connector>/contracts.ttl``
+``connector_contracts.py``          ``seed://<connector>/catalog.ttl`` (the ``catalog`` seed part)
+``seed/<part>/*.ttl``               ``seed://<connector>/<part>.ttl``
 (tool ``meta`` via ``source_meta``)   ``connector://resources``
 ==================================  ==============================================
 
@@ -27,6 +28,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -41,24 +43,27 @@ from scion_sdk.manifest.release_digest import (
     ReleaseEvidence,
     installed_release_evidence,
 )
-from scion_sdk.manifest.seed_graph import SeedGraphDeclaration, SeedTriple
+from scion_sdk.manifest.seed_graph import (
+    SEED_PARTS,
+    SeedGraphDeclaration,
+    SeedTriple,
+)
 from scion_sdk.mcp._content_descriptors import resource_descriptor_source
 from scion_sdk.mcp._content_prompts import (
     PROMPT_META_KEY,
     _register_prompt,
 )
+from scion_sdk.mcp._content_seed_files import check_seed_predicates, seed_file_triples
 from scion_sdk.mcp.prompt_pack_meta import ContentError
 
 __all__ = [
     "DIGEST_META_KEY",
     "PROMPT_META_KEY",
     "RELEASE_URI",
-    "SEED_RESOURCE_URI",
+    "SEED_PART_URI",
     "ConnectorContent",
     "ContentError",
     "ContentRegistration",
-    "contracts_resource",
-    "contracts_resources",
     "install_pending_seed",
     "ontology_resources",
     "refresh_seed_resource",
@@ -73,8 +78,8 @@ __all__ = [
 RELEASE_URI = "connector://release"
 
 
-#: The seed graph resource of a connector (R068.1).
-SEED_RESOURCE_URI = "seed://{connector}/seed.ttl"
+#: One seed part resource of a connector (R068.1, R936.1): ``identity``, ``catalog`` or ``references``.
+SEED_PART_URI = "seed://{connector}/{part}.ttl"
 
 
 @dataclass(frozen=True)
@@ -171,70 +176,6 @@ def register_ontology_resources(mcp: Any, connector: str, ontology_dir: Path) ->
     return len(resources)
 
 
-def contracts_resource(content: ConnectorContent) -> TextResource | None:
-    """The rendered surface contracts as ``ontology://<connector>/contracts.ttl``.
-
-    ``None`` when the package declares no ``connector_contracts`` module
-    (SCION-CONNECTOR-CONTROL-R916.3).
-    """
-    from scion_sdk.surface_contracts import load_surface, render_surface_turtle
-
-    if not (content.package_root / "connector_contracts.py").is_file():
-        return None
-    declaration = load_surface(content.package_root.name, connector=content.connector)
-    if declaration is None:
-        return None
-    uri = f"ontology://{content.connector}/contracts.ttl"
-    prompts = {
-        path.stem: prompt_document(path)
-        for path in sorted((content.package_root / "prompts").glob("*.json"))
-        if not path.name.startswith("_")
-    }
-    return TextResource(
-        uri=AnyUrl(uri),
-        name=uri,
-        text=render_surface_turtle(declaration, prompts),
-        mime_type="text/turtle",
-    )
-
-
-def contracts_resources(content: ConnectorContent) -> list[TextResource]:
-    """The surface contracts as ``contracts.ttl`` and, when one body would pass the pack bound, ``contracts-2.ttl`` ...
-
-    A connector pack bounds each body at 2 MiB, so a connector with hundreds of contracts is served in
-    self-contained shards cut at subject boundaries (SCION-CONNECTOR-CONTROL-R916.3).
-    """
-    from scion_sdk.surface_contracts import load_surface, render_surface_turtle_shards
-
-    if not (content.package_root / "connector_contracts.py").is_file():
-        return []
-    declaration = load_surface(content.package_root.name, connector=content.connector)
-    if declaration is None:
-        return []
-    prompts = {
-        path.stem: prompt_document(path)
-        for path in sorted((content.package_root / "prompts").glob("*.json"))
-        if not path.name.startswith("_")
-    }
-    shards = render_surface_turtle_shards(declaration, prompts)
-    out: list[TextResource] = []
-    for index, text in enumerate(shards, start=1):
-        name = "contracts.ttl" if index == 1 else f"contracts-{index}.ttl"
-        uri = f"ontology://{content.connector}/{name}"
-        out.append(
-            TextResource(uri=AnyUrl(uri), name=uri, text=text, mime_type="text/turtle")
-        )
-    return out
-
-
-def _content_resources(content: ConnectorContent) -> list[FileResource | TextResource]:
-    found: list[FileResource | TextResource] = list(
-        ontology_resources(content.connector, content.package_root / "ontology")
-    )
-    found.extend(contracts_resources(content))
-    return found
-
-
 def register_release_resource(
     mcp: Any,
     content: ConnectorContent,
@@ -296,10 +237,12 @@ def register_connector_content(
     )
     for path in prompt_paths:
         _register_prompt(mcp, path)
-    resources = _content_resources(content)
+    resources = ontology_resources(content.connector, content.package_root / "ontology")
     for resource in resources:
         mcp.add_resource(resource)
     source = resource_descriptor_source(mcp, content)
+    if source is None and _has_instance_data(content):
+        source = list  # no data descriptors: the seed still carries the instance data
     seed = source is not None and register_seed_resource(mcp, content, source)
     register_release_resource(mcp, content, evidence=release_evidence)
     return ContentRegistration(
@@ -320,18 +263,49 @@ _SEED_SOURCES: WeakKeyDictionary[
 ] = WeakKeyDictionary()
 
 
+def _has_instance_data(content: ConnectorContent) -> bool:
+    """Whether the package declares surface contracts or seed Turtle files."""
+    root = content.package_root
+    return (root / "connector_contracts.py").is_file() or any(
+        (root / "seed").glob("*/*.ttl")
+    )
+
+
+@lru_cache(maxsize=8)
+def _surface_triples(content: ConnectorContent) -> tuple[SeedTriple, ...]:
+    """The surface contracts of the package as seed triples (R936.2); none without a declaration."""
+    from scion_sdk.surface_contracts import load_surface, surface_seed_triples
+
+    if not (content.package_root / "connector_contracts.py").is_file():
+        return ()
+    declaration = load_surface(content.package_root.name, connector=content.connector)
+    if declaration is None:
+        return ()
+    prompts = {
+        path.stem: prompt_document(path)
+        for path in sorted((content.package_root / "prompts").glob("*.json"))
+        if not path.name.startswith("_")
+    }
+    return surface_seed_triples(declaration, prompts)
+
+
 def seed_declaration(
     content: ConnectorContent, descriptors: list[dict[str, Any]]
 ) -> SeedGraphDeclaration:
-    """The seed of one connector: identity, object catalog and references only."""
+    """The seed of one connector.
+
+    Identity and references from the descriptors, plus the instance data of the
+    package: the rendered surface contracts and the ``seed/<part>/*.ttl`` files
+    (SCION-CONNECTOR-CONTROL-R936.2).
+    """
     instance = f"seed://{content.connector}/instance"
-    identity = (
+    identity = [
         SeedTriple(instance, f"{_SEED_NS}connector", content.connector, literal=True),
         SeedTriple(
             instance, f"{_SEED_NS}version", content.package_version, literal=True
         ),
-    )
-    catalog: list[SeedTriple] = []
+    ]
+    catalog: list[SeedTriple] = list(_surface_triples(content))
     references: list[SeedTriple] = []
     for descriptor in descriptors:
         resource = f"seed://{content.connector}/resource/{descriptor['name']}"
@@ -342,30 +316,44 @@ def seed_declaration(
                     resource, f"{_SEED_NS}class", str(descriptor["ontology_class"])
                 )
             )
-    return SeedGraphDeclaration(instance, identity, tuple(catalog), tuple(references))
+    identity.extend(seed_file_triples(content.package_root, "identity"))
+    catalog.extend(seed_file_triples(content.package_root, "catalog"))
+    references.extend(seed_file_triples(content.package_root, "references"))
+    declaration = SeedGraphDeclaration(
+        instance, tuple(identity), tuple(catalog), tuple(references)
+    )
+    check_seed_predicates(content.package_root, declaration)
+    return declaration
 
 
-def _seed_resource(
+def _seed_resources(
     content: ConnectorContent, descriptors: list[dict[str, Any]]
-) -> tuple[TextResource, str]:
+) -> tuple[list[TextResource], str]:
     from scion_sdk.manifest.seed_graph import emit_seed_turtle
 
     emitted = emit_seed_turtle(seed_declaration(content, descriptors))
-    uri = SEED_RESOURCE_URI.format(connector=content.connector)
-    resource = TextResource(
-        uri=AnyUrl(uri),
-        name=uri,
-        text=emitted.turtle,
-        mime_type="text/turtle",
-        meta={DIGEST_META_KEY: emitted.digest},
-    )
-    return resource, emitted.digest
+    resources = []
+    for part in SEED_PARTS:
+        body = emitted.parts[part]
+        if not body:
+            continue
+        uri = SEED_PART_URI.format(connector=content.connector, part=part)
+        resources.append(
+            TextResource(
+                uri=AnyUrl(uri),
+                name=uri,
+                text=body,
+                mime_type="text/turtle",
+                meta={DIGEST_META_KEY: emitted.digests[part]},
+            )
+        )
+    return resources, emitted.digest
 
 
 def register_seed_resource(
     mcp: Any, content: ConnectorContent, source: Callable[[], list[dict[str, Any]]]
 ) -> bool:
-    """Serve ``seed://<connector>/seed.ttl`` from the live descriptors (R068.3).
+    """Serve ``seed://<connector>/<part>.ttl`` for each non-empty part (R068.3, R936.3).
 
     Content registers before the connector's tools. While a declared tool is not
     registered yet the descriptors cannot be built, so the source is remembered and
@@ -382,8 +370,9 @@ def _install_seed(mcp: Any) -> bool:
         descriptors = source()
     except ValueError:  # a declared tool is not registered yet
         return False
-    resource, digest = _seed_resource(content, descriptors)
-    mcp.add_resource(resource)
+    resources, digest = _seed_resources(content, descriptors)
+    for resource in resources:
+        mcp.add_resource(resource)
     _SEED_DIGESTS[mcp] = digest
     return True
 
@@ -407,10 +396,11 @@ async def refresh_seed_resource(mcp: Any) -> bool:
     if registered is None:
         raise LookupError("this server serves no seed resource")
     content, source = registered
-    resource, digest = _seed_resource(content, source())
+    resources, digest = _seed_resources(content, source())
     if _SEED_DIGESTS.get(mcp) == digest:
         return False
-    mcp.add_resource(resource)
+    for resource in resources:
+        mcp.add_resource(resource)
     _SEED_DIGESTS[mcp] = digest
     await announce_resources_changed(mcp)
     return True

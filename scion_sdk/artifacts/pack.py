@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -19,6 +20,7 @@ from scion_sdk.artifacts.pack_sources import (
     _source_contract_entries,
     _validate_resource_descriptors,
 )
+from scion_sdk.artifacts.schema_individuals import schema_member_findings
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.pack_declaration import ConnectorPackDeclaration
 from scion_sdk.manifest.resource_descriptor import (
@@ -26,7 +28,7 @@ from scion_sdk.manifest.resource_descriptor import (
 )
 from scion_sdk.manifest.sources import IngestSourceDeclaration
 from scion_sdk.ports.artifact_kind import ArtifactKind
-from scion_sdk.ports.errors import MalformedArtifactError
+from scion_sdk.ports.errors import MalformedArtifactError, SchemaInstanceDataError
 from scion_sdk.ports.session import McpSession, TransportEndpoint
 from scion_sdk.ports.sink import CapturedConnectorPack
 
@@ -34,6 +36,34 @@ if TYPE_CHECKING:
     from scion_sdk.mcp.content import ConnectorContent
 
 __all__ = ["build_content_pack"]
+
+
+def _seed_part_kind() -> PackEntryKind:
+    """The engine's seed-part entry kind, or the generic resource kind on an engine wheel without it (R936.3)."""
+    return getattr(PackEntryKind, "SEED_PART", PackEntryKind.RESOURCE)
+
+
+_SEED_PART_PATH = re.compile(r"^seed://[^/]+/(identity|catalog|references)\.ttl$")
+
+
+def _pack_uri(entry: CapturedArtifact) -> str:
+    """The pack URI of an entry: a served seed part is ``seed://<part>`` (R936.3)."""
+    match = _SEED_PART_PATH.match(entry.uri)
+    return f"seed://{match.group(1)}" if match else entry.uri
+
+
+def _check_schema_members(entries: Sequence[CapturedArtifact]) -> None:
+    """Refuse a pack whose ontology or shapes member holds an individual (R936.4)."""
+    members = [
+        (entry.uri, entry.body)
+        for entry in entries
+        if entry.kind == "resource"
+        and entry.uri.partition("://")[0] in {"ontology", "shapes"}
+    ]
+    findings = schema_member_findings(members)
+    if findings:
+        raise SchemaInstanceDataError(findings[0])
+
 
 _RESOURCE_KINDS = {
     # MCP Apps are an extension of the generic resource entry, not a new
@@ -44,7 +74,7 @@ _RESOURCE_KINDS = {
     "model-profile": PackEntryKind.MODEL_PROFILE,
     "a2a-card": PackEntryKind.A2A_CARD,
     "data": PackEntryKind.RESOURCE,
-    "seed": PackEntryKind.RESOURCE,
+    "seed": _seed_part_kind(),
 }
 _KINDS = {
     "tool": PackEntryKind.TOOL,
@@ -85,7 +115,7 @@ def _entry_kind(entry: CapturedArtifact) -> PackEntryKind:
 
 
 def _entry_content(entry: CapturedArtifact) -> ConnectorPackEntryContent:
-    uri = entry.uri
+    uri = _pack_uri(entry)
     pack_kind = _entry_kind(entry)
     body = entry.body
     input_schema = output_schema = None
@@ -96,7 +126,7 @@ def _entry_content(entry: CapturedArtifact) -> ConnectorPackEntryContent:
             output_schema = _canonical_json_bytes(document["output_schema"])
     elif pack_kind is PackEntryKind.RESOURCE and uri == RESOURCES_URI:
         output_schema = declaration_content_schema()
-    elif pack_kind is PackEntryKind.RESOURCE and uri.startswith("seed://"):
+    elif uri.startswith("seed://"):
         output_schema = _canonical_json_bytes(
             {"type": "string", "contentMediaType": "text/turtle"}
         )
@@ -167,6 +197,7 @@ async def build_content_pack(
     entries = await _capture_entries(session, kinds, server)
     _require_unique_uris(entries)
     _validate_resource_descriptors(entries)
+    _check_schema_members(entries)
     entries = _scope_imports(entries)
     contract_entries = _source_contract_entries(entries, connector, declaration)
     if declaration is None:

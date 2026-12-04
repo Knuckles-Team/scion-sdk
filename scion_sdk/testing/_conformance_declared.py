@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from scion_sdk.artifacts.schema_individuals import schema_member_findings
 from scion_sdk.config_mounts import ConfigMountError, config_mounts
 from scion_sdk.connector import ResolvedConnector
 from scion_sdk.testing._conformance_static import (
@@ -18,6 +19,19 @@ def _check_ontology_rollup(resolved: ResolvedConnector) -> None:
     for path in sorted(resolved.dirs.ontology.glob("*.ttl")):
         orphans = orphan_classes(path)
         _require(not orphans, f"{path.name}: orphan classes {sorted(orphans)}")
+
+
+def check_schema_vocabulary_only(resolved: ResolvedConnector) -> None:
+    """Every ontology and shapes file holds vocabulary and no individual (R936.5)."""
+    dirs = resolved.dirs
+    members = [
+        (path.name, path.read_text(encoding="utf-8"))
+        for path in sorted(
+            [*dirs.ontology.glob("*.ttl"), *(dirs.ontology / "shapes").glob("*.ttl")]
+        )
+    ]
+    findings = schema_member_findings(members)
+    _require(not findings, "; ".join(findings))
 
 
 def _check_one_entry_point(resolved: ResolvedConnector) -> None:

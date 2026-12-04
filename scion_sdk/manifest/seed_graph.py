@@ -1,13 +1,15 @@
 """Seed graph of a connector: instance identity, object catalog and references.
 
 SCION-CONNECTOR-CONTROL-R068 and R907. The seed holds no bulk data. It is
-emitted as sorted Turtle in three parts, each with a SHA-256 digest, and served
-as ``seed://<connector>/seed.ttl``.
+emitted as sorted Turtle in three parts, each with a SHA-256 digest, and each
+non-empty part is served as ``seed://<connector>/<part>.ttl``. The ``catalog``
+part also carries the connector's instance data (SCION-CONNECTOR-CONTROL-R936).
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 
 __all__ = [
@@ -25,6 +27,8 @@ MAX_SEED_TRIPLES = 50_000
 MAX_SEED_BYTES = 8 * 1024 * 1024
 SEED_PARTS = ("identity", "catalog", "references")
 _BULK_LITERAL_LIMIT = 1_024
+#: A flat JSON array or object of scalars up to this length is a value, not a row.
+_FLAT_JSON_LIMIT = 256
 
 
 class SeedGraphError(ValueError):
@@ -37,18 +41,36 @@ class SeedGraphError(ValueError):
 
 @dataclass(frozen=True)
 class SeedTriple:
-    """One triple; ``literal`` marks ``object`` as a plain literal, else an IRI."""
+    """One triple; ``literal`` marks ``object`` as a literal, else an IRI.
+
+    A literal may carry a ``datatype`` IRI or a ``language`` tag, not both.
+    """
 
     subject: str
     predicate: str
     object: str
     literal: bool = False
+    datatype: str | None = None
+    language: str | None = None
+    #: Authored in a connector's own ``seed/<part>/*.ttl``: a structured literal (an
+    #: example argument value) is a value there, so only the length bound applies.
+    authored: bool = False
+
+    def __post_init__(self) -> None:
+        if (self.datatype or self.language) and not self.literal:
+            raise SeedGraphError("seed_annotation_on_iri")
+        if self.datatype and self.language:
+            raise SeedGraphError("seed_datatype_and_language")
 
     def line(self) -> str:
         if self.literal:
             text = self.object.replace("\\", "\\\\").replace('"', '\\"')
-            text = text.replace("\n", "\\n")
+            text = text.replace("\n", "\\n").replace("\r", "\\r")
             obj = f'"{text}"'
+            if self.datatype:
+                obj += f"^^<{self.datatype}>"
+            elif self.language:
+                obj += f"@{self.language}"
         else:
             obj = f"<{self.object}>"
         return f"<{self.subject}> <{self.predicate}> {obj} ."
@@ -74,11 +96,27 @@ class SeedTurtle:
     digest: str
 
 
+def _is_flat_json_value(text: str) -> bool:
+    """A short JSON array or object whose members are all scalars."""
+    if len(text) > _FLAT_JSON_LIMIT:
+        return False
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return False
+    members = value if isinstance(value, list) else list(value.values())
+    return not any(isinstance(member, list | dict) for member in members)
+
+
 def _is_bulk(triple: SeedTriple) -> bool:
     if not triple.literal:
         return False
     text = triple.object.lstrip()
-    return len(triple.object) > _BULK_LITERAL_LIMIT or text[:1] in ("[", "{")
+    if len(triple.object) > _BULK_LITERAL_LIMIT:
+        return True
+    if triple.authored:
+        return False
+    return text[:1] in ("[", "{") and not _is_flat_json_value(text)
 
 
 def emit_seed_turtle(declaration: SeedGraphDeclaration) -> SeedTurtle:

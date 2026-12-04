@@ -6,6 +6,7 @@ __all__ = [
     "MalformedArtifactError",
     "MalformedSourceDataError",
     "McpTransportError",
+    "SchemaInstanceDataError",
     "SourceContractError",
 ]
 
@@ -20,6 +21,16 @@ class MalformedSourceDataError(ValueError):
 
 class MalformedArtifactError(ValueError):
     """An MCP-served content entry is malformed for its kind."""
+
+
+class SchemaInstanceDataError(MalformedArtifactError):
+    """A schema member of a connector pack holds an individual (SCION-CONNECTOR-CONTROL-R936.4).
+
+    Instance data ships as the ``catalog`` seed part; ``code`` is the engine's
+    refusal code, so a connector reads the same word at build time.
+    """
+
+    code = "ATTACH_PACK_SCHEMA_INSTANCE_DATA"
 
 
 class McpTransportError(RuntimeError):

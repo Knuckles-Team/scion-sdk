@@ -38,7 +38,7 @@ async def test_pack_satisfies_engine_resource_schema_rule(
     resources = [e for e in pack.archive.entries if e.kind is PackEntryKind.RESOURCE]
     assert [e.uri for e in resources] == [
         "connector://resources",
-        "seed://demo-agent/seed.ttl",
+        "seed://identity",
     ]
     for entry in pack.archive.entries:
         if entry.kind is PackEntryKind.RESOURCE:

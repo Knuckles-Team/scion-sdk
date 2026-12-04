@@ -17,7 +17,8 @@ from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
 from tests.test_seed_graph import Widget
 
-SEED_URI = "seed://widget-mcp/seed.ttl"
+SEED_URI = "seed://widget-mcp/catalog.ttl"
+IDENTITY_URI = "seed://widget-mcp/identity.ttl"
 BOUND_S = 5  # the in-process bus delivers at once; the bound only stops a lost event
 
 
@@ -45,17 +46,18 @@ async def test_connector_serves_contract_resources_and_notifies(tmp_path: Path) 
         assert {
             "connector://resources",
             "ontology://widget-mcp/widget.ttl",
-            SEED_URI,
+            IDENTITY_URI,
         } <= uris
+        assert SEED_URI not in uris
         manifest = json.loads(
             (await client.read_resource("connector://resources"))[0].text
         )
         assert manifest["descriptors"] == []
-        first = {r.uri: r for r in await client.list_resources()}[SEED_URI].meta
+        first = {str(r.uri): r for r in await client.list_resources()}.get(SEED_URI)
 
     async with McpTransport().session(TransportEndpoint(in_process=server)) as session:
         assert isinstance(session, ChangeSource)
-        assert await session.watch([SEED_URI])
+        assert await session.watch([IDENTITY_URI, SEED_URI])
 
         @server.tool(annotations={"readOnlyHint": True})
         def list_widgets(cursor: str | None = None) -> list[Widget]:
@@ -68,8 +70,8 @@ async def test_connector_serves_contract_resources_and_notifies(tmp_path: Path) 
                 seen |= await session.next_changes()
 
     async with Client(server) as client:
-        second = {r.uri: r for r in await client.list_resources()}[SEED_URI].meta
+        second = {str(r.uri): r for r in await client.list_resources()}[SEED_URI].meta
         body = (await client.read_resource(SEED_URI))[0].text
-    assert first and second
-    assert first["scion/digest"] != second["scion/digest"]
+    assert first is None and second
+    assert second["scion/digest"]
     assert "urn:scion:seed:hasResource" in body
