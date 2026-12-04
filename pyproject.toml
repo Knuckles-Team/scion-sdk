@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scion-sdk"
-version = "0.14.2"
+version = "0.15.0"
 description = "Scion SDK for the Arbora ecosystem: MCP server scaffolding, connector manifests, and typed source/content extension ports"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -27,7 +27,7 @@ dependencies = [
     "pydantic>=2.14.4,<3",
     "PyYAML>=6.0.4",
     "httpx>=0.29.0",
-    "httpx2>=2.13.1",
+    "httpx2>=2.17.1",
     "anyio>=4.16.0",
     "cryptography>=50.0.2",
     "defusedxml>=0.7.1,<1",
@@ -98,7 +98,7 @@ dataframes = [
 db = [
     "psycopg[binary]>=3.3.9",
     "PyMySQL>=1.2.4",
-    "pymongo>=4.10.0",
+    "pymongo>=4.20.2",
     "oracledb>=26.2.0",
 ]
 mssql = [
@@ -108,7 +108,7 @@ mssql = [
 # introspection helpers. Connectors declare only this extra for GraphQL.
 graphql = [
     "gql[requests]>=4.4.0",
-    "graphql-core>=3.2.5",
+    "graphql-core>=3.3.2",
 ]
 market = [
     "scion-sdk[dataframes]",
@@ -121,15 +121,15 @@ stream = [
 # Vector-store clients for connectors whose target system is a vector store.
 # The relational and document clients share the `db` floors.
 vector = [
-    "qdrant-client>=1.18.0",
+    "qdrant-client>=1.20.0",
     "psycopg[binary,pool]>=3.3.9",
-    "pymongo>=4.10.0",
+    "pymongo>=4.20.2",
 ]
 # The embedded-index store and its index adapter carry a large native stack, so
 # they install apart from `vector` (as `mssql` installs apart from `db`).
 vector-chroma = [
-    "chromadb>=1.5.0",
-    "llama-index-vector-stores-chroma>=0.5.0",
+    "chromadb>=1.5.9",
+    "llama-index-vector-stores-chroma>=0.7.0",
 ]
 # Office, PDF and markup document handling.
 workspace = [
@@ -216,13 +216,13 @@ docs = [
 # Storage backend provider libraries (scion_sdk.storage, R042). The WebDAV
 # and filesystem backends need only the base install.
 storage-s3 = [
-    "boto3>=1.43.114",
+    "boto3>=1.44.18",
 ]
 storage-gcs = [
-    "google-cloud-storage>=3.17.1",
+    "google-cloud-storage>=3.17.2",
 ]
 storage-azure = [
-    "azure-storage-blob>=12.31.0",
+    "azure-storage-blob>=12.31.1",
 ]
 
 [[project.authors]]
@@ -279,14 +279,14 @@ scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "fixtures/fleet/**/*.j
 [dependency-groups]
 test = [
     "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp,testing,release,dataframes]",
-    "moto[s3]>=5.2.4",
+    "moto[s3]>=5.2.6",
 ]
 docs = [
     "scion-sdk[docs]",
 ]
 typecheck = [
     "scion-sdk[mcp,feeds,dataprep,integrity,graphql,requests,lint]",
-    "types-defusedxml>=0.7.0",
+    "types-defusedxml>=0.7.0.20260504",
 ]
 
 [tool.uv]

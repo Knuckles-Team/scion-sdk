@@ -80,3 +80,4 @@ One package family is held below its newest release by an upstream cap that no c
 - `multidict`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `propcache`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `uvloop`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
+- `yfinance`: held below 1.8 in the `market` extra. Release 1.8.0 needs `curl-cffi` 0.17, which needs `cffi` 2.1.1 or newer, while ccxt pins `cffi` to 2.0.0 (https://github.com/ccxt/ccxt/issues/31121). The floor stays `>=0.2.50` until ccxt lifts the cffi pin.

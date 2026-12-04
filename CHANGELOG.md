@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.15.0
+
+### Added
+
+- The `agents` and `acp` extras pin the pydantic-ai stack once, and capability extras (`workspace`,
+  `validation`, `system`, `terminal`, `graph`, `browser`, `media`, `observability`, `testing`,
+  `testing-randomized`, `lint`, `release`, `docs`, `dataframes`) declare every shared dependency once at its
+  newest release (SCION-CENTRALIZED-CAPABILITIES-R058, R059).
+- Every fixture-fleet profile serves the scion-sdk release evidence (SCION-CONNECTOR-CONTROL-R932.1).
+
+### Changed
+
+- External dependency floors lift to the latest releases. `yfinance` stays below 1.8, which needs a `cffi`
+  that `ccxt` excludes; the hold is recorded under the dependency exceptions of the centralized-capabilities
+  research.
+- The pinned import graph and its provenance are re-recorded for the new lock.
+
+### Fixed
+
+- The changelog carries the 0.14.2 section its version bump lacked, and the recorded import graph matches the
+  lock again.
+
+## 0.14.2
+
+### Fixed
+
+- A declared record class decides redaction before a field subject, so a web page entity keeps its location
+  fields redacted while an unclassified endpoint record keeps its endpoint URL.
+- Person names are classified by the owning record's semantic type, and organizational and infrastructure URLs
+  stay unredacted.
+- A dry-run preview of a destructive tool needs no approval.
+
 ## 0.14.1
 
 ### Fixed
