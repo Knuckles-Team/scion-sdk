@@ -24,14 +24,14 @@ classifiers = [
 dependencies = [
     "medulla>=3.3.5,<4.0.0",
     "mcp-types>=2.3.0,<3",
-    "pydantic>=2.14.1,<3",
-    "PyYAML>=6.0.3",
+    "pydantic>=2.14.4,<3",
+    "PyYAML>=6.0.4",
     "httpx>=0.28.1",
-    "httpx2>=2.13.1",
-    "anyio>=4.15.1",
+    "httpx2>=2.17.1",
+    "anyio>=4.16.0",
     "cryptography>=50.0.2",
     "defusedxml>=0.7.1,<1",
-    "rdflib>=7.1.0",
+    "rdflib>=7.6.0",
 ]
 
 [project.optional-dependencies]
@@ -39,10 +39,10 @@ fuse = [
     "pyfuse3>=3.4.0,<4",
 ]
 requests = [
-    "requests>=2.34.0,<3",
+    "requests>=2.34.2,<3",
 ]
 integrity = [
-    "rdflib>=7.1.0",
+    "rdflib>=7.6.0",
 ]
 mcp = [
     "fastmcp>=4.1.0,<5",
@@ -52,64 +52,64 @@ mcp = [
 # models and the client are in the base install.
 a2a = [
     "fasta2a[pydantic-ai]>=0.6.1,<1.0.0",
-    "starlette>=1.8.0,<2",
+    "starlette>=1.10.0,<2",
 ]
 
 feeds = [
-    "feedparser>=6.0.12",
+    "feedparser>=6.0.14",
 ]
 dataprep = [
-    "pyarrow>=24.0.0",
+    "pyarrow>=26.0.1",
 ]
 db = [
-    "psycopg[binary]>=3.2.0",
-    "PyMySQL>=1.1.1",
-    "pymongo>=4.10.0",
-    "oracledb>=2.5.0",
+    "psycopg[binary]>=3.3.9",
+    "PyMySQL>=1.2.4",
+    "pymongo>=4.20.2",
+    "oracledb>=26.2.0",
 ]
 mssql = [
-    "pyodbc>=5.2.0",
+    "pyodbc>=5.5.0",
 ]
 # The shared GraphQL client (scion_sdk.transports.graphql) and the
 # introspection helpers. Connectors declare only this extra for GraphQL.
 graphql = [
     "gql[requests]>=4.4.0",
-    "graphql-core>=3.2.5",
+    "graphql-core>=3.3.2",
 ]
 market = [
     "ccxt==4.4.100",
     "pandas>=2.2.0",
-    "yfinance>=0.2.50",
+    "yfinance>=1.8.0",
 ]
 stream = [
-    "websockets>=14.0",
+    "websockets>=17.4",
 ]
 # Vector-store clients for connectors whose target system is a vector store.
 # The relational and document clients share the `db` floors.
 vector = [
-    "qdrant-client>=1.18.0",
-    "psycopg[binary,pool]>=3.2.0",
-    "pymongo>=4.10.0",
+    "qdrant-client>=1.20.0",
+    "psycopg[binary,pool]>=3.3.9",
+    "pymongo>=4.20.2",
 ]
 # The embedded-index store and its index adapter carry a large native stack, so
 # they install apart from `vector` (as `mssql` installs apart from `db`).
 vector-chroma = [
-    "chromadb>=1.5.0",
-    "llama-index-vector-stores-chroma>=0.5.0",
+    "chromadb>=1.5.9",
+    "llama-index-vector-stores-chroma>=0.7.0",
 ]
 workspace = [
-    "pypdf>=6.21.3,<7",
+    "pypdf>=6.21.4,<7",
 ]
 # Storage backend provider libraries (scion_sdk.storage, R042). The WebDAV
 # and filesystem backends need only the base install.
 storage-s3 = [
-    "boto3>=1.43.114",
+    "boto3>=1.44.18",
 ]
 storage-gcs = [
-    "google-cloud-storage>=3.17.1",
+    "google-cloud-storage>=3.17.2",
 ]
 storage-azure = [
-    "azure-storage-blob>=12.31.0",
+    "azure-storage-blob>=12.31.1",
 ]
 
 [[project.authors]]
@@ -166,29 +166,29 @@ scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "fixtures/fleet/**/*.j
 [dependency-groups]
 test = [
     "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3]",
-    "moto[s3]>=5.2.4",
+    "moto[s3]>=5.2.6",
     "pandas>=2.2.0",
-    "pytest>=9.1.1",
-    "pytest-asyncio>=1.4.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "pytest-timeout>=2.4.0",
     "bump2version>=1.0.1",
 ]
 docs = [
-    "mkdocs-material==9.7.7",
+    "mkdocs-material>=9.8.2",
 ]
 typecheck = [
     "scion-sdk[mcp,feeds,dataprep,integrity,graphql,requests]",
-    "mypy==2.4.0",
-    "types-PyYAML==6.0.12.20260906",
-    "types-requests>=2.32.0",
-    "types-defusedxml>=0.7.0",
+    "mypy>=2.4.1",
+    "types-PyYAML>=6.0.12.20261122",
+    "types-requests>=2.33.0.20261030",
+    "types-defusedxml>=0.7.0.20260504",
 ]
 dev = [
     "mkdocs>=1.6.1",
-    "mkdocs-material>=9.7.7",
-    "mypy>=2.4.0",
+    "mkdocs-material>=9.8.2",
+    "mypy>=2.4.1",
     "types-defusedxml>=0.7.0.20260504",
-    "types-pyyaml>=6.0.12.20260906",
+    "types-pyyaml>=6.0.12.20261122",
 ]
 
 [tool.uv]
