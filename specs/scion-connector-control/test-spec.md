@@ -609,10 +609,10 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | `SCION-CONNECTOR-CONTROL-R914.11` | `tests/upstreams/test_drift.py::test_fingerprint_mismatch_reports_names_and_refuse_hides_namespace` |
 | `SCION-CONNECTOR-CONTROL-R914.12` | `tests/upstreams/test_certify_upstreams.py::test_certify_excludes_proxied_tools_from_pins` |
 | `SCION-CONNECTOR-CONTROL-R914.13` | `tests/upstreams/test_upstream_exchange.py::test_bound_upstream_rewrites_paths_stages_inputs_and_publishes` |
-| `SCION-CONNECTOR-CONTROL-R916` | `tests/test_surface_contracts.py::test_served_contracts_resource_carries_the_declaration` |
+| `SCION-CONNECTOR-CONTROL-R916` | `tests/test_surface_contracts.py::test_served_catalog_carries_the_declaration` |
 | `SCION-CONNECTOR-CONTROL-R916.1` | `tests/test_surface_contracts.py::test_vocabulary_rolls_up_to_core_and_never_imports_it` |
 | `SCION-CONNECTOR-CONTROL-R916.2` | `tests/test_surface_contracts.py::test_builders_normalise_lists_and_render_deterministic_individuals` |
-| `SCION-CONNECTOR-CONTROL-R916.3` | `tests/test_surface_contracts.py::test_no_declaration_serves_no_contracts_resource`, `tests/test_surface_contracts.py::test_contracts_are_cut_into_self_contained_shards_under_the_pack_bound` |
+| `SCION-CONNECTOR-CONTROL-R916.3` | `tests/test_surface_contracts.py::test_no_declaration_adds_no_catalog_triples`, `tests/test_surface_contracts.py::test_served_catalog_carries_the_declaration` |
 | `SCION-CONNECTOR-CONTROL-R916.4` | `tests/test_surface_contracts.py::test_each_missing_element_is_a_named_finding`, `tests/test_surface_contracts.py::test_an_action_body_field_of_the_upstream_api_is_not_a_condensed_tool` |
 | `SCION-CONNECTOR-CONTROL-R916.5` | `tests/test_conformance_plugin.py::test_every_check_passes_for_a_conforming_connector` |
 | `SCION-CONNECTOR-CONTROL-R916.6` | `tests/test_surface_contracts.py::test_self_check_flags_an_action_routed_tool` |
@@ -663,3 +663,10 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R933` | `tests/test_record_type_redaction.py::test_team_and_channel_display_names_are_not_personal` and `::test_a_person_display_name_is_still_redacted` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R934` | `tests/test_record_type_redaction.py::test_infrastructure_urls_are_not_personal_locations` and `::test_a_person_location_and_local_paths_are_still_redacted` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R935` | `tests/test_tool_context_served.py::test_a_dry_run_preview_of_a_destructive_tool_needs_no_approval` and `::test_an_approval_flagged_operation_previews_without_approval` (L3). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936` | `tests/test_seed_catalog_served.py::test_contracts_and_catalog_files_ship_as_seed_catalog_and_the_pack_ontology_holds_vocabulary_only` (L3). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.1` | `tests/test_schema_individuals.py::test_the_rule_matches_the_engine_table` and `tests/test_seed_graph.py::test_seed_declaration_round_trips` (L1). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.2` | `tests/test_seed_catalog_served.py::test_surface_contracts_render_as_catalog_triples`, `::test_connector_catalog_files_join_their_part` and `::test_domain_predicates_need_the_part_annotation` (L2). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.3` | `tests/test_seed_catalog_served.py::test_server_serves_one_resource_per_non_empty_part`, `::test_no_contracts_ontology_resource_is_served` and `::test_pack_captures_each_part_as_a_seed_entry` (L3). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.4` | `tests/test_seed_catalog_served.py::test_a_schema_member_with_an_individual_fails_the_build_naming_subject_and_class` (L2). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.5` | `tests/test_conformance_plugin.py::test_a_package_ontology_with_an_individual_fails_schema_vocabulary_only` (L2). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.6` | `tests/test_seed_catalog_served.py::test_contracts_and_catalog_files_ship_as_seed_catalog_and_the_pack_ontology_holds_vocabulary_only` (L3). |

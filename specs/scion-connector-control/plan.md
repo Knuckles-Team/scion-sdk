@@ -973,11 +973,11 @@ Decision, artifact exchange (R914.13): the proxy wraps each bound call in the ex
 
 Every connector accounts for its whole MCP surface, and its ontology records how the surface is used. The SDK owns the shared parts, so a connector writes declarations only.
 
-Live path: `run` calls `build_server`, which calls `create_mcp_server` and then `register_connector_content`. That function adds the file resources of `ontology/` and, when `connector_contracts.py` exists, the rendered `ontology://<connector>/contracts.ttl`. The pack builder captures it as an `ontology` entry by its URI scheme. The pytest plugin runs `surface_complete` in every connector's test run; it builds the same server and checks the listings.
+Live path: `run` calls `build_server`, which calls `create_mcp_server` and then `register_connector_content`. That function adds the file resources of `ontology/` and, when `connector_contracts.py` exists, adds the rendered contracts to the `catalog` seed part served at `seed://<connector>/catalog.ttl`. The pack builder captures it as the `seed://catalog` entry (R936). The pytest plugin runs `surface_complete` in every connector's test run; it builds the same server and checks the listings.
 
 Reuse inventory: `register_connector_content`, the prompt meta of `SCION-CONNECTOR-CONTROL-R075.4`, the skills provider of `R075.5`, `build_server`, `orphan_classes` and the conformance `CHECKS`. New code: `surface_contracts`, `_surface_agents`, `_surface_complete`, `testing/surface_check` and one vocabulary file.
 
-Decision, declarations in code: the contracts are Python values, not hand-written Turtle (`SCION-CENTRALIZED-CAPABILITIES-R027`). The SDK renders the Turtle when the resource is read, so no generated file is committed. The pipelines gate reads the same calls statically.
+Decision, declarations in code: the contracts are Python values, not hand-written Turtle (`SCION-CENTRALIZED-CAPABILITIES-R027`). The SDK renders the Turtle when the seed part is read, so no generated file is committed. The pipelines gate reads the same calls statically.
 
 Decision, vocabulary rollup: each class extends an existing core class (`Procedure`, `TaskStep`, `ErrorDetail`, `SourceBackend`, `Role`). Individuals take the core types `Task`, `Tool`, `Prompt` and `Skill`. Neither the vocabulary nor the rendered file imports the core ontology.
 
@@ -985,6 +985,14 @@ Decision, backfill: `complete` drafts entries from what the server serves, so cl
 
 Decision, prompts as agents: the `agent` object travels in the prompt meta under `team.knuckles/prompt`, so arbora builds an agent from `prompts/list` alone. The SDK prompt `connector-status` is platform-owned and needs no link.
 
+
+### Instance data ships as the seed catalog (R936)
+
+The engine bounds the composed schema at 2 MiB and refuses a schema member that holds an individual (`MEDULLA-TYPED-PACKS-R821`). The SDK therefore keeps schema and data apart: `ontology/*.ttl` and `ontology/shapes/*.ttl` are served as `ontology://` and `shapes://` members unchanged, and everything typed as an individual is a seed triple. Live path: `register_connector_content` builds the `catalog` part from `connector_contracts.py` (`surface_seed_triples`), the prompts' `agent` objects and `<package>/seed/catalog/*.ttl`, serves each non-empty part at `seed://<connector>/<part>.ttl`, and the pack builder captures each as `seed://<part>`. Reuse inventory: `render_surface_turtle`, `emit_seed_turtle`, `SeedGraphDeclaration`, `register_seed_resource`, the conformance `CHECKS`. New code: `scion_sdk/artifacts/schema_individuals.py`, `scion_sdk/mcp/_content_seed_files.py` and `surface_seed_triples`; deleted: the contracts ontology resources and the shard renderer.
+
+Decision, one rule in two places: the rule and its engine declaration list are those of `MEDULLA-TYPED-PACKS-R821.1`, copied as data (a test compares the lists), because the SDK must not depend on engine sources. The pack's own catalog vocabulary is admitted by the `seed:admittedPart` annotation (`MEDULLA-TYPED-PACKS-R821.2`) and checked at build as `seed_domain_predicate`.
+
+Rollout: the SDK release carries R936; each connector then moves any hand-authored individuals to `seed/catalog/` in its own repository; the engine check merges last (`MEDULLA-TYPED-PACKS-R821`, plan section R821).
 ## Phase 2: Task approach
 
 tasks.md holds one task line per active row, ordered producer first; rows that share no file are marked parallel by their order.

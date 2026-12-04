@@ -339,3 +339,10 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T336 [US1] SCION-CONNECTOR-CONTROL-R933 Person redaction is decided by the semantic type of the owning record, never by a bare field name.
 - [ ] T337 [US1] SCION-CONNECTOR-CONTROL-R934 An organizational or infrastructure URL is not a personal location.
 - [ ] T338 [US1] SCION-CONNECTOR-CONTROL-R935 A dry-run preview of a destructive tool needs no owner approval.
+- [ ] T339 [US1] SCION-CONNECTOR-CONTROL-R936 Instance data ships as the seed catalog, never as a schema member (rollup).
+- [ ] T340 [US1] SCION-CONNECTOR-CONTROL-R936.1 Model: the schema-individual rule and the seed part resource.
+- [ ] T341 [US1] SCION-CONNECTOR-CONTROL-R936.2 Behavior: surface contracts and connector catalog files become seed triples.
+- [ ] T342 [US1] SCION-CONNECTOR-CONTROL-R936.3 Wiring: seed parts are served and captured as `seed://<part>` entries.
+- [ ] T343 [US1] SCION-CONNECTOR-CONTROL-R936.4 Refusal: a schema member with an individual fails the pack build.
+- [ ] T344 [US1] SCION-CONNECTOR-CONTROL-R936.5 Evidence: every connector's test run checks its schema members.
+- [ ] T345 [US1] SCION-CONNECTOR-CONTROL-R936.6 Hot-path proof: a served connector's pack holds vocabulary in its schema and instance data in the catalog.
