@@ -114,9 +114,9 @@ async def test_served_market_sources_reach_sink(kind):
 @pytest.mark.parametrize(
     "kind,changes",
     [
-        (MarketSourceKind.EXCHANGE_CANDLE, {"close": float("inf")}),
+        (MarketSourceKind.EXCHANGE_CANDLE, {"close": "Infinity"}),
         (MarketSourceKind.CMC_LISTING, {"price_usd": -1}),
-        (MarketSourceKind.CMC_GLOBAL, {"total_market_cap_usd": float("nan")}),
+        (MarketSourceKind.CMC_GLOBAL, {"total_market_cap_usd": "NaN"}),
         (MarketSourceKind.FRED, {"realtime_start": "2027-01-01"}),
         (MarketSourceKind.FOMC, {"announcement_time_utc": "2026-01-28T19:00:00"}),
     ],

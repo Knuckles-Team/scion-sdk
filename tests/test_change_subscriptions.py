@@ -9,6 +9,7 @@ import anyio
 import mcp_types
 import pytest
 from fastmcp import Client, Context, FastMCP
+from fleet_fixtures import native_listen_off
 from mcp.server.subscriptions import (
     PromptsListChanged,
     ResourcesListChanged,
@@ -39,7 +40,8 @@ LISTS = {ChangeEvent("tools"), ChangeEvent("prompts"), ChangeEvent("resources")}
 
 
 def _server() -> FastMCP[Any]:
-    mcp: FastMCP[Any] = FastMCP("changes", version="1.0.0")
+    with native_listen_off():
+        mcp: FastMCP[Any] = FastMCP("changes", version="1.0.0")
 
     @mcp.tool()
     async def announce(ctx: Context) -> str:

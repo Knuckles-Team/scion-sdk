@@ -73,7 +73,7 @@ async def test_macro_sources_keep_source_and_observation_times(kind):
 @pytest.mark.parametrize(
     "kind,changes",
     [
-        (MarketSourceKind.ETF_FLOW, {"net_flow_usd": float("nan")}),
+        (MarketSourceKind.ETF_FLOW, {"net_flow_usd": "NaN"}),
         (MarketSourceKind.SENTIMENT, {"provider": "private-provider"}),
         (MarketSourceKind.ONCHAIN_POSITION, {"wallet": "private-wallet"}),
     ],

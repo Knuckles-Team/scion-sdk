@@ -131,6 +131,11 @@ async def test_served_destructive_confirmation_never_bypasses_gate(
             if decision == "error" and mode == "auto":
                 with pytest.raises(MCPError, match="elicitation transport failed"):
                     await mcp_client.call_tool(tool_name, tool_arguments)
+            elif decision == "non_boolean" and protocol == "2026-07-28":
+                # The 2026-07-28 client validates the answer against the form
+                # schema, so a non-boolean never reaches the gate.
+                with pytest.raises(MCPError, match="is not of type 'boolean'"):
+                    await mcp_client.call_tool(tool_name, tool_arguments)
             else:
                 await mcp_client.call_tool(tool_name, tool_arguments)
 

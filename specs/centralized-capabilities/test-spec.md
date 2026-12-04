@@ -156,3 +156,17 @@ The storage tests need no network. An in-process S3 double, fake cloud clients a
 - `SCION-CENTRALIZED-CAPABILITIES-R057.1`: `tests/test_machine_observer.py::test_observes_machine_targets_the_key_anchor_of_the_vector`
 - `SCION-CENTRALIZED-CAPABILITIES-R057.2`: `tests/test_machine_observer.py::test_public_surface_exports_the_helper`
 - `SCION-CENTRALIZED-CAPABILITIES-R057.3`: `tests/test_machine_observer.py::test_changeset_with_the_helper_builds_a_source_ingestion_request_with_the_observes_reference`
+- `SCION-CENTRALIZED-CAPABILITIES-R058`: `tests/test_agents_extras.py::test_installed_stack_matches_the_extra_and_the_acp_surface_imports`
+- `SCION-CENTRALIZED-CAPABILITIES-R058.1`: `tests/test_agents_extras.py::test_agents_and_acp_extras_pin_one_lockstep_release`
+- `SCION-CENTRALIZED-CAPABILITIES-R058.2`: `tests/test_agents_extras.py::test_no_other_section_pins_the_stack`
+- `SCION-CENTRALIZED-CAPABILITIES-R058.3`: `tests/test_agents_extras.py::test_installed_stack_matches_the_extra_and_the_acp_surface_imports`
+- `SCION-CENTRALIZED-CAPABILITIES-R058.4`: `tests/test_agents_extras.py::test_no_other_section_pins_the_stack`
+- `SCION-CENTRALIZED-CAPABILITIES-R058.5`: `tests/test_agents_extras.py::test_lock_resolves_the_pinned_pair`
+- `SCION-CENTRALIZED-CAPABILITIES-R058.6`: `tests/test_agents_extras.py::test_installed_stack_matches_the_extra_and_the_acp_surface_imports`
+- `SCION-CENTRALIZED-CAPABILITIES-R059`: `tests/test_dependency_extras.py::test_the_installed_testing_stack_satisfies_the_extra`
+- `SCION-CENTRALIZED-CAPABILITIES-R059.1`: `tests/test_dependency_extras.py::test_every_shared_group_is_an_extra`
+- `SCION-CENTRALIZED-CAPABILITIES-R059.2`: `tests/test_dependency_extras.py::test_a_package_in_two_extras_carries_one_specifier`
+- `SCION-CENTRALIZED-CAPABILITIES-R059.3`: `tests/test_dependency_extras.py::test_testing_randomized_adds_order_plugins_to_testing`
+- `SCION-CENTRALIZED-CAPABILITIES-R059.4`: `tests/test_dependency_extras.py::test_the_lock_resolves_every_floor`
+- `SCION-CENTRALIZED-CAPABILITIES-R059.5`: `tests/test_dependency_extras.py::test_the_installed_testing_stack_satisfies_the_extra`
+- `SCION-CENTRALIZED-CAPABILITIES-R059.6`: `tests/test_dependency_extras.py::test_the_sdk_groups_install_the_shared_tools_through_its_own_extras`
