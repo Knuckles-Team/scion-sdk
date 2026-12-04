@@ -18,12 +18,15 @@ repositories, except that archivebox-api's ``page_kind: page`` is written
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
 from fastmcp import FastMCP
+from fastmcp import settings as fastmcp_settings
 from fleet_declarations import DECLARATIONS
 
 from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
@@ -126,10 +129,27 @@ def _content(mcp: FastMCP[Any], root: Path, module: str) -> None:
     )
 
 
+@contextmanager
+def native_listen_off() -> Iterator[None]:
+    """Create servers that do not serve ``subscriptions/listen`` themselves.
+
+    FastMCP serves listen streams by default; a server meant to lack them (or to
+    gain them only through ``serve_change_subscriptions``) is created inside this
+    block, because FastMCP reads the setting when the server is created.
+    """
+    prior = fastmcp_settings.enable_subscriptions_listen
+    fastmcp_settings.enable_subscriptions_listen = False
+    try:
+        yield
+    finally:
+        fastmcp_settings.enable_subscriptions_listen = prior
+
+
 def _freshrss_server(
     upstream: FakeFreshRss, *, listen: bool, action_contract: object
 ) -> FastMCP[Any]:
-    mcp: FastMCP[Any] = FastMCP("FreshRSS MCP", version="2.1.0")
+    with native_listen_off():
+        mcp: FastMCP[Any] = FastMCP("FreshRSS MCP", version="2.1.0")
 
     async def freshrss_reader(action: str, params_json: str = "{}") -> dict[str, Any]:
         """Read FreshRSS streams via the Google Reader API."""

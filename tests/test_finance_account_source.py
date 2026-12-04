@@ -99,7 +99,7 @@ async def test_snapshot_and_position_validate_before_sink():
 async def test_wrong_account_and_nonfinite_position_refuse_before_sink():
     for record in (
         {**ACCOUNT, "account_id": "other"},
-        {**ACCOUNT, "positions": [{**POSITION, "qty": float("nan")}]},
+        {**ACCOUNT, "positions": [{**POSITION, "qty": "NaN"}]},
     ):
         adapter, sink = (
             _adapter(AccountSourceKind.ACCOUNT, "account_id"),

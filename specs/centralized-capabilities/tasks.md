@@ -113,3 +113,10 @@ Generated from the active rows of [requirements.md](requirements.md); one line p
 - [ ] T107 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.4 Refusal: a consumer that pins the stack directly.
 - [ ] T108 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.5 Evidence: the lock reproduces the pair.
 - [ ] T109 [US1] SCION-CENTRALIZED-CAPABILITIES-R058.6 Hot-path proof: the installed stack is the pinned pair.
+- [ ] T110 [US1] SCION-CENTRALIZED-CAPABILITIES-R059 Every shared package is declared once, in an SDK extra (rollup).
+- [ ] T111 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.1 Model: the capability extras.
+- [ ] T112 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.2 Behavior: one specifier per package, none in a group.
+- [ ] T113 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.3 Behavior: test-order plugins install apart.
+- [ ] T114 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.4 Evidence: the lock resolves every floor.
+- [ ] T115 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.5 Hot-path proof: the installed testing stack is the extra.
+- [ ] T116 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.6 Wiring: the SDK installs its own tools through its extras.

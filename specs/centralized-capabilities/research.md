@@ -63,3 +63,20 @@ Web-Algebra implements `GET`, `PUT`, `POST` and `PATCH` of RDF resources over HT
 | Hub-specific operations for one product (container, view, chart blocks) | none | Not adopted in the SDK. A connector repository for that product must own them (`CONN-<REPO>-`), and none exists. |
 
 Decisions. The clients raise categories without server text, because the project's errors surface raw server responses. The default result cap of the SPARQL client is the value that Arbora already uses for its endpoint (`ARBORA-OPS-R857.1`). The profile thresholds are the starting defaults of `MEDULLA-INGEST-WORKER-R002.8`.
+
+## Shared dependencies and the extras that carry them (row R059)
+
+The extras were computed from every package that two or more ecosystem repositories declare in `[project].dependencies`, an optional extra, a dependency group or a uv override list. Ecosystem-internal packages (`scion-sdk`, `medulla`, `meristem`, `arbora`, `universal-skills` and the connector packages) are versioned by their own releases and are not extras. The `fastmcp-slim` override that many connectors carry is removed by the rollout: the SDK floor of `fastmcp` carries it.
+
+Test-order plugins are their own extra, `testing-randomized`, because installing `pytest-randomly` reorders the run of every consumer.
+
+## Dependency exceptions
+
+One package family is held below its newest release by an upstream cap that no consumer can port around. The upstream exact pins of `ccxt` (the `market` extra) force `cryptography` below 51 and hold `cffi`, `pycparser`, `multidict`, `propcache` and `uvloop` at the versions it names; its metadata caps `cryptography<51,>=50`. The base floor of `cryptography` stays at `>=50.0.2` until the upstream releases a version without the cap.
+
+- `cryptography`: capped below 51 by ccxt, https://github.com/ccxt/ccxt/issues/29514
+- `cffi`: pinned to 2.0.0 by ccxt, https://github.com/ccxt/ccxt/issues/31121
+- `pycparser`: pinned by ccxt together with cffi, https://github.com/ccxt/ccxt/issues/31121
+- `multidict`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
+- `propcache`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
+- `uvloop`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514

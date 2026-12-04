@@ -139,7 +139,7 @@ async def test_served_stock_records_reach_sink(kind):
 @pytest.mark.parametrize(
     "kind,changes",
     [
-        (StockSourceKind.BAR, {"close": float("inf")}),
+        (StockSourceKind.BAR, {"close": "Infinity"}),
         (StockSourceKind.BAR, {"session": "made-up"}),
         (StockSourceKind.NEWS, {"symbol": "private-other"}),
         (StockSourceKind.DIVIDEND, {"rate": -1}),

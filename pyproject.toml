@@ -24,35 +24,51 @@ classifiers = [
 dependencies = [
     "medulla>=3.3.5,<4.0.0",
     "mcp-types>=2.3.0,<3",
-    "pydantic>=2.14.1,<3",
-    "PyYAML>=6.0.3",
-    "httpx>=0.28.1",
+    "pydantic>=2.14.4,<3",
+    "PyYAML>=6.0.4",
+    "httpx>=0.29.0",
     "httpx2>=2.13.1",
-    "anyio>=4.15.1",
+    "anyio>=4.16.0",
     "cryptography>=50.0.2",
     "defusedxml>=0.7.1,<1",
-    "rdflib>=7.1.0",
+    "rdflib>=7.6.0",
 ]
 
 [project.optional-dependencies]
+# Every package that two or more ecosystem repositories declare is declared
+# here once, grouped by capability. A consumer lists scion-sdk[<extra>] and
+# names none of these packages itself (PIPE-GATES-R109). Each package sits in
+# exactly one extra.
 fuse = [
     "pyfuse3>=3.4.0,<4",
 ]
 requests = [
-    "requests>=2.34.0,<3",
+    "requests>=2.34.2,<3",
 ]
 integrity = [
-    "rdflib>=7.1.0",
+    "rdflib>=7.6.0",
 ]
 mcp = [
-    "fastmcp>=4.1.0,<5",
+    "fastmcp>=4.2.6,<5",
     "mcp>=2.3.0,<3",
+]
+# The ASGI server stack: the web framework, its server and form parsing.
+server = [
+    "fastapi>=0.165.1",
+    "starlette>=1.10.0,<2",
+    "uvicorn>=0.55.0",
+    "python-multipart>=0.0.34",
+]
+# Token signing and verification.
+auth = [
+    "pyjwt>=2.15.1",
+    "joserfc>=1.8.0",
 ]
 # Server-side A2A application factory (scion_sdk.a2a.app). The wire
 # models and the client are in the base install.
 a2a = [
+    "scion-sdk[server]",
     "fasta2a[pydantic-ai]>=0.6.1,<1.0.0",
-    "starlette>=1.8.0,<2",
 ]
 
 # The pydantic-ai stack, pinned once at one lock-stepped release. Consumers
@@ -68,19 +84,25 @@ acp = [
     "pydantic-ai-harness[acp]==0.78.0",
 ]
 feeds = [
-    "feedparser>=6.0.12",
+    "feedparser>=6.0.14",
 ]
 dataprep = [
-    "pyarrow>=24.0.0",
+    "pyarrow>=26.0.1",
+]
+# The data-frame stack.
+dataframes = [
+    "pandas>=3.1.2",
+    "polars>=2.2.0",
+    "numpy>=2.5.5",
 ]
 db = [
-    "psycopg[binary]>=3.2.0",
-    "PyMySQL>=1.1.1",
+    "psycopg[binary]>=3.3.9",
+    "PyMySQL>=1.2.4",
     "pymongo>=4.10.0",
-    "oracledb>=2.5.0",
+    "oracledb>=26.2.0",
 ]
 mssql = [
-    "pyodbc>=5.2.0",
+    "pyodbc>=5.5.0",
 ]
 # The shared GraphQL client (scion_sdk.transports.graphql) and the
 # introspection helpers. Connectors declare only this extra for GraphQL.
@@ -89,18 +111,18 @@ graphql = [
     "graphql-core>=3.2.5",
 ]
 market = [
-    "ccxt==4.4.100",
-    "pandas>=2.2.0",
+    "scion-sdk[dataframes]",
+    "ccxt>=4.5.96",
     "yfinance>=0.2.50",
 ]
 stream = [
-    "websockets>=14.0",
+    "websockets>=17.4",
 ]
 # Vector-store clients for connectors whose target system is a vector store.
 # The relational and document clients share the `db` floors.
 vector = [
     "qdrant-client>=1.18.0",
-    "psycopg[binary,pool]>=3.2.0",
+    "psycopg[binary,pool]>=3.3.9",
     "pymongo>=4.10.0",
 ]
 # The embedded-index store and its index adapter carry a large native stack, so
@@ -109,8 +131,87 @@ vector-chroma = [
     "chromadb>=1.5.0",
     "llama-index-vector-stores-chroma>=0.5.0",
 ]
+# Office, PDF and markup document handling.
 workspace = [
-    "pypdf>=6.21.3,<7",
+    "pypdf>=7.2.0,<8",
+    "python-docx>=1.2.0",
+    "python-pptx>=1.0.2",
+    "lxml>=6.2.1",
+    "markdownify>=1.2.4",
+    "ebooklib>=0.21",
+]
+# Schema and format validation.
+validation = [
+    "jsonschema>=4.26.0",
+    "rfc3986-validator>=0.1.1",
+    "rfc3339-validator>=0.1.4",
+    "regex>=2026.12.2",
+]
+# Local runtime support: directories, processes, wire encoding, env files and
+# the credential keyring.
+system = [
+    "platformdirs>=4.14.9",
+    "psutil>=7.2.2",
+    "msgpack>=1.2.4",
+    "python-dotenv>=1.2.4",
+    "keyring>=25.7.0",
+    "pywin32>=312; sys_platform == 'win32'",
+]
+# Terminal emulation.
+terminal = [
+    "pyte>=0.8.2",
+]
+# Graph and code-structure libraries.
+graph = [
+    "networkx>=3.7",
+    "pyoxigraph>=0.5.13",
+    "tree-sitter>=0.27.0",
+]
+browser = [
+    "playwright>=1.65.3",
+]
+media = [
+    "yt-dlp>=2026.11.23",
+    "faster-whisper>=1.2.1",
+]
+observability = [
+    "langfuse>=5.3.0",
+]
+# Test runner and its plugins.
+testing = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8.0",
+    "pytest-cov>=7.1.0",
+    "pytest-env>=1.8.8",
+]
+# Plugins that change test order or repeat tests install apart from `testing`,
+# because installing pytest-randomly reorders every run.
+testing-randomized = [
+    "scion-sdk[testing]",
+    "pytest-randomly>=5.1.0",
+    "pytest-repeat>=0.9.4",
+]
+# Linters, type checker and their stubs.
+lint = [
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    "types-PyYAML>=6.0.12.20261122",
+    "types-requests>=2.33.0.20261030",
+    "pre-commit>=4.7.0",
+]
+# Build, version and changelog tooling.
+release = [
+    "build>=1.6.1",
+    "setuptools>=84.2.1",
+    "bump2version>=1.0.1",
+    "keepachangelog>=2.0.0",
+    "packaging>=26.4",
+]
+docs = [
+    "mkdocs>=1.6.1",
+    "mkdocs-material>=9.8.2",
 ]
 # Storage backend provider libraries (scion_sdk.storage, R042). The WebDAV
 # and filesystem backends need only the base install.
@@ -177,30 +278,15 @@ scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "fixtures/fleet/**/*.j
 
 [dependency-groups]
 test = [
-    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp]",
+    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp,testing,release,dataframes]",
     "moto[s3]>=5.2.4",
-    "pandas>=2.2.0",
-    "pytest>=9.1.1",
-    "pytest-asyncio>=1.4.0",
-    "pytest-timeout>=2.4.0",
-    "bump2version>=1.0.1",
 ]
 docs = [
-    "mkdocs-material==9.7.7",
+    "scion-sdk[docs]",
 ]
 typecheck = [
-    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,requests]",
-    "mypy==2.4.0",
-    "types-PyYAML==6.0.12.20260906",
-    "types-requests>=2.32.0",
+    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,requests,lint]",
     "types-defusedxml>=0.7.0",
-]
-dev = [
-    "mkdocs>=1.6.1",
-    "mkdocs-material>=9.7.7",
-    "mypy>=2.4.0",
-    "types-defusedxml>=0.7.0.20260504",
-    "types-pyyaml>=6.0.12.20260906",
 ]
 
 [tool.uv]
