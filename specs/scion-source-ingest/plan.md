@@ -34,6 +34,14 @@ No unknowns; the design below records the findings per row.
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: each filed row names the new module that implements it (`scion_sdk/runner/ontology_extraction.py`, `scion_sdk/runner/derived_fragments.py`, `scion_sdk/runner/ontology_induction.py`); no row hands its rule to another spec.
+- **Cohesion:** One worker path from claimed job to sent batch: read the admitted slice or sample, call an injected model callable, send one `SourceIngest` batch of the right kind.
+- **Dependency direction:** the worker modules depend on the engine client and `scion_sdk/runner/*`; the engine never imports the SDK, and the model callable is injected so no module names a model.
+- **Interface depth:** Shallow: each module exposes one public function (`extract_facts`, `send_derived`, `induce`) and tests reach the rule only through them or through `ConnectorWorker.run_once`.
+- **Special cases:** A refused batch is never resent unchanged; a fact without a span is never sent; a derived item without model provenance is never sent.
+- **State:** The worker keeps no state beyond the existing checkpoint; a replayed job sends identical batch bodies.
+- **Environment:** The modules carry no credentials or host data; the recorded batches hold none.
+
 The design sections below are the architecture, data flow and failure modes for each row group.
 
 
@@ -1091,4 +1099,5 @@ Each row names its caller chain from the entry point to the owner and the effect
 
 ## Cross-repo seams
 
-none
+- Ontology-guided extraction and derived text, providers `MEDULLA-INGEST-WORKER-R913.5`, `R921.1`, `R922.3`, `R002.11` and `R002.14`, consumers `SCION-SOURCE-INGEST-R921.1`, `R921.3`, `R922.2` and `R923.1`; see [contracts/scion-ontology-extraction.md](contracts/scion-ontology-extraction.md).
+- Recorded worker batches, provider `SCION-SOURCE-INGEST-R921.6`, consumers `MEDULLA-CQ-DOC-R001.2` and `MEDULLA-CQ-DOC-R004`; see [contracts/scion-recorded-batches.md](contracts/scion-recorded-batches.md).

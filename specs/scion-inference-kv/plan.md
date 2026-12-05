@@ -40,6 +40,14 @@ no unknowns
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: the row names the module that implements it (`scion_sdk/inference_kv/session.py`); the predictor stays with the engine.
+- **Cohesion:** One client path: order the renditions, report attention, apply the plan, end the session.
+- **Dependency direction:** `scion_sdk/inference_kv/` depends on the engine client; the engine never imports the SDK.
+- **Interface depth:** Shallow: one public class, `KvSession`, and tests reach the rule only through it.
+- **Special cases:** A transport failure or a timeout is no plan; a refused report is never resent unchanged.
+- **State:** The session holds the last step and the promoted set in memory only; a restarted session starts empty and the engine's tally decides.
+- **Environment:** The module carries no credentials in code; the listener credential comes from the connector's configuration.
+
 1. Add `scion_sdk/inference_kv/session.py` with `KvSession`, which wraps the engine client and orders the puts, numbers the steps and applies the plan.
 2. Treat a transport failure as no plan.
 
