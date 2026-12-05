@@ -343,3 +343,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T340 [US1] SCION-CONNECTOR-CONTROL-R936 Portable ontology codec (rollup).
 - [ ] T341 [US1] SCION-CONNECTOR-CONTROL-R936.1 Model: the portable schema and its closed refusal codes.
 - [ ] T342 [US1] SCION-CONNECTOR-CONTROL-R936.7 Hot-path proof: the portable kinship ontology converts to Turtle with an empty loss report.
+- [ ] T343 [US1] SCION-INFERENCE-KV-R001 An inference connector stores block renditions and applies the engine's promotion plan.

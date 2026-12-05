@@ -667,3 +667,4 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R936` | `tests/ontology/test_interchange_served.py::test_portable_kinship_converts_to_turtle_with_an_empty_loss_report` (L3). |
 | Planned | `SCION-CONNECTOR-CONTROL-R936.1` | `tests/ontology/test_interchange.py::test_portable_schema_is_frozen_and_each_codec_refusal_names_its_code` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R936.7` | `tests/ontology/test_interchange_served.py::test_portable_kinship_converts_to_turtle_with_an_empty_loss_report` (L3). |
+| Planned | `SCION-INFERENCE-KV-R001` | `tests/inference_kv/test_session_served.py::test_attention_report_applies_the_plan_and_a_transport_failure_keeps_the_promoted_set` (L3). |
