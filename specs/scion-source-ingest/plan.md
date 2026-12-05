@@ -1073,6 +1073,8 @@ observation. It must account for existing source records and checkpoints.
 
 ## Phase 2: Task approach
 
+The rows `SCION-SOURCE-INGEST-R921`, `SCION-SOURCE-INGEST-R921.1`, `SCION-SOURCE-INGEST-R921.3`, `SCION-SOURCE-INGEST-R921.6`, `SCION-SOURCE-INGEST-R922`, `SCION-SOURCE-INGEST-R922.2`, `SCION-SOURCE-INGEST-R923`, `SCION-SOURCE-INGEST-R923.1` are part of the current release train: the current medulla release depends on them.
+
 tasks.md lists one task per row, producer first; rows with no shared files run in parallel.
 
 ## Complexity Tracking

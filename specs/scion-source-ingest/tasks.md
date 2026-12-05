@@ -285,3 +285,11 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T278 [US1] SCION-SOURCE-INGEST-R911 The GraphQL transport is the bound driver for a GraphQL foreign source
 - [ ] T279 [US1] SCION-SOURCE-INGEST-R911.1 Wiring: the transport registry resolves `graphql_query` to the client.
 - [ ] T280 [US1] SCION-SOURCE-INGEST-R911.2 Hot-path proof: the registered transport answers one bounded read-only query.
+- [ ] T281 [US1] SCION-SOURCE-INGEST-R921 Ontology-guided extraction by the SDK worker (rollup).
+- [ ] T282 [US1] SCION-SOURCE-INGEST-R921.1 Behavior: the prompt holds the admitted slice only and the facts batch carries the extraction provenance.
+- [ ] T283 [US1] SCION-SOURCE-INGEST-R921.3 Wiring: the worker claims an extraction job and every claim cites its atom and span.
+- [ ] T284 [US1] SCION-SOURCE-INGEST-R921.6 Hot-path proof: the worker records the exact body of every batch it sends.
+- [ ] T285 [US1] SCION-SOURCE-INGEST-R922 Image pages and figures become derived text sent by the worker (rollup).
+- [ ] T286 [US1] SCION-SOURCE-INGEST-R922.2 Wiring: each listed visual unit is sent as a `derived_fragments` batch with model provenance.
+- [ ] T287 [US1] SCION-SOURCE-INGEST-R923 Ontology induction by the SDK worker (rollup).
+- [ ] T288 [US1] SCION-SOURCE-INGEST-R923.1 Wiring: the worker reads `OntologySample` and sends a `proposals` batch with `sample_id`.

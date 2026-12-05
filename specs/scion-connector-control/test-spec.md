@@ -664,3 +664,6 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R933` | `tests/test_record_type_redaction.py::test_team_and_channel_display_names_are_not_personal` and `::test_a_person_display_name_is_still_redacted` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R934` | `tests/test_record_type_redaction.py::test_infrastructure_urls_are_not_personal_locations` and `::test_a_person_location_and_local_paths_are_still_redacted` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R935` | `tests/test_tool_context_served.py::test_a_dry_run_preview_of_a_destructive_tool_needs_no_approval` and `::test_an_approval_flagged_operation_previews_without_approval` (L3). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936` | `tests/ontology/test_interchange_served.py::test_portable_kinship_converts_to_turtle_with_an_empty_loss_report` (L3). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.1` | `tests/ontology/test_interchange.py::test_portable_schema_is_frozen_and_each_codec_refusal_names_its_code` (L2). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.7` | `tests/ontology/test_interchange_served.py::test_portable_kinship_converts_to_turtle_with_an_empty_loss_report` (L3). |

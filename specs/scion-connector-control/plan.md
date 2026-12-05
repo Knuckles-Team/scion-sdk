@@ -987,6 +987,8 @@ Decision, prompts as agents: the `agent` object travels in the prompt meta under
 
 ## Phase 2: Task approach
 
+The rows `SCION-CONNECTOR-CONTROL-R936`, `SCION-CONNECTOR-CONTROL-R936.1`, `SCION-CONNECTOR-CONTROL-R936.7` are part of the current release train: the current medulla release depends on them.
+
 tasks.md holds one task line per active row, ordered producer first; rows that share no file are marked parallel by their order.
 
 ## Complexity Tracking

@@ -340,3 +340,6 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T336 [US1] SCION-CONNECTOR-CONTROL-R933 Person redaction is decided by the semantic type of the owning record, never by a bare field name.
 - [ ] T337 [US1] SCION-CONNECTOR-CONTROL-R934 An organizational or infrastructure URL is not a personal location.
 - [ ] T338 [US1] SCION-CONNECTOR-CONTROL-R935 A dry-run preview of a destructive tool needs no owner approval.
+- [ ] T340 [US1] SCION-CONNECTOR-CONTROL-R936 Portable ontology codec (rollup).
+- [ ] T341 [US1] SCION-CONNECTOR-CONTROL-R936.1 Model: the portable schema and its closed refusal codes.
+- [ ] T342 [US1] SCION-CONNECTOR-CONTROL-R936.7 Hot-path proof: the portable kinship ontology converts to Turtle with an empty loss report.
