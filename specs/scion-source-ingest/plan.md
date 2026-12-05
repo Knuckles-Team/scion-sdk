@@ -1099,5 +1099,5 @@ Each row names its caller chain from the entry point to the owner and the effect
 
 ## Cross-repo seams
 
-- Ontology-guided extraction and derived text, providers `MEDULLA-INGEST-WORKER-R913.5`, `R921.1`, `R922.3`, `R002.11` and `R002.14`, consumers `SCION-SOURCE-INGEST-R921.1`, `R921.3`, `R922.2` and `R923.1`; see [contracts/scion-ontology-extraction.md](contracts/scion-ontology-extraction.md).
-- Recorded worker batches, provider `SCION-SOURCE-INGEST-R921.6`, consumers `MEDULLA-CQ-DOC-R001.2` and `MEDULLA-CQ-DOC-R004`; see [contracts/scion-recorded-batches.md](contracts/scion-recorded-batches.md).
+- Ontology-guided extraction and derived text, consumers `SCION-SOURCE-INGEST-R921.1`, `R921.3`, `R922.2` and `R923.1`; see [contracts/scion-ontology-extraction.md](contracts/scion-ontology-extraction.md).
+- Recorded worker batches, provider `SCION-SOURCE-INGEST-R921.6`; see [contracts/scion-recorded-batches.md](contracts/scion-recorded-batches.md).
