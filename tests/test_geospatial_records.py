@@ -149,3 +149,56 @@ def test_hint_resolution_returns_the_geospatial_class_iris() -> None:
     )
     assert len(GEOSPATIAL_CLASS_IRIS) == 20
     assert GEOSPATIAL_SCHEMA_VERSION == "scion-sdk.geospatial/1"
+
+
+# spec: SCION-SOURCE-INGEST-R018.1
+@pytest.mark.spec("SCION-SOURCE-INGEST-R018.1")
+def test_estimate_kind_takes_exactly_the_three_kinds() -> None:
+    for kind in ("observed", "estimated", "derived"):
+        fix = GeospatialFix(**_fix_fields(estimate_kind=kind))
+        assert fix.estimate_kind == kind
+
+    with pytest.raises(ValidationError):
+        GeospatialFix(**_fix_fields(estimate_kind="measured"))
+    with pytest.raises(ValidationError):
+        GeospatialFix(
+            latitude=0.0,
+            longitude=0.0,
+            observed_at_utc=_NOW,
+        )  # missing estimate kind: every record says how it was held
+
+
+# spec: SCION-SOURCE-INGEST-R018.1
+@pytest.mark.spec("SCION-SOURCE-INGEST-R018.1")
+def test_no_record_carries_a_person_subject() -> None:
+    with pytest.raises(ValidationError):
+        GeospatialFix(**_fix_fields(person_id="person-1"))
+    with pytest.raises(ValidationError):
+        TrackedAsset(asset_kind="Vessel", operator_person_iri="https://x/person/1")
+    with pytest.raises(ValidationError):
+        GeospatialEvent(
+            event_kind="CycloneAdvisoryEvent",
+            occurred_at_place_iri=_CORE + "Place",
+            event_time_utc=_NOW,
+            estimate_kind="observed",
+            subject_person_iri="https://x/person/1",
+        )
+    with pytest.raises(ValidationError):
+        CameraCoverage(
+            camera_iri="https://x/cam",
+            estimate_kind="estimated",
+            person_id="person-1",
+        )
+
+
+# spec: SCION-SOURCE-INGEST-R018.1
+@pytest.mark.spec("SCION-SOURCE-INGEST-R018.1")
+def test_a_hint_outside_the_family_vocabulary_refuses() -> None:
+    with pytest.raises(ValueError):
+        resolve_ontology_class(_CORE + "District")  # the city space stays worldview-v1's
+    with pytest.raises(ValueError):
+        resolve_ontology_class(_CORE + "WeatherEvent")  # weather stays environment-v1's
+    with pytest.raises(ValueError):
+        resolve_ontology_class("Fix")  # a hint is a class IRI, never a bare name
+    with pytest.raises(ValueError):
+        resolve_ontology_class("")
