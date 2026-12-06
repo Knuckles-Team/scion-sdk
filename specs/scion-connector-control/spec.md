@@ -346,10 +346,13 @@ A connector author or host integrator relies on the SDK for this capability: A c
 - **FR-103**: Backfill: complete drafts the declaration of an existing connector. Rows: SCION-CONNECTOR-CONTROL-R916.7.
 - **FR-104**: Behavior: prompts are complete agent definitions. Rows: SCION-CONNECTOR-CONTROL-R916.8.
 - **FR-104A**: Declared upstream tools: a proxy connector declares the tools its upstream serves. Rows: SCION-CONNECTOR-CONTROL-R916.9.
+- **FR-105**: Signing-key rotation: an envelope carries its key identifier and epoch, and the key table bounds the rotation window. Rows: SCION-CONNECTOR-CONTROL-R901.7.
+- **FR-106**: Post-quantum migration: a FIPS 204-class second signature serves the transition, and verification accepts either scheme per the key-epoch table. Rows: SCION-CONNECTOR-CONTROL-R901.8.
 
 ## Success Criteria
 
 - **SC-001**: Every active row is proven by its bound test and the pre-push gates pass. Rows: SCION-CONNECTOR-CONTROL-R001.
+- **SC-002**: The planned tests of R901.7 and R901.8 show a retiring key verifying inside the rotation window and refusing outside it, and either signature scheme verifying from the key-epoch table. Rows: SCION-CONNECTOR-CONTROL-R901.7, SCION-CONNECTOR-CONTROL-R901.8.
 
 ## Assumptions
 

@@ -985,6 +985,28 @@ Decision, backfill: `complete` drafts entries from what the server serves, so cl
 
 Decision, prompts as agents: the `agent` object travels in the prompt meta under `team.knuckles/prompt`, so arbora builds an agent from `prompts/list` alone. The SDK prompt `connector-status` is platform-owned and needs no link.
 
+### 2026-12-05: signing-key rotation and post-quantum migration (SCION-CONNECTOR-CONTROL-R901.7, R901.8)
+
+The datapoint signature of R901 binds one process key for the life of the
+catalog. Rotation and the migration extend the same module without changing
+today's wire. `sign_envelope` wraps a datapoint, its signature, a `key_id`
+and an `epoch` into one envelope; `verify_envelope` resolves the `key_id`
+against the key table of `ARD_SIGNING_KEY_TABLE`. The table is the rotation
+window: a retiring key verifies until it leaves the table, and a new key
+joins before the switchover. Verification stays fail-closed, so an unknown
+key, epoch or scheme refuses as `False`.
+
+The migration adds the second signature of FIPS 204-class ML-DSA during the
+transition. Each table entry names its scheme, `ed25519` by default, so a
+consumer verifies either scheme per key and epoch while both are in the
+window. The knob `ARD_SIGNING_PQ_SCHEME` stays on the classical scheme until
+the pinned crypto dependency offers the primitive; its absence refuses with
+`SIGNING_PQ_UNAVAILABLE` rather than weakening the signature.
+
+Both rows are filed spec-only: the envelope, the key table and the refusal
+codes are the contract, and the bound tests land in the commits that
+implement them.
+
 ## Phase 2: Task approach
 
 The rows `SCION-CONNECTOR-CONTROL-R936`, `SCION-CONNECTOR-CONTROL-R936.1`, `SCION-CONNECTOR-CONTROL-R936.7` and `SCION-CONNECTOR-CONTROL-R937` are part of the current release train: the current medulla release depends on them.
