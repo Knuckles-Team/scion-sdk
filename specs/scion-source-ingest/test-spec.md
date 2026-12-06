@@ -520,3 +520,14 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | `SCION-SOURCE-INGEST-R922.2` | `tests/source_ingest/test_derived_fragments.py::test_each_listed_unit_becomes_one_derived_item` (planned) | The result the row states holds. | Each refusal the row states is returned. |
 | `SCION-SOURCE-INGEST-R923` | `tests/source_ingest/test_ontology_induction.py::test_worker_reads_the_sample_and_sends_a_proposal_with_its_sample_id` (planned) | The result the row states holds. | Each refusal the row states is returned. |
 | `SCION-SOURCE-INGEST-R923.1` | `tests/source_ingest/test_ontology_induction.py::test_worker_reads_the_sample_and_sends_a_proposal_with_its_sample_id` (planned) | The result the row states holds. | Each refusal the row states is returned. |
+
+## Geospatial live-feed acceptance
+
+The module is `tests/test_geospatial_records.py`; its cases bind `SCION-SOURCE-INGEST-R018` and `SCION-SOURCE-INGEST-R018.1`.
+
+| ID | Setup | Required assertion |
+|---|---|---|
+| SI-21 | A fix normalized from a source position report | Exactly one WGS84 latitude and longitude in range and one timezone-aware observed time; out-of-range coordinates, a naive time and an unknown estimate kind refuse. |
+| SI-22 | An event, an asset and a coverage record from family sources | The event names where it occurred and carries at most one magnitude; the asset carries at most one mark, operator and base; the coverage record names its camera and its estimate method. |
+| SI-23 | An estimate kind and an `ontology_class` hint | The kind takes exactly `observed`, `estimated` or `derived`; a hint outside the geospatial vocabulary — including the city space — refuses at the SDK boundary. |
+| SI-24 | A person-shaped field on any family record | The record refuses it at construction: no family record carries a natural person as subject. |

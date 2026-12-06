@@ -293,3 +293,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T286 [US1] SCION-SOURCE-INGEST-R922.2 Wiring: each listed visual unit is sent as a `derived_fragments` batch with model provenance.
 - [ ] T287 [US1] SCION-SOURCE-INGEST-R923 Ontology induction by the SDK worker (rollup).
 - [ ] T288 [US1] SCION-SOURCE-INGEST-R923.1 Wiring: the worker reads `OntologySample` and sends a `proposals` batch with `sample_id`.
+- [x] T289 [US1] SCION-SOURCE-INGEST-R018 Geospatial live-feed adapter family: normalized records mirroring the geospatial-v1 shapes and ontology_class hint resolution.
+- [x] T290 [US1] SCION-SOURCE-INGEST-R018.1 Honesty and ethics at the SDK boundary: the three estimate kinds, no person subjects, hint refusals.
