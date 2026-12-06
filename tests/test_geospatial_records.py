@@ -8,6 +8,7 @@ tests/test_taxonomy_records.py and tests/test_earth_observation_records.py.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import get_args
 
 import pytest
 from pydantic import ValidationError
@@ -19,6 +20,7 @@ from scion_sdk.geospatial.mappings import (
 from scion_sdk.geospatial.records import (
     GEOSPATIAL_SCHEMA_VERSION,
     CameraCoverage,
+    EstimateKind,
     GeospatialEvent,
     GeospatialFix,
     TrackedAsset,
@@ -144,8 +146,7 @@ def test_a_coverage_record_names_its_camera_and_method() -> None:
 def test_hint_resolution_returns_the_geospatial_class_iris() -> None:
     assert resolve_ontology_class(_CORE + "Fix") == _CORE + "Fix"
     assert (
-        resolve_ontology_class(_CORE + "EarthquakeEvent")
-        == _CORE + "EarthquakeEvent"
+        resolve_ontology_class(_CORE + "EarthquakeEvent") == _CORE + "EarthquakeEvent"
     )
     assert len(GEOSPATIAL_CLASS_IRIS) == 20
     assert GEOSPATIAL_SCHEMA_VERSION == "scion-sdk.geospatial/1"
@@ -154,6 +155,7 @@ def test_hint_resolution_returns_the_geospatial_class_iris() -> None:
 # spec: SCION-SOURCE-INGEST-R018.1
 @pytest.mark.spec("SCION-SOURCE-INGEST-R018.1")
 def test_estimate_kind_takes_exactly_the_three_kinds() -> None:
+    assert get_args(EstimateKind) == ("observed", "estimated", "derived")
     for kind in ("observed", "estimated", "derived"):
         fix = GeospatialFix(**_fix_fields(estimate_kind=kind))
         assert fix.estimate_kind == kind
@@ -195,7 +197,9 @@ def test_no_record_carries_a_person_subject() -> None:
 @pytest.mark.spec("SCION-SOURCE-INGEST-R018.1")
 def test_a_hint_outside_the_family_vocabulary_refuses() -> None:
     with pytest.raises(ValueError):
-        resolve_ontology_class(_CORE + "District")  # the city space stays worldview-v1's
+        resolve_ontology_class(
+            _CORE + "District"
+        )  # the city space stays worldview-v1's
     with pytest.raises(ValueError):
         resolve_ontology_class(_CORE + "WeatherEvent")  # weather stays environment-v1's
     with pytest.raises(ValueError):
