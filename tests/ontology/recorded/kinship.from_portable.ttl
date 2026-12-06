@@ -1,0 +1,11 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<https://example.org/kinship#Person> a owl:Class; rdfs:label "Person"; rdfs:comment "A person in the family model." .
+<https://example.org/kinship#Family> a owl:Class; rdfs:label "Family"; rdfs:comment "A household grouping of people." .
+<https://example.org/kinship#Man> a owl:Class; rdfs:label "Man"; rdfs:comment "An adult male person." .
+<https://example.org/kinship#Woman> a owl:Class; rdfs:label "Woman"; rdfs:comment "An adult female person." .
+<https://example.org/kinship#hasParent> a owl:ObjectProperty; rdfs:domain <https://example.org/kinship#Person>; rdfs:range <https://example.org/kinship#Person>; owl:maxCardinality 2 .
+<https://example.org/kinship#hasSibling> a owl:ObjectProperty; rdfs:domain <https://example.org/kinship#Person>; rdfs:range <https://example.org/kinship#Person> .
+<https://example.org/kinship#hasSpouse> a owl:ObjectProperty; rdfs:domain <https://example.org/kinship#Person>; rdfs:range <https://example.org/kinship#Person>; owl:maxCardinality 1 .
+<https://example.org/kinship#memberOf> a owl:ObjectProperty; rdfs:domain <https://example.org/kinship#Person>; rdfs:range <https://example.org/kinship#Family>; owl:maxCardinality 1 .
+<https://example.org/kinship#Man> owl:disjointWith <https://example.org/kinship#Woman> .
