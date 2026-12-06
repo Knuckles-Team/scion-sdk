@@ -48,5 +48,5 @@ the ARBORA-FLEET-R008.2 live-feed ingestion hook.
 | Missing observed time, occurred-at place or camera | record construction (`R018.1`) |
 | A person-shaped field on any record | record construction (`R018.1`) |
 | An `ontology_class` hint outside the vocabulary | `resolve_ontology_class` (`R018`) |
-| Re-declaring a domain class in the connector's own ontology | the connector gate (pipelines) |
+| Redeclaring a domain class in the connector's own ontology | the connector gate (pipelines) |
 | An estimated geometry served without `estimateKind` | medulla SHACL (`MEDULLA-GEOSPATIAL-R002`) |

@@ -54,7 +54,9 @@ EstimateKind = Literal["observed", "estimated", "derived"]
 AssetKind = Literal["Aircraft", "Vessel", "SpaceObject", "GroundStation"]
 
 #: The event classes of the geospatial vocabulary a report maps to.
-EventKind = Literal["EarthquakeEvent", "WildfireEvent", "SpaceLaunchEvent", "CycloneAdvisoryEvent"]
+EventKind = Literal[
+    "EarthquakeEvent", "WildfireEvent", "SpaceLaunchEvent", "CycloneAdvisoryEvent"
+]
 
 
 def _require_utc(value: datetime, name: str) -> datetime:
