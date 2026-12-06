@@ -344,3 +344,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T341 [US1] SCION-CONNECTOR-CONTROL-R936.1 Model: the portable schema and its closed refusal codes.
 - [ ] T342 [US1] SCION-CONNECTOR-CONTROL-R936.7 Hot-path proof: the portable kinship ontology converts to Turtle with an empty loss report.
 - [ ] T343 [US1] SCION-CONNECTOR-CONTROL-R937 An inference connector stores block renditions and applies the engine's promotion plan.
+- [ ] T344 [US1] SCION-CONNECTOR-CONTROL-R901.7 Signing-key rotation: envelopes carry a key identifier and an epoch, and the key table bounds the rotation window.
+- [ ] T345 [US1] SCION-CONNECTOR-CONTROL-R901.8 Post-quantum migration: a FIPS 204-class second signature serves the transition, and verification accepts either scheme per the key-epoch table.

@@ -170,3 +170,9 @@ The storage tests need no network. An in-process S3 double, fake cloud clients a
 - `SCION-CENTRALIZED-CAPABILITIES-R059.4`: `tests/test_dependency_extras.py::test_the_lock_resolves_every_floor`
 - `SCION-CENTRALIZED-CAPABILITIES-R059.5`: `tests/test_dependency_extras.py::test_the_installed_testing_stack_satisfies_the_extra`
 - `SCION-CENTRALIZED-CAPABILITIES-R059.6`: `tests/test_dependency_extras.py::test_the_sdk_groups_install_the_shared_tools_through_its_own_extras`
+
+## TLS minimum version (R008.1)
+
+| Test ID | Requirement | Level | Setup and input | Expected observation |
+|---|---|---|---|---|
+| CC-76 | `SCION-CENTRALIZED-CAPABILITIES-R008.1` | Unit | `tests/test_tls_profiles.py::test_profile_minimum_version_is_enforced_and_refuses_unknown`: an inline profile and the settings key carry `TLSv1.3`; an unknown or older value; and the default profile. | The built context enforces TLS 1.3. An invalid value refuses with `tls_minimum_version_invalid`. The default stays TLS 1.2 with verification on. |

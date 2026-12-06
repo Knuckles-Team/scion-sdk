@@ -349,6 +349,29 @@ The engine client floor rises to `medulla>=3.3.5`. `SourceIngestionReceipt` now 
 - State: none. The receipt is a value built per submission.
 - Environment: none. The floor and pins hold no host data.
 
+### Amendment 2026-12-05: TLS 1.3 minimum version (R008.1)
+
+A profile can require a minimum TLS version of 1.3, so a deployment can phase
+up without a fleet-wide break. The fleet default stays TLS 1.2, and no
+deployment changes behavior unless it sets the knob. The knob is the existing
+profile key `minimum_version`, read from the profile document or from
+`<SERVICE>_TLS_MINIMUM_VERSION` / `TLS_MINIMUM_VERSION`
+(scion_sdk/tls/selection.py:50). `minimum_tls_version`
+(scion_sdk/tls/context.py:20) accepts only `TLSv1.2` and `TLSv1.3` and refuses
+any other value with `tls_minimum_version_invalid` before the context is built.
+`build_ssl_context` (scion_sdk/tls/context.py:29) sets the minimum on the
+verified context. The verification invariant is unchanged: `verify` and
+`allow_insecure` still refuse with `tls_verification_control_rejected`, and
+every context keeps `CERT_REQUIRED` and hostname checking.
+
+- Owner: this repository, `scion_sdk/tls/`.
+- Cohesion: the knob, its validation and the context build change together in `scion_sdk/tls/`; the client adapters stay apart and only read `ResolvedTLSProfile`.
+- Dependency direction: `tls/resolve.py` imports `tls/context.py` and `tls/selection.py`; nothing imports upward.
+- Interface depth: none. The public surface stays `resolve_tls_profile` and `ResolvedTLSProfile`; the row reuses the two existing helpers `minimum_tls_version` and `build_ssl_context` and adds no abstraction.
+- Special cases: none. An absent key is the default `TLSv1.2`; an unknown value refuses instead of clamping.
+- State: none. The minimum is a value of the resolved profile, not a lifecycle.
+- Environment: the knob homes in the profile mechanism: the profile key `minimum_version` and the settings `TLS_MINIMUM_VERSION`; the accepted values are `TLSv1.2` (default) and `TLSv1.3`.
+
 ## Phase 2: Task approach
 
 Order the work producer first. R042.1 lands before the backends, and R042.6 before R043.1. R043.2 to R043.6 land before the served proof R043.7 and `SCION-CONNECTOR-CONTROL-R914.13`. Rows that extend the A2A server (R017.1, R017.2) and the certify submission (R041) wait for their provider rows in the Arbora and Medulla specs. Index rows need no task order. Each task line in tasks.md names one row.
