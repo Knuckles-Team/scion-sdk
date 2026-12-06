@@ -17,7 +17,9 @@ A connector author must know which capabilities the SDK provides and which code 
 - FR-004: Store credentials arrive by secret reference only, and every storage endpoint passes the egress guard. Rows: `SCION-CENTRALIZED-CAPABILITIES-R042.6`, `SCION-CENTRALIZED-CAPABILITIES-R042.7`.
 - FR-005: A tool that produces files takes inputs from sinks or URLs and publishes outputs to every configured sink. Rows: `SCION-CENTRALIZED-CAPABILITIES-R043`, `SCION-CENTRALIZED-CAPABILITIES-R043.1`, `SCION-CENTRALIZED-CAPABILITIES-R043.2`, `SCION-CENTRALIZED-CAPABILITIES-R043.3`, `SCION-CENTRALIZED-CAPABILITIES-R043.4`.
 - FR-006: The tool result links each published output, and the engine may record its lineage. Rows: `SCION-CENTRALIZED-CAPABILITIES-R043.5`, `SCION-CENTRALIZED-CAPABILITIES-R043.6`.
+- FR-007: A TLS profile can require a minimum TLS version of 1.3, and an unknown or older value refuses. Rows: `SCION-CENTRALIZED-CAPABILITIES-R008.1`.
 - SC-003: A served upstream call with one input reference returns one link, and both test sinks hold the output. Rows: `SCION-CENTRALIZED-CAPABILITIES-R042.8`, `SCION-CENTRALIZED-CAPABILITIES-R043.7`.
+- SC-004: The bound test shows the enforced minimum in the built context, the refusal of an invalid value and the unchanged TLS 1.2 default. Rows: `SCION-CENTRALIZED-CAPABILITIES-R008.1`.
 
 ## Why a new spec
 

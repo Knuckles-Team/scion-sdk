@@ -114,6 +114,31 @@ def test_environment_ca_minimum_version_and_proxy(
     }
 
 
+@pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R008.1")
+def test_profile_minimum_version_is_enforced_and_refuses_unknown(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    runtime = tmp_path / "rt"
+    default = resolve_tls_profile("demo", runtime_root=runtime)
+    assert default.minimum_version == ssl.TLSVersion.TLSv1_2
+    assert default.verify_enabled and default.ssl_context.check_hostname
+    enforced = resolve_tls_profile(
+        "demo", profile={"minimum_version": "TLSv1.3"}, runtime_root=runtime
+    )
+    assert enforced.minimum_version == ssl.TLSVersion.TLSv1_3
+    assert enforced.ssl_context.minimum_version == ssl.TLSVersion.TLSv1_3
+    assert enforced.verify_enabled
+    monkeypatch.setenv("DEMO_TLS_MINIMUM_VERSION", "TLSv1.3")
+    from_settings = resolve_tls_profile("demo", runtime_root=runtime)
+    assert from_settings.configured
+    assert from_settings.ssl_context.minimum_version == ssl.TLSVersion.TLSv1_3
+    for value in ("TLSv1.1", "1.3", "TLSv1.4"):
+        with pytest.raises(TransportSecurityError, match="tls_minimum_version_invalid"):
+            resolve_tls_profile(
+                "demo", profile={"minimum_version": value}, runtime_root=runtime
+            )
+
+
 def test_standard_ca_fallback(
     monkeypatch: pytest.MonkeyPatch, certificates: CertificateSet, tmp_path: Path
 ) -> None:
