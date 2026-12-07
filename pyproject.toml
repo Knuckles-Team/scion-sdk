@@ -834,6 +834,7 @@ units = [
     "earth_observations",
     "exchange",
     "finance",
+    "inference_kv",
     "ingest",
     "machine",
     "manifest",
