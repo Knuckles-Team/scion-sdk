@@ -5,17 +5,21 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any, Protocol, runtime_checkable
 
 import anyio
 
+from scion_sdk.adapters.ocr_fragments import OcrExtractor
 from scion_sdk.ingest.backoff import Backoff
 from scion_sdk.ports.change_source import ChangeEvent, ChangeSource
 from scion_sdk.ports.session import McpSession
 from scion_sdk.ports.source_adapter import SourceAdapter
 from scion_sdk.runner.credentialed_endpoint import resolve_endpoint
+from scion_sdk.runner.derived_fragments import send_derived
 from scion_sdk.runner.descriptors import ConnectorDescriptor
-from scion_sdk.runner.errors import StageCycleFailed
+from scion_sdk.runner.errors import RunnerConfigurationError, StageCycleFailed
 from scion_sdk.runner.governance import GovernanceSchedule, sync_governance
 from scion_sdk.runner.health_reporting import (
     note_cycle_failure,
@@ -23,6 +27,13 @@ from scion_sdk.runner.health_reporting import (
     note_stage_report,
 )
 from scion_sdk.runner.logs import structured
+from scion_sdk.runner.ontology_extraction import (
+    EngineRefusal,
+    ModelCall,
+    OntologySlice,
+    extract_facts,
+)
+from scion_sdk.runner.ontology_induction import OntologySample, induce
 from scion_sdk.runner.plans import (
     CyclePlan,
     change_plan,
@@ -34,11 +45,73 @@ from scion_sdk.runner.services import RunnerServices
 from scion_sdk.runner.stage_runner import run_stages
 from scion_sdk.runner.syncing import SyncTarget, sync_stream
 
-__all__ = ["ConnectorWorker"]
+__all__ = ["ConnectorWorker", "IngestEngine", "IngestJobs"]
 
 _logger = logging.getLogger(__name__)
 
 Adapters = Mapping[str, SourceAdapter]
+
+#: The job kinds the cycle dispatches; the engine owns the schedule.
+EXTRACTION_JOB_KIND = "Extraction"
+INDUCTION_JOB_KIND = "Induction"
+DERIVED_JOB_KIND = "Derived"
+
+
+@runtime_checkable
+class IngestEngine(Protocol):
+    """The engine's job and ingest surface the cycle dispatches through.
+
+    The engine decides: it claims the worker, hands each job, serves the
+    slice, sample and receipt reads, and receives every batch. The worker
+    never substitutes its own schedule and never resends a refused batch.
+    """
+
+    async def claim_ingest_job(self) -> Mapping[str, Any] | None:
+        """One pending job, or ``None`` when the queue holds none."""
+        ...
+
+    async def read_ontology_slice(self, unit: str) -> Mapping[str, Any]:
+        """The ``OntologySlice`` document the engine admits for one unit."""
+        ...
+
+    async def read_ontology_sample(self, scope: str) -> Mapping[str, Any]:
+        """The ``OntologySample`` document for one induction scope."""
+        ...
+
+    async def read_document_receipt(self, document: str) -> Mapping[str, Any]:
+        """The receipt listing the document's visual units."""
+        ...
+
+    async def read_unit_bytes(self, unit_id: str) -> bytes:
+        """One visual unit's bytes."""
+        ...
+
+    async def source_ingest(self, batch: Mapping[str, Any]) -> Mapping[str, Any]:
+        """One exact batch body; raise :class:`EngineRefusal` on a code."""
+        ...
+
+    async def acknowledge_ingest_job(
+        self, job: Mapping[str, Any], outcome: str, detail: str = ""
+    ) -> None:
+        """Ack the claimed job after its body returned."""
+        ...
+
+
+@dataclass(frozen=True)
+class IngestJobs:
+    """The engine port and injected callables the ingest jobs run under.
+
+    Args:
+        engine: The engine's job and ingest surface.
+        model: The injected language-model call for extraction and
+            induction; the worker holds no model name of its own.
+        ocr: The R908 OCR extractor for derived units; the worker adds no
+            second reader.
+    """
+
+    engine: IngestEngine
+    model: ModelCall
+    ocr: OcrExtractor | None = None
 
 
 class ConnectorWorker:
@@ -56,11 +129,13 @@ class ConnectorWorker:
         services: RunnerServices,
         limiter: anyio.CapacityLimiter,
         clock: Callable[[], datetime] | None = None,
+        ingest: IngestJobs | None = None,
     ) -> None:
         self._clock = clock or (lambda: datetime.now(UTC))
         self._descriptor = descriptor
         self._services = services
         self._limiter = limiter
+        self._ingest = ingest
         settings = services.settings
         self._backoff = Backoff(
             settings.backoff_initial_seconds, settings.backoff_max_seconds
@@ -166,8 +241,108 @@ class ConnectorWorker:
                 await self._sync(session, adapters[preset])
             if plan.stages:
                 await self._stages(session, adapters, plan)
+            if self._ingest is not None:
+                await self._ingest_jobs()
             await self._govern()
         note_cycle_success(self._services.health, self._descriptor.connector)
+
+    async def _ingest_jobs(self) -> None:
+        """Claim and dispatch the engine's ingest jobs until the queue drains.
+
+        The engine owns the schedule and the retry: a refused batch is never
+        resent unchanged, and every claimed job is acked after its body
+        returned.
+        """
+        ingest = self._ingest
+        if ingest is None:  # pragma: no cover - the caller checks first
+            return
+        while True:
+            job = await ingest.engine.claim_ingest_job()
+            if job is None:
+                return
+            outcome, detail = await self._ingest_job_outcome(job)
+            await ingest.engine.acknowledge_ingest_job(job, outcome, detail)
+
+    async def _ingest_job_outcome(self, job: Mapping[str, Any]) -> tuple[str, str]:
+        """Run one claimed job; the ack outcome and its detail."""
+        ingest = self._ingest
+        if ingest is None:  # pragma: no cover - the caller checks first
+            return "failed", "the worker holds no ingest port"
+        kind = str(job.get("kind", ""))
+        try:
+            if kind == EXTRACTION_JOB_KIND:
+                return await self._extraction_job(job)
+            if kind == INDUCTION_JOB_KIND:
+                return await self._induction_job(job)
+            if kind == DERIVED_JOB_KIND:
+                return await self._derived_job(job)
+        except EngineRefusal as exc:
+            return "failed", exc.code
+        except Exception as exc:
+            return "failed", repr(exc)
+        return "failed", f"no handler for job kind {kind!r}"
+
+    async def _extraction_job(self, job: Mapping[str, Any]) -> tuple[str, str]:
+        ingest = self._ingest
+        if ingest is None:  # pragma: no cover - the caller checks first
+            return "failed", "the worker holds no ingest port"
+        unit = str(job.get("unit", ""))
+        document = await ingest.engine.read_ontology_slice(unit)
+        slice = OntologySlice.from_engine(document)
+        outcome = await extract_facts(
+            connector=self._descriptor.connector,
+            ontology_slice=slice,
+            model=ingest.model,
+            send=ingest.engine,
+            extractor=str(job.get("extractor", "")),
+            model_id=str(job.get("model_id", "")),
+            model_revision=str(job.get("model_revision", "")),
+            drain_id=str(job.get("drain_id", "")),
+            staging=str(job.get("staging", "")),
+        )
+        if outcome.refusal:
+            return "failed", outcome.refusal
+        return "succeeded", ""
+
+    async def _induction_job(self, job: Mapping[str, Any]) -> tuple[str, str]:
+        ingest = self._ingest
+        if ingest is None:  # pragma: no cover - the caller checks first
+            return "failed", "the worker holds no ingest port"
+        scope = str(job.get("scope", ""))
+        document = await ingest.engine.read_ontology_sample(scope)
+        sample = OntologySample.from_engine(document)
+        outcome = await induce(
+            connector=self._descriptor.connector,
+            sample=sample,
+            model=ingest.model,
+            send=ingest.engine,
+        )
+        if outcome.refusal:
+            return "failed", outcome.refusal
+        return "succeeded", ""
+
+    async def _derived_job(self, job: Mapping[str, Any]) -> tuple[str, str]:
+        ingest = self._ingest
+        if ingest is None:  # pragma: no cover - the caller checks first
+            return "failed", "the worker holds no ingest port"
+        if ingest.ocr is None:
+            raise RunnerConfigurationError(
+                "the worker holds no OCR extractor for a derived job"
+            )
+        document = str(job.get("document", ""))
+        receipt = await ingest.engine.read_document_receipt(document)
+        outcome = await send_derived(
+            connector=self._descriptor.connector,
+            receipt=receipt,
+            read_unit=ingest.engine.read_unit_bytes,
+            ocr=ingest.ocr,
+            model_id=str(job.get("model_id", "")),
+            model_revision=str(job.get("model_revision", "")),
+            send=ingest.engine,
+        )
+        if outcome.refusal:
+            return "failed", outcome.refusal
+        return "succeeded", ""
 
     async def _govern(self) -> None:
         sources = self._services.governance or {}
