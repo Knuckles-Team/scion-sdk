@@ -221,6 +221,7 @@ def _resolve_epoch(epoch: Any) -> int:
         if not raw:
             return 1
         epoch = raw
+    resolved: int
     if isinstance(epoch, bool):
         raise SigningKeyError(
             "the signing epoch is not an integer",
@@ -228,23 +229,25 @@ def _resolve_epoch(epoch: Any) -> int:
         )
     if isinstance(epoch, str):
         try:
-            epoch = int(epoch)
+            resolved = int(epoch)
         except ValueError as exc:
             raise SigningKeyError(
                 "the signing epoch is not an integer",
                 code="SIGNING_KEY_EPOCH_INVALID",
             ) from exc
-    elif not isinstance(epoch, int):
+    elif isinstance(epoch, int):
+        resolved = epoch
+    else:
         raise SigningKeyError(
             "the signing epoch is not an integer",
             code="SIGNING_KEY_EPOCH_INVALID",
         )
-    if epoch <= 0:
+    if resolved <= 0:
         raise SigningKeyError(
             "the signing epoch must be a positive integer",
             code="SIGNING_KEY_EPOCH_INVALID",
         )
-    return epoch
+    return resolved
 
 
 def sign_envelope(

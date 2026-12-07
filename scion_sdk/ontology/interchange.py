@@ -202,13 +202,19 @@ def _check_iri(iri: str, what: str) -> None:
         )
 
 
+def _check_entry(entry: PortableClass | PortableProperty, seen: set[str]) -> None:
+    _check_iri(entry.iri, "ontology entry")
+    if entry.iri in seen:
+        raise _invalid(f"duplicate iri {entry.iri!r}")
+    seen.add(entry.iri)
+
+
 def _checked_schema(schema: PortableSchema) -> None:
     seen: set[str] = set()
-    for entry in (*schema.classes, *schema.properties):
-        _check_iri(entry.iri, "ontology entry")
-        if entry.iri in seen:
-            raise _invalid(f"duplicate iri {entry.iri!r}")
-        seen.add(entry.iri)
+    for klass in schema.classes:
+        _check_entry(klass, seen)
+    for prop in schema.properties:
+        _check_entry(prop, seen)
     declared = {entry.iri for entry in schema.classes}
     for domain, codomain in schema.disjoint:
         _check_iri(domain, "disjoint class")

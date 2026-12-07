@@ -73,7 +73,7 @@ def _units_of(receipt: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
     units = receipt.get("units")
     if not isinstance(units, Sequence) or isinstance(units, (str, bytes)):
         raise EngineRefusal(DERIVED_DOCUMENT_UNKNOWN)
-    return tuple(units)  # type: ignore[arg-type]
+    return tuple(units)
 
 
 async def send_derived(

@@ -155,8 +155,6 @@ def _cited_facts(
     """
     cited: list[Mapping[str, Any]] = []
     for fact in model_facts:
-        if not isinstance(fact, Mapping):
-            continue
         if "atom" in fact and "span" in fact and fact["span"]:
             cited.append(dict(fact))
     return tuple(cited)
