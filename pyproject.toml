@@ -829,6 +829,7 @@ units = [
     "decide",
     "discovery",
     "earth_observations",
+    "geospatial",
     "exchange",
     "finance",
     "ingest",
