@@ -346,3 +346,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T343 [US1] SCION-CONNECTOR-CONTROL-R937 An inference connector stores block renditions and applies the engine's promotion plan.
 - [ ] T344 [US1] SCION-CONNECTOR-CONTROL-R901.7 Signing-key rotation: envelopes carry a key identifier and an epoch, and the key table bounds the rotation window.
 - [ ] T345 [US1] SCION-CONNECTOR-CONTROL-R901.8 Post-quantum migration: a FIPS 204-class second signature serves the transition, and verification accepts either scheme per the key-epoch table.
+- [ ] T346 [US1] SCION-CONNECTOR-CONTROL-R938 A skill-graph bundle is captured with its files.
