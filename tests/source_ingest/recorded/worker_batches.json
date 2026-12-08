@@ -1,0 +1,81 @@
+{
+  "batches": [
+    {
+      "connector": "freshrss-agent",
+      "extension": {
+        "facts": {
+          "facts": [
+            {
+              "atom": "ex:atom-1",
+              "object": "ex:Person",
+              "predicate": "ex:knows",
+              "span": "0:12",
+              "subject": "ex:Person"
+            }
+          ],
+          "header": {
+            "admission": "ontology",
+            "drain_id": "drain-1",
+            "provenance": {
+              "extractor": "doc-intel",
+              "model_id": "model-x",
+              "model_revision": "rev-1",
+              "prompt_digest": "6ef15606ecd66db58dbc4be34517ee3f626d51273ddb377618cdc748d6f22564",
+              "slice_digest": "slice-digest-0123"
+            },
+            "staging": "staging-1"
+          }
+        }
+      },
+      "kind": "facts"
+    },
+    {
+      "connector": "freshrss-agent",
+      "extension": {
+        "proposals": {
+          "proposals": [
+            {
+              "iri": "ex:Person",
+              "kind": "class",
+              "label": "Person"
+            },
+            {
+              "domain": "ex:Person",
+              "iri": "ex:knows",
+              "kind": "property",
+              "range": "ex:Person"
+            }
+          ],
+          "sample_id": "sample-1"
+        }
+      },
+      "kind": "proposals"
+    },
+    {
+      "connector": "freshrss-agent",
+      "extension": {
+        "derived_fragments": {
+          "document_id": "doc-1",
+          "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "items": [
+            {
+              "model_id": "model-x",
+              "model_revision": "rev-1",
+              "prompt_digest": "d2fddbc9a15d5a60c3a4d03df2ed2e0719f884d179cb62aef6a09746c095939a",
+              "text": "Page text",
+              "unit_id": "page-1"
+            },
+            {
+              "model_id": "model-x",
+              "model_revision": "rev-1",
+              "prompt_digest": "c4403d10fe3211a1014b9d8d7203502fa3a43187de4be27a8605203a01508f5e",
+              "text": "Figure caption",
+              "unit_id": "figure-2"
+            }
+          ]
+        }
+      },
+      "kind": "derived_fragments"
+    }
+  ]
+}

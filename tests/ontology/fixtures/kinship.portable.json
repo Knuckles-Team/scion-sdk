@@ -1,0 +1,53 @@
+{
+  "classes": [
+    {
+      "iri": "https://example.org/kinship#Person",
+      "label": "Person",
+      "comment": "A person in the family model."
+    },
+    {
+      "iri": "https://example.org/kinship#Family",
+      "label": "Family",
+      "comment": "A household grouping of people."
+    },
+    {
+      "iri": "https://example.org/kinship#Man",
+      "label": "Man",
+      "comment": "An adult male person."
+    },
+    {
+      "iri": "https://example.org/kinship#Woman",
+      "label": "Woman",
+      "comment": "An adult female person."
+    }
+  ],
+  "properties": [
+    {
+      "iri": "https://example.org/kinship#hasParent",
+      "domain": "https://example.org/kinship#Person",
+      "range": "https://example.org/kinship#Person",
+      "max_cardinality": 2
+    },
+    {
+      "iri": "https://example.org/kinship#hasSibling",
+      "domain": "https://example.org/kinship#Person",
+      "range": "https://example.org/kinship#Person"
+    },
+    {
+      "iri": "https://example.org/kinship#hasSpouse",
+      "domain": "https://example.org/kinship#Person",
+      "range": "https://example.org/kinship#Person",
+      "min_cardinality": 0,
+      "max_cardinality": 1
+    },
+    {
+      "iri": "https://example.org/kinship#memberOf",
+      "domain": "https://example.org/kinship#Person",
+      "range": "https://example.org/kinship#Family",
+      "max_cardinality": 1
+    }
+  ],
+  "disjoint": [
+    ["https://example.org/kinship#Man", "https://example.org/kinship#Woman"]
+  ]
+}
