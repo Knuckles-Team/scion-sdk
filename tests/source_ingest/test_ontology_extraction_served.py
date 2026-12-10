@@ -96,6 +96,9 @@ class ServedEngine:
     async def read_ontology_slice(self, unit: str) -> dict[str, Any]:
         return _SLICE
 
+    async def read_unit_text(self, unit: str) -> dict[str, Any]:
+        return {"atoms": [{"atom": "ex:atom-1", "text": "Ada knows Charles Babbage."}]}
+
     async def read_ontology_sample(self, scope: str) -> dict[str, Any]:
         return _SAMPLE
 
@@ -133,11 +136,11 @@ async def _model(rendered: str) -> list[dict[str, Any]]:
     if rendered.startswith("Extraction prompt"):
         return [
             {
-                "atom": "ex:atom-1",
-                "span": "0:12",
-                "subject": "ex:Person",
+                "subject": "ex:Ada",
                 "predicate": "ex:knows",
-                "object": "ex:Person",
+                "object": "ex:Charles",
+                "confidence": 0.9,
+                "evidence": {"source_ref": "ex:atom-1", "start": 0, "end": 25},
             }
         ]
     return [
@@ -186,7 +189,11 @@ async def test_worker_records_each_batch_body_it_sends() -> None:
     facts = engine.sent[0]["extension"]["facts"]
     assert facts["header"]["admission"] == "ontology"
     assert facts["header"]["provenance"]["slice_digest"] == "slice-digest-0123"
-    assert facts["facts"][0]["span"] == "0:12"
+    assert facts["facts"][0]["evidence"] == {
+        "source_ref": "ex:atom-1",
+        "start": 0,
+        "end": 25,
+    }
     proposals = engine.sent[1]["extension"]["proposals"]
     assert proposals["sample_id"] == "sample-1"
     derived = engine.sent[2]["extension"]["derived_fragments"]

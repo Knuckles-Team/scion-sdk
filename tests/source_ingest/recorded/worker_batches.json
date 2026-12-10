@@ -6,11 +6,15 @@
         "facts": {
           "facts": [
             {
-              "atom": "ex:atom-1",
-              "object": "ex:Person",
+              "confidence": 0.9,
+              "evidence": {
+                "end": 25,
+                "source_ref": "ex:atom-1",
+                "start": 0
+              },
+              "object": "ex:Charles",
               "predicate": "ex:knows",
-              "span": "0:12",
-              "subject": "ex:Person"
+              "subject": "ex:Ada"
             }
           ],
           "header": {
@@ -20,7 +24,7 @@
               "extractor": "doc-intel",
               "model_id": "model-x",
               "model_revision": "rev-1",
-              "prompt_digest": "6ef15606ecd66db58dbc4be34517ee3f626d51273ddb377618cdc748d6f22564",
+              "prompt_digest": "800d86347946cac745a1a07c5ff8d21780950fd6690c638174a972f95e19ef27",
               "slice_digest": "slice-digest-0123"
             },
             "staging": "staging-1"

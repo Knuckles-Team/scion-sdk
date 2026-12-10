@@ -31,6 +31,7 @@ from scion_sdk.runner.ontology_extraction import (
     EngineRefusal,
     ModelCall,
     OntologySlice,
+    UnitText,
     extract_facts,
 )
 from scion_sdk.runner.ontology_induction import OntologySample, induce
@@ -72,6 +73,10 @@ class IngestEngine(Protocol):
 
     async def read_ontology_slice(self, unit: str) -> Mapping[str, Any]:
         """The ``OntologySlice`` document the engine admits for one unit."""
+        ...
+
+    async def read_unit_text(self, unit: str) -> Mapping[str, Any]:
+        """The unit's source text as ``{"atoms": [{"atom", "text"}]}``."""
         ...
 
     async def read_ontology_sample(self, scope: str) -> Mapping[str, Any]:
@@ -289,9 +294,11 @@ class ConnectorWorker:
         unit = str(job.get("unit", ""))
         document = await ingest.engine.read_ontology_slice(unit)
         slice = OntologySlice.from_engine(document)
+        text = UnitText.from_engine(unit, await ingest.engine.read_unit_text(unit))
         outcome = await extract_facts(
             connector=self._descriptor.connector,
             ontology_slice=slice,
+            unit=text,
             model=ingest.model,
             send=ingest.engine,
             extractor=str(job.get("extractor", "")),
