@@ -310,6 +310,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T306 [US1] SCION-CONNECTOR-CONTROL-R916.7 Backfill: complete drafts the declaration of an existing connector.
 - [x] T307 [US1] SCION-CONNECTOR-CONTROL-R916.8 Behavior: prompts are complete agent definitions.
 - [x] T308 [US1] SCION-CONNECTOR-CONTROL-R025.8 A typed refusal reaches the caller as itself, never as an internal error.
+- [x] T308a [US1] SCION-CONNECTOR-CONTROL-R025.9 A connector raises a declared refusal with one SDK type, and the caller receives its stable code.
 - [ ] T309 [US1] SCION-CONNECTOR-CONTROL-R917 Connector lifecycle is one explicit state machine (rollup).
 - [x] T310 [US1] SCION-CONNECTOR-CONTROL-R917.1 Model: states, events and the transition table.
 - [x] T311 [US1] SCION-CONNECTOR-CONTROL-R917.2 Refusal: an illegal lifecycle event raises a typed error.
