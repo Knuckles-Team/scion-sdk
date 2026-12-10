@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.16.0
+
+### Added
+
+- `scion_sdk.exceptions.RefusalError(reason, message)`: a connector raises its declared refusal and the caller
+  receives the stable code, `"<reason>: <message>"` and `data={"reason": <reason>}`, not a plain
+  `-32602 Invalid params` (SCION-CONNECTOR-CONTROL-R025.9).
+- Runner jobs for ontology extraction, derived text and induction (SCION-SOURCE-INGEST-R921, R922, R923).
+- A portable ontology schema codec with closed refusal codes (SCION-CONNECTOR-CONTROL-R936).
+- The inference KV session applies the engine's promotion plan (SCION-CONNECTOR-CONTROL-R937).
+- Signing-key rotation envelopes and a FIPS 204-class post-quantum transition window
+  (SCION-CONNECTOR-CONTROL-R901.7, R901.8).
+- The geospatial live-feed family: records, hint resolution, and its honesty and ethics refusals
+  (SCION-SOURCE-INGEST-R018, R018.1).
+
+### Fixed
+
+- The extraction prompt carries the unit's source text, and a fact is kept only when it cites a span of that
+  text (SCION-SOURCE-INGEST-R921.1, R921.3).
+- The geospatial contract carries the seam's wire shape, refusals and owners.
+- The signing rotation and post-quantum environment reads are declared.
+
 ## 0.15.1
 
 ### Changed
