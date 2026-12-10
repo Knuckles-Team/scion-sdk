@@ -1,5 +1,7 @@
 # SCION-CENTRALIZED-CAPABILITIES — Centralized connector capabilities
 
+Part: sdk — Scion
+
 Owner: scion-sdk. Cross-repo IDs: none.
 Public provenance: operator request of 2026-10-22 to track everything the SDK centralizes for connectors.
 

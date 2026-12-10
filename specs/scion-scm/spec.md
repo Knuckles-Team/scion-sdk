@@ -1,5 +1,7 @@
 # SCION-SCM — SDK source client, virtual workspace and change-proposal contract
 
+Part: sdk.scm — Source Client and Workspace
+
 **Requirement IDs:** SCION-SCM-R001, SCION-SCM-R002, SCION-SCM-R003, and child rows SCION-SCM-R001.1 through SCION-SCM-R001.6, SCION-SCM-R002.1 through SCION-SCM-R002.6 and SCION-SCM-R003.1 through SCION-SCM-R003.5.
 **Owner:** scion-sdk.
 

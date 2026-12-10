@@ -1,5 +1,7 @@
 # SCION-GOVERNED-WRITEBACK — Governed write-back to attached sources
 
+Part: sdk.wb — Governed Write-Back
+
 **Requirement IDs:** SCION-GOVERNED-WRITEBACK-R001, SCION-GOVERNED-WRITEBACK-R002, SCION-GOVERNED-WRITEBACK-R003, SCION-GOVERNED-WRITEBACK-R004, SCION-GOVERNED-WRITEBACK-R005.
 **Owner:** scion-sdk source-side protocol.
 
