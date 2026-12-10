@@ -35,13 +35,31 @@ from scion_sdk.runner.ontology_extraction import (
     extract_facts,
     render_prompt,
 )
+from scion_sdk.runner.ontology_induction import OntologySample, render_sample_prompt
 from scion_sdk.runner.worker import ConnectorWorker, IngestJobs
 
 #: The ontology slice the engine admits for one unit.
 SLICE_DOCUMENT: dict[str, Any] = {
-    "labels": {"ex:Person": "Person", "ex:knows": "knows"},
-    "comments": {"ex:Person": "A human being."},
-    "shape_constraints": ["ex:Person sh:maxCount 1"],
+    "classes": [
+        {
+            "iri": "ex:Person",
+            "label": "Person",
+            "description": "A human being.",
+            "labels": ["Person"],
+            "comment": "A human being.",
+        }
+    ],
+    "properties": [
+        {
+            "iri": "ex:knows",
+            "label": "knows",
+            "domains": ["ex:Person"],
+            "ranges": ["ex:Person"],
+            "max_count": 1,
+            "allowed_values": [],
+        }
+    ],
+    "bypassed": True,
     "slice_digest": "slice-digest-0123",
 }
 
@@ -130,7 +148,8 @@ async def test_prompt_holds_the_slice_only_and_batch_carries_provenance() -> Non
     # text it extracts from.
     assert "ex:Person" in prompt
     assert "A human being." in prompt
-    assert "ex:Person sh:maxCount 1" in prompt
+    assert "ex:knows sh:maxCount 1" in prompt
+    assert "ex:knows rdfs:domain ex:Person" in prompt
     assert "[atom ex:atom-1]" in prompt
     assert "Ada knows Charles Babbage." in prompt
 
@@ -207,7 +226,7 @@ async def test_prompt_holds_the_slice_only_and_batch_carries_provenance() -> Non
 
     # A slice the engine never admitted refuses with its code.
     with pytest.raises(EngineRefusal) as refused_slice:
-        OntologySlice.from_engine({"labels": {}})
+        OntologySlice.from_engine({"classes": [], "properties": [], "bypassed": True})
     assert refused_slice.value.code == ONTOLOGY_NOT_ADMITTED
 
 
@@ -255,3 +274,103 @@ async def test_claimed_job_sends_facts_with_atom_and_span_and_does_not_resend_a_
     # The refusal surfaced as the ack detail; the batch was never resent.
     assert engine.claims == 2  # the job, then the empty queue
     assert engine.acked == [(job, "failed", ONTOLOGY_NOT_ADMITTED)]
+
+
+#: An ``OntologySlice`` answer copied field for field from the engine type
+#: (``OntologySlice``, ``SliceClass`` and ``SliceProperty``), every optional
+#: field set.
+ENGINE_SLICE: dict[str, Any] = {
+    "classes": [
+        {
+            "iri": "ex:Person",
+            "label": "Person",
+            "description": "A human being.",
+            "labels": ["Person", "Human"],
+            "comment": "A human being.",
+        },
+        {
+            "iri": "ex:Place",
+            "label": "Place",
+            "description": "",
+            "labels": [],
+        },
+    ],
+    "properties": [
+        {
+            "iri": "ex:status",
+            "label": "status",
+            "domains": ["ex:Person"],
+            "ranges": ["xsd:string"],
+            "comment": "The person's status.",
+            "datatype": "xsd:string",
+            "min_count": 1,
+            "max_count": 1,
+            "allowed_values": ["living", "deceased"],
+        }
+    ],
+    "bypassed": False,
+    "slice_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+}
+
+#: An ``OntologySample`` answer copied field for field from the engine type
+#: (``OntologySample``, ``SampleUnit`` and ``SampleStratum``).
+ENGINE_SAMPLE: dict[str, Any] = {
+    "sample_id": "5d41402abc4b2a76b9719d911017c592",
+    "units": [
+        {
+            "document_id": "doc-7",
+            "atom_id": "atom:doc-7:3",
+            "provenance_key": "doc-7#3",
+            "text": "The archive lists every living member.",
+        }
+    ],
+    "strata": [
+        {
+            "media_type": "application/pdf",
+            "container_id": "folder:archive",
+            "documents": 12,
+            "chosen": 1,
+        }
+    ],
+}
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R921.1")
+@pytest.mark.spec("SCION-SOURCE-INGEST-R923.1")
+def test_the_engine_slice_and_sample_answers_decode_field_for_field() -> None:
+    ontology_slice = OntologySlice.from_engine(ENGINE_SLICE)
+    assert ontology_slice.slice_digest == ENGINE_SLICE["slice_digest"]
+    assert ontology_slice.labels == (
+        ("ex:Person", "Person (also: Human)"),
+        ("ex:Place", "Place"),
+        ("ex:status", "status"),
+    )
+    assert ontology_slice.comments == (
+        ("ex:Person", "A human being."),
+        ("ex:status", "The person's status."),
+    )
+    assert ontology_slice.shape_constraints == (
+        "ex:status rdfs:domain ex:Person",
+        "ex:status rdfs:range xsd:string",
+        "ex:status sh:datatype xsd:string",
+        "ex:status sh:minCount 1",
+        "ex:status sh:maxCount 1",
+        "ex:status sh:in (living deceased)",
+    )
+    # A class or property entry that is not the engine's shape refuses.
+    for broken in (
+        {**ENGINE_SLICE, "classes": [{"label": "No iri"}]},
+        {**ENGINE_SLICE, "properties": "ex:status"},
+    ):
+        with pytest.raises(EngineRefusal) as refused:
+            OntologySlice.from_engine(broken)
+        assert refused.value.code == ONTOLOGY_NOT_ADMITTED
+
+    sample = OntologySample.from_engine(ENGINE_SAMPLE)
+    assert sample.sample_id == ENGINE_SAMPLE["sample_id"]
+    assert sample.units == tuple(ENGINE_SAMPLE["units"])
+    assert sample.strata == tuple(ENGINE_SAMPLE["strata"])
+    prompt = render_sample_prompt(sample)
+    assert "application/pdf in folder:archive: 1 of 12 documents" in prompt
+    assert "[atom atom:doc-7:3] from doc-7" in prompt
+    assert "The archive lists every living member." in prompt

@@ -81,10 +81,18 @@ ModelCall = Callable[[str], Awaitable[Sequence[Mapping[str, Any]]]]
 class OntologySlice:
     """The ontology slice the engine admits for one unit.
 
+    The engine answers ``OntologySlice{classes, properties, bypassed,
+    slice_digest}``: each class is ``SliceClass{iri, label, description,
+    labels, comment}`` and each property is ``SliceProperty{iri, label,
+    domains, ranges, comment, datatype, min_count, max_count,
+    allowed_values}``. The prompt content is read from those entries.
+
     Attributes:
-        labels: Each admitted term's label, in the engine's order.
-        comments: Each admitted term's comment, in the engine's order.
-        shape_constraints: The slice's shape constraint texts.
+        labels: Each class's then each property's label by IRI, in the
+            engine's order; a class's other labels follow its label.
+        comments: Each class's and property's comment by IRI, when it has one.
+        shape_constraints: Each property's domains, ranges, datatype,
+            cardinality and allowed values, one constraint per text.
         slice_digest: The digest the engine returned for this slice; the
             batch cites it unchanged.
     """
@@ -100,20 +108,48 @@ class OntologySlice:
         digest = document.get("slice_digest")
         if not isinstance(digest, str) or not digest:
             raise EngineRefusal(ONTOLOGY_NOT_ADMITTED)
+        classes = _entries(document.get("classes"))
+        properties = _entries(document.get("properties"))
+        labels: list[tuple[str, str]] = []
+        comments: list[tuple[str, str]] = []
+        for entry in classes:
+            iri, label = _term(entry)
+            others = [text for text in _texts(entry.get("labels")) if text != label]
+            labels.append(
+                (iri, f"{label} (also: {', '.join(others)})" if others else label)
+            )
+            comment = entry.get("comment") or entry.get("description")
+            if isinstance(comment, str) and comment:
+                comments.append((iri, comment))
+        constraints: list[str] = []
+        for entry in properties:
+            iri, label = _term(entry)
+            labels.append((iri, label))
+            comment = entry.get("comment")
+            if isinstance(comment, str) and comment:
+                comments.append((iri, comment))
+            constraints.extend(_constraints(iri, entry))
         return cls(
-            labels=_pairs(document.get("labels")),
-            comments=_pairs(document.get("comments")),
-            shape_constraints=_texts(document.get("shape_constraints")),
+            labels=tuple(labels),
+            comments=tuple(comments),
+            shape_constraints=tuple(constraints),
             slice_digest=digest,
         )
 
 
-def _pairs(value: Any) -> tuple[tuple[str, str], ...]:
-    if value is None:
-        return ()
-    if not isinstance(value, Mapping):
+def _entries(value: Any) -> tuple[Mapping[str, Any], ...]:
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
         raise EngineRefusal(ONTOLOGY_NOT_ADMITTED)
-    return tuple((str(term), str(label)) for term, label in value.items())
+    if not all(isinstance(entry, Mapping) for entry in value):
+        raise EngineRefusal(ONTOLOGY_NOT_ADMITTED)
+    return tuple(value)
+
+
+def _term(entry: Mapping[str, Any]) -> tuple[str, str]:
+    iri, label = entry.get("iri"), entry.get("label")
+    if not isinstance(iri, str) or not iri or not isinstance(label, str):
+        raise EngineRefusal(ONTOLOGY_NOT_ADMITTED)
+    return iri, label
 
 
 def _texts(value: Any) -> tuple[str, ...]:
@@ -122,6 +158,28 @@ def _texts(value: Any) -> tuple[str, ...]:
     if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
         raise EngineRefusal(ONTOLOGY_NOT_ADMITTED)
     return tuple(str(item) for item in value)
+
+
+def _constraints(iri: str, entry: Mapping[str, Any]) -> list[str]:
+    """One property's schema and shape constraints, one text each."""
+    lines: list[str] = []
+    domains, ranges = _texts(entry.get("domains")), _texts(entry.get("ranges"))
+    if domains:
+        lines.append(f"{iri} rdfs:domain {', '.join(domains)}")
+    if ranges:
+        lines.append(f"{iri} rdfs:range {', '.join(ranges)}")
+    for key, term in (
+        ("datatype", "sh:datatype"),
+        ("min_count", "sh:minCount"),
+        ("max_count", "sh:maxCount"),
+    ):
+        value = entry.get(key)
+        if value is not None:
+            lines.append(f"{iri} {term} {value}")
+    allowed = _texts(entry.get("allowed_values"))
+    if allowed:
+        lines.append(f"{iri} sh:in ({' '.join(allowed)})")
+    return lines
 
 
 @dataclass(frozen=True)

@@ -24,10 +24,27 @@ from scion_sdk.runner.ontology_induction import (
 #: The stratified sample the engine holds for the induction scope.
 SAMPLE_DOCUMENT: dict[str, Any] = {
     "sample_id": "sample-1",
-    "scope": "corpus:doc-intel",
-    "entries": [
-        {"atom": "ex:atom-1", "text": "A person knows a person."},
-        {"atom": "ex:atom-2", "text": "A document cites a source."},
+    "units": [
+        {
+            "document_id": "doc-1",
+            "atom_id": "ex:atom-1",
+            "provenance_key": "doc-1#0",
+            "text": "A person knows a person.",
+        },
+        {
+            "document_id": "doc-2",
+            "atom_id": "ex:atom-2",
+            "provenance_key": "doc-2#0",
+            "text": "A document cites a source.",
+        },
+    ],
+    "strata": [
+        {
+            "media_type": "text/html",
+            "container_id": "corpus:doc-intel",
+            "documents": 2,
+            "chosen": 2,
+        }
     ],
 }
 
@@ -87,14 +104,14 @@ async def test_worker_reads_the_sample_and_sends_a_proposal_with_its_sample_id()
     assert body["proposals"] == PROPOSALS
     assert outcome.proposals == tuple(PROPOSALS)
 
-    # The prompt holds the sample's scope, identity and entries only.
+    # The prompt holds the sample's identity, strata and units only.
     assert "sample-1" in prompt
     assert "corpus:doc-intel" in prompt
     assert "A person knows a person." in prompt
 
     # A document that names no sample is the engine's SAMPLE_UNKNOWN.
     with pytest.raises(EngineRefusal) as refused_sample:
-        OntologySample.from_engine({"scope": "corpus:doc-intel"})
+        OntologySample.from_engine({"units": [], "strata": []})
     assert refused_sample.value.code == SAMPLE_UNKNOWN
 
     # An engine refusal on the send surfaces as a typed outcome; the batch

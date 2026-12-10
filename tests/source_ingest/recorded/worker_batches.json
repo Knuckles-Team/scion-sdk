@@ -24,7 +24,7 @@
               "extractor": "doc-intel",
               "model_id": "model-x",
               "model_revision": "rev-1",
-              "prompt_digest": "800d86347946cac745a1a07c5ff8d21780950fd6690c638174a972f95e19ef27",
+              "prompt_digest": "a98a343488b676f4a13af6dc253348980a6fa702477b9166dd4a9ff685797a84",
               "slice_digest": "slice-digest-0123"
             },
             "staging": "staging-1"

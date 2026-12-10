@@ -43,35 +43,51 @@ SOURCE_BATCH_KIND_MISMATCH = "SOURCE_BATCH_KIND_MISMATCH"
 class OntologySample:
     """The stratified sample the engine holds for one induction scope.
 
+    The engine answers ``OntologySample{sample_id, units, strata}``: each
+    unit is ``SampleUnit{document_id, atom_id, provenance_key, text}`` and
+    each stratum is ``SampleStratum{media_type, container_id, documents,
+    chosen}``.
+
     Attributes:
         sample_id: The sample's identity; the proposals batch names it.
-        scope: The corpus scope the sample stratifies over.
-        entries: The sampled atoms, each citing its source.
+        units: The sampled atoms, each citing its document and provenance.
+        strata: The ``(media_type, container_id)`` strata the sample drew
+            from, with the documents each holds and the documents chosen.
     """
 
     sample_id: str
-    scope: str
-    entries: tuple[Mapping[str, Any], ...]
+    units: tuple[Mapping[str, Any], ...]
+    strata: tuple[Mapping[str, Any], ...]
 
     @classmethod
     def from_engine(cls, document: Mapping[str, Any]) -> OntologySample:
         """Read the sample the engine returned for the job scope.
 
-        A document that names no sample is the engine's
-        :data:`SAMPLE_UNKNOWN`, never a guess.
+        A document that names no sample, or holds no unit or stratum list,
+        is the engine's :data:`SAMPLE_UNKNOWN`, never a guess. A unit without
+        an atom id or text is skipped.
         """
         sample_id = document.get("sample_id")
         if not isinstance(sample_id, str) or not sample_id:
             raise EngineRefusal(SAMPLE_UNKNOWN)
-        scope = document.get("scope", "")
-        entries = document.get("entries", ())
-        if not isinstance(entries, Sequence) or isinstance(entries, (str, bytes)):
-            raise EngineRefusal(SAMPLE_UNKNOWN)
+        units, strata = _listed(document.get("units")), _listed(document.get("strata"))
         return cls(
             sample_id=sample_id,
-            scope=str(scope),
-            entries=tuple(entry for entry in entries if isinstance(entry, Mapping)),
+            units=tuple(
+                unit
+                for unit in units
+                if isinstance(unit, Mapping)
+                and isinstance(unit.get("atom_id"), str)
+                and isinstance(unit.get("text"), str)
+            ),
+            strata=tuple(stratum for stratum in strata if isinstance(stratum, Mapping)),
         )
+
+
+def _listed(value: Any) -> Sequence[Any]:
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        raise EngineRefusal(SAMPLE_UNKNOWN)
+    return value
 
 
 @dataclass(frozen=True)
@@ -92,12 +108,17 @@ class InductionOutcome:
 
 
 def render_sample_prompt(sample: OntologySample) -> str:
-    """The rendered prompt: the sample's scope, identity and entries only."""
-    lines = [
-        f"Induction prompt for sample {sample.sample_id} over scope {sample.scope}:",
-    ]
-    for entry in sample.entries:
-        lines.append(f"- {entry}")
+    """The rendered prompt: the sample's identity, strata and units only."""
+    lines = [f"Induction prompt for sample {sample.sample_id}:", "Strata:"]
+    lines.extend(
+        f"- {stratum.get('media_type', '')} in {stratum.get('container_id', '')}: "
+        f"{stratum.get('chosen', 0)} of {stratum.get('documents', 0)} documents"
+        for stratum in sample.strata
+    )
+    lines.append("Units:")
+    for unit in sample.units:
+        lines.append(f"[atom {unit['atom_id']}] from {unit.get('document_id', '')}")
+        lines.append(unit["text"])
     return "\n".join(lines) + "\n"
 
 

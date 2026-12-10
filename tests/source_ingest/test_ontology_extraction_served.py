@@ -33,18 +33,52 @@ from scion_sdk.runner.worker import ConnectorWorker, IngestEngine, IngestJobs
 RECORDED = Path(__file__).parent / "recorded" / "worker_batches.json"
 
 _SLICE = {
-    "labels": {"ex:Person": "Person", "ex:knows": "knows"},
-    "comments": {"ex:Person": "A human being."},
-    "shape_constraints": ["ex:Person sh:maxCount 1"],
+    "classes": [
+        {
+            "iri": "ex:Person",
+            "label": "Person",
+            "description": "A human being.",
+            "labels": ["Person"],
+            "comment": "A human being.",
+        }
+    ],
+    "properties": [
+        {
+            "iri": "ex:knows",
+            "label": "knows",
+            "domains": ["ex:Person"],
+            "ranges": ["ex:Person"],
+            "max_count": 1,
+            "allowed_values": [],
+        }
+    ],
+    "bypassed": True,
     "slice_digest": "slice-digest-0123",
 }
 
 _SAMPLE = {
     "sample_id": "sample-1",
-    "scope": "corpus:doc-intel",
-    "entries": [
-        {"atom": "ex:atom-1", "text": "A person knows a person."},
-        {"atom": "ex:atom-2", "text": "A document cites a source."},
+    "units": [
+        {
+            "document_id": "doc-1",
+            "atom_id": "ex:atom-1",
+            "provenance_key": "doc-1#0",
+            "text": "A person knows a person.",
+        },
+        {
+            "document_id": "doc-2",
+            "atom_id": "ex:atom-2",
+            "provenance_key": "doc-2#0",
+            "text": "A document cites a source.",
+        },
+    ],
+    "strata": [
+        {
+            "media_type": "text/html",
+            "container_id": "corpus:doc-intel",
+            "documents": 2,
+            "chosen": 2,
+        }
     ],
 }
 
