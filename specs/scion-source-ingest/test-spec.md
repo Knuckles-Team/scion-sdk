@@ -516,6 +516,7 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | `SCION-SOURCE-INGEST-R921.1` | `tests/source_ingest/test_ontology_extraction.py::test_prompt_holds_the_slice_only_and_batch_carries_provenance` | The prompt holds the unit's atom text; only the fact citing a span inside a served atom is sent; an empty unit refuses `EXTRACTION_UNIT_EMPTY`. | Each refusal the row states is returned. |
 | `SCION-SOURCE-INGEST-R921.3` | `tests/source_ingest/test_ontology_extraction.py::test_claimed_job_sends_facts_with_atom_and_span_and_does_not_resend_a_refusal` (planned) | The result the row states holds. | Each refusal the row states is returned. |
 | `SCION-SOURCE-INGEST-R921.6` | `tests/source_ingest/test_ontology_extraction_served.py::test_worker_records_each_batch_body_it_sends` (planned) | The result the row states holds. | Each refusal the row states is returned. |
+| `SCION-SOURCE-INGEST-R921.7` | `tests/source_ingest/test_unit_text_read.py::test_the_unit_text_is_the_chunk_node_text` | The chunk node's text answers as the unit's one atom, and `UnitText.from_engine` reads it; an absent node, a blank text and an unknown id answer no atom. |
 | `SCION-SOURCE-INGEST-R922` | `tests/source_ingest/test_derived_fragments.py::test_each_listed_unit_becomes_one_derived_item` (planned) | The result the row states holds. | Each refusal the row states is returned. |
 | `SCION-SOURCE-INGEST-R922.2` | `tests/source_ingest/test_derived_fragments.py::test_each_listed_unit_becomes_one_derived_item` (planned) | The result the row states holds. | Each refusal the row states is returned. |
 | `SCION-SOURCE-INGEST-R923` | `tests/source_ingest/test_ontology_induction.py::test_worker_reads_the_sample_and_sends_a_proposal_with_its_sample_id` (planned) | The result the row states holds. | Each refusal the row states is returned. |
@@ -531,3 +532,11 @@ The module is `tests/test_geospatial_records.py`; its cases bind `SCION-SOURCE-I
 | SI-22 | An event, an asset and a coverage record from family sources | The event names where it occurred and carries at most one magnitude; the asset carries at most one mark, operator and base; the coverage record names its camera and its estimate method. |
 | SI-23 | An estimate kind and an `ontology_class` hint | The kind takes exactly `observed`, `estimated` or `derived`; a hint outside the geospatial vocabulary — including the city space — refuses at the SDK boundary. |
 | SI-24 | A person-shaped field on any family record | The record refuses it at construction: no family record carries a natural person as subject. |
+
+## Failure modes
+
+The matrix covers the rows a change adds or edits. A cell names the covering row or gives the reason it does not apply.
+
+| Row | Invalid input | Missing dependency | Concurrency or race | Partial failure | Retry and idempotency | Timeout or limit | Authz boundary | Upgrade, migration, rollback |
+|---|---|---|---|---|---|---|---|---|
+| `SCION-SOURCE-INGEST-R921.7` | `SCION-SOURCE-INGEST-R921.7` (an absent, blank or unknown node answers no atom) | `SCION-SOURCE-INGEST-R921.1` (no atom refuses `EXTRACTION_UNIT_EMPTY` before the model) | n/a: one read of one node | n/a: the read writes nothing | n/a: a repeat read answers the same node | n/a: the engine client's request bound applies | `MEDULLA-INGEST-WORKER-R921.10` (a graph read under the worker's tenant scope) | n/a: the node read is an existing served method |

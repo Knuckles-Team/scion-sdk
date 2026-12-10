@@ -289,6 +289,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T282 [US1] SCION-SOURCE-INGEST-R921.1 Behavior: the prompt holds the admitted slice only and the facts batch carries the extraction provenance.
 - [ ] T283 [US1] SCION-SOURCE-INGEST-R921.3 Wiring: the worker claims an extraction job and every claim cites its atom and span.
 - [ ] T284 [US1] SCION-SOURCE-INGEST-R921.6 Hot-path proof: the worker records the exact body of every batch it sends.
+- [ ] T291 [US1] SCION-SOURCE-INGEST-R921.7 Wiring: the worker reads its unit's text through the engine's served node read.
 - [ ] T285 [US1] SCION-SOURCE-INGEST-R922 Image pages and figures become derived text sent by the worker (rollup).
 - [ ] T286 [US1] SCION-SOURCE-INGEST-R922.2 Wiring: each listed visual unit is sent as a `derived_fragments` batch with model provenance.
 - [ ] T287 [US1] SCION-SOURCE-INGEST-R923 Ontology induction by the SDK worker (rollup).

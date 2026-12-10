@@ -17,7 +17,7 @@ import msgpack
 
 from scion_sdk.ports.release_pins import ReleasePins
 
-__all__ = ["MedullaReleasePins", "release_node_id"]
+__all__ = ["MedullaReleasePins", "node_properties", "release_node_id"]
 
 
 def release_node_id(distribution: str, version: str) -> str:
@@ -25,7 +25,8 @@ def release_node_id(distribution: str, version: str) -> str:
     return f"release:{distribution}:{version}"
 
 
-def _properties(result: Any) -> dict[str, Any]:
+def node_properties(result: Any) -> dict[str, Any]:
+    """The property map of an engine node read, which answers MessagePack bytes."""
     body = getattr(result, "payload", result)
     if isinstance(body, (bytes, bytearray, memoryview)):
         try:
@@ -65,7 +66,7 @@ class MedullaReleasePins(ReleasePins):
             )
         except KeyError:
             return frozenset()
-        properties = _properties(result)
+        properties = node_properties(result)
         if properties.get("type") != "Release":
             return frozenset()
         return _digests(properties.get("release_record"))
