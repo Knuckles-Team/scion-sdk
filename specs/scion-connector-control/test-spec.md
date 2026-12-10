@@ -207,6 +207,7 @@ These are required future tests. None ran during definition authoring.
 - `SCION-CONNECTOR-CONTROL-R025.7.3`: `tests/test_tool_response_redaction.py::test_a_minted_secret_is_returned_once_and_marked` and `::test_a_redacted_field_never_serializes_its_value` (planned).
 - `SCION-CONNECTOR-CONTROL-R025.7.4`: `tests/test_tool_response_redaction.py::test_trace_and_log_records_of_a_tool_call_hold_no_secret_value` (planned).
 - `SCION-CONNECTOR-CONTROL-R025.8`: `tests/test_middleware_typed_refusal.py::test_a_tool_refusal_keeps_its_message`, `::test_a_coded_refusal_keeps_its_code_and_reason`, `::test_a_permission_subclass_is_a_denial_not_an_internal_error` and `::test_an_unexpected_exception_is_still_an_internal_error`.
+- `SCION-CONNECTOR-CONTROL-R025.9`: `tests/test_middleware_typed_refusal.py::test_a_declared_refusal_raised_by_an_api_method_arrives_with_its_code`.
 
 All five tests serve a real `create_mcp_server` server. A fastmcp client calls it in memory or over streamable HTTP. No test fakes the identity layer.
 

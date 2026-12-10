@@ -18,6 +18,7 @@ __all__ = [
     "LoginRequiredError",
     "MissingParameterError",
     "ParameterError",
+    "RefusalError",
     "UnauthorizedError",
     "require_auth",
 ]
@@ -29,6 +30,24 @@ class AuthError(Exception):
 
 class ApiError(Exception):
     """An external API call failed or returned an error."""
+
+
+class RefusalError(Exception):
+    """A declared refusal: the connector answers with its stable code.
+
+    ``reason`` is the refusal code the connector's tool-use contract declares
+    (for example ``BAD_BBOX``). The standard error handling serves it as an MCP
+    error carrying ``code`` (default ``-32000``), the message
+    ``"<reason>: <message>"`` and data ``{"reason": <reason>}``
+    (SCION-CONNECTOR-CONTROL-R025.9).
+    """
+
+    def __init__(self, reason: str, message: str = "", *, code: int = -32000) -> None:
+        if not reason or not reason.strip():
+            raise ValueError("a refusal needs a non-empty reason code")
+        super().__init__(message or reason)
+        self.reason = reason
+        self.code = code
 
 
 class UnauthorizedError(AuthError):

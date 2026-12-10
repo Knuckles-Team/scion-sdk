@@ -9,6 +9,8 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 
+from scion_sdk.exceptions import RefusalError
+from scion_sdk.mcp.method_tools import register_method_tools
 from scion_sdk.mcp.middleware import (
     TypedRefusalErrorHandlingMiddleware,
     build_middleware,
@@ -91,3 +93,30 @@ async def test_an_unexpected_exception_is_still_an_internal_error() -> None:
             await client.call_tool("crash", {})
     assert caught.value.code == -32603
     assert caught.value.message.startswith("Internal error")
+
+
+class _RefusingApi:
+    """A connector client whose one operation raises a declared refusal."""
+
+    def __init__(self, http: Any = None) -> None:
+        self._http = http
+
+    def get_station(self, bbox: str) -> dict[str, Any]:
+        """GET /stations: read the stations of a bounding box."""
+        raise RefusalError("BAD_BBOX", f"bbox {bbox!r} is not four coordinates")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.9")
+async def test_a_declared_refusal_raised_by_an_api_method_arrives_with_its_code() -> (
+    None
+):
+    mcp: FastMCP[Any] = FastMCP("declared-refusal")
+    register_method_tools(mcp, _RefusingApi, lambda: _RefusingApi(), prefix="demo")
+    for middleware in build_middleware():
+        mcp.add_middleware(middleware)
+    async with Client(mcp) as client:
+        with pytest.raises(MCPError) as caught:
+            await client.call_tool("demo_get_station", {"bbox": "x"})
+    assert caught.value.code == -32000
+    assert caught.value.message == "BAD_BBOX: bbox 'x' is not four coordinates"
+    assert caught.value.data == {"reason": "BAD_BBOX"}
