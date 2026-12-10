@@ -1,5 +1,7 @@
 # SCION-REPOSITORY-TRANSPORT — Authenticated immutable repository transport
 
+Part: sdk.repo — Repository Transport
+
 **Requirement IDs:** SCION-REPOSITORY-TRANSPORT-R001, SCION-REPOSITORY-TRANSPORT-R002, SCION-REPOSITORY-TRANSPORT-R003, SCION-REPOSITORY-TRANSPORT-R004, SCION-REPOSITORY-TRANSPORT-R005.
 **Owner:** scion-sdk. **Delivery state:** UNKNOWN. **Acceptance state:** OPEN.
 

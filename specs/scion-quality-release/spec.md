@@ -1,5 +1,7 @@
 # SCION-QUALITY-RELEASE — Portable SDK quality, Pages, and release
 
+Part: sdk.release — Quality and Release
+
 **Requirement IDs:** SCION-QUALITY-RELEASE-R001, SCION-QUALITY-RELEASE-R002, SCION-QUALITY-RELEASE-R003, SCION-QUALITY-RELEASE-R004, SCION-QUALITY-RELEASE-R005.
 **Owner:** scion-sdk. **Delivery state:** UNKNOWN. **Acceptance state:** OPEN.
 

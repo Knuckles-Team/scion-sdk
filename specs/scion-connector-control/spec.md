@@ -1,5 +1,7 @@
 # SCION-CONNECTOR-CONTROL — SDK connector control, certification, and pack publication
 
+Part: sdk.control — Connector Control
+
 **Requirement IDs:** SCION-CONNECTOR-CONTROL-R001 through SCION-CONNECTOR-CONTROL-R054.
 **Owner:** scion-sdk.
 **Boundary:** This SDK owns source-side connector hosting, discovery, certification, pack construction, and submission. A graph service owns durable pack records and receipts; a control-plane service owns routing and activation policy. Vendor packages own their API calls.
