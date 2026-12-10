@@ -6,9 +6,12 @@ Provider: medulla MEDULLA-INGEST-WORKER-R922.3
 Provider: medulla MEDULLA-INGEST-WORKER-R002.11
 Provider: medulla MEDULLA-INGEST-WORKER-R002.14
 Provider: medulla MEDULLA-INGEST-WORKER-R921.10
+Provider: medulla MEDULLA-INGEST-WORKER-R913.1
+Provider: medulla MEDULLA-DURABLE-KERNEL-R072
 Consumer: scion-sdk SCION-SOURCE-INGEST-R921.1
 Consumer: scion-sdk SCION-SOURCE-INGEST-R921.3
 Consumer: scion-sdk SCION-SOURCE-INGEST-R921.7
+Consumer: scion-sdk SCION-SOURCE-INGEST-R921.8
 Consumer: scion-sdk SCION-SOURCE-INGEST-R922.2
 Consumer: scion-sdk SCION-SOURCE-INGEST-R923.1
 
