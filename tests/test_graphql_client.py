@@ -21,6 +21,8 @@ from scion_sdk.transports.graphql import (
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R030.1")
 
 _QUERY = "query { viewer { login } }"
+_MUTATION = 'mutation { createThing(name: "n") { id } }'
+_SUBSCRIPTION = "subscription { thingUpdated { id } }"
 
 
 class _FakeExecution:
@@ -136,6 +138,53 @@ def test_non_retryable_failure_is_not_retried() -> None:
     assert len(fake.calls) == 1 and sleeps == []
     with pytest.raises(GraphQLExecutionError, match="TransportQueryError"):
         client.execute(_QUERY)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R030.1.1")
+@pytest.mark.parametrize("document", [_MUTATION, _SUBSCRIPTION])
+def test_a_mutation_without_a_key_is_never_retried(document: str) -> None:
+    client, fake, sleeps = _client(
+        [TransportServerError("down", 503), {"ok": True}], max_retries=2
+    )
+    with pytest.raises(GraphQLExecutionError) as caught:
+        client.execute(document)
+    assert len(fake.calls) == 1 and sleeps == []
+    assert fake.calls[0]["extra_args"] is None
+    # The payload still names the transient HTTP nature of the failure;
+    # the client's own retry is what the key gates.
+    assert caught.value.payload()["retryable"] is True
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R030.1.1")
+def test_a_mutation_with_a_key_retries_carrying_the_key() -> None:
+    client, fake, sleeps = _client(
+        [
+            TransportServerError("busy", 429),
+            TransportServerError("down", 503),
+            {"ok": True},
+        ],
+        max_retries=2,
+        backoff=0.5,
+    )
+    assert client.execute(_MUTATION, idempotency_key="create-1") == {"ok": True}
+    assert sleeps == [0.5, 1.0]
+    assert len(fake.calls) == 3
+    for call in fake.calls:
+        headers = call["extra_args"]["headers"]
+        assert headers["Idempotency-Key"] == "create-1"
+        assert headers["Authorization"] == "Bearer secret-token"
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R030.1.1")
+@pytest.mark.asyncio
+async def test_execute_async_carries_the_key_for_a_mutation() -> None:
+    client, fake, _ = _client([TransportServerError("busy", 429), {"ok": True}])
+    assert await client.execute_async(_MUTATION, idempotency_key="create-2") == {
+        "ok": True
+    }
+    assert len(fake.calls) == 2
+    for call in fake.calls:
+        assert call["extra_args"]["headers"]["Idempotency-Key"] == "create-2"
 
 
 def test_allow_partial_returns_data_and_counts_errors() -> None:

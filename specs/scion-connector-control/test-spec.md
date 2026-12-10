@@ -419,6 +419,7 @@ Hot-path proof for `SCION-CONNECTOR-CONTROL-R069`: `tests/test_transport_contrac
 
 Hot-path proof for `SCION-CONNECTOR-CONTROL-R902`: `tests/test_actor_forwarding_served.py::test_actor_required_tool_binds_forwarded_user`.
 - `SCION-CONNECTOR-CONTROL-R030.1`: `tests/test_graphql_client.py` passes. It covers auth headers, bounded retry, redaction, pagination and the async call.
+- `SCION-CONNECTOR-CONTROL-R030.1.1`: `tests/test_graphql_client.py::test_a_mutation_without_a_key_is_never_retried`, `tests/test_graphql_client.py::test_a_mutation_with_a_key_retries_carrying_the_key` and `tests/test_graphql_client.py::test_execute_async_carries_the_key_for_a_mutation` pass. A mutation or subscription makes exactly one transport attempt without a key; with a key every attempt carries the same `Idempotency-Key` header; the async call carries the key too.
 
 - `SCION-CONNECTOR-CONTROL-R074`: See each child.
 - `SCION-CONNECTOR-CONTROL-R074.1`: `tests/test_resource_descriptor.py::test_descriptor_round_trips_and_names_only_a_credential_reference` builds a descriptor, serialises it and reads it back.
@@ -672,3 +673,11 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R901.7` | `tests/test_signing.py::test_rotation_window_accepts_a_retiring_key_and_refuses_outside_it` (L2): An envelope signed under the configured seed carries its key identifier and epoch. A table holding the retiring key and the new key verifies both envelopes. After the retiring key leaves the table, its envelope refuses. A non-positive epoch refuses at signing with `SIGNING_KEY_EPOCH_INVALID`. |
 | Planned | `SCION-CONNECTOR-CONTROL-R901.8` | `tests/test_signing.py::test_transition_window_verifies_either_scheme_from_the_epoch_table` (L2): A table entry with scheme `ed25519` verifies the classical signature; an entry with `ml_dsa_65` verifies the FIPS 204-class second signature over the same canonical JSON. An unknown scheme refuses with `SIGNING_PQ_SCHEME_UNKNOWN`; a missing primitive refuses with `SIGNING_PQ_UNAVAILABLE`. |
 | Planned | `SCION-CONNECTOR-CONTROL-R938` | `tests/test_skill_graph_pack_capture.py::test_a_graph_pack_carries_skill_skill_file_and_ontology_entries` (L2): A connector with one graph folder yields one `skill` entry, one `skill_file` entry per `index.json`, `sources.json` and `reference/` resource named `<graph>/<path>` with the `skill-file` URI scheme, and an `ontology` entry when the package carries one; a skill without `skill_type: graph` keeps the one-entry capture. |
+
+## Failure modes
+
+The matrix covers the rows a change adds or edits. A cell names the covering row or gives the reason it does not apply.
+
+| Row | Invalid input | Missing dependency | Concurrency or race | Partial failure | Retry and idempotency | Timeout or limit | Authz boundary | Upgrade, migration, rollback |
+|---|---|---|---|---|---|---|---|---|
+| `SCION-CONNECTOR-CONTROL-R030.1.1` | `SCION-CONNECTOR-CONTROL-R030.1.1` (a blank or whitespace-only key names no key and the document takes the no-retry path) | n/a: the rule adds no dependency and reads only the document and the call. | n/a: the key rides on the attempts of one call and no state is shared between calls. | n/a: a call returns data or raises one redacted failure and never both. | `SCION-CONNECTOR-CONTROL-R030.1.1` (no key: exactly one attempt; with a key: bounded retries, every attempt carries the same key) | `SCION-CONNECTOR-CONTROL-R030.1` (the client timeout and the retry bound apply to every attempt) | n/a: the auth header strategy is unchanged and authorization stays with the server. | n/a: no stored state and the rule is per-call behaviour. |

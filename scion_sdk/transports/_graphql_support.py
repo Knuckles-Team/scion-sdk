@@ -178,10 +178,17 @@ def _retry_or_failure(
     backoff: float,
     sleep: Callable[[float], None],
     classifier: ErrorClassifier | None = None,
+    retries_allowed: bool = True,
 ) -> GraphQLExecutionError | None:
-    """Back off and return ``None`` to retry, else the redacted failure to raise."""
+    """Back off and return ``None`` to retry, else the redacted failure to raise.
+
+    ``retries_allowed`` gates the retry itself: a caller that refuses retries
+    for a failure that may have reached the server (a mutation without an
+    idempotency key, SCION-CONNECTOR-CONTROL-R030.1.1) fails at once, while
+    the redacted failure still reports the transient nature of ``exc``.
+    """
     retryable = _status_of(exc) in RETRYABLE_STATUS
-    if retryable and attempt < max_retries:
+    if retryable and retries_allowed and attempt < max_retries:
         sleep(backoff * (2**attempt))
         return None
     return GraphQLExecutionError(exc, retryable=retryable, classifier=classifier)
