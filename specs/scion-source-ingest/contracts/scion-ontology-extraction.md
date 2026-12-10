@@ -12,11 +12,11 @@ Consumer: scion-sdk SCION-SOURCE-INGEST-R923.1
 
 ## Wire shape
 
-The worker claims an `Extraction` job, reads `OntologySlice` (labels, comments, shape constraints, `slice_digest`) and builds its prompt from the slice only. It sends `SourceIngest` kind `facts` whose extension is `{"facts": {"header": FactBatchHeader{admission: ontology, provenance: ExtractionProvenance{extractor, model_id, model_revision, prompt_digest, slice_digest}, drain_id, staging}, "facts": [ExtractedFact]}}`; there is no leading header element among the facts. Every claim cites its atom and span. For each visual unit listed in a receipt, it sends kind `derived_fragments` with `DerivedFragmentBatch{document_id, file_sha256, items}`. For induction, it reads `OntologySample` and sends kind `proposals` with `sample_id` set. The language model call stays in the worker; validation, reasoning and admission stay in the engine.
+The worker claims an `Extraction` job, reads `OntologySlice` (labels, comments, shape constraints, `slice_digest`) and the unit's text (`{"atoms": [{"atom", "text"}]}`, the atom shape of `OntologySample`), and builds its prompt from the slice and those atoms. Each fact it sends is an `ExtractedFact` whose `evidence.source_ref` is one of the served atom ids and whose `start < end` lie inside that atom's text; the unit-text read is the open assumption A-1 of the spec. It sends `SourceIngest` kind `facts` whose extension is `{"facts": {"header": FactBatchHeader{admission: ontology, provenance: ExtractionProvenance{extractor, model_id, model_revision, prompt_digest, slice_digest}, drain_id, staging}, "facts": [ExtractedFact]}}`; there is no leading header element among the facts. Every claim cites its atom and span. For each visual unit listed in a receipt, it sends kind `derived_fragments` with `DerivedFragmentBatch{document_id, file_sha256, items}`. For induction, it reads `OntologySample` and sends kind `proposals` with `sample_id` set. The language model call stays in the worker; validation, reasoning and admission stay in the engine.
 
 ## Refusal codes
 
-`EXTRACTION_PROVENANCE_MISSING`, `ONTOLOGY_NOT_ADMITTED`, `DERIVED_DOCUMENT_UNKNOWN`, `DERIVED_UNIT_UNKNOWN`, `DERIVED_PROVENANCE_MISSING`, `SAMPLE_UNKNOWN` and `SOURCE_BATCH_KIND_MISMATCH`.
+`EXTRACTION_PROVENANCE_MISSING`, `ONTOLOGY_NOT_ADMITTED`, `EXTRACTION_UNIT_EMPTY` (worker-side: no served atom), `DERIVED_DOCUMENT_UNKNOWN`, `DERIVED_UNIT_UNKNOWN`, `DERIVED_PROVENANCE_MISSING`, `SAMPLE_UNKNOWN` and `SOURCE_BATCH_KIND_MISMATCH`.
 
 ## Authoritative types
 

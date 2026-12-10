@@ -196,3 +196,4 @@ A connector author or host integrator relies on the SDK for this capability: One
 
 - The owners named in each row (Medulla, Arbora, the connectors) provide their side of the seam; this spec owns only the SDK side.
 - Tests run offline against synthetic fixtures after `uv sync`; no private service is required.
+- A-1: the engine serves a unit's source text to the extraction worker as `{"atoms": [{"atom", "text"}]}` through a `read_unit_text(unit)` read beside `read_ontology_slice`, in the atom shape `OntologySample` already uses. Status: open. The medulla provider row is filed with medulla's lanes; the SDK has no production `IngestEngine` client yet, so no live job runs before it lands, and an engine that serves no atoms gets `EXTRACTION_UNIT_EMPTY`, never a prompt without its source.

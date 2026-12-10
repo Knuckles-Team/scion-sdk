@@ -7,15 +7,21 @@ callable, so this module holds no model name; validation, reasoning and
 admission stay in the engine.
 
 The prompt holds the labels, comments and shape constraints of the
-:class:`OntologySlice` and nothing else of the ontology. The batch is a
+:class:`OntologySlice` (and nothing else of the ontology) and the unit's own
+source text, the :class:`UnitText` atoms the engine serves, each under its
+atom id. The batch is a
 ``SourceIngest`` of kind ``facts`` whose extension carries the batch header
 (admission mode ``ontology``, the extraction provenance, the drain id and
 the staging target) beside the extracted facts, with no leading header
 element among the facts. ``prompt_digest`` is the SHA-256 hex of the
 rendered prompt and ``slice_digest`` the digest the engine returned.
 
-Every claim cites its atom and span: a fact the model returns without a
-span is not sent. The engine codes ``EXTRACTION_PROVENANCE_MISSING`` and
+Every claim cites its atom and span in the engine's ``ExtractedFact`` shape:
+``evidence`` names one of the unit's atoms as ``source_ref`` and a character
+span ``start < end`` inside that atom's text. A fact that is not a mapping,
+or whose evidence does not lie inside a served atom, is not sent. A unit the
+engine serves no text for refuses with :data:`EXTRACTION_UNIT_EMPTY` before
+any model call. The engine codes ``EXTRACTION_PROVENANCE_MISSING`` and
 ``ONTOLOGY_NOT_ADMITTED`` surface as typed outcomes, and a refused batch
 is never resent unchanged.
 """
@@ -29,10 +35,12 @@ from typing import Any, Protocol
 
 __all__ = [
     "EXTRACTION_PROVENANCE_MISSING",
+    "EXTRACTION_UNIT_EMPTY",
     "ONTOLOGY_NOT_ADMITTED",
     "EngineRefusal",
     "ExtractionOutcome",
     "OntologySlice",
+    "UnitText",
     "extract_facts",
     "render_prompt",
 ]
@@ -41,6 +49,9 @@ __all__ = [
 EXTRACTION_PROVENANCE_MISSING = "EXTRACTION_PROVENANCE_MISSING"
 #: The engine's refusal when the ontology was never admitted.
 ONTOLOGY_NOT_ADMITTED = "ONTOLOGY_NOT_ADMITTED"
+
+#: The worker's outcome when the engine served no source text for the unit.
+EXTRACTION_UNIT_EMPTY = "EXTRACTION_UNIT_EMPTY"
 
 ADMISSION_ONTOLOGY = "ontology"
 
@@ -114,6 +125,36 @@ def _texts(value: Any) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True)
+class UnitText:
+    """The source text of one unit: its atoms, as the engine serves them.
+
+    Attributes:
+        unit: The unit id the extraction job names.
+        atoms: ``(atom id, text)`` pairs in the engine's order.
+    """
+
+    unit: str
+    atoms: tuple[tuple[str, str], ...]
+
+    @classmethod
+    def from_engine(cls, unit: str, document: Mapping[str, Any]) -> UnitText:
+        """Read the atoms the engine served; an entry without text is skipped."""
+        entries = document.get("atoms", ())
+        if not isinstance(entries, Sequence) or isinstance(entries, (str, bytes)):
+            return cls(unit=unit, atoms=())
+        atoms = tuple(
+            (entry["atom"], entry["text"])
+            for entry in entries
+            if isinstance(entry, Mapping)
+            and isinstance(entry.get("atom"), str)
+            and isinstance(entry.get("text"), str)
+            and entry["atom"]
+            and entry["text"]
+        )
+        return cls(unit=unit, atoms=atoms)
+
+
+@dataclass(frozen=True)
 class ExtractionOutcome:
     """What one ``extract_facts`` call produced.
 
@@ -130,8 +171,9 @@ class ExtractionOutcome:
     facts: tuple[Mapping[str, Any], ...] = ()
 
 
-def render_prompt(slice: OntologySlice) -> str:
-    """The rendered prompt: the slice's labels, comments and shapes only."""
+def render_prompt(slice: OntologySlice, unit: UnitText) -> str:
+    """The rendered prompt: the slice's labels, comments and shapes, then the
+    unit's atoms the facts must cite."""
     lines = ["Extraction prompt built from the admitted ontology slice:"]
     lines.append("Labels:")
     lines.extend(f"- {term}: {label}" for term, label in slice.labels)
@@ -139,6 +181,15 @@ def render_prompt(slice: OntologySlice) -> str:
     lines.extend(f"- {term}: {comment}" for term, comment in slice.comments)
     lines.append("Shape constraints:")
     lines.extend(f"- {constraint}" for constraint in slice.shape_constraints)
+    lines.append(f"Source text of unit {unit.unit}, one atom per block:")
+    for atom, text in unit.atoms:
+        lines.append(f"[atom {atom}]")
+        lines.append(text)
+    lines.append(
+        "Return facts as subject, predicate, object and confidence, each with "
+        "evidence {source_ref: the atom id, start, end}: the character span of "
+        "that atom's text the fact was read from."
+    )
     return "\n".join(lines) + "\n"
 
 
@@ -146,24 +197,41 @@ def _prompt_digest(prompt: str) -> str:
     return hashlib.sha256(prompt.encode()).hexdigest()
 
 
-def _cited_facts(
-    model_facts: Sequence[Mapping[str, Any]],
-) -> tuple[Mapping[str, Any], ...]:
-    """The facts the model returned that cite their atom and span.
+def _cites_an_atom(fact: Mapping[str, Any], texts: Mapping[str, str]) -> bool:
+    evidence = fact.get("evidence")
+    if not isinstance(evidence, Mapping):
+        return False
+    source_ref = evidence.get("source_ref")
+    start, end = evidence.get("start"), evidence.get("end")
+    if not isinstance(source_ref, str) or source_ref not in texts:
+        return False
+    if not isinstance(start, int) or not isinstance(end, int):
+        return False
+    text = texts[source_ref]
+    return 0 <= start < end <= len(text)
 
-    A fact without a span is not sent: every claim cites its atom and span.
+
+def _cited_facts(
+    model_facts: Sequence[Any], unit: UnitText
+) -> tuple[Mapping[str, Any], ...]:
+    """The facts the model returned that cite a span of one of the unit's atoms.
+
+    Model output is untrusted: an entry that is not a mapping, or whose
+    evidence does not lie inside a served atom, is not sent.
     """
-    cited: list[Mapping[str, Any]] = []
-    for fact in model_facts:
-        if "atom" in fact and "span" in fact and fact["span"]:
-            cited.append(dict(fact))
-    return tuple(cited)
+    texts = dict(unit.atoms)
+    return tuple(
+        dict(fact)
+        for fact in model_facts
+        if isinstance(fact, Mapping) and _cites_an_atom(fact, texts)
+    )
 
 
 async def extract_facts(
     *,
     connector: str,
     ontology_slice: OntologySlice,
+    unit: UnitText,
     model: ModelCall,
     send: SourceIngestSender,
     extractor: str,
@@ -174,7 +242,7 @@ async def extract_facts(
 ) -> ExtractionOutcome:
     """Extract one unit's facts under the admitted slice and send them.
 
-    The prompt holds the slice only; the batch carries the extraction
+    The prompt holds the slice and the unit's atoms; the batch carries the extraction
     provenance (extractor, model identity, prompt digest, slice digest),
     the drain id and the staging target. A missing provenance refuses with
     :data:`EXTRACTION_PROVENANCE_MISSING` without a send; an engine refusal
@@ -182,12 +250,14 @@ async def extract_facts(
     """
     if not (extractor and model_id and model_revision):
         return ExtractionOutcome(refusal=EXTRACTION_PROVENANCE_MISSING)
-    prompt = render_prompt(ontology_slice)
+    if not unit.atoms:
+        return ExtractionOutcome(refusal=EXTRACTION_UNIT_EMPTY)
+    prompt = render_prompt(ontology_slice, unit)
     try:
         model_facts = await model(prompt)
     except EngineRefusal as exc:
         return ExtractionOutcome(refusal=exc.code)
-    facts = _cited_facts(model_facts)
+    facts = _cited_facts(model_facts, unit)
     batch: Mapping[str, Any] = {
         "kind": "facts",
         "connector": connector,

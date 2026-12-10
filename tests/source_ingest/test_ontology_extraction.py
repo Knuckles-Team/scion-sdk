@@ -1,8 +1,8 @@
 """Ontology-guided extraction by the SDK worker (SCION-SOURCE-INGEST-R921).
 
-The prompt holds the admitted slice only; the facts batch carries the
-extraction provenance; a claimed job sends facts citing their atom and
-span and never resends a refusal.
+The prompt holds the admitted slice and the unit's source text; the facts
+batch carries the extraction provenance; only facts whose evidence lies
+inside a served atom are sent; a claimed job never resends a refusal.
 """
 
 from __future__ import annotations
@@ -26,10 +26,12 @@ from runner_support import (
 
 from scion_sdk.runner.ontology_extraction import (
     EXTRACTION_PROVENANCE_MISSING,
+    EXTRACTION_UNIT_EMPTY,
     ONTOLOGY_NOT_ADMITTED,
     EngineRefusal,
     ExtractionOutcome,
     OntologySlice,
+    UnitText,
     extract_facts,
     render_prompt,
 )
@@ -43,16 +45,28 @@ SLICE_DOCUMENT: dict[str, Any] = {
     "slice_digest": "slice-digest-0123",
 }
 
-#: What the model returns: a cited claim and an uncited one.
-MODEL_FACTS: list[dict[str, Any]] = [
-    {
-        "atom": "ex:atom-1",
-        "span": "0:12",
-        "subject": "ex:Person",
-        "predicate": "ex:knows",
-        "object": "ex:Person",
-    },
-    {"subject": "ex:Person", "predicate": "ex:knows"},
+#: The unit's source text the engine serves: its atoms.
+UNIT_DOCUMENT: dict[str, Any] = {
+    "atoms": [{"atom": "ex:atom-1", "text": "Ada knows Charles Babbage."}],
+}
+
+#: The fact the model read from the atom: evidence inside its text.
+CITED_FACT: dict[str, Any] = {
+    "subject": "ex:Ada",
+    "predicate": "ex:knows",
+    "object": "ex:Charles",
+    "confidence": 0.9,
+    "evidence": {"source_ref": "ex:atom-1", "start": 0, "end": 25},
+}
+
+#: What the model returns: one cited claim, then claims that must not be
+#: sent (no evidence, an unknown atom, a span past the text, not a mapping).
+MODEL_FACTS: list[Any] = [
+    CITED_FACT,
+    {"subject": "ex:Ada", "predicate": "ex:knows", "object": "ex:Charles"},
+    {**CITED_FACT, "evidence": {"source_ref": "ex:atom-9", "start": 0, "end": 3}},
+    {**CITED_FACT, "evidence": {"source_ref": "ex:atom-1", "start": 20, "end": 99}},
+    "Ada knows Charles",
 ]
 
 
@@ -89,6 +103,9 @@ class ExtractionEngine:
     async def read_ontology_slice(self, unit: str) -> dict[str, Any]:
         return SLICE_DOCUMENT
 
+    async def read_unit_text(self, unit: str) -> dict[str, Any]:
+        return UNIT_DOCUMENT
+
     async def source_ingest(self, batch: dict[str, Any]) -> dict[str, Any]:
         self.sent.append(batch)
         if self._refusal is not None:
@@ -105,12 +122,17 @@ class ExtractionEngine:
 @pytest.mark.spec("SCION-SOURCE-INGEST-R921.1")
 async def test_prompt_holds_the_slice_only_and_batch_carries_provenance() -> None:
     ontology_slice = OntologySlice.from_engine(SLICE_DOCUMENT)
-    prompt = render_prompt(ontology_slice)
+    unit = UnitText.from_engine("unit-1", UNIT_DOCUMENT)
+    prompt = render_prompt(ontology_slice, unit)
 
-    # The prompt holds the slice's labels, comments and shape constraints.
+    # The prompt holds the slice's labels, comments and shape constraints,
+    # and the unit's own source text under its atom id: the model reads the
+    # text it extracts from.
     assert "ex:Person" in prompt
     assert "A human being." in prompt
     assert "ex:Person sh:maxCount 1" in prompt
+    assert "[atom ex:atom-1]" in prompt
+    assert "Ada knows Charles Babbage." in prompt
 
     async def model(rendered: str) -> list[dict[str, Any]]:
         assert rendered == prompt
@@ -120,6 +142,7 @@ async def test_prompt_holds_the_slice_only_and_batch_carries_provenance() -> Non
     outcome = await extract_facts(
         connector="freshrss-agent",
         ontology_slice=ontology_slice,
+        unit=unit,
         model=model,
         send=sender,
         extractor="doc-intel",
@@ -148,14 +171,31 @@ async def test_prompt_holds_the_slice_only_and_batch_carries_provenance() -> Non
     }
     assert header["drain_id"] == "drain-1"
     assert header["staging"] == "staging-1"
-    assert extension["facts"][0] == MODEL_FACTS[0]
-    assert len(extension["facts"]) == 1  # the uncited fact is not sent
-    assert all(fact.get("span") for fact in extension["facts"])
+    # Only the fact whose evidence lies inside a served atom is sent.
+    assert extension["facts"] == [CITED_FACT]
+
+    # A unit the engine served no text for refuses before any model call.
+    async def unreachable(rendered: str) -> list[dict[str, Any]]:
+        raise AssertionError("the model must not be called without source text")
+
+    empty = await extract_facts(
+        connector="freshrss-agent",
+        ontology_slice=ontology_slice,
+        unit=UnitText.from_engine("unit-2", {"atoms": []}),
+        model=unreachable,
+        send=RecordingSender(),
+        extractor="doc-intel",
+        model_id="model-x",
+        model_revision="rev-1",
+    )
+    assert empty.refusal == EXTRACTION_UNIT_EMPTY
+    assert empty.batch is None
 
     # A missing provenance refuses without a send.
     refused = await extract_facts(
         connector="freshrss-agent",
         ontology_slice=ontology_slice,
+        unit=unit,
         model=model,
         send=RecordingSender(),
         extractor="",
@@ -206,12 +246,11 @@ async def test_claimed_job_sends_facts_with_atom_and_span_and_does_not_resend_a_
     )
     assert await worker.run_once() is True
 
-    # The claimed job sent facts citing their atom and span.
+    # The claimed job read the unit's text and sent the fact citing a span
+    # of its atom.
     assert len(engine.sent) == 1
     facts = engine.sent[0]["extension"]["facts"]["facts"]
-    assert facts[0]["atom"] == "ex:atom-1"
-    assert facts[0]["span"] == "0:12"
-    assert all(fact.get("span") for fact in facts)
+    assert facts == [CITED_FACT]
 
     # The refusal surfaced as the ack detail; the batch was never resent.
     assert engine.claims == 2  # the job, then the empty queue
