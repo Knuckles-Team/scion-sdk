@@ -32,6 +32,7 @@ from scion_sdk.auth.client_credentials import (
     ClientCredentialsTokenProvider,
 )
 from scion_sdk.auth.delegation import DelegatedTokenAuth, DelegationSettings
+from scion_sdk.auth.kerberos import kerberos_auth
 from scion_sdk.auth.oidc import discover_token_endpoint
 from scion_sdk.auth.refresh_token import RefreshTokenProvider
 from scion_sdk.auth.rotating import RotatingAuth, SessionLoginAuth
@@ -53,6 +54,7 @@ __all__ = [
     "Bearer",
     "BuildContext",
     "ClientCredentials",
+    "Kerberos",
     "ManagedClient",
     "NoAuth",
     "RefreshToken",
@@ -194,6 +196,36 @@ class ClientCredentials:
             resolver=context.resolver,
         )
         return ClientCredentialsAuth(provider)
+
+
+@dataclass(frozen=True)
+class Kerberos:
+    """Kerberos SPNEGO Negotiate auth from a keytab reference or cache.
+
+    The principal names the client identity; ``keytab_ref`` or ``cache``
+    names the credential source, exactly one. ``service`` and ``host``
+    override the Negotiate target (default ``HTTP`` at the request host).
+    """
+
+    principal: str = ""
+    principal_env: str = ""
+    keytab_ref: str = ""
+    cache: str = ""
+    service: str = "HTTP"
+    host: str = ""
+
+    def build(self, context: BuildContext) -> httpx.Auth | None:
+        principal = self.principal or _setting_value(
+            self.principal_env, "Kerberos principal"
+        )
+        return kerberos_auth(
+            principal=principal,
+            keytab_ref=self.keytab_ref,
+            cache=self.cache,
+            service=self.service,
+            host=self.host,
+            resolver=context.resolver,
+        )
 
 
 @dataclass(frozen=True)

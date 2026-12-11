@@ -15,12 +15,14 @@ or ``openbao://`` reference, never a value.
   looked up by source name.
 * :mod:`~scion_sdk.auth.provider_profile`: the reference-only provider
   profile a launcher selects with ``AGENT_PROVIDER_PROFILE``.
+* :mod:`~scion_sdk.auth.kerberos`: Kerberos SPNEGO Negotiate auth from a
+  keytab or credential cache, behind the ``kerberos`` extra.
 
 Replaces ``agent_utilities.mcp.client_credentials``,
 ``agent_utilities.mcp.delegated_auth`` and ``mcp_auth_config``.
 
 The declaration surface lives in :mod:`~scion_sdk.auth.declare`:
-``Bearer``, ``ApiKey``, ``Basic``, ``ClientCredentials``, ``RefreshToken``,
-``SessionLogin`` and ``NoAuth`` plus ``client_factory``. A connector declares
-its scheme in one line and holds no client or token code.
+``Bearer``, ``ApiKey``, ``Basic``, ``ClientCredentials``, ``Kerberos``,
+``RefreshToken``, ``SessionLogin`` and ``NoAuth`` plus ``client_factory``. A
+connector declares its scheme in one line and holds no client or token code.
 """
