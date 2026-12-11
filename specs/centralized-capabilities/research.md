@@ -81,3 +81,70 @@ One package family is held below its newest release by an upstream cap that no c
 - `propcache`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `uvloop`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `yfinance`: held below 1.8 in the `market` extra. Release 1.8.0 needs `curl-cffi` 0.17, which needs `cffi` 2.1.1 or newer, while ccxt pins `cffi` to 2.0.0 (https://github.com/ccxt/ccxt/issues/31121). The floor stays `>=0.2.50` until ccxt lifts the cffi pin.
+
+## Grounding
+
+- Http client entry: `scion_sdk/http/client.py:271` (`build_http_client`). Row SCION-CENTRALIZED-CAPABILITIES-R001.
+- Retry policy: `scion_sdk/http/retry.py:90` (`RetryPolicy`). Row SCION-CENTRALIZED-CAPABILITIES-R001.
+- Storage backends: `scion_sdk/storage/factory.py` (`endpoint_decision`). Rows SCION-CENTRALIZED-CAPABILITIES-R042.1 and SCION-CENTRALIZED-CAPABILITIES-R042.7.
+- A2A app: `scion_sdk/a2a/app.py:612` (`create_a2a_app`) with storage at `:56`. Rows SCION-CENTRALIZED-CAPABILITIES-R017.1 and SCION-CENTRALIZED-CAPABILITIES-R017.2.
+- Batch submit: `scion_sdk/repository/indexing.py:123` (`submit_repository_batch`). Row SCION-CENTRALIZED-CAPABILITIES-R036.
+- Conformance checks: `scion_sdk/testing/conformance.py:170` (`CHECKS`). Row SCION-CENTRALIZED-CAPABILITIES-R038.
+- Redaction check: `scion_sdk/testing/_conformance_static.py:115` (`check_error_redaction`). Row SCION-CENTRALIZED-CAPABILITIES-R006.2.
+- GraphQL transport: `scion_sdk/transports/graphql.py:201` (`execute`). Rows SCION-CENTRALIZED-CAPABILITIES-R006.4 and SCION-CENTRALIZED-CAPABILITIES-R006.5.
+- Compute client: `scion_sdk/compute/engine.py:215` (`connect_compute`). Row SCION-CENTRALIZED-CAPABILITIES-R018.
+- Backoff: `scion_sdk/ingest/backoff.py:27`. Row SCION-CENTRALIZED-CAPABILITIES-R032.
+- Instance profile: `scion_sdk/ontology/instance_profile.py` (`build_instance_profile`). Row SCION-CENTRALIZED-CAPABILITIES-R053.1.
+- Store: none in this spec beyond the backends of SCION-CENTRALIZED-CAPABILITIES-R042; the clients hold bounded in-memory caches.
+
+## Assumptions
+
+- A-1: Most failures in this spec are typed exceptions or lowercase reasons. Status: decided D-1. Decision: a row with no upper-snake code says `Refuses: none.` and names the error in its Outcome.
+- A-2: A row that calls code planned may already be built. Status: resolved-by-fact `scion_sdk/a2a/app.py:612`. Decision: the clauses follow the code and the disagreements are reported.
+- A-3: The storage codes are upper-snake constants. Status: resolved-by-fact `scion_sdk/storage/factory.py:1`. Decision: the storage rows name them in Refuses.
+
+## Gap sweep
+
+- crud: SCION-CENTRALIZED-CAPABILITIES-R042.1
+- consumers: SCION-CENTRALIZED-CAPABILITIES-R043
+- config: SCION-CENTRALIZED-CAPABILITIES-R042.7
+- docs: SCION-CENTRALIZED-CAPABILITIES-R046.2
+- observability: SCION-CENTRALIZED-CAPABILITIES-R041
+- security-privacy: SCION-CENTRALIZED-CAPABILITIES-R006.2
+- performance: SCION-CENTRALIZED-CAPABILITIES-R001
+- deploy: SCION-CENTRALIZED-CAPABILITIES-R059
+- non-goals: n/a: product-specific hub operations are not adopted in the SDK, as the comparison table states
+
+## Contradictions
+
+- same-repo: C-1
+- cross-repo-index: none found beyond the cited rows, which the index lists where they exist
+- constitution: none found against the SDK constitution
+- ecosystem-boundaries: none found; the SDK owns shared connector capabilities
+- C-1: several rows call built code planned and cite stale lines, listed in the lane disagreement file. Resolution: decided D-2.
+
+## Alternatives
+
+- A coded refusal for every typed error. Rejected: the code raises typed exceptions and a code would be new behaviour.
+- A per-connector copy of each backend. Rejected: section 1 above requires one backend set in the SDK.
+
+## Decisions
+
+- D-1: A row whose failures are typed exceptions or lowercase reasons says `Refuses: none.` and names the error.
+- D-2: Row text is not rewritten except to fix a checker finding. The clauses follow the code.
+- D-3: The failure-modes matrix is rewritten row by row from the code, one hand edit per row; rows without a draft (R008.1 and R059.1 to R059.6) are written from the code and their tests.
+
+## Review
+
+- Author: spec-readiness author agent SC-C
+- Reviewer: spec-readiness reviewer agent REV-SSC
+- R-1: 24 Refuses clauses listed codes the code never raises as upper-snake codes or dropped typed refusals. Checked against the upper-snake codes raised in the source and each module's exception classes. 23 rows now say `Refuses: none.` under D-1, and R015 says TOOL_APPROVAL_FLAG_MISSING, which the tool surface raises under the scion-scm precedent. Closed by: decided D-1
+- R-2: The Outcome clauses of R002, R006.1, R009, R014, R018, R022, R023, R027 and R029 carried two sentences or a semicolon. Each is now one sentence verified against the code, for example the StreamBus history cap and subscriber isolation, the OpenBao timeout with no redirect, the 64 KiB error body cap and the certify exit codes 0, 1 and 2. Closed by: decided D-2
+- R-3: Thirteen file:line cites pointed at lines that do not hold the cited symbol: connector_name and connector_point in connector_identity, parse_access_contracts, RunnerHealth, sanitize_for_persistence, submit_repository_batch, the certify main, WritebackClientMixin, attach_upstreams, CHECKS, MedullaSink, _merged_headers, and the R032 Backoff cite that named runner/backoff.py instead of ingest/backoff.py:27. All repointed to the definition lines. Closed by: decided D-2
+- R-4: The R006.2 Test cell cited tests/test_error_redaction_conformance.py, which does not exist. Repointed to the two tests in tests/test_conformance_plugin.py that carry the row marker. Closed by: decided D-2
+- R-5: R042.1 listed 8 of the 11 STORAGE_* codes and called create_backend planned. It now lists all 11 codes of scion_sdk/storage/base.py and cites factory.py:138. Closed by: decided D-2
+- R-6: The R042.5 Refuses listed only STORAGE_TOO_LARGE and STORAGE_UNSUPPORTED, while the WebDAV backend also raises STORAGE_NAME_INVALID, STORAGE_NOT_FOUND and STORAGE_BUCKET_NOT_EMPTY. Closed by: decided D-2
+- R-7: The R043.3 caller chain cited resolve_input(value, staging, exchange); the code defines resolve_input(value, staging, settings, backends). Closed by: decided D-2
+- R-8: The R056 Refuses listed only UNSUPPORTED_PLATFORM; host_services.py also raises COMMAND_FAILED and INVALID_ARGUMENT. Closed by: decided D-2
+- R-9: The old R025 clause named a third-party product; the row now describes the provider-neutral embedding capability the code implements. Closed by: decided D-2
+- R-10: 51 failure-modes matrix rows were unrefined drafts or script-made boilerplate. Each row was rewritten by hand from the code and its tests; R008.1 and R059.1 to R059.6, which had no draft, were written from the code and tests/test_dependency_extras.py. Closed by: decided D-3
