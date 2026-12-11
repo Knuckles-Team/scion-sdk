@@ -672,3 +672,13 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R901.7` | `tests/test_signing.py::test_rotation_window_accepts_a_retiring_key_and_refuses_outside_it` (L2): An envelope signed under the configured seed carries its key identifier and epoch. A table holding the retiring key and the new key verifies both envelopes. After the retiring key leaves the table, its envelope refuses. A non-positive epoch refuses at signing with `SIGNING_KEY_EPOCH_INVALID`. |
 | Planned | `SCION-CONNECTOR-CONTROL-R901.8` | `tests/test_signing.py::test_transition_window_verifies_either_scheme_from_the_epoch_table` (L2): A table entry with scheme `ed25519` verifies the classical signature; an entry with `ml_dsa_65` verifies the FIPS 204-class second signature over the same canonical JSON. An unknown scheme refuses with `SIGNING_PQ_SCHEME_UNKNOWN`; a missing primitive refuses with `SIGNING_PQ_UNAVAILABLE`. |
 | Planned | `SCION-CONNECTOR-CONTROL-R938` | `tests/test_skill_graph_pack_capture.py::test_a_graph_pack_carries_skill_skill_file_and_ontology_entries` (L2): A connector with one graph folder yields one `skill` entry, one `skill_file` entry per `index.json`, `sources.json` and `reference/` resource named `<graph>/<path>` with the `skill-file` URI scheme, and an `ontology` entry when the package carries one; a skill without `skill_type: graph` keeps the one-entry capture. |
+
+## Row test entries
+
+- `SCION-CONNECTOR-CONTROL-R028.4.1`: Run `tests/test_kerberos_auth.py` against a stub Negotiate server and a fake GSSAPI layer; no test contacts a live KDC. The handshake test observes the step-token request and the verified server token. The refusal tests observe the three named codes and the bounded challenge rounds. The keytab test observes reference resolution and the temporary keytab lifecycle. The declaration test observes one governed client built from the one-line declaration.
+
+## Failure modes
+
+| Row | Invalid input | Missing dependency | Concurrency or race | Partial failure | Retry and idempotency | Timeout or limit | Authz boundary | Upgrade, migration, rollback |
+|---|---|---|---|---|---|---|---|---|
+| `SCION-CONNECTOR-CONTROL-R028.4.1` | `SCION-CONNECTOR-CONTROL-R028.4.1` | `SCION-CONNECTOR-CONTROL-R028.4.1` | n/a: each request owns its security context; acquired credentials are read-only afterwards | `SCION-CONNECTOR-CONTROL-R028.4.1` | `SCION-CONNECTOR-CONTROL-R028.4.1` | n/a: the governed client owns request timeouts; the handshake adds no timer | n/a: the helper authenticates the connector; it grants no resource entitlement | n/a: the extra installs apart; no stored state migrates |

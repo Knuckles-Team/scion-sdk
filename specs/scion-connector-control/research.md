@@ -22,6 +22,31 @@ This file records what the registry rows (`SCION-CONNECTOR-CONTROL-R914`) rely o
 
 See the decision paragraphs in `plan.md` under "Upstream MCP registry (R914)": pooled lifecycle, lazy activation, `<namespace>_<tool>` naming, pass-through confirmation.
 
+## Kerberos SPNEGO library for outbound Negotiate auth (R028.4.1)
+
+Surveyed 2026-12-11 against the PyPI JSON API and the packages' sources. The row needs a
+maintained SPNEGO Negotiate client for `httpx` clients, usable from a keytab or a credential
+cache, with mutual authentication.
+
+- `httpx-gssapi` 0.6: an `httpx.Auth` SPNEGO implementation, but it requires `httpx<0.29` and
+  this SDK pins `httpx>=0.29.0`. Installing it would break the SDK's own pin. Rejected.
+- `requests-gssapi` 1.4.0: the same handshake over `requests`, not `httpx`. Rejected.
+- `pyspnego` 0.13.0: a token-level SPNEGO state machine. On Linux it still delegates to
+  `gssapi` plus the system Kerberos libraries, so it adds a layer without removing a
+  dependency. Rejected.
+- `kerberos` 1.3.1: last release 2021, unmaintained. Rejected.
+- `gssapi` (python-gssapi) 1.12.0, released 2026-08-26: the maintained GSSAPI binding this
+  ecosystem's host Kerberos development packages already carry. It exposes `Credentials`
+  acquisition from a keytab or credential cache store and a `SecurityContext` step loop for
+  the Negotiate exchange, which is the whole of what the row needs. Chosen as the `kerberos`
+  extra at `gssapi>=1.12.0`.
+
+The SDK implements the Negotiate handshake itself over `gssapi` rather than adopting a
+wrapper, because every wrapper it surveyed either conflicts with the SDK's `httpx` pin or
+is a redundant layer over `gssapi`. The GSSAPI import stays lazy inside the helper so the
+extra remains optional: without it, construction refuses with a named error instead of
+failing at import time.
+
 ## Open items
 
 None.
