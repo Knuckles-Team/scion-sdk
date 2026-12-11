@@ -13,69 +13,31 @@ _IRI = re.compile(r"<([^<>\s]*)>")
 
 _MASK = "\x00"
 
+_LITERAL_BODY = r"(?:\\.|[^\\])*?"
+_LITERAL_END = r"(?:\Z|\\?\Z)"
 
-def _blank(text: str, masked: list[str], index: int) -> None:
-    """Mask one character, keeping newlines so offsets and lines survive."""
-    if text[index] != "\n":
-        masked[index] = _MASK
-
-
-def _mask_comment(text: str, masked: list[str], index: int) -> int:
-    index += 1
-    while index < len(text) and text[index] != "\n":
-        masked[index] = " "
-        index += 1
-    return index
-
-
-def _skip_iri(text: str, index: int) -> int:
-    """Step past ``<...>``; IRIs (including ``#`` fragments) stay visible."""
-    index += 1
-    while index < len(text):
-        if text[index] == ">":
-            return index + 1
-        index += 1
-    return index
-
-
-def _quote_delimiter(text: str, index: int) -> str | None:
-    if text.startswith('"""', index) or text.startswith("'''", index):
-        return text[index : index + 3]
-    if text[index] in {'"', "'"}:
-        return text[index]
-    return None
-
-
-def _mask_literal(text: str, masked: list[str], index: int, *, delimiter: str) -> int:
-    width = len(delimiter)
-    for offset in range(width):
-        _blank(text, masked, index + offset)
-    index += width
-    while index < len(text):
-        if text.startswith(delimiter, index):
-            for offset in range(width):
-                _blank(text, masked, index + offset)
-            return index + width
-        if text[index] == "\\" and index + 1 < len(text):
-            masked[index] = _MASK
-            _blank(text, masked, index + 1)
-            index += 2
-            continue
-        _blank(text, masked, index)
-        index += 1
-    return index
-
-
-def _scan(text: str, masked: list[str], index: int) -> int:
-    char = text[index]
-    if char == "#":
-        return _mask_comment(text, masked, index)
-    if char == "<":
-        return _skip_iri(text, index)
-    delimiter = _quote_delimiter(text, index)
-    if delimiter is None:
-        return index + 1
-    return _mask_literal(text, masked, index, delimiter=delimiter)
+# One compiled alternation tiles every body: a comment, an IRI, a quoted
+# literal, or a plain run between two tokens. Each scan step consumes one
+# token, so the work tracks the token count, not the character count. Every
+# literal branch ends at its closing delimiter, at the end of the text, or at
+# a trailing backslash, so an unclosed literal masks to the end exactly as
+# the character scan it replaces did.
+_TOKEN_RE = re.compile(
+    "|".join(
+        (
+            r"(?P<comment>#[^\n]*)",
+            r"(?P<iri><[^>]*(?:>|\Z))",
+            rf'(?P<long_dq>"""{_LITERAL_BODY}(?:"""|{_LITERAL_END}))',
+            rf"(?P<long_sq>'''{_LITERAL_BODY}(?:'''|{_LITERAL_END}))",
+            rf'(?P<short_dq>"{_LITERAL_BODY}(?:"|{_LITERAL_END}))',
+            rf"(?P<short_sq>'{_LITERAL_BODY}(?:'|{_LITERAL_END}))",
+            r"""(?P<plain>[^#<"'']+)""",
+        )
+    ),
+    re.DOTALL,
+)
+_BLANK_RE = re.compile(r"[^\n]")
+_MASKED_KINDS = frozenset({"long_dq", "long_sq", "short_dq", "short_sq"})
 
 
 def _mask_turtle(text: str) -> str:
@@ -85,9 +47,19 @@ def _mask_turtle(text: str) -> str:
     regular expression over the served bytes can mistake documentation in a
     comment or literal for an RDF predicate/object pair.  IRIs remain visible,
     including ``#`` fragments, because they are RDF terms rather than comments.
+
+    One compiled token pass tiles the body, so the scan step count tracks the
+    token count, not the character count.  Newlines survive inside literals,
+    ``#`` stays with its comment, and an unclosed literal masks to the end of
+    the body.  A differential test over every TTL fixture proves the masked
+    view stays byte-identical to the character scan it replaces.
     """
     masked = list(text)
-    index = 0
-    while index < len(text):
-        index = _scan(text, masked, index)
+    for match in _TOKEN_RE.finditer(text):
+        kind = match.lastgroup
+        start, end = match.span()
+        if kind == "comment":
+            masked[start + 1 : end] = " " * (end - start - 1)
+        elif kind in _MASKED_KINDS:
+            masked[start:end] = _BLANK_RE.sub(_MASK, text[start:end])
     return "".join(masked)
