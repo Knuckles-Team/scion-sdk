@@ -676,9 +676,11 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 ## Row test entries
 
 - `SCION-CONNECTOR-CONTROL-R028.4.1`: Run `tests/test_kerberos_auth.py` against a stub Negotiate server and a fake GSSAPI layer; no test contacts a live KDC. The handshake test observes the step-token request and the verified server token. The refusal tests observe the three named codes and the bounded challenge rounds. The keytab test observes reference resolution and the temporary keytab lifecycle. The declaration test observes one governed client built from the one-line declaration.
+- `SCION-CONNECTOR-CONTROL-R022.1`: `tests/test_ontology_lexer.py::test_mask_is_byte_identical_on_every_ttl_fixture` masks every TTL fixture, including the recorded connector ontology bodies, and asserts the result equals the character-scan mask byte for byte. `tests/test_ontology_lexer.py::test_mask_is_byte_identical_on_edge_case_bodies` covers long `"""` literals, escaped quotes, `#` inside IRIs and strings, CRLF, unclosed literals and a trailing escape. `tests/test_ontology_lexer.py::test_scan_steps_track_tokens_not_characters` counts tokenizer steps on a fixed token count and asserts the count stays flat as the token payload grows.
 
 ## Failure modes
 
 | Row | Invalid input | Missing dependency | Concurrency or race | Partial failure | Retry and idempotency | Timeout or limit | Authz boundary | Upgrade, migration, rollback |
 |---|---|---|---|---|---|---|---|---|
 | `SCION-CONNECTOR-CONTROL-R028.4.1` | `SCION-CONNECTOR-CONTROL-R028.4.1` | `SCION-CONNECTOR-CONTROL-R028.4.1` | n/a: each request owns its security context; acquired credentials are read-only afterwards | `SCION-CONNECTOR-CONTROL-R028.4.1` | `SCION-CONNECTOR-CONTROL-R028.4.1` | n/a: the governed client owns request timeouts; the handshake adds no timer | n/a: the helper authenticates the connector; it grants no resource entitlement | n/a: the extra installs apart; no stored state migrates |
+| `SCION-CONNECTOR-CONTROL-R022.1` | `SCION-CONNECTOR-CONTROL-R022.1` | `n/a: the mask reads one body and imports nothing` | `n/a: the mask is a pure function of one body` | `SCION-CONNECTOR-CONTROL-R022.1` | `n/a: the pack build masks each body once; no retry exists` | `SCION-CONNECTOR-CONTROL-R022.1` | `n/a: the mask grants no access` | `n/a: no stored state changes` |
