@@ -83,13 +83,13 @@ Data flow: tool declaration (`eg.annotations` in `_meta`, or MCP `ToolAnnotation
 
 Types and fields. `ToolContractFacts` holds `read_only` (boolean), `side_effects` (closed set `none`, `workspace_write`, `external_write`, `network`), `arg_schema`, `schema_tokens` and `declared_by` (`connector`, `mcp_hint`, `default`). The engine and the run loop read these names. They define no second spelling.
 
-Attach point. `_tool_entry` already builds the canonical body and the annotations in one place (`tools.py:38`, `tools.py:47`). The facts builder runs there. The declaration side is `source_meta` on the read tool; the server serves it at `connector://resources`. No file holds these facts.
+Attach point. `_tool_entry` already builds the canonical body and the annotations in one place (`tools.py:41`, `tools.py:58`). The facts builder runs there. The declaration side is `source_meta` on the read tool; the server serves it at `connector://resources`. No file holds these facts.
 
 Failure and refusal. An undeclared tool gets `read_only = false` and `side_effects = {external_write}` with `declared_by = default`. A contradictory declaration (read-only with a write effect) raises `MalformedArtifactError`. A self-declared `read_only` without a fixture yields the `unproven` verdict and no pin. A fixture that records a write yields the `read_only_violation` verdict.
 
-Reuse. `_TOOL_HINTS` (`annotations.py:15`) maps `readOnlyHint`, `destructiveHint` and `idempotentHint` already. `is_destructive_action` (`scion_sdk/mcp/action_dispatch.py:88`) classifies destructive operations. `canonical_json` and `canonical_input_schema` supply the body that `schema_tokens` measures. No token size exists in the SDK today, so `schema_tokens` is new. `_TOOL_HINTS` also drops `read_only_hint` into the generated `PackAnnotations`, which lacks `side_effects` and `schema_tokens`. The generated type is new work in the engine.
+Reuse. `_TOOL_HINTS` (`annotations.py:17`) maps `readOnlyHint`, `destructiveHint` and `idempotentHint` already. `is_destructive_action` (`scion_sdk/mcp/action_dispatch.py:112`) classifies destructive operations. `canonical_json` and `canonical_input_schema` supply the body that `schema_tokens` measures. No token size exists in the SDK today, so `schema_tokens` is new. `_TOOL_HINTS` also drops `read_only_hint` into the generated `PackAnnotations`, which lacks `side_effects` and `schema_tokens`. The generated type is new work in the engine.
 
-New. `ToolContractFacts`, `SideEffect`, `schema_tokens`, `ToolFixture`, `check_read_only`, and the manifest rendering. The SDK records no fixtures today (`certify_connector`, `certification.py:75`, compares pins only). R045.9 therefore creates the fixture type before the check.
+New. `ToolContractFacts`, `SideEffect`, `schema_tokens`, `ToolFixture`, `check_read_only`, and the manifest rendering. The SDK records no fixtures today (`certify_connector`, `certification.py:123`, compares pins only). R045.9 therefore creates the fixture type before the check.
 
 Decisions.
 
@@ -139,10 +139,10 @@ Readiness requires a confirmed host vault persistence receipt and fresh grant. F
 Refresh and restart use host-owned vault versioning and current grants; the SDK has no independent token cache authority.
 Static-token connectors retain their mode but still require the scoped credential boundary when hosted for multiple callers.
 
-The actual certify call site is `scion_sdk/certify/cli.py:124` invoking _oidc_auth at `scion_sdk/certify/options.py:26`.
-_run_certification at cli.py:169 drives the existing command. _oidc_auth currently returns client-credentials authentication only.
+The actual certify call site is `scion_sdk/certify/cli.py:142` invoking _oidc_auth at `scion_sdk/certify/options.py:35`.
+_run_certification at cli.py:201 drives the existing command. _oidc_auth currently returns client-credentials authentication only.
 The previous `build_outbound_auth` reference names no production function. Add the PKCE selection to the real options composition.
-Register connector credential-missing handling through `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:121` and existing `dispatch_async`.
+Register connector credential-missing handling through `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:164` and existing `dispatch_async`.
 Reuse governed HTTP, endpoint validation and credential references. PkceAuthManager and its host ports remain unimplemented.
 For `no_credential`, the host projects `credential_missing`; preserve the shared challenge error names unchanged.
 All new R035 children and the refined R046 children require real local issuer/callback and served connector evidence.
@@ -173,7 +173,7 @@ Attach point and caller. `_collect_cards` is called by `extract`, which the vend
 
 Failure behavior. A refusal skips that agent and reports the reason. The remaining cards still enter the change set.
 
-Reused: `create_http_client` (`scion_sdk/http/client.py:84`) supplies the egress policy. New: the fetch, the etag cache and the provenance fields.
+Reused: `build_http_client` (`scion_sdk/http/client.py:288`) supplies the egress policy. New: the fetch, the etag cache and the provenance fields.
 
 Decision. Discovery is a pull at extractor time. The rejected alternative is a push registry that each agent must call. That fails for agents that do not know the platform.
 
@@ -207,7 +207,7 @@ reference alone is not a score. Grading and pack wiring remain open.
 
 ### Payment challenge handling (SCION-CONNECTOR-CONTROL-R049)
 
-Data flow: served operation -> governed client from `create_http_client` (`scion_sdk/http/client.py:84`) -> 402 response hook -> `PaymentGate.decide` (new) -> `ctx_confirm_destructive` (`scion_sdk/mcp/context.py:49`) -> retry with payment header -> `PaymentRecord` entity.
+Data flow: served operation -> governed client from `build_http_client` (`scion_sdk/http/client.py:288`) -> 402 response hook -> `PaymentGate.decide` (new) -> `ctx_confirm_destructive` (`scion_sdk/mcp/confirmation.py:159`) -> retry with payment header -> `PaymentRecord` entity.
 
 Types. `PaymentChallenge`, `PaymentBudget`, `PaymentRecord` and `PaymentRefused` are new.
 
@@ -229,11 +229,11 @@ Data flow: served `tools/call` -> registered tool -> authenticated context bindi
 Existing code: `create_mcp_server` in `scion_sdk/mcp/server.py:88`
 builds the served MCP boundary. `_register_condensed` in
 `scion_sdk/mcp/tool_surface.py:97` invokes connector registrars.
-`_build_tool` in `scion_sdk/mcp/method_tools.py:133` receives a context
+`_build_tool` in `scion_sdk/mcp/method_tools.py:141` receives a context
 and calls the client method. `dispatch_async` in
-`scion_sdk/mcp/action_dispatch.py:194` guards destructive actions.
-`ctx_confirm_destructive` in `scion_sdk/mcp/context.py:49` denies
-missing context; `ctx_log` at line 71 forwards client logs.
+`scion_sdk/mcp/action_dispatch.py:218` guards destructive actions.
+`ctx_confirm_destructive` in `scion_sdk/mcp/confirmation.py:159` denies
+missing context; `ctx_log` at line 136 forwards client logs.
 
 Reachable today: no. Registration, dispatch, logging and elicitation are reachable.
 The shared typed context, ordered progress sender and terminal metadata are missing.
@@ -425,9 +425,9 @@ Component: SDK environment declaration producer
 
 Depends-on: SCION-CONNECTOR-CONTROL-R016, SCION-CONNECTOR-CONTROL-R029, [Arbora host contract](https://github.com/Knuckles-Team/arbora/blob/7af96428d92ffbdd963515f7b129d1ad4132e462/specs/host-composition-boundary/spec.md)
 
-Code: ../../scion_sdk/config.py:35
+Code: ../../scion_sdk/config/__init__.py:35
 
-Code: ../../scion_sdk/config.py:75
+Code: ../../scion_sdk/config/__init__.py:75
 
 Code: ../../scion_sdk/credentials/resolver.py:36
 
@@ -491,15 +491,15 @@ SDK-only census checks cannot substitute for host launcher acceptance or claim A
 Component: Connector registration
 Depends-on: SCION-CONNECTOR-CONTROL-R020, SCION-CONNECTOR-CONTROL-R026, SCION-CONNECTOR-CONTROL-R026.1, SCION-CONNECTOR-CONTROL-R032
 
-Code: ../../scion_sdk/testing/fleet_migration.py:90
+Code: ../../scion_sdk/testing/fleet_migration.py:93
 
 Code: ../../scion_sdk/mcp/server.py:88
 
-Code: ../../scion_sdk/mcp/tool_surface.py:121
+Code: ../../scion_sdk/mcp/tool_surface.py:164
 
 Code: ../../scion_sdk/mcp/method_tools.py:157
 
-Code: ../../scion_sdk/mcp/action_dispatch.py:196
+Code: ../../scion_sdk/mcp/action_dispatch.py:218
 
 Existing code: `scan_many_packages` supplies the import scan. It does not list JSON registration loaders.
 Existing registration and dispatch functions own both supported surfaces.
@@ -602,14 +602,14 @@ EG supplies scaled-hosting proposals based on load and headroom premises. Arbora
 
 Every connector ships one OWL/RDF ontology pack. The pack holds the domain ontology, the ingest contract, and the connector's features, tools, prompts and skills. The engine imports it as native relationships (`the Medulla typed-packs row R101`, `the Medulla typed-packs row R102`). Selection is an engine decision over that ontology. The SDK authors the pack and does not decide.
 
-One typed `ConnectorPackDeclaration` per connector is the single source of truth. `ontology/mappings/source.yaml` is a generated view of it. Call path: certification command → `ConnectorPackDeclaration` → `emit_pack_turtle` → engine `ShaclValidate` preflight → `build_connector_content_pack` (`scion_sdk/artifacts/pack.py:159`) → `ConnectorPackClient` import → engine `ConnectorPack.Import`. A runtime domain ontology revision goes through the engine's `ImportOntology` operation (`the Medulla typed-packs row R103`).
+One typed `ConnectorPackDeclaration` per connector is the single source of truth. `ontology/mappings/source.yaml` is a generated view of it. Call path: certification command → `ConnectorPackDeclaration` → `emit_pack_turtle` → engine `ShaclValidate` preflight → `build_connector_content_pack` (`scion_sdk/artifacts/pack.py:196`) → `ConnectorPackClient` import → engine `ConnectorPack.Import`. A runtime domain ontology revision goes through the engine's `ImportOntology` operation (`the Medulla typed-packs row R103`).
 
-Current state: the SDK compiles manifest YAML into ontology classes only (`scion_sdk/manifest/ontology_pack.py:190`). Mappings, keys, cursors, access, privacy and provenance stay in YAML and JSON. The SDK keeps a separate `ac:` access vocabulary that R067.2 retires. The tool fingerprint domain at `scion_sdk/manifest/tool_schema.py:31` names another package; R067.3 replaces it.
+Current state: the SDK compiles manifest YAML into ontology classes only (`scion_sdk/manifest/pack_turtle.py:138`). Mappings, keys, cursors, access, privacy and provenance stay in YAML and JSON. The SDK keeps a separate `ac:` access vocabulary that R067.2 retires. The tool fingerprint domain at `scion_sdk/manifest/tool_schema.py:31` names another package; R067.3 replaces it.
 ### SCION-CONNECTOR-CONTROL-R068 — connect-time contract resources
 
 References: [the Medulla typed-packs row R104](https://github.com/Knuckles-Team/medulla/blob/main/specs/typed-packs-and-catalog/spec.md), [the Arbora fleet row R036](https://github.com/Knuckles-Team/arbora/blob/main/specs/fleet-catalog-and-tools/spec.md), SCION-CONNECTOR-CONTROL-R019, SCION-CONNECTOR-CONTROL-R067
 
-Call path: connector start -> `register_connector_content` (`content.py:163`) -> `connector://resources`, `ontology://`, `shapes://` and `seed://` resources -> arbora multiplexer reads them on first connect.
+Call path: connector start -> `register_connector_content` (`content.py:288`) -> `connector://resources`, `ontology://`, `shapes://` and `seed://` resources -> arbora multiplexer reads them on first connect.
 
 The SDK serves the resources and notifies on change. The engine validates and stores them. arbora forwards changed resources.
 
@@ -1065,7 +1065,7 @@ Wiring row: R917.3 and R917.4. Hot-path proof row: R917.7. `scion_sdk/ontology/c
 - Release digest seam with the release workflow and the arbora host (`SCION-CONNECTOR-CONTROL-R650.1.2`, consumers `PIPE-RELEASE-R019` and `ARBORA-HOST-R037`); see [contracts/release-digest.md](contracts/release-digest.md).
 - Release record read by the runner: `ARBORA-HOST-R037`, consumer `SCION-CONNECTOR-CONTROL-R650.1.4`; see [contracts/release-record.md](contracts/release-record.md).
 - Surface contracts read by the connector surface gate: `SCION-CONNECTOR-CONTROL-R916.2`, consumer `PIPE-GATES-R014` (its surface-gate children); see [contracts/surface-gate.md](contracts/surface-gate.md).
-- Surface contracts generated by the connector scaffold: `SCION-CONNECTOR-CONTROL-R916.2`, consumer `US-MCP-BUILDER-R011` (its surface child); see [contracts/surface-scaffold.md](contracts/surface-scaffold.md).
+- Surface contracts generated by the connector scaffold: `SCION-CONNECTOR-CONTROL-R916.2`, consumers `US-CONNECTOR-BUILDER-R011.15` to `US-CONNECTOR-BUILDER-R011.18` (its surface children); see [contracts/surface-scaffold.md](contracts/surface-scaffold.md).
 - Served contracts ingested by the engine: `SCION-CONNECTOR-CONTROL-R916.3`, consumers `MEDULLA-CQ-ORCH-R012` and `MEDULLA-SRC-AUTH-R001` (their surface-contract children); see [contracts/surface-engine.md](contracts/surface-engine.md).
 - Block renditions and promotion, consumer `SCION-CONNECTOR-CONTROL-R937`; see [contracts/kv-renditions-and-promotion.md](contracts/kv-renditions-and-promotion.md).
 - Portable ontology form recorded by the codec, providers `SCION-CONNECTOR-CONTROL-R936.1` and `R936.7`; see [contracts/portable-ontology.md](contracts/portable-ontology.md).
