@@ -279,7 +279,7 @@ where = ["."]
 include = ["scion_sdk*"]
 
 [tool.setuptools.package-data]
-scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "fixtures/fleet/**/*.json"]
+scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "ontology/core_catalog.json", "fixtures/fleet/**/*.json"]
 
 [dependency-groups]
 test = [
@@ -745,6 +745,7 @@ public_modules = [
     "scion_sdk.mcp.visual_observation",
     "scion_sdk.ontology.instance_profile",
     "scion_sdk.ontology.interchange",
+    "scion_sdk.ontology.core_catalog",
     "scion_sdk.inference_kv.session",
     "scion_sdk.adapters.sql_source",
     "scion_sdk.engine_capability",

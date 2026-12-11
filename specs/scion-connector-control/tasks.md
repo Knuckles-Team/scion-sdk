@@ -349,3 +349,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T345 [US1] SCION-CONNECTOR-CONTROL-R901.8 Post-quantum migration: a FIPS 204-class second signature serves the transition, and verification accepts either scheme per the key-epoch table.
 - [ ] T346 [US1] SCION-CONNECTOR-CONTROL-R938 A skill-graph bundle is captured with its files.
 - [ ] T348 [US1] SCION-CONNECTOR-CONTROL-R028.4.1 Add the Kerberos SPNEGO Negotiate helper, its one-line declaration, the kerberos extra and its offline tests.
+- [ ] T349 [US1] SCION-CONNECTOR-CONTROL-R939 Generate the core catalog data, serve it from the ontology package and bind its tests.
