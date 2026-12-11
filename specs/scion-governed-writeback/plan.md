@@ -119,7 +119,7 @@ The complete immutable binding projection is exactly `P = {"intent": WalletBusin
 `plan_digest` is the lowercase hexadecimal SHA256 of UTF-8 serialization of P.
 Serialization is exactly `json.dumps(P, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)`.
 P contains plain JSON values, so Arbora `claim_values(P)` preserves them.
-This equals existing `arbora/api/invoke/plan.py:24` `params_digest(P)`; it is not the signature payload digest.
+This equals existing `arbora/core/claims.py:42` `params_digest(P)`; it is not the signature payload digest.
 Both owners use this exact definition and shared cross-language vectors, including non-ASCII values, nested terms and decimal strings.
 `bind_plan` also binds authenticated principal, tenant, policy revision, registry digest, operation, effect and confirmation mode.
 These authority bindings remain mandatory. Intent account, destination, amount, network and mode always participate in the digest.
@@ -147,8 +147,8 @@ MCP `arbora/api/mcp/verbs.py:26` PARAMETERS and `_invoke_and_render` at line 258
 The MCP `params` property must carry the same P as HTTP; duplicate or conflicting metadata refuses.
 The shared Invoke contract must carry typed envelope metadata separately through confirmation and connector dispatch.
 This is an explicit shared transport dependency, not an existing side channel or handler-level field removal.
-`pipeline._effect` at line 218, `bind_plan` at line 230 and `EgPlanStore.validate` at plan.py:160 must use P unchanged.
-`audit_event` at audit.py:28 and `_journal_binding` must use that same business projection and preserve all existing authority bindings.
+`pipeline_authority._effect` at `arbora/api/invoke/pipeline_authority.py:93`, `bind_plan` at `arbora/api/invoke/plan.py:140` and `EgPlanStore.validate` at `arbora/api/invoke/plan.py:298` must use P unchanged.
+`audit_event` at `arbora/security/audit_event.py:26` and `_journal_binding` must use that same business projection and preserve all existing authority bindings.
 Proof evidence joins by digest/reference separately; raw signatures must not enter logs or create a different business-effect identity.
 Shared envelope validation must precede plan consumption; current `_effect` consumes a matching lease and lacks this proof-aware lifecycle.
 Preparation and explicit confirmation must persist a binding without dispatching or consuming the execution lease.
