@@ -40,6 +40,14 @@ no unknowns
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: each row names the hook, script or workflow it changes; the release record and the Pages build stay in the pipelines-owned files this repo consumes.
+- **Cohesion:** One release path: lock the published graph wheels by digest, build the SDK wheel, prove an isolated installed consumer against them.
+- **Dependency direction:** The release jobs depend on the locked lockfile and the published wheels; the source gate depends only on source inputs; no job depends on a cloud-only secret for correctness checks.
+- **Interface depth:** Shallow: each gate is one script or workflow step with reproducible inputs; the consumer proof is one isolated install, not a framework.
+- **Special cases:** A source build of the graph wheel is forbidden (`no-build-package`); installation evidence is never synthesized; a stale copied-doc step is removed from the PR critical path.
+- **State:** The release record names one locked wheel; release and Pages jobs independently record artifact and URL evidence.
+- **Environment:** CI provisions scanner and tool versions and synthetic fixtures so cloud PRs reproduce the local source gate; secrets stay outside the source gate.
+
 1. Inventory current hooks and classify each by source-only inputs versus environment-backed acceptance inputs. Preserve correctness and security checks with reproducible dependencies.
 2. Remove stale copied-doc synchronization from PR critical path; consolidate maintained public guide source into the Pages build. Validate links and privacy on that source.
 3. Provision scanner/tool versions and synthetic fixtures inside CI so cloud PRs reproduce the local source gate.
