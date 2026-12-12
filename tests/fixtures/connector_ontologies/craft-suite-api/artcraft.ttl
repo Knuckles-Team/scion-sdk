@@ -1,0 +1,59 @@
+@prefix core: <https://knuckles-team.github.io/ontology/core#> .
+@prefix : <https://knuckles-team.github.io/ontology/connector/craft-suite-api#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# ArtCraft suite pack classes. Classes and properties live in the shared :
+# (kg#) namespace; only the owl:Ontology node carries the pack IRI. The pack
+# reuses the core classes and never redeclares them or imports the engine
+# ontology. Generated per-app files (artcraft-<app>.ttl) import this module.
+
+:App a owl:Class ;
+    rdfs:label "ArtCraft App" ;
+    rdfs:comment "One ArtCraft suite application served as an upstream MCP server." ;
+    rdfs:subClassOf core:Application .
+
+:AppTool a owl:Class ;
+    rdfs:label "ArtCraft App Tool" ;
+    rdfs:comment "One tool exposed by an ArtCraft app on its MCP surface." ;
+    rdfs:subClassOf core:Tool .
+
+:UseCase a owl:Class ;
+    rdfs:label "ArtCraft Use Case" ;
+    rdfs:comment "An authored task of an ArtCraft app, walking an ordered set of app tools." ;
+    rdfs:subClassOf core:Task .
+
+:ofApp a owl:ObjectProperty ;
+    rdfs:label "of app" ;
+    rdfs:comment "Links an app tool to the app that exposes it." ;
+    rdfs:domain :AppTool ;
+    rdfs:range :App .
+
+:forApp a owl:ObjectProperty ;
+    rdfs:label "for app" ;
+    rdfs:comment "Links a use case to the app it is performed in." ;
+    rdfs:domain :UseCase ;
+    rdfs:range :App .
+
+:usesToolName a owl:DatatypeProperty ;
+    rdfs:label "uses tool name" ;
+    rdfs:comment "A namespaced tool name the use case walks through." ;
+    rdfs:domain :UseCase ;
+    rdfs:range xsd:string .
+
+:appNamespace a owl:DatatypeProperty ;
+    rdfs:label "app namespace" ;
+    rdfs:comment "The upstream registry namespace of the app." ;
+    rdfs:domain :App ;
+    rdfs:range xsd:string .
+
+:appVersion a owl:DatatypeProperty ;
+    rdfs:label "app version" ;
+    rdfs:comment "The version of the app CLI the content was generated from." ;
+    rdfs:domain :App ;
+    rdfs:range xsd:string .
+
+<https://knuckles-team.github.io/ontology/connector/craft-suite-api> a owl:Ontology ;
+    rdfs:label "ArtCraft Ontology" ;
+    rdfs:comment "ArtCraft suite pack classes federated into the KG hub." .

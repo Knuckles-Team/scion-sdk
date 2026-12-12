@@ -47,6 +47,28 @@ is a redundant layer over `gssapi`. The GSSAPI import stays lazy inside the help
 extra remains optional: without it, construction refuses with a named error instead of
 failing at import time.
 
+## Linear token masking for the ontology lexer (R022.1)
+
+Recorded 2026-12-11 from a profile of one connector content pack build. The
+character-by-character scan dominated the Python-side pack build: the delimiter
+probe ran once per character with two prefix checks per step, and the mask walk
+accounted for most of the build's CPU time on the largest ontology bodies.
+
+- Keep the character scan: the step count grows with the character count. Rejected.
+- `str.find`-driven jumps: linear, but the escape walk still loops per pair and
+  the closing search re-scans from every position. Rejected in favour of one
+  compiled pass.
+- One compiled token alternation over comments, IRIs, quoted literals and plain
+  runs: chosen. One `re` pass tiles the body, each step consumes one token, and
+  the step count tracks the token count, not the character count. Masking uses
+  one slice fill per token kind.
+
+Every literal branch ends at the closing delimiter, at the end of the text, or
+at a trailing backslash, so an unclosed literal masks to the end exactly as the
+character scan did. A differential test over every TTL fixture plus the
+recorded connector ontology bodies proves the masked view stays byte-identical.
+A work-bound test counts scan steps with no clock.
+
 ## Open items
 
 None.
