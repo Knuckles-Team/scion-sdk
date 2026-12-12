@@ -297,3 +297,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T288 [US1] SCION-SOURCE-INGEST-R923.1 Wiring: the worker reads `OntologySample` and sends a `proposals` batch with `sample_id`.
 - [x] T289 [US1] SCION-SOURCE-INGEST-R018 Geospatial live-feed adapter family: normalized records mirroring the geospatial-v1 shapes and ontology_class hint resolution.
 - [x] T290 [US1] SCION-SOURCE-INGEST-R018.1 Honesty and ethics at the SDK boundary: the three estimate kinds, no person subjects, hint refusals.
+- [ ] T293 [US1] SCION-SOURCE-INGEST-R924 The robotics edge adapter batches robot streams for edge ingest: bounded pages, device identity and sequence stamp, digest-idempotent resend and full-queue backpressure.
