@@ -1,5 +1,7 @@
 # SCION-CONNECTOR-CONTROL — SDK connector control, certification, and pack publication
 
+Part: sdk.control — Connector Control
+
 **Requirement IDs:** SCION-CONNECTOR-CONTROL-R001 through SCION-CONNECTOR-CONTROL-R054.
 **Owner:** scion-sdk.
 Part: sdk.connector — Connector Control
