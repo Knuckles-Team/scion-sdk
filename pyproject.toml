@@ -293,6 +293,13 @@ typecheck = [
     "scion-sdk[mcp,feeds,dataprep,integrity,graphql,requests,lint]",
     "types-defusedxml>=0.7.0.20260504",
 ]
+dev = [
+    "mkdocs>=1.6.1",
+    "mkdocs-material>=9.7.7",
+    "mypy>=2.4.0",
+    "types-defusedxml>=0.7.0.20260504",
+    "types-pyyaml>=6.0.12.20260906",
+]
 
 [tool.uv]
 default-groups = ["test"]
