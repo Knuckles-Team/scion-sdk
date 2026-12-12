@@ -297,3 +297,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T288 [US1] SCION-SOURCE-INGEST-R923.1 Wiring: the worker reads `OntologySample` and sends a `proposals` batch with `sample_id`.
 - [x] T289 [US1] SCION-SOURCE-INGEST-R018 Geospatial live-feed adapter family: normalized records mirroring the geospatial-v1 shapes and ontology_class hint resolution.
 - [x] T290 [US1] SCION-SOURCE-INGEST-R018.1 Honesty and ethics at the SDK boundary: the three estimate kinds, no person subjects, hint refusals.
+- [ ] T293 [US1] SCION-SOURCE-INGEST-R924.1 model the subsystem in the planned model file, prove `si/sync_replay_is_idempotent` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_sync_replay_idempotence.py::test_replay_applies_each_change_once` (planned).
+- [ ] T294 [US1] SCION-SOURCE-INGEST-R924.2 model the subsystem in the planned model file, prove `si/cursor_advances_monotonically` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_cursor_monotonicity.py::test_cursor_never_moves_backwards` (planned).

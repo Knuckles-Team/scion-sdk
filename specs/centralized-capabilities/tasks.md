@@ -121,3 +121,4 @@ Generated from the active rows of [requirements.md](requirements.md); one line p
 - [ ] T115 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.5 Hot-path proof: the installed testing stack is the extra.
 - [ ] T116 [US1] SCION-CENTRALIZED-CAPABILITIES-R059.6 Wiring: the SDK installs its own tools through its extras.
 - [x] T117 [US1] SCION-CENTRALIZED-CAPABILITIES-R008.1 A TLS profile can require a minimum TLS version of 1.3.
+- [ ] T118 [US1] SCION-CENTRALIZED-CAPABILITIES-R060.1 model the subsystem in the planned model file, prove `pk/pack_shapes_match_the_class_model` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_pack_shapes.py::test_rendered_pack_matches_the_declaration` (planned).
