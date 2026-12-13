@@ -350,3 +350,10 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T346 [US1] SCION-CONNECTOR-CONTROL-R938 A skill-graph bundle is captured with its files.
 - [ ] T348 [US1] SCION-CONNECTOR-CONTROL-R028.4.1 Add the Kerberos SPNEGO Negotiate helper, its one-line declaration, the kerberos extra and its offline tests.
 - [ ] T349 [US1] SCION-CONNECTOR-CONTROL-R939 Generate the core catalog data, serve it from the ontology package and bind its tests.
+- [ ] T350 [US1] SCION-CONNECTOR-CONTROL-R940 The condensed MCP surface is the only served surface (rollup).
+- [ ] T351 [US1] SCION-CONNECTOR-CONTROL-R940.1 Layer 1: the operation model and its OpenAPI, route-table and GraphQL loaders.
+- [ ] T352 [US1] SCION-CONNECTOR-CONTROL-R940.2 Layer 2: the one deterministic grouping algorithm with its schema, enums and annotations.
+- [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R940.3 The surface census measures both layers and refuses an unreachable or duplicated operation.
+- [ ] T354 [US1] SCION-CONNECTOR-CONTROL-R940.4 The release tool-name diff report replaces the parity refusal.
+- [ ] T355 [US1] SCION-CONNECTOR-CONTROL-R940.5 Condensed dispatch through layer 1, the destructive guard, and preserved hand-written tools.
+- [ ] T356 [US1] SCION-CONNECTOR-CONTROL-R940.6 Hard cutover: retire the verbose 1:1 mode.

@@ -1007,6 +1007,39 @@ Both rows are filed spec-only: the envelope, the key table and the refusal
 codes are the contract, and the bound tests land in the commits that
 implement them.
 
+
+### 2026-12-13: the condensed MCP surface (SCION-CONNECTOR-CONTROL-R940)
+
+The owner direction of 2026-12-12 supersedes the 2026-10-18 one-tool-per-operation rule:
+CRUD-related endpoints combine into a single MCP tool that also provides a `method`
+parameter, the API wrapper stays 1:1 with the upstream spec, and the MCP surface is
+condensed for MCP optimization. The pattern is deterministic and generated from the
+upstream spec as far as possible.
+
+Layer 1 is the connector's API client: one typed method per upstream operation
+(operationId), loaded from OpenAPI 2/3, route tables or GraphQL through the one
+intermediate model `Operation` (`scion_sdk/mcp/condensed_surface.py`). Layer 2 is the
+served MCP surface: one tool per resource with a `method` parameter, generated from
+layer 1 by the one deterministic algorithm `group_operations` — the same input spec
+gives a byte-identical tool set. A collection path and its item path form one resource;
+a nested literal chain names the resource `parent_child`; a write leaf after an item
+parameter becomes an `action` on the parent resource with the method implied (tie-breakers:
+operation tags, then path order). The input schema is a discriminated union keyed by
+method (and action), each branch exactly the operation's own schema. Annotations:
+`readOnlyHint` only when every method is GET or HEAD; `destructiveHint` when DELETE is
+present; `idempotentHint` only when every method is idempotent. Writes dispatch through
+the one destructive-ops mechanism whatever the annotations say, and a condensed tool
+calls only layer-1 methods, so a hand-written guard inside a client method always runs.
+Hand-written registrar tools are preserved whole and listed in the surface contracts.
+
+Hard cutover: `register_tool_surface` serves condensed tools only; the verbose fields
+(`verbose_targets`, `verbose_register`, `action_dispatch`, `action_providers`), the
+per-operation registration module, the action splitter and the successor-parity refusal
+are removed without aliases. Rows R020, R020.2, R020.3, R020.4, R020.5, R026 and R032
+are retired with pointers to this family. The release gate reports the tool-name diff
+(R940.4); the census measures both layers (R940.3) and the pipelines api-parity gate
+reads it (`PIPE-CONNSPEC-R195`, contract `contracts/condensed-surface-census.md`).
+
 ## Phase 2: Task approach
 
 The rows `SCION-CONNECTOR-CONTROL-R936`, `SCION-CONNECTOR-CONTROL-R936.1`, `SCION-CONNECTOR-CONTROL-R936.7` and `SCION-CONNECTOR-CONTROL-R937` are part of the current release train: the current medulla release depends on them.
@@ -1059,6 +1092,8 @@ Entry points to attach points:
 Wiring row: R917.3 and R917.4. Hot-path proof row: R917.7. `scion_sdk/ontology/connector_lifecycle.ttl` describes the states, events, guards and the refusal as subclasses of the core `StateMachine`, `State`, `Transition`, `Event`, `Guard` and `TransitionRefused` classes, with no `owl:imports` bridge. The breaker machine (R918) has states `Closed`, `Open` and `HalfOpen`, one stored field `CircuitBreaker.state` and one `transition` in `scion_sdk/resilience.py`; `before_call` is called from `scion_sdk/http/retry.py`.
 
 ## Cross-repo seams
+
+- Served condensed surface census read by the connector api-parity gate: `SCION-CONNECTOR-CONTROL-R940.3`, consumer `PIPE-CONNSPEC-R195`; see [contracts/condensed-surface-census.md](contracts/condensed-surface-census.md).
 
 - Connector SDK import boundary with meristem (`SCION-CONNECTOR-CONTROL-R067`, consumer `MERISTEM-RUN-R016`): counterpart contract [meristem specs/run/contracts/scion-sdk.md](https://github.com/Knuckles-Team/meristem/blob/main/specs/run/contracts/scion-sdk.md); local document `contracts/meristem.md`.
 - Connector consumer of the upstream registry: `SCION-CONNECTOR-CONTROL-R914`, consumer `CONN-CRAFT-SUITE-API-APPS-R002`; see [contracts/upstream-registry.md](contracts/upstream-registry.md).
