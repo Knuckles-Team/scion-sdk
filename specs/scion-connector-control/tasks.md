@@ -351,3 +351,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T348 [US1] SCION-CONNECTOR-CONTROL-R028.4.1 Add the Kerberos SPNEGO Negotiate helper, its one-line declaration, the kerberos extra and its offline tests.
 - [x] T349 [US1] SCION-CONNECTOR-CONTROL-R022.1 Replace the character scan in the ontology lexer with one compiled token alternation, and bind the differential and work-bound tests.
 - [ ] T350 [US1] SCION-CONNECTOR-CONTROL-R939 Generate the core catalog data, serve it from the ontology package and bind its tests.
+- [ ] T351 [US1] SCION-CONNECTOR-CONTROL-R030.1.1 A mutation retries only with a caller idempotency key that the server honors; every attempt carries the same key.

@@ -3,8 +3,9 @@
 One client owns the GraphQL transport for every connector with a GraphQL
 backend: the endpoint, an auth header strategy (bearer, token or basic), the
 TLS profile from :func:`scion_sdk.tls.resolve.resolve_tls_profile`,
-a request timeout, a bounded retry on HTTP 429 and 5xx, a cursor pagination
-helper, and a sync and an async execute.
+a request timeout, a bounded retry on HTTP 429 and 5xx (a mutation retries
+only with a caller idempotency key, SCION-CONNECTOR-CONTROL-R030.1.1), a
+cursor pagination helper, and a sync and an async execute.
 
 A failure never carries the server's error text or the request: it raises
 :class:`GraphQLExecutionError`, whose message names only the exception class,
@@ -21,7 +22,7 @@ import logging
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import anyio
 
@@ -41,6 +42,9 @@ from scion_sdk.transports._graphql_support import (
     GraphQLExecutionError,
     _retry_or_failure,
 )
+
+if TYPE_CHECKING:
+    from graphql import OperationType
 
 __all__ = [
     "RETRYABLE_STATUS",
@@ -62,24 +66,50 @@ class GraphQLMutationRefused(ParameterError):
         super().__init__(self.code)
 
 
+def _document_operations(document: str) -> frozenset[OperationType] | None:
+    """The operation kinds a document declares, or ``None`` when it does not parse."""
+    from graphql import GraphQLError, OperationDefinitionNode, parse
+
+    try:
+        parsed = parse(document)
+    except GraphQLError:
+        return None
+    return frozenset(
+        definition.operation
+        for definition in parsed.definitions
+        if isinstance(definition, OperationDefinitionNode)
+    )
+
+
+def _beyond_query(operations: frozenset[OperationType]) -> bool:
+    """Whether a parsed document declares an operation that is not a query."""
+    from graphql import OperationType
+
+    return any(operation is not OperationType.QUERY for operation in operations)
+
+
 def _refuse_non_query(document: str) -> None:
     """Refuse a mutation or subscription document (SCION-SOURCE-INGEST-R911.1).
 
     The ``graphql_query`` registration resolves to this client (R911.1), and the
     served proof of one bounded read-only query is R911.2.
     """
-    from graphql import GraphQLError, OperationDefinitionNode, OperationType, parse
+    operations = _document_operations(document)
+    if operations is not None and _beyond_query(operations):
+        raise GraphQLMutationRefused
+    # A document that does not parse is not proven a write; it fails in
+    # ``gql`` before any request.
 
-    try:
-        parsed = parse(document)
-    except GraphQLError:
-        return  # a malformed document fails in ``gql`` before any request
-    for definition in parsed.definitions:
-        if (
-            isinstance(definition, OperationDefinitionNode)
-            and definition.operation is not OperationType.QUERY
-        ):
-            raise GraphQLMutationRefused
+
+def _is_write_document(document: str) -> bool:
+    """Whether the document may carry side effects and must not be retried blindly.
+
+    A mutation or subscription document is a write. A document that does not
+    parse is never proven query-only and takes the write path (fail closed,
+    SCION-CONNECTOR-CONTROL-R030.1.1).
+    """
+    operations = _document_operations(document)
+    return operations is None or _beyond_query(operations)
 
 
 class GraphQLClient:
@@ -168,16 +198,25 @@ class GraphQLClient:
         variables: Mapping[str, Any] | None,
         operation_name: str | None,
         allow_partial: bool,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         from gql import gql
 
         query = gql(document)
+        extra_args: dict[str, Any] | None = None
+        if idempotency_key is not None:
+            # One key for every attempt of the call: a server that honors it
+            # deduplicates the retries (SCION-CONNECTOR-CONTROL-R030.1.1).
+            extra_args = {
+                "headers": {**self.headers, "Idempotency-Key": idempotency_key}
+            }
         if not allow_partial:
             self.last_partial_error_count = 0
             result = self.client.execute(
                 query,
                 variable_values=dict(variables) if variables else None,
                 operation_name=operation_name,
+                extra_args=extra_args,
             )
             return dict(result)
         execution = self.client.execute(
@@ -185,6 +224,7 @@ class GraphQLClient:
             variable_values=dict(variables) if variables else None,
             operation_name=operation_name,
             get_execution_result=True,
+            extra_args=extra_args,
         )
         errors = getattr(execution, "errors", None) or []
         self.last_partial_error_count = len(errors)
@@ -205,21 +245,37 @@ class GraphQLClient:
         operation_name: str | None = None,
         *,
         allow_partial: bool = False,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         """Run one query or mutation and return its ``data``.
 
         ``allow_partial`` returns usable data when the server also reports
         field-level errors; the error content is never returned or logged.
 
+        A document that declares only query operations retries HTTP 429 and
+        5xx with the bounded backoff. A mutation or subscription document
+        never retries unless ``idempotency_key`` names a non-empty key the
+        server honors: the first failure then raises after exactly one
+        attempt, and with a key every attempt carries the same key as an
+        ``Idempotency-Key`` header (SCION-CONNECTOR-CONTROL-R030.1.1).
+
         Raises:
             GraphQLExecutionError: the request failed after bounded retries.
         """
         if self.read_only:
             _refuse_non_query(document)
+        write = _is_write_document(document)
+        key = idempotency_key if idempotency_key and idempotency_key.strip() else None
         attempt = 0
         while True:
             try:
-                return self._attempt(document, variables, operation_name, allow_partial)
+                return self._attempt(
+                    document,
+                    variables,
+                    operation_name,
+                    allow_partial,
+                    idempotency_key=key,
+                )
             except Exception as exc:
                 failure = _retry_or_failure(
                     exc,
@@ -228,6 +284,7 @@ class GraphQLClient:
                     backoff=self.backoff,
                     sleep=self._sleep,
                     classifier=self._classifier,
+                    retries_allowed=not write or key is not None,
                 )
             if failure is not None:
                 raise failure
@@ -240,6 +297,7 @@ class GraphQLClient:
         operation_name: str | None = None,
         *,
         allow_partial: bool = False,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         """:meth:`execute` on a worker thread, for async tools."""
 
@@ -249,6 +307,7 @@ class GraphQLClient:
             variables,
             operation_name,
             allow_partial=allow_partial,
+            idempotency_key=idempotency_key,
         )
         return await anyio.to_thread.run_sync(run)
 
