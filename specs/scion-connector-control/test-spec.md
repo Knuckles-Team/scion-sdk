@@ -211,9 +211,9 @@ These are required future tests. None ran during definition authoring.
 
 All five tests serve a real `create_mcp_server` server. A fastmcp client calls it in memory or over streamable HTTP. No test fakes the identity layer.
 
-## The condensed MCP surface (SCION-CONNECTOR-CONTROL-R940; retired R020, R026, R032)
+## The condensed MCP surface (SCION-CONNECTOR-CONTROL-R940; R020 and R026 roll on, R032 retired)
 
-- SCION-CONNECTOR-CONTROL-R020, R026 and R032 are retired with pointers; the condensed family (R940) owns the served surface. `tests/test_condensed_surface.py` and `tests/test_tool_surface.py` prove the family (see the R940 rows).
+- The one-tool-per-operation and one-tool-per-method rules are retired: the R020 and R026 rollups now name the condensed surface, and R032 (explicit additional registration) is retired with a pointer; the condensed family (R940) owns the served surface. `tests/test_condensed_surface.py` and `tests/test_tool_surface.py` prove the family (see the R940 rows).
 - SCION-CONNECTOR-CONTROL-R026.2 stays live: `tests/test_operation_tools.py::test_keyword_field_is_exposed_under_its_wire_name` proves a manifest parameter named after a Python keyword keeps its wire `name` in the schema while the client method receives `python_name`.
 - The surviving per-operation coverage lives on in `tests/test_operation_tools.py`: the manifest schema path, the untyped `params_json` fallback, the result coercion, the verb inference and the name-collision refusal of the served surface.
 
