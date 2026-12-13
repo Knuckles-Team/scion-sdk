@@ -293,5 +293,10 @@ def register_condensed_surface(
         if any(is_untyped(s.operation) for s in tool.operations):
             untyped.add(name)
     setattr(mcp, UNTYPED_TOOLS_ATTRIBUTE, untyped)
-    setattr(mcp, CENSUS_ATTRIBUTE, {tool.name: census_entry(tool) for tool in tools})
+    # A connector that serves more than one client class accumulates the census:
+    # each registration merges its entries into the server's census.
+    served = getattr(mcp, CENSUS_ATTRIBUTE, None)
+    census = dict(served) if isinstance(served, dict) else {}
+    census.update({tool.name: census_entry(tool) for tool in tools})
+    setattr(mcp, CENSUS_ATTRIBUTE, census)
     return names

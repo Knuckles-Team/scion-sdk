@@ -266,6 +266,24 @@ class _GuardedApi:
         return {"name": name}
 
 
+class _ReportsApi:
+    """A second layer-1 client: a connector serves it beside the first one."""
+
+    def get_report(self, report_id: str) -> dict[str, str]:
+        """Read one report.
+
+        GET /reports/{report_id}
+        """
+        return {"id": report_id}
+
+    def create_report(self, name: str) -> dict[str, str]:
+        """Create a report.
+
+        POST /reports
+        """
+        return {"name": name}
+
+
 class _NoPathApi:
     def submit(self, payload: str) -> str:
         """Submit a payload upstream."""
@@ -579,6 +597,29 @@ def test_the_census_counts_both_layers() -> None:
     # Every served operation is reachable exactly once across the tools.
     served = [op[2] for tool in census.values() for op in tool["operations"]]
     assert len(served) == len(set(served)) == len(operations_from_client(_GuardedApi))
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R940.3")
+def test_a_second_registration_merges_the_census() -> None:
+    mcp: FastMCP[Any] = FastMCP("demo")
+    register_condensed_surface(
+        mcp, client_cls=_GuardedApi, get_client=_GuardedApi, prefix="demo"
+    )
+    register_condensed_surface(
+        mcp, client_cls=_ReportsApi, get_client=_ReportsApi, prefix="demo2"
+    )
+    census = condensed_census(mcp)
+    assert sorted(census) == ["demo2_reports", "demo_things"]
+    assert census["demo2_reports"]["resource"] == "reports"
+    assert sorted(tuple(op) for op in census["demo2_reports"]["operations"]) == [
+        ("GET", "/reports/{report_id}", "get_report"),
+        ("POST", "/reports", "create_report"),
+    ]
+    # The first registration's entries survive the second.
+    assert sorted(tuple(op) for op in census["demo_things"]["operations"]) == [
+        ("GET", "/things/{thing_id}", "get_thing"),
+        ("POST", "/things", "create_thing"),
+    ]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R940.3")
