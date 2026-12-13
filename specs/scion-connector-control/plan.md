@@ -1038,7 +1038,7 @@ per-operation registration module, the action splitter and the successor-parity 
 are removed without aliases. Rows R020, R020.2, R020.3, R020.4, R020.5, R026 and R032
 are retired with pointers to this family. The release gate reports the tool-name diff
 (R940.4); the census measures both layers (R940.3) and the pipelines api-parity gate
-reads it (`PIPE-CONNSPEC-R195`, contract `contracts/condensed-surface-census.md`).
+reads it (row `PIPE-VALIDATION-R001.12.1`, contract `contracts/condensed-surface-census.md`).
 
 ## Phase 2: Task approach
 
@@ -1093,7 +1093,7 @@ Wiring row: R917.3 and R917.4. Hot-path proof row: R917.7. `scion_sdk/ontology/c
 
 ## Cross-repo seams
 
-- Served condensed surface census read by the connector api-parity gate: `SCION-CONNECTOR-CONTROL-R940.3`, consumer `PIPE-CONNSPEC-R195`; see [contracts/condensed-surface-census.md](contracts/condensed-surface-census.md).
+- Served condensed surface census read by the connector api-parity gate: `SCION-CONNECTOR-CONTROL-R940.3`, consumer `PIPE-VALIDATION-R001.12.1`; see [contracts/condensed-surface-census.md](contracts/condensed-surface-census.md).
 
 - Connector SDK import boundary with meristem (`SCION-CONNECTOR-CONTROL-R067`, consumer `MERISTEM-RUN-R016`): counterpart contract [meristem specs/run/contracts/scion-sdk.md](https://github.com/Knuckles-Team/meristem/blob/main/specs/run/contracts/scion-sdk.md); local document `contracts/meristem.md`.
 - Connector consumer of the upstream registry: `SCION-CONNECTOR-CONTROL-R914`, consumer `CONN-CRAFT-SUITE-API-APPS-R002`; see [contracts/upstream-registry.md](contracts/upstream-registry.md).

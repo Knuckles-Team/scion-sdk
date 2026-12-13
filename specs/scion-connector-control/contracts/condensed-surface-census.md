@@ -1,7 +1,7 @@
 # Condensed surface census seam with the connector api-parity gate
 
 Provider: scion-sdk SCION-CONNECTOR-CONTROL-R940.3
-Consumer: pipelines PIPE-CONNSPEC-R195
+Consumer: pipelines PIPE-VALIDATION-R001.12.1
 
 ## Wire shape
 
