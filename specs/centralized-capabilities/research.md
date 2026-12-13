@@ -148,3 +148,77 @@ One package family is held below its newest release by an upstream cap that no c
 - R-8: The R056 Refuses listed only UNSUPPORTED_PLATFORM; host_services.py also raises COMMAND_FAILED and INVALID_ARGUMENT. Closed by: decided D-2
 - R-9: The old R025 clause named a third-party product; the row now describes the provider-neutral embedding capability the code implements. Closed by: decided D-2
 - R-10: 51 failure-modes matrix rows were unrefined drafts or script-made boilerplate. Each row was rewritten by hand from the code and its tests; R008.1 and R059.1 to R059.6, which had no draft, were written from the code and tests/test_dependency_extras.py. Closed by: decided D-3
+
+## Eval transports and connector contract fixtures (R061)
+
+The owner direction of 2026-12-13 routes the mock and fault-injecting transports and the connector
+contract fixtures to this repository: eval runs need tool calls that fail in a controlled way
+(injected errors, timeouts, rate limits, schema-invalid responses) and answers that come from a
+pinned corpus. R061 adds the fault transport (R061.1), the deterministic mock and the tool-call
+facade (R061.2), the golden wire vectors (R061.3), the factory exports (R061.4) and the hot-path
+journey (R061.5). The three public guides below drove the design (mocked tools with schema
+validation and injected failures, deterministic grading, datasets and fixtures pinned by digest).
+
+Sources:
+- https://developers.openai.com/api/docs/guides/evaluation-best-practices
+- https://developers.openai.com/api/docs/guides/agent-evals
+- https://developers.openai.com/blog/eval-skills
+
+### Grounding
+
+- Entry point: the `Transport` port (`scion_sdk/ports/transport.py:14`) and the `McpSession` port
+  (`scion_sdk/ports/session.py`); the new modules land in `scion_sdk/connector/` beside the
+  connector declaration and serve modules.
+- Existing code: `scion_sdk/ports/` (the transport and session protocols),
+  `scion_sdk/connector/_decl.py` (the connector declaration carrying the tool schemas the
+  schema_invalid fault violates).
+- Existing rows: the centralized-capabilities family owns the connector-facing ports and the
+  conformance evidence; the governed live caller stays arbora's (the meristem
+  `specs/run/contracts/governed-tool-caller.md` seam is unchanged).
+- Cross-repo consumer (named in prose, bound by `contracts/eval-transports.md`): the meristem
+  in-run harness binds the facade through its tool-caller port for fault-injected tool evals.
+
+### Assumptions
+
+- A-1: the fault script and the corpus are received values; the SDK stores no eval state and
+  holds no policy. Status: open.
+- A-2: the facade's `(server, tool, arguments, task_id)` signature matches the harness port
+  structurally; the SDK imports nothing from the harness. Status: open.
+- A-3: the golden vectors are committed files per tool; a changed vector names a new corpus
+  digest. Status: open.
+
+### Gap sweep
+
+- crud: R061.3 (one committed vector set; no second fixture source)
+- consumers: the meristem eval harness (fault-injected tool evals), the connector conformance
+  tests
+- config: no knob; the script and corpus are arguments of the factories (R061.4)
+- docs: the seam contract `contracts/eval-transports.md`
+- observability: the call log carries digests and elapsed milliseconds, never payloads beyond the
+  scripted variants
+- security-privacy: no network and no tenant data; the transports never reach a live connector
+- performance: n/a: the mock never waits; the timeout fault obeys the session deadline
+- deploy: n/a: SDK library code
+- non-goals: n/a: the SDK grades nothing and runs no agent
+
+### Contradictions
+
+- same-repo: none found for R061; the transports implement the existing `Transport` port instead
+  of a second session shape.
+- cross-repo-index: none found; the meristem harness references the facade and never re-implements
+  a transport.
+- constitution: none found; the SDK stays a library and holds no state.
+- ecosystem-boundaries: none found; transports and fixtures are the SDK's, the harness is
+  meristem's.
+
+### Alternatives
+
+- Injecting faults inside the harness. Rejected: the addendum routes the transports to the SDK so
+  every consumer (harness, conformance tests, contract tests) shares one fault grammar.
+- A recording proxy over live connectors. Rejected: eval runs must be deterministic and offline;
+  a proxy would make the suite depend on a live tenant.
+
+### Review
+
+- Author: the eval-specs lane
+- Reviewer: pending
