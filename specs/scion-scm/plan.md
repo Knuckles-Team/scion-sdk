@@ -40,6 +40,14 @@ no unknowns
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: the source client rows own `scion_sdk/source/`, the mount rows own `scion_sdk/source/mount.py`, the change-proposal rows own `scion_sdk/scm/`; the connector composes the client and arbora hosts the served tools. No row hands its rule to another spec.
+- **Cohesion:** One typed path from a served `source.*` operation to a receipt: the client method builds the request, the bounded cache serves or fetches the blob, the receipt records the digest and identity. The change-proposal records and their normalizer stay together in `scion_sdk/scm/`.
+- **Dependency direction:** the client and the mount depend on the governed HTTP transport (`scion_sdk/http/`) and the credential references (`scion_sdk/credentials/`); the connector and arbora depend on the SDK, never the reverse; the normalizer is a protocol the SDK owns and the connector implements.
+- **Interface depth:** Shallow: the client exposes one frozen typed method per served `source.*` operation, the mount one read/write/flush surface, the SCM contract one normalizer and two registration functions; tests reach the rule only through them or through the served MCP tools.
+- **Special cases:** A refused write produces no effect and advances no revision; a cache read whose digest does not match evicts and re-reads; a bad webhook signature and an unknown event are refused before any client call; a flagged merge tool refuses without an approval reference before any client call.
+- **State:** The client keeps no state beyond the bounded digest-keyed blob cache (entry and byte bounds, LRU eviction); the mount keeps the pending changeset until flush; the SCM records are frozen value objects.
+- **Environment:** The client accepts credential references only (`env://`, `openbao://`); resolved values never enter logs, receipts or cache entries; the served tools carry no host data.
+
 1. Add the typed source client module under `scion_sdk/` with one
    frozen method per served `source.*` operation and the bounded digest-keyed
    blob cache.
