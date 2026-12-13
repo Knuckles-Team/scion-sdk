@@ -1,0 +1,294 @@
+"""The shipped core catalog is the pinned medulla release's compiled catalog, and the generator derives it."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from scion_sdk.ontology.core_catalog import (
+    catalog_medulla_version,
+    classes_by_namespace,
+    declared_classes,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_SCRIPT = REPO_ROOT / "scripts" / "gen_core_catalog.py"
+CORE_CONFIGURATION_ITEM = (
+    "https://knuckles-team.github.io/ontology/core#ConfigurationItem"
+)
+INFRASTRUCTURE_DEVICE = "https://knuckles-team.github.io/ontology/infrastructure#Device"
+
+
+def _load_generator():
+    spec = importlib.util.spec_from_file_location("gen_core_catalog", _SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _pinned_floor() -> str:
+    document = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    for entry in document["project"]["dependencies"]:
+        match = re.match(r"medulla>=([0-9][0-9.]*)", entry)
+        if match:
+            return match.group(1)
+    raise AssertionError("the SDK does not pin a medulla floor")
+
+
+# spec: SCION-CONNECTOR-CONTROL-R939
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R939")
+def test_the_shipped_catalog_is_the_pinned_release_and_holds_the_stable_parents() -> (
+    None
+):
+    assert catalog_medulla_version() == _pinned_floor()
+    classes = declared_classes()
+    assert isinstance(classes, frozenset)
+    assert classes
+    assert all(isinstance(iri, str) for iri in classes)
+    assert CORE_CONFIGURATION_ITEM in classes
+    assert INFRASTRUCTURE_DEVICE in classes
+    shipped = json.loads(
+        (_SCRIPT.parents[1] / "scion_sdk" / "ontology" / "core_catalog.json").read_text(
+            "utf-8"
+        )
+    )
+    assert shipped["classes"] == sorted(shipped["classes"])
+    assert shipped["classes"] == sorted(classes)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R939
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R939")
+def test_classes_by_namespace_groups_every_declared_class() -> None:
+    groups = classes_by_namespace()
+    flat = {iri for members in groups.values() for iri in members}
+    assert flat == declared_classes()
+    for members in groups.values():
+        assert members == tuple(sorted(members))
+    core = "https://knuckles-team.github.io/ontology/core#"
+    assert core in groups
+    assert CORE_CONFIGURATION_ITEM in groups[core]
+    assert (
+        INFRASTRUCTURE_DEVICE
+        in groups["https://knuckles-team.github.io/ontology/infrastructure#"]
+    )
+
+
+# spec: SCION-CONNECTOR-CONTROL-R939
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R939")
+def test_the_generator_derives_the_catalog_and_refuses_a_core_that_does_not_parse(
+    tmp_path: Path,
+) -> None:
+    gen = _load_generator()
+    schema_sources = """
+fn core_specs() -> &'static [CoreSpec] {
+    const SPECS: &[CoreSpec] = &[
+        CoreSpec { module: "mini", version: 1, optional: false,
+            shapes: None, ontology: Some(include_str!("../../../mini/ontology/mini-v1.ttl")) },
+        CoreSpec { module: "mini-shapes", version: 1, optional: false,
+            shapes: Some(include_str!("../../../mini/ontology/mini-v1.shapes.ttl")), ontology: None },
+    ];
+    SPECS
+}
+"""
+    decision_source = """
+pub const DECISION_NAMESPACE: &str = medulla_types::ontology_iri!("core#");
+fn contract_classes() -> ContractClasses {
+    let mut classes = ContractClasses::new();
+    classes.insert(
+        ("AskRequest", schemars::schema_for!(AskRequest)),
+    );
+    classes.insert(("FinalRecord", schemars::schema_for!(FinalRecord)));
+    classes
+}
+"""
+    base_source = """
+#[macro_export]
+macro_rules! ontology_base {
+    () => {
+        "https://example.test/onto/"
+    };
+}
+"""
+    good_ttl = (
+        "@prefix : <https://example.test/onto/mini#> .\n"
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\n"
+        ":Thing a owl:Class .\n"
+        ":Sub a owl:Class ; rdfs:subClassOf :Thing .\n"
+    )
+    files = {
+        gen.SCHEMA_SOURCES: schema_sources,
+        gen.DECISION_ONTOLOGY: decision_source,
+        gen.ONTOLOGY_BASE: base_source,
+        "crates/mini/ontology/mini-v1.ttl": good_ttl,
+    }
+
+    def read(path: str) -> str:
+        return files[path]
+
+    specs = gen.core_specs(files[gen.SCHEMA_SOURCES])
+    assert [s["module"] for s in specs] == ["mini", "mini-shapes"]
+    decision = gen.decision_classes(
+        files[gen.DECISION_ONTOLOGY], files[gen.ONTOLOGY_BASE]
+    )
+    assert decision == (
+        "https://example.test/onto/core#",
+        ["AskRequest", "FinalRecord"],
+    )
+    classes = gen.declared_classes(specs, read, decision)
+    assert classes == frozenset(
+        {
+            "https://example.test/onto/mini#Thing",
+            "https://example.test/onto/mini#Sub",
+            "https://example.test/onto/core#AskRequest",
+            "https://example.test/onto/core#FinalRecord",
+        }
+    )
+    document = gen.build_catalog("9.9.9", classes)
+    assert document["classes"] == sorted(document["classes"])
+    assert json.dumps(document) == json.dumps(gen.build_catalog("9.9.9", classes))
+
+    broken = dict(files)
+    broken["crates/mini/ontology/mini-v1.ttl"] = "@prefix : <x> . :Thing a owl:Class"
+    with pytest.raises(gen.CatalogError, match="does not parse"):
+        gen.declared_classes(specs, lambda path: broken[path], decision)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R939
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R939")
+def test_the_generator_cli_writes_and_checks_a_catalog_from_a_medulla_checkout(
+    tmp_path: Path,
+) -> None:
+    gen = _load_generator()
+    checkout = tmp_path / "medulla"
+    (checkout / "crates" / "medulla-graph-core" / "src" / "graph").mkdir(parents=True)
+    (checkout / "crates" / "medulla-decision-types" / "src").mkdir(parents=True)
+    (checkout / "crates" / "medulla-types" / "src").mkdir(parents=True)
+    (checkout / "crates" / "mini" / "ontology").mkdir(parents=True)
+    (
+        checkout
+        / "crates"
+        / "medulla-graph-core"
+        / "src"
+        / "graph"
+        / "schema_sources.rs"
+    ).write_text(
+        """
+fn core_specs() -> &'static [CoreSpec] {
+    const SPECS: &[CoreSpec] = &[
+        CoreSpec { module: "mini", version: 1, optional: false,
+            shapes: None, ontology: Some(include_str!("../../../mini/ontology/mini-v1.ttl")) },
+    ];
+    SPECS
+}
+""",
+        encoding="utf-8",
+    )
+    (checkout / "crates" / "medulla-decision-types" / "src" / "ontology.rs").write_text(
+        """
+pub const DECISION_NAMESPACE: &str = medulla_types::ontology_iri!("core#");
+fn contract_classes() -> ContractClasses {
+    let mut classes = ContractClasses::new();
+    classes.insert(("AskRequest", schemars::schema_for!(AskRequest)));
+    classes
+}
+""",
+        encoding="utf-8",
+    )
+    (checkout / "crates" / "medulla-types" / "src" / "ontology_base.rs").write_text(
+        """
+#[macro_export]
+macro_rules! ontology_base {
+    () => {
+        "https://example.test/onto/"
+    };
+}
+""",
+        encoding="utf-8",
+    )
+    (checkout / "crates" / "mini" / "ontology" / "mini-v1.ttl").write_text(
+        "@prefix : <https://example.test/onto/mini#> .\n"
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\n"
+        ":Thing a owl:Class .\n",
+        encoding="utf-8",
+    )
+    env = {
+        key: value for key, value in os.environ.items() if not key.startswith("GIT_")
+    }
+    subprocess.run(["git", "init", "-q", str(checkout)], check=True, env=env)
+    subprocess.run(
+        ["git", "-C", str(checkout), "add", "--", "crates"], check=True, env=env
+    )
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(checkout),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+        check=True,
+        env=env,
+    )
+    subprocess.run(["git", "-C", str(checkout), "tag", "v9.9.9"], check=True, env=env)
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\ndependencies = ["medulla>=9.9.9,<10"]\n', encoding="utf-8"
+    )
+    out = tmp_path / "core_catalog.json"
+
+    written = gen.main(
+        [
+            "--medulla-src",
+            str(checkout),
+            "--pyproject",
+            str(pyproject),
+            "--out",
+            str(out),
+        ]
+    )
+    assert written == 0
+    document = json.loads(out.read_text(encoding="utf-8"))
+    assert document["medulla_version"] == "9.9.9"
+    assert document["classes"] == [
+        "https://example.test/onto/core#AskRequest",
+        "https://example.test/onto/mini#Thing",
+    ]
+    assert (
+        gen.main(
+            [
+                "--medulla-src",
+                str(checkout),
+                "--pyproject",
+                str(pyproject),
+                "--out",
+                str(out),
+                "--check",
+            ]
+        )
+        == 0
+    )
+
+    missing = gen.main(
+        [
+            "--medulla-src",
+            str(tmp_path),
+            "--pyproject",
+            str(pyproject),
+            "--out",
+            str(out),
+        ]
+    )
+    assert missing == 2

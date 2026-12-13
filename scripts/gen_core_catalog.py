@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Generate ``scion_sdk/ontology/core_catalog.json``: the engine's compiled core catalog.
+
+The medulla engine refuses a connector pack whose ontology declares a class with
+no ``rdfs:subClassOf`` path to a class the engine's compiled core catalog
+declares (``ONTOLOGY_ORPHAN``). The catalog is compiled into the engine binary
+from the medulla source tree; the published medulla wheel does not carry it, and
+the wheel's ``ontology/`` directory is not the catalog (it bundles detail
+ontologies the engine does not load). Connector builders that pick ontology
+parents need the declared class set of the exact medulla release the SDK pins,
+so this script derives it from that release's source:
+
+* the non-optional ``CoreSpec`` ontologies of
+  ``crates/medulla-graph-core/src/graph/schema_sources.rs`` at the pinned tag,
+  each parsed for the classes it declares (``rdf:type owl:Class`` or
+  ``rdfs:Class``);
+* the classes of the engine's generated decision module, derived from
+  ``crates/medulla-decision-types/src/ontology.rs`` (its contract classes) under
+  the namespace of ``crates/medulla-types/src/ontology_base.rs``.
+
+A core ontology that fails to parse is a refusal: the shipped data must never
+silently differ from what the engine compiles. The output is deterministic: the
+same medulla revision always produces the same bytes, with no date, user or
+host name.
+
+Usage::
+
+    python3 scripts/gen_core_catalog.py [--medulla-src PATH] [--check]
+
+``--medulla-src`` reads an existing medulla checkout at the pinned tag through
+``git show`` (read-only; the checkout is never modified). Without it the script
+shallow-clones the public medulla repository at the pinned tag into a temporary
+directory. ``--check`` regenerates and compares against the shipped file
+without writing it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from collections.abc import Callable
+from pathlib import Path, PurePosixPath
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CATALOG_PATH = REPO_ROOT / "scion_sdk" / "ontology" / "core_catalog.json"
+MEDULLA_URL = "https://github.com/Knuckles-Team/medulla.git"
+SCHEMA_SOURCES = "crates/medulla-graph-core/src/graph/schema_sources.rs"
+DECISION_ONTOLOGY = "crates/medulla-decision-types/src/ontology.rs"
+ONTOLOGY_BASE = "crates/medulla-types/src/ontology_base.rs"
+
+#: The engine's decision module declares one owl:Class per contract schema; the
+#: classes and their namespace are read from the pinned medulla source below.
+_CONTRACT_RE = re.compile(r'\(\s*"([A-Za-z0-9_]+)",\s*schemars::schema_for!')
+_NAMESPACE_RE = re.compile(
+    r'DECISION_NAMESPACE:\s*&str\s*=\s*medulla_types::ontology_iri!\("([^"]+)"\)'
+)
+_BASE_RE = re.compile(r'macro_rules! ontology_base\s*\{\s*\(\)\s*=>\s*\{\s*"([^"]+)"')
+_SPECS_RE = re.compile(r"CoreSpec \{(.*?)\}", re.S)
+
+
+class CatalogError(RuntimeError):
+    """The catalog could not be derived from the pinned medulla revision."""
+
+
+def medulla_floor(pyproject: Path) -> str:
+    """The floor of the ``medulla>=X,<Y`` dependency this SDK pins."""
+    document = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    for spec in document["project"]["dependencies"]:
+        match = re.match(r"medulla>=([0-9][0-9.]*)", spec)
+        if match:
+            return match.group(1)
+    raise CatalogError("pyproject.toml does not pin a medulla>=X dependency")
+
+
+def _doc(source: str, entry: str, field: str, module: str) -> str | None:
+    """The ``include_str!`` path a CoreSpec field names, relative to schema_sources.rs."""
+    head = re.escape(field) + r":\s*"
+    literal = re.search(
+        head + r"Some\(\s*include_str!\(\s*\"([^\"]+)\"\s*\)\s*\)", entry
+    )
+    if literal:
+        return literal.group(1)
+    generated = re.search(
+        head
+        + r"Some\(\s*include_str!\(\s*concat!\(\s*env!\(\"OUT_DIR\"\)[^)]*\)\s*\)\s*\)",
+        entry,
+    )
+    if generated:
+        return None  # the decision module: derived from its source below
+    none = re.search(head + r"None", entry)
+    if none:
+        return None
+    constant = re.search(head + r"Some\((\w+)\)", entry)
+    if constant:
+        resolved = re.search(
+            r"const "
+            + re.escape(constant.group(1))
+            + r": &str =\s*\n?\s*include_str!\(\s*\n?\s*\"([^\"]+)\"",
+            source,
+        )
+        if resolved:
+            return resolved.group(1)
+    raise CatalogError(f"cannot parse the {field} of CoreSpec {module}")
+
+
+def core_specs(source: str) -> list[dict]:
+    """The ``CoreSpec`` entries of a schema_sources.rs revision."""
+    try:
+        start = source.index("fn core_specs()")
+    except ValueError as exc:
+        raise CatalogError(f"{SCHEMA_SOURCES} has no core_specs()") from exc
+    body = source[start:]
+    end = body.index("\n}\n", body.index("SPECS"))
+    body = body[:end]
+    specs: list[dict] = []
+    for block in _SPECS_RE.finditer(body):
+        entry = block.group(1)
+        if 'module: "' not in entry:
+            continue
+        module = re.search(r'module: "([^"]+)"', entry).group(1)
+        version = int(re.search(r"version: (\d+)", entry).group(1))
+        optional = re.search(r"optional: true", entry) is not None
+        specs.append(
+            {
+                "module": module,
+                "version": version,
+                "optional": optional,
+                "ontology": _repo_relative(_doc(source, entry, "ontology", module)),
+            }
+        )
+    if not specs:
+        raise CatalogError(f"{SCHEMA_SOURCES} holds no CoreSpec entries")
+    return specs
+
+
+#: include_str! paths in schema_sources.rs are relative to the file that
+#: holds them; the catalog reader works on repository-relative paths.
+_SPECS_DIR = PurePosixPath("crates/medulla-graph-core/src/graph")
+
+
+def _repo_relative(path: str | None) -> str | None:
+    """Normalize a CoreSpec ontology path to a repository-relative path."""
+    if path is None:
+        return None
+    return str(PurePosixPath(os.path.normpath(str(_SPECS_DIR / path))))
+
+
+def decision_classes(source: str, base_source: str) -> tuple[str, list[str]]:
+    """The decision module's namespace and its contract classes, from the pinned source."""
+    namespace = _NAMESPACE_RE.search(source)
+    base = _BASE_RE.search(base_source)
+    if namespace is None or base is None:
+        raise CatalogError(
+            "cannot read the decision module namespace or the ontology base"
+        )
+    classes = _CONTRACT_RE.findall(source)
+    if not classes:
+        raise CatalogError("the decision module declares no contract classes")
+    return base.group(1) + namespace.group(1), sorted(classes)
+
+
+def declared_classes(
+    specs: list[dict],
+    read: Callable[[str], str],
+    decision: tuple[str, list[str]],
+) -> frozenset[str]:
+    """Every class IRI the engine's compiled catalog declares for this revision.
+
+    ``read(path)`` returns the text of a file in the medulla tree. A core
+    ontology that cannot be parsed is a refusal, never an empty contribution.
+    """
+    from rdflib import Graph, URIRef
+    from rdflib.namespace import RDF, Namespace
+
+    owl_class = Namespace("http://www.w3.org/2002/07/owl#").Class
+    rdfs_class = Namespace("http://www.w3.org/2000/01/rdf-schema#").Class
+    declared: set[str] = set()
+    for spec in specs:
+        path = spec["ontology"]
+        if path is None or spec["optional"]:
+            continue
+        graph = Graph()
+        try:
+            graph.parse(data=read(path), format="turtle")
+        except Exception as exc:
+            raise CatalogError(
+                f"the core ontology {path} of module {spec['module']} does not parse: {exc}"
+            ) from exc
+        for subject, _, obj in graph.triples((None, RDF.type, None)):
+            # rdflib identifiers compare strict-typed: keep plain IRIs, never BNodes.
+            if obj in (owl_class, rdfs_class) and isinstance(subject, URIRef):
+                declared.add(str(subject))
+    namespace, names = decision
+    declared.update(f"{namespace}{name}" for name in names)
+    return frozenset(declared)
+
+
+def build_catalog(version: str, classes: frozenset[str]) -> dict:
+    """The shipped document: deterministic, no date, user or host name."""
+    return {
+        "medulla_version": version,
+        "source": (
+            "the non-optional CoreSpec ontologies of "
+            "crates/medulla-graph-core/src/graph/schema_sources.rs plus the "
+            "contract classes of crates/medulla-decision-types/src/ontology.rs"
+        ),
+        "classes": sorted(classes),
+    }
+
+
+def _git_reader(checkout: Path, rev: str) -> Callable[[str], str]:
+    def read(path: str) -> str:
+        result = subprocess.run(
+            ["git", "-C", str(checkout), "show", f"{rev}:{path}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise CatalogError(
+                f"{checkout} at {rev} does not hold {path}: {result.stderr.strip()}"
+            )
+        return result.stdout
+
+    return read
+
+
+def _tree_reader(checkout: Path) -> Callable[[str], str]:
+    def read(path: str) -> str:
+        return (checkout / path).read_text(encoding="utf-8")
+
+    return read
+
+
+def _generate(version: str, read) -> dict:
+    specs = core_specs(read(SCHEMA_SOURCES))
+    decision = decision_classes(read(DECISION_ONTOLOGY), read(ONTOLOGY_BASE))
+    return build_catalog(version, declared_classes(specs, read, decision))
+
+
+def _canonical(document: dict) -> str:
+    return json.dumps(document, indent=1, sort_keys=False) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--medulla-src",
+        type=Path,
+        help="an existing medulla checkout (read through git show)",
+    )
+    parser.add_argument("--pyproject", type=Path, default=REPO_ROOT / "pyproject.toml")
+    parser.add_argument("--out", type=Path, default=CATALOG_PATH)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="compare against the shipped file; write nothing",
+    )
+    args = parser.parse_args(argv)
+    version = medulla_floor(args.pyproject)
+    rev = f"v{version}"
+    temporary = None
+    try:
+        if args.medulla_src is not None:
+            if not (args.medulla_src / ".git").exists():
+                raise CatalogError(f"{args.medulla_src} is not a git checkout")
+            read = _git_reader(args.medulla_src, rev)
+            try:
+                read(SCHEMA_SOURCES)
+            except CatalogError:
+                raise CatalogError(
+                    f"{args.medulla_src} does not hold the tag {rev}"
+                ) from None
+        else:
+            if shutil.which("git") is None:
+                raise CatalogError("git is not installed; pass --medulla-src")
+            temporary = Path(tempfile.mkdtemp(prefix="medulla-catalog-"))
+            clone = subprocess.run(
+                [
+                    "git",
+                    "clone",
+                    "--quiet",
+                    "--depth",
+                    "1",
+                    "--branch",
+                    rev,
+                    MEDULLA_URL,
+                    str(temporary / "medulla"),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if clone.returncode != 0:
+                raise CatalogError(
+                    f"cannot clone {MEDULLA_URL} at {rev}: {clone.stderr.strip()}"
+                )
+            checkout = temporary / "medulla"
+            read = _tree_reader(checkout)
+        document = _generate(version, read)
+    except CatalogError as exc:
+        print(f"gen_core_catalog: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if temporary is not None:
+            shutil.rmtree(temporary, ignore_errors=True)
+    text = _canonical(document)
+    if args.check:
+        shipped = args.out.read_text(encoding="utf-8") if args.out.is_file() else None
+        if shipped == text:
+            print(
+                f"gen_core_catalog: {args.out} matches medulla {version} ({len(document['classes'])} classes)"
+            )
+            return 0
+        print(
+            f"gen_core_catalog: {args.out} differs from medulla {version}",
+            file=sys.stderr,
+        )
+        return 1
+    args.out.write_text(text, encoding="utf-8")
+    print(
+        f"gen_core_catalog: wrote {args.out} from medulla {version} ({len(document['classes'])} classes)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
