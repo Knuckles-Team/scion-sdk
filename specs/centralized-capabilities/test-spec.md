@@ -176,3 +176,14 @@ The storage tests need no network. An in-process S3 double, fake cloud clients a
 | Test ID | Requirement | Level | Setup and input | Expected observation |
 |---|---|---|---|---|
 | CC-76 | `SCION-CENTRALIZED-CAPABILITIES-R008.1` | Unit | `tests/test_tls_profiles.py::test_profile_minimum_version_is_enforced_and_refuses_unknown`: an inline profile and the settings key carry `TLSv1.3`; an unknown or older value; and the default profile. | The built context enforces TLS 1.3. An invalid value refuses with `tls_minimum_version_invalid`. The default stays TLS 1.2 with verification on. |
+
+## Row test entries
+
+- `SCION-CENTRALIZED-CAPABILITIES-R060.1`: `tests/formal/test_pack_shapes.py::test_rendered_pack_matches_the_declaration` (planned): the theorem checks against the current model content; a planted divergence is rejected with FORMAL_CHECK_FAILED.
+
+
+## Failure modes
+
+| Row | Invalid input | Missing dependency | Concurrency or race | Partial failure | Retry and idempotency | Timeout or limit | Authz boundary | Upgrade, migration, rollback |
+|---|---|---|---|---|---|---|---|---|
+| `SCION-CENTRALIZED-CAPABILITIES-R060.1` | n/a: malformed model content is refused by the toolchain pin before any theorem runs | n/a: the theorem has no row dependency; the rows it proves own their inputs | n/a: the rendering is a pure function in the model | n/a: a failed theorem fails the run; nothing partial lands | n/a: the check is deterministic over the model content | n/a: the check budget is set by the engine's formal-verification family | n/a: a CI and test surface with no tenant scope | SCION-CENTRALIZED-CAPABILITIES-R060.1 (a behaviour change stales the verdict through the content-hash binding) |

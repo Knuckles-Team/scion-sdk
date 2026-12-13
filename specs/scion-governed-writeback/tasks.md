@@ -39,3 +39,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T031 [US1] SCION-GOVERNED-WRITEBACK-R007.3 Refusal and wiring: the governed writeback refuses before the call.
 - [x] T032 [US1] SCION-GOVERNED-WRITEBACK-R007.4 Ontology: the generator emits descriptor classes that extend the core.
 - [ ] T033 [US1] SCION-GOVERNED-WRITEBACK-R007.5 Hot-path proof: a fixture connector blocks an illegal external transition.
+- [ ] T034 [US1] SCION-GOVERNED-WRITEBACK-R008.1 model the subsystem in the planned model file, prove `wb/exactly_once_write_back` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_writeback_exactly_once.py::test_one_effect_per_approval` (planned).

@@ -116,3 +116,14 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | `SCION-GOVERNED-WRITEBACK-R007.3` | `tests/test_state_machine_writeback.py::test_illegal_transition_and_stale_record_refuse_with_zero_api_calls` (L3). |
 | `SCION-GOVERNED-WRITEBACK-R007.4` | `tests/test_state_machine_ontology.py::test_generated_classes_extend_core_and_cover_every_transition` (L2). |
 | `SCION-GOVERNED-WRITEBACK-R007.5` | `tests/test_state_machine_writeback.py::test_fixture_connector_blocks_illegal_external_transition` (L3). |
+
+## Row test entries
+
+- `SCION-GOVERNED-WRITEBACK-R008.1`: `tests/formal/test_writeback_exactly_once.py::test_one_effect_per_approval` (planned): the theorem checks against the current model content; a planted duplicate effect is rejected with FORMAL_CHECK_FAILED.
+
+
+## Failure modes
+
+| Row | Invalid input | Missing dependency | Concurrency or race | Partial failure | Retry and idempotency | Timeout or limit | Authz boundary | Upgrade, migration, rollback |
+|---|---|---|---|---|---|---|---|---|
+| `SCION-GOVERNED-WRITEBACK-R008.1` | n/a: malformed model content is refused by the toolchain pin before any theorem runs | n/a: the theorem has no row dependency; the rows it proves own their inputs | n/a: the model proves the property over the apply and retry order | n/a: a failed theorem fails the run; nothing partial lands | SCION-GOVERNED-WRITEBACK-R008.1 (the retry is the exactly-once subject itself) | n/a: the check budget is set by the engine's formal-verification family | n/a: a CI and test surface with no tenant scope | SCION-GOVERNED-WRITEBACK-R008.1 (a behaviour change stales the verdict through the content-hash binding) |
