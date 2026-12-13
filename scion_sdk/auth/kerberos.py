@@ -175,15 +175,17 @@ class _GssApiLayer:
                 "`pip install scion-sdk[kerberos]`"
             ) from exc
         try:
-            store = {"client_keytab": keytab} if keytab else {"ccache": cache}
+            store: dict[bytes | str, bytes | str] = (
+                {"client_keytab": keytab} if keytab else {"ccache": cache}
+            )
             name = (
                 gssapi.Name(principal, gssapi.NameType.krb5_nt_principal_name)
                 if keytab
                 else None
             )
-            flags = [gssapi.RequirementFlag.out_of_sequence_detection]
+            flags: int = gssapi.RequirementFlag.out_of_sequence_detection
             if mutual:
-                flags.append(gssapi.RequirementFlag.mutual_authentication)
+                flags = flags | gssapi.RequirementFlag.mutual_authentication
             context = gssapi.SecurityContext(
                 usage="initiate",
                 flags=flags,
