@@ -64,7 +64,8 @@ if __name__ == "__main__":
 change-subscription surface, authentication policy, and middleware. The tool
 registrar goes through `register_tool_surface`, so per-domain toggles apply
 consistently. A connector with an API client also passes `client_cls` and
-`get_client`, and gets one tool per API operation.
+`get_client`, and gets one condensed tool per resource with a `method`
+parameter.
 
 ## 3. Run and observe it
 

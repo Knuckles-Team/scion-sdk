@@ -7,6 +7,7 @@ from typing import Any, Literal
 import pytest
 from fastmcp import Client, Context, FastMCP
 
+from scion_sdk.mcp.condensed_surface import register_condensed_surface
 from scion_sdk.mcp.destructive import (
     ALLOW_DESTRUCTIVE_SETTING,
     CONFIRM_PARAMETER,
@@ -14,7 +15,6 @@ from scion_sdk.mcp.destructive import (
     destructive_actions,
     destructive_operation,
 )
-from scion_sdk.mcp.method_tools import register_method_tools
 from scion_sdk.mcp.tool_surface import register_tool_surface
 
 EFFECTS: list[str] = []
@@ -61,20 +61,24 @@ def _reset(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_declaration_becomes_destructive_hint_and_confirm_argument() -> None:
     async with Client(_served()) as client:
         tools = {t.name: t for t in await client.list_tools()}
-    assert tools["accounts_suspend"].annotations.destructive_hint is True
-    assert tools["accounts_list"].annotations.destructive_hint is False
-    assert CONFIRM_PARAMETER in tools["accounts_suspend"].input_schema["properties"]
+    # The hand-written tool is preserved whole (R940.5): one tool, its
+    # registered name, schema and action argument. The declaration becomes
+    # its destructiveHint annotation and it carries the confirm argument.
+    accounts = tools["accounts"]
+    assert accounts.annotations.destructive_hint is True
+    assert CONFIRM_PARAMETER in accounts.input_schema["properties"]
+    assert "action" in accounts.input_schema["properties"]
     assert declared_destructive_actions(_registrar) == frozenset()
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R930.1")
 async def test_undeclared_action_runs_and_declared_action_needs_confirmation() -> None:
     async with Client(_served()) as client:
-        await client.call_tool("accounts_list", {})
-        refused = await client.call_tool("accounts_suspend", {})
+        await client.call_tool("accounts", {"action": "list"})
+        refused = await client.call_tool("accounts", {"action": "suspend"})
         assert EFFECTS == ["list"]
-        assert refused.structured_content["cancelled"] is True
-        await client.call_tool("accounts_suspend", {"confirm": True})
+        assert refused.data["cancelled"] is True
+        await client.call_tool("accounts", {"action": "suspend", "confirm": True})
     assert EFFECTS == ["list", "suspend"]
 
 
@@ -84,34 +88,48 @@ async def test_operator_setting_allows_unattended_destructive_call(
 ) -> None:
     monkeypatch.setenv(ALLOW_DESTRUCTIVE_SETTING, "true")
     async with Client(_served()) as client:
-        await client.call_tool("accounts_suspend", {})
+        await client.call_tool("accounts", {"action": "suspend"})
     assert EFFECTS == ["suspend"]
 
 
 class _Api:
     @destructive_operation
-    async def suspend_user(self, user_id: str) -> str:
-        """Suspend a user."""
-        EFFECTS.append(f"suspend:{user_id}")
+    async def quiet_alerts(self) -> str:
+        """Quiet the alert stream.
+
+        GET /alerts/quiet
+        """
+        EFFECTS.append("quiet")
         return "ok"
 
-    async def get_user(self, user_id: str) -> str:
-        """Read a user."""
-        return user_id
+    async def get_user(self, user_id: str) -> dict[str, str]:
+        """Read a user.
+
+        GET /users/{user_id}
+        """
+        return {"id": user_id}
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R930.3")
 async def test_declared_client_method_is_destructive_and_asks_first() -> None:
     mcp: FastMCP[Any] = FastMCP("methods")
-    register_method_tools(mcp, _Api, _Api, prefix="acme")
+    register_condensed_surface(mcp, client_cls=_Api, get_client=_Api, prefix="acme")
     async with Client(mcp) as client:
         tools = {t.name: t for t in await client.list_tools()}
-        assert tools["acme_suspend_user"].annotations.destructive_hint is True
-        assert tools["acme_get_user"].annotations.destructive_hint is False
-        refused = await client.call_tool("acme_suspend_user", {"user_id": "u1"})
-        assert EFFECTS == [] and refused.structured_content["cancelled"] is True
-        await client.call_tool("acme_suspend_user", {"user_id": "u1", "confirm": True})
-    assert EFFECTS == ["suspend:u1"]
+        quiet = tools["acme_alerts_quiet"]
+        # The annotations follow the method set (R940.2): a GET reads. The
+        # declaration routes the operation through the guard whatever the
+        # annotations say.
+        assert quiet.annotations.read_only_hint is True
+        assert quiet.annotations.destructive_hint is False
+        refused = await client.call_tool("acme_alerts_quiet", {"method": "GET"})
+        assert EFFECTS == []
+        assert refused.data["cancelled"] is True
+        await client.call_tool("acme_alerts_quiet", {"method": "GET", "confirm": True})
+        # An undeclared read runs without asking.
+        read = await client.call_tool("acme_users", {"method": "GET", "user_id": "u1"})
+    assert EFFECTS == ["quiet"]
+    assert read.data == {"id": "u1"}
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R930.3")
@@ -137,5 +155,5 @@ def test_operator_setting_and_method_declaration_are_readable(
     assert operator_allows_destructive() is False
     monkeypatch.setenv(ALLOW_DESTRUCTIVE_SETTING, "true")
     assert operator_allows_destructive() is True
-    assert is_declared_destructive(_Api.suspend_user) is True
+    assert is_declared_destructive(_Api.quiet_alerts) is True
     assert is_declared_destructive(_Api.get_user) is False

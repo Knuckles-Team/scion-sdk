@@ -35,7 +35,7 @@ from scion_sdk.connector_hooks import (
     RegistrationContext,
     Route,
 )
-from scion_sdk.mcp.action_split import split_action_tool
+from scion_sdk.mcp.tool_surface import register_action_tools, registered_tools
 from scion_sdk.testing.conformance import ConformanceFailure, run_check
 
 
@@ -106,43 +106,30 @@ def test_tool_registry_and_tools_are_exclusive() -> None:
 
 # --- action_tools ---------------------------------------------------------------------------------
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.2")
-def test_action_tools_split_with_declared_prefix_without_a_client(
+def test_action_tools_are_preserved_whole_without_a_client(
     democonn, monkeypatch
 ) -> None:
     connector = Connector(
         action_tools=(("router", "ROUTERTOOL", register_router_tools),),
-        action_prefixes={"demo_router": "dr"},
     )
-    tools = _tools(_server(monkeypatch, connector))
-    assert {"dr_status", "dr_purge"} <= tools
-    assert "demo_router" not in tools
+    mcp = _server(monkeypatch, connector)
+    tools = _tools(mcp)
+    # The hand-written registrar tool is served exactly as registered: never
+    # split, never renamed (SCION-CONNECTOR-CONTROL-R940.5).
+    assert "demo_router" in tools
+    assert not {name for name in tools if name.startswith("demo_router_")}
+    router = registered_tools(mcp)["demo_router"]
+    assert "action" in router.parameters["properties"]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.2")
-def test_action_tools_default_prefix_and_toggle(democonn, monkeypatch) -> None:
+def test_action_tools_toggle(democonn, monkeypatch) -> None:
     connector = Connector(
         action_tools=(("router", "ROUTERTOOL", register_router_tools),)
     )
-    assert {"demo_router_status", "demo_router_purge"} <= _tools(
-        _server(monkeypatch, connector)
-    )
+    assert "demo_router" in _tools(_server(monkeypatch, connector))
     monkeypatch.setenv("ROUTERTOOL", "false")
-    assert not {t for t in _tools(_server(monkeypatch, connector)) if "router" in t}
-
-
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.2")
-def test_action_prefixes_need_action_tools() -> None:
-    with pytest.raises(ValueError, match="action_tools"):
-        Connector(action_prefixes={"x": "y"})
-
-
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.2")
-def test_split_action_tool_takes_a_prefix() -> None:
-    mcp: FastMCP[Any] = FastMCP("split")
-    register_router_tools(mcp)
-    routed = asyncio.run(mcp.local_provider.list_tools())[0]
-    added = split_action_tool(mcp, "demo_router", routed, operations={}, prefix="p")
-    assert sorted(added) == ["p_purge", "p_status"]
+    assert "demo_router" not in _tools(_server(monkeypatch, connector))
 
 
 # --- inline_tools ---------------------------------------------------------------------------------
@@ -166,7 +153,8 @@ def test_inline_tools_are_added_through_fastmcp(democonn, monkeypatch) -> None:
     )
     tools = _tools(_server(monkeypatch, connector))
     assert {"demo_inline_decorated", "inline_plain"} <= tools
-    assert any("list_items" in t for t in tools)
+    # The client's operation is served as one condensed tool with a method.
+    assert "demo_items" in tools
 
 
 # --- routes and readiness -------------------------------------------------------------------------
@@ -387,7 +375,6 @@ def test_hook_helpers_serve_on_a_plain_server() -> None:
         serve_readiness,
         serve_routes,
     )
-    from scion_sdk.mcp.tool_surface import register_action_tools
 
     registrar: ServerRegistrar = register_router_tools
     entry: ToolRegistryEntry = ("router", "ROUTERTOOL", registrar)
@@ -400,12 +387,10 @@ def test_hook_helpers_serve_on_a_plain_server() -> None:
     assert str(content_subdir("assets/content")) == "assets/content"
 
     mcp: FastMCP[Any] = FastMCP("plain")
-    assert register_action_tools(mcp, [entry], prefixes={"demo_router": "x"}) == [
-        "router"
-    ]
+    assert register_action_tools(mcp, [entry]) == ["router"]
     serve_routes(mcp, (Route("/version", _version),))
     serve_readiness(mcp, probe)
-    assert {"x_status", "x_purge"} <= _tools(mcp)
+    assert "demo_router" in _tools(mcp)
     with TestClient(mcp.http_app()) as client:
         assert client.get("/version").text == "v"
         assert client.get(READINESS_PATH).json()["lifecycle_state"] == "Ready"

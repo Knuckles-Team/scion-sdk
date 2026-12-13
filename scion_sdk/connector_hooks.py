@@ -7,8 +7,9 @@ fastmcp's own registration API (SCION-CONNECTOR-CONTROL-R019.2):
 - ``tool_registry``: explicit ``(tag, toggle_setting, registrar)`` entries, for
   registrars whose tag or toggle is not derived from a ``register_<tag>_tools``
   name;
-- ``action_tools`` / ``action_prefixes``: registrars whose action-routed tools
-  are always served one typed tool per action, named ``<prefix>_<action>``;
+- ``action_tools``: ``(tag, toggle_setting, registrar)`` entries whose
+  action-routed tools are preserved exactly as registered — the condensed
+  surface never splits a hand-written tool (SCION-CONNECTOR-CONTROL-R940.5);
 - ``inline_tools``: tool functions (or fastmcp ``Tool`` values) added with
   ``FastMCP.add_tool``;
 - ``routes``: extra HTTP routes added with ``FastMCP.custom_route``;

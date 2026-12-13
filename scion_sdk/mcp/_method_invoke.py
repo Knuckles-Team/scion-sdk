@@ -1,4 +1,4 @@
-"""Tool bodies and result coercion for :mod:`scion_sdk.mcp.method_tools`."""
+"""Tool bodies and result coercion for :mod:`scion_sdk.mcp.condensed_surface`."""
 
 from __future__ import annotations
 

@@ -120,8 +120,15 @@ def _serve_fixture(
         manifest=[
             {
                 "method": "merge_pull_request",
-                "http": "POST /merge",
                 "owner_approval_required": True,
+                "parameters": [
+                    {
+                        "name": "number",
+                        "in": "query",
+                        "required": False,
+                        "schema": {"type": "integer"},
+                    }
+                ],
             }
         ],
     )
@@ -198,8 +205,8 @@ async def _exercise(
     }
 
     # The flagged merge tool refuses without approval_ref; zero client calls.
-    merge = f"{prefix}_merge_pull_request"
-    refused = await caller.call_tool(merge, {"number": 7})
+    merge = f"{prefix}_merge"
+    refused = await caller.call_tool(merge, {"method": "POST", "number": 7})
     assert refused.structured_content == {
         "cancelled": True,
         "operation": "merge_pull_request",
@@ -210,8 +217,16 @@ async def _exercise(
     }
     assert merge_calls == []
 
-    # With approval_ref the merge runs through the client.
-    merged = await caller.call_tool(merge, {"number": 7, "approval_ref": "approval-9"})
+    # With approval_ref (and this call's own confirmation) the merge runs.
+    merged = await caller.call_tool(
+        merge,
+        {
+            "method": "POST",
+            "number": 7,
+            "approval_ref": "approval-9",
+            "confirm": True,
+        },
+    )
     merged_first = merged.content[0]
     assert isinstance(merged_first, TextContent)
     assert merged_first.text == "merged 7"

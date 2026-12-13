@@ -120,7 +120,10 @@ async def test_both_registrars_share_context_identity() -> None:
 
     class Api:
         def read_item(self) -> dict[str, Any]:
-            """Read one item."""
+            """Read one item.
+
+            GET /items
+            """
             seen.append(current_tool_context())
             return {"ok": True}
 
@@ -142,17 +145,15 @@ async def test_both_registrars_share_context_identity() -> None:
     )
     async with Client(mcp) as client:
         names = {tool.name for tool in await client.list_tools()}
-        await client.call_tool("both_read_item", {})
+        await client.call_tool("both_items", {"method": "GET"})
         await client.call_tool("extra_item", {})
-    assert {"both_read_item", "extra_item"} <= names
+    assert {"both_items", "extra_item"} <= names
     first, second = seen
     assert (first.connector_id, first.tenant_id) == (
         second.connector_id,
         second.tenant_id,
     )
-    assert (
-        first.operation_id == "both_read_item" and second.operation_id == "extra_item"
-    )
+    assert first.operation_id == "both_items" and second.operation_id == "extra_item"
     assert first.request_id != second.request_id
 
 
@@ -266,18 +267,31 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
         manifest=[
             {
                 "method": "merge_pull_request",
-                "http": "POST /merge",
                 "owner_approval_required": True,
+                "parameters": [
+                    {
+                        "name": "number",
+                        "in": "query",
+                        "required": False,
+                        "schema": {"type": "integer"},
+                    }
+                ],
             }
         ],
     )
     async with Client(mcp) as client:
         preview = await client.call_tool(
-            "opdry_merge_pull_request", {"number": 3, "dry_run": True}
+            "opdry_merge", {"method": "POST", "number": 3, "dry_run": True}
         )
-        refused = await client.call_tool("opdry_merge_pull_request", {"number": 3})
+        refused = await client.call_tool("opdry_merge", {"method": "POST", "number": 3})
         merged = await client.call_tool(
-            "opdry_merge_pull_request", {"number": 3, "approval_ref": "approval-1"}
+            "opdry_merge",
+            {
+                "method": "POST",
+                "number": 3,
+                "approval_ref": "approval-1",
+                "confirm": True,
+            },
         )
     assert "preview" in str(preview.content)
     assert (refused.structured_content or {}).get("code") == "approval_required"

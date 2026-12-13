@@ -10,7 +10,7 @@ from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 
 from scion_sdk.exceptions import RefusalError
-from scion_sdk.mcp.method_tools import register_method_tools
+from scion_sdk.mcp.condensed_surface import register_condensed_surface
 from scion_sdk.mcp.middleware import (
     TypedRefusalErrorHandlingMiddleware,
     build_middleware,
@@ -102,7 +102,10 @@ class _RefusingApi:
         self._http = http
 
     def get_station(self, bbox: str) -> dict[str, Any]:
-        """GET /stations: read the stations of a bounding box."""
+        """Read the stations of a bounding box.
+
+        GET /stations
+        """
         raise RefusalError("BAD_BBOX", f"bbox {bbox!r} is not four coordinates")
 
 
@@ -111,12 +114,32 @@ async def test_a_declared_refusal_raised_by_an_api_method_arrives_with_its_code(
     None
 ):
     mcp: FastMCP[Any] = FastMCP("declared-refusal")
-    register_method_tools(mcp, _RefusingApi, lambda: _RefusingApi(), prefix="demo")
+    register_condensed_surface(
+        mcp,
+        client_cls=_RefusingApi,
+        get_client=lambda: _RefusingApi(),
+        prefix="demo",
+        manifest=[
+            {
+                "method": "get_station",
+                "http": "GET",
+                "path": "/stations",
+                "parameters": [
+                    {
+                        "name": "bbox",
+                        "in": "query",
+                        "required": True,
+                        "schema": {"type": "string"},
+                    }
+                ],
+            }
+        ],
+    )
     for middleware in build_middleware():
         mcp.add_middleware(middleware)
     async with Client(mcp) as client:
         with pytest.raises(MCPError) as caught:
-            await client.call_tool("demo_get_station", {"bbox": "x"})
+            await client.call_tool("demo_stations", {"method": "GET", "bbox": "x"})
     assert caught.value.code == -32000
     assert caught.value.message == "BAD_BBOX: bbox 'x' is not four coordinates"
     assert caught.value.data == {"reason": "BAD_BBOX"}

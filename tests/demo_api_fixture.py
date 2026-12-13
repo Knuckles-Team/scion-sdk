@@ -1,10 +1,12 @@
-"""Shared demo API-client hierarchy for tool-surface derivation tests.
+"""Shared demo API-client hierarchy for condensed tool-surface tests.
 
-Used by both the condensed tool surface (``test_tool_surface.py``) and the
-opt-in per-client-method tool derivation (``test_method_tools.py``): a small
-class hierarchy with a base-infrastructure method that must never become a
-tool, a destructive method, and two domain classes whose class-name prefix
-derivation can be exercised.
+Used by the condensed tool surface (``test_tool_surface.py``,
+``test_condensed_surface.py``): a small class hierarchy with a
+base-infrastructure method that must never become an operation, a
+destructive method, and two domain classes whose class-name prefix
+derivation can be exercised. Each operation method carries its
+``VERB /path`` docstring line, so the surface loader reads it as a
+layer-1 operation (SCION-CONNECTOR-CONTROL-R940.1).
 """
 
 from __future__ import annotations
@@ -25,17 +27,26 @@ class DemoApiBase:
 
 class DemoApiItems(DemoApiBase):
     def get_item(self, item_id: str) -> dict[str, str]:
-        """Fetch one item."""
+        """Fetch one item.
+
+        GET /items/{item_id}
+        """
         return {"id": item_id}
 
     def delete_item(self, item_id: str) -> str:
-        """Delete one item."""
+        """Delete one item.
+
+        DELETE /items/{item_id}
+        """
         return item_id
 
 
 class DemoApiUsers(DemoApiItems):
     def list_users(self) -> list[str]:
-        """List users."""
+        """List users.
+
+        GET /users
+        """
         return ["u1"]
 
 

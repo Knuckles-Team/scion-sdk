@@ -238,7 +238,7 @@ def test_certify_reads_the_declaration_and_checks_tools_live() -> None:
     anyio.run(run)
 
 
-def test_certify_exact_predecessor_names_over_live_mcp() -> None:
+def test_certify_reports_the_release_diff_over_live_mcp() -> None:
     async def run() -> None:
         successor = _server()
         predecessor = _server()
@@ -249,7 +249,7 @@ def test_certify_exact_predecessor_names_over_live_mcp() -> None:
         )
         assert report.passed
         assert report.exact_name_check is True
-        assert "not checked" in report.exact_name_reason
+        assert "tool-name diff" in report.exact_name_reason
 
         other = TransportEndpoint(in_process=_server("other-connector"))
         mismatched = await certify_connector(
@@ -262,29 +262,33 @@ def test_certify_exact_predecessor_names_over_live_mcp() -> None:
         def lost_tool() -> str:
             return "old"
 
+        # A lost tool is a report, never a refusal (R940.4).
         missing = await certify_connector(
             McpTransport(), endpoint, timeout_seconds=10, predecessor=prior
         )
-        assert not missing.passed
-        assert "missing" in missing.exact_name_reason
+        assert missing.passed
+        assert missing.exact_name_check is True
+        assert "removed" in missing.exact_name_reason
+        assert "lost_tool" in missing.exact_name_reason
 
         @successor.tool
         def dispatcher(action: str) -> str:
             return action
 
+        # An added tool is reported the same way.
         dispatch = await certify_connector(
             McpTransport(),
             endpoint,
             timeout_seconds=10,
             predecessor=TransportEndpoint(in_process=_server()),
         )
-        assert not dispatch.passed
-        assert "action-dispatch" in dispatch.exact_name_reason
+        assert dispatch.passed
+        assert "added 1" in dispatch.exact_name_reason
 
     anyio.run(run)
 
 
-def test_certification_gate_refuses_lost_tool_and_accepts_split() -> None:
+def test_certification_gate_reports_a_rename_without_refusing() -> None:
     async def run() -> None:
         predecessor = _server()
         successor = _server()
@@ -298,18 +302,22 @@ def test_certification_gate_refuses_lost_tool_and_accepts_split() -> None:
         lost = await certify_connector(
             McpTransport(), endpoint, timeout_seconds=10, predecessor=prior
         )
-        assert lost.exact_name_check is False
-        assert not lost.passed
+        # The condensed cutover renames tools wholesale: a lost predecessor
+        # tool is a report, never a refusal (R940.4).
+        assert lost.exact_name_check is True
+        assert lost.passed
         assert "router" in lost.exact_name_reason
 
         @successor.tool
         def router_get() -> str:
             return "get"
 
-        split = await certify_connector(
+        renamed = await certify_connector(
             McpTransport(), endpoint, timeout_seconds=10, predecessor=prior
         )
-        assert split.exact_name_check is True
+        assert renamed.exact_name_check is True
+        assert renamed.passed
+        assert "added 1" in renamed.exact_name_reason
 
     anyio.run(run)
 

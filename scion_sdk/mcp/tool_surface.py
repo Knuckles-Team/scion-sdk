@@ -1,43 +1,36 @@
-"""Register a connector's MCP tool surface: one tool per API operation.
+"""Register a connector's MCP tool surface: one condensed tool per resource.
 
 The one entry point a connector's server module calls
-(SCION-CONNECTOR-CONTROL-R020). Given the connector's API client (``client_cls``
-and ``get_client``, plus one ``verbose_targets`` entry per further client),
-it registers one typed, annotated tool per client operation through
-:func:`scion_sdk.mcp.method_tools.register_method_tools`. A fleet
-gateway scales the catalog through lazy ``find`` and load; every tool is
-tagged :data:`GATED_TAG` so it is revealed on demand.
+(SCION-CONNECTOR-CONTROL-R940). Given the connector's API client (``client_cls``
+and ``get_client``), it registers the condensed surface — one tool per resource
+with a ``method`` parameter, generated deterministically from the client's
+operations by :func:`scion_sdk.mcp.condensed_surface.register_condensed_surface`.
+A fleet gateway scales the catalog through lazy ``find`` and load; every tool
+is tagged :data:`GATED_TAG` so it is revealed on demand.
 
 Registrars (``tool_registry``, ``tools_module`` or ``registrars``) still run
-for tools that are not client-method wrappers, such as KG ingest or GraphQL
-tools. A registrar tool that routes an ``action`` string is never dropped: when the
-operation tools register, it is split into one typed tool per action
-(:mod:`scion_sdk.mcp.action_split`), except actions a per-operation
-tool already serves (same name, same client method or same table entry); the
-operation tool wins and the decision is in the registration report
-(:func:`scion_sdk.mcp.action_split.action_split_report`). The caller
-may opt in with ``action_dispatch=True`` to keep it whole for compatibility.
-No environment mode selects the surface; ``MCP_TOOL_MODE`` does not exist.
+for tools that are not generated from the client: KG ingest tools, GraphQL
+tools and hand-written action-routed tools. A registrar tool is preserved
+exactly as registered — the condensed surface never splits or renames a
+hand-written tool (SCION-CONNECTOR-CONTROL-R940.5). No environment mode
+selects the surface; ``MCP_TOOL_MODE`` does not exist (R940.6).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+
+from mcp.types import ToolAnnotations
 
 from scion_sdk.config import setting
 from scion_sdk.config.instances import ConnectorInstances
 from scion_sdk.connector_identity import operation_prefix
-from scion_sdk.mcp._tool_surface_actions import _operation_methods, _settle_action_tools
 from scion_sdk.mcp._tool_surface_base import (
-    ACTION_DISPATCH_TAG,
     GATED_TOOLS_ATTRIBUTE,
     _gate_operations,
-    _is_action_dispatch,
-    _run_verbose_register,
-    _split_registered,
     gated_tool_names,
     registered_tools,
 )
@@ -46,16 +39,16 @@ from scion_sdk.mcp._tool_surface_sources import (
     _register_declared_sources,
 )
 from scion_sdk.mcp.actor_binding import ACTOR_REQUIRED_META
-from scion_sdk.mcp.content import install_pending_seed
-from scion_sdk.mcp.credential_context import CredentialBinder, bind_credential_context
-from scion_sdk.mcp.method_tools import (
+from scion_sdk.mcp.condensed_surface import (
     GATED_TAG,
     GRANULAR_TAG,
-    register_method_tools,
+    register_condensed_surface,
 )
+from scion_sdk.mcp.content import install_pending_seed
+from scion_sdk.mcp.credential_context import CredentialBinder, bind_credential_context
+from scion_sdk.mcp.destructive import declared_destructive_actions
 
 __all__ = [
-    "ACTION_DISPATCH_TAG",
     "GATED_TAG",
     "GATED_TOOLS_ATTRIBUTE",
     "GRANULAR_TAG",
@@ -67,7 +60,7 @@ __all__ = [
     "registered_tools",
 ]
 
-#: ``(tag, toggle_setting, register_fn)`` for one condensed tool registrar.
+#: ``(tag, toggle_setting, register_fn)`` for one tool registrar entry.
 CondensedEntry = tuple[str, str, Callable[[Any], Any]]
 
 _TOGGLES_ATTRIBUTE = "_condensed_tool_toggles"
@@ -104,6 +97,21 @@ def _condensed_entries(
     ]
 
 
+def _stamp_declaration(tool: Any) -> None:
+    """The destructive declaration becomes the tool's ``destructiveHint``.
+
+    A preserved hand-written tool keeps its registered name, schema and
+    routing (R940.5); the stamp only carries the safety annotation the
+    gateway reads (R930).
+    """
+    annotations = tool.annotations
+    tool.annotations = (
+        ToolAnnotations(destructive_hint=True)
+        if annotations is None
+        else annotations.model_copy(update={"destructive_hint": True})
+    )
+
+
 def _register_condensed(mcp: Any, entries: list[CondensedEntry]) -> list[str]:
     toggles: dict[str, str] = getattr(mcp, _TOGGLES_ATTRIBUTE, {})
     gated: set[str] = getattr(mcp, GATED_TOOLS_ATTRIBUTE, set())
@@ -120,45 +128,15 @@ def _register_condensed(mcp: Any, entries: list[CondensedEntry]) -> list[str]:
         }
         for name, tool in added.items():
             tool.tags.update({tag, GRANULAR_TAG, GATED_TAG})
+            fn = getattr(tool, "fn", None)
+            if fn is not None and declared_destructive_actions(fn):
+                _stamp_declaration(tool)
             toggles[name] = toggle
         gated.update(added)
         registered_tags.append(tag)
     setattr(mcp, _TOGGLES_ATTRIBUTE, toggles)
     setattr(mcp, GATED_TOOLS_ATTRIBUTE, gated)
     return registered_tags
-
-
-def _register_operations(
-    mcp: Any,
-    *,
-    prefix: str,
-    client_cls: type | None,
-    get_client: Any,
-    manifest: list[dict[str, Any]] | None,
-    verbose_targets: list[dict[str, Any]] | None,
-    result_coercer: Callable[[Any], Any] | None,
-    instances: ConnectorInstances | None = None,
-) -> list[str]:
-    targets: list[dict[str, Any]] = []
-    if client_cls is not None and get_client is not None:
-        targets.append(
-            {"client_cls": client_cls, "get_client": get_client, "manifest": manifest}
-        )
-    targets.extend(verbose_targets or [])
-    names: list[str] = []
-    for target in targets:
-        if "client_cls" not in target or "get_client" not in target:
-            raise ValueError("a verbose target needs 'client_cls' and 'get_client'")
-        names += register_method_tools(
-            mcp,
-            target["client_cls"],
-            target["get_client"],
-            prefix=str(target.get("prefix") or prefix),
-            manifest=target.get("manifest"),
-            result_coercer=target.get("result_coercer", result_coercer),
-            instances=instances,
-        )
-    return names
 
 
 def register_tool_surface(
@@ -172,101 +150,73 @@ def register_tool_surface(
     registrars: list[Any] | None = None,
     manifest: list[dict[str, Any]] | None = None,
     tool_prefix: str | None = None,
-    verbose_targets: list[dict[str, Any]] | None = None,
-    verbose_register: Callable[[Any], None] | None = None,
-    action_providers: dict[str, Any] | None = None,
-    action_dispatch: bool = False,
     result_coercer: Callable[[Any], Any] | None = None,
     package_root: Path | None = None,
     instances: ConnectorInstances | None = None,
     credential_binder: CredentialBinder | None = None,
     actor_required: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Register one tool per API operation, plus the connector's other tools.
+    """Register the condensed surface plus the connector's other tools.
 
-    Operation tools: one per public method of ``client_cls`` (resolved per call
-    through ``get_client``) and of each ``verbose_targets`` entry
-    (``{client_cls, get_client, prefix?, manifest?, result_coercer?}``), named
-    ``<prefix>_<operation>`` where ``prefix`` is ``tool_prefix`` or derived
-    from ``service`` (:func:`operation_prefix`). ``manifest`` carries the
-    OpenAPI operation entries for ``client_cls``.
+    The condensed surface: one tool per resource with a ``method`` parameter,
+    generated from the public methods of ``client_cls`` (resolved per call
+    through ``get_client``) and named ``<prefix>_<resource>`` where ``prefix``
+    is ``tool_prefix`` or derived from ``service`` (:func:`operation_prefix`).
+    ``manifest`` carries the operation entries for ``client_cls``. The served
+    server carries the surface census (:func:`scion_sdk.mcp.condensed_surface
+    .condensed_census`).
 
     ``credential_binder``, when given, binds the host-granted credential
     binding to each tool call (SCION-CONNECTOR-CONTROL-R035.3).
 
     ``instances``, when given, advertises an optional ``instance`` argument
-    on every operation tool; a named instance resolves its client through the
+    on every generated tool; a named instance resolves its client through the
     connector's :class:`~scion_sdk.config.instances.ConnectorInstances`
     instead of the default client (SCION-CENTRALIZED-CAPABILITIES-R050).
 
     Registrar tools come from exactly one of ``tool_registry``
     (``[(tag, toggle_setting, fn)]``), ``tools_module`` (every
     ``register_<tag>_tools`` callable on it) or ``registrars``; each runs
-    unless its ``<TAG>TOOL`` setting is false. A registrar tool with an
-    ``action`` input is an action-dispatch tool: when operation tools
-    register it is split into one typed ``<tool>_<action>`` tool per action
-    (an action whose split name is an operation tool's name, or that resolves
-    to a served client method, is covered by that operation tool and listed
-    in the registration report instead of raising),
-    or kept whole with a warning when its actions cannot be enumerated;
-    ``action_dispatch=True`` keeps it whole, tagged :data:`ACTION_DISPATCH_TAG`. With no client, registrar tools are the whole
-    surface. Every tool is tagged :data:`GRANULAR_TAG` and :data:`GATED_TAG`.
+    unless its ``<TAG>TOOL`` setting is false, and each tool it registers is
+    preserved exactly as registered. With no client, registrar tools are the
+    whole surface. Every generated tool is tagged :data:`GRANULAR_TAG` and
+    :data:`GATED_TAG`.
 
     A package that ships ``ontology/ingest_sources.json`` also serves its
     declared sources as the read-only ``<prefix>_ingest_sources`` tool
     (SCION-SOURCE-INGEST-R004.21). ``package_root`` names that package; it
     defaults to the top-level package of ``client_cls`` or ``tools_module``.
 
-    ``verbose_register``, when given, runs last (SCION-CONNECTOR-CONTROL-R032)
-    and must not replace a registered name. ``action_providers`` is accepted
-    and ignored.
-
     Returns:
         The registrar tags that registered.
 
     Raises:
-        ValueError: a registrar entry is malformed, or two different tools
-            (neither a covered split) share a name.
+        ValueError: a registrar entry is malformed, an operation's path is
+            unknown (``CONNECTOR_OPERATION_PATH_MISSING``), the census finds
+            a duplicate or uncovered operation (``SURFACE_REACHABILITY``), or
+            two tools share a name.
     """
-    del action_providers
     if credential_binder is not None:
         bind_credential_context(mcp, credential_binder)
     tags = _register_condensed(
         mcp, _condensed_entries(tool_registry, tools_module, registrars)
     )
-    has_client = (client_cls is not None and get_client is not None) or bool(
-        verbose_targets
-    )
     prefix = operation_prefix(service, tool_prefix)
-    if has_client:
-        # Split action-routed tools first so an operation may reuse a name.
-        _settle_action_tools(
+    operations: list[str] = []
+    if client_cls is not None and get_client is not None:
+        operations = register_condensed_surface(
             mcp,
-            clients=_operation_methods(
-                prefix=prefix,
-                client_cls=client_cls,
-                get_client=get_client,
-                manifest=manifest,
-                verbose_targets=verbose_targets,
-            ),
-            keep=action_dispatch,
+            client_cls=client_cls,
+            get_client=get_client,
+            prefix=prefix,
+            manifest=manifest,
+            result_coercer=result_coercer,
+            instances=instances,
         )
-    operations = _register_operations(
-        mcp,
-        prefix=prefix,
-        client_cls=client_cls,
-        get_client=get_client,
-        manifest=manifest,
-        verbose_targets=verbose_targets,
-        result_coercer=result_coercer,
-        instances=instances,
-    )
     _gate_operations(mcp, operations)
     _register_declared_sources(
         mcp, prefix, package_root or _package_root(client_cls or tools_module)
     )
-    if verbose_register is not None:
-        _run_verbose_register(mcp, verbose_register)
     _mark_actor_required(mcp, actor_required)
     install_pending_seed(mcp)
     return tags
@@ -285,31 +235,14 @@ def _mark_actor_required(mcp: Any, names: frozenset[str]) -> None:
         tool.meta = {**(tool.meta or {}), ACTOR_REQUIRED_META: True}
 
 
-def register_action_tools(
-    mcp: Any,
-    entries: Sequence[CondensedEntry],
-    *,
-    prefixes: Mapping[str, str] | None = None,
-) -> list[str]:
-    """Run action-routed registrars and serve each action as its own typed tool.
+def register_action_tools(mcp: Any, entries: Sequence[CondensedEntry]) -> list[str]:
+    """Run action-routed registrars and serve their tools exactly as registered.
 
     Each ``(tag, toggle_setting, registrar)`` entry runs unless its setting is
-    false (SCION-CONNECTOR-CONTROL-R019.2). Every tool it adds that routes an
-    ``action`` input is split into ``<prefix>_<action>`` tools, with or without
-    an operation client; ``prefixes`` maps a routed tool name to its prefix,
-    which defaults to the tool name. A split name already served is covered
-    by that tool, not registered twice. Tools without an ``action`` input stay
-    as registered.
+    false (SCION-CONNECTOR-CONTROL-R019.2). The condensed surface never splits
+    or renames a hand-written tool (SCION-CONNECTOR-CONTROL-R940.5).
 
     Returns:
         The tags that registered.
     """
-    before = set(registered_tools(mcp))
-    tags = _register_condensed(mcp, list(entries))
-    for name, tool in list(registered_tools(mcp).items()):
-        if name in before or not _is_action_dispatch(tool):
-            continue
-        _split_registered(
-            mcp, name, tool, operations={}, prefix=(prefixes or {}).get(name)
-        )
-    return tags
+    return _register_condensed(mcp, list(entries))

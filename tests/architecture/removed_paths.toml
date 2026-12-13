@@ -23,10 +23,13 @@ old = "scion_sdk.credentials.source"
 new = "scion_sdk.auth.source_credentials"
 kind = "module"
 
-[[removed]]
-old = "scion_sdk.testing.successor_parity"
-new = "scion_sdk.certify.successor_parity"
-kind = "module"
+# The 0.10.0 row scion_sdk.testing.successor_parity ->
+# scion_sdk.certify.successor_parity is retired with
+# SCION-CONNECTOR-CONTROL-R940.4: its replacement
+# scion_sdk.certify.successor_parity is itself replaced by
+# scion_sdk.certify.tool_diff with no compatibility alias, so the row's
+# replacement no longer imports. Both old paths stay absent; nothing in
+# scion_sdk/ names either of them.
 
 [[removed]]
 old = "scion_sdk._connector_decl"

@@ -157,27 +157,66 @@ async def test_served_client_pages_and_conflict_refusal() -> None:
             service="repository-manager",
             client_cls=DevTools,
             get_client=lambda: DevTools(session),
+            manifest=[
+                {
+                    "method": "read_source_page",
+                    "parameters": [
+                        {
+                            "name": "repository_id",
+                            "in": "query",
+                            "required": True,
+                            "schema": {"type": "string"},
+                        },
+                        {
+                            "name": "ref",
+                            "in": "query",
+                            "required": True,
+                            "schema": {"type": "string"},
+                        },
+                    ],
+                },
+                {
+                    "method": "commit_source_change",
+                    "parameters": [
+                        {
+                            "name": "base_revision",
+                            "in": "query",
+                            "required": True,
+                            "schema": {"type": "string"},
+                        },
+                    ],
+                },
+            ],
         )
         async with Client(connector) as caller:
             tools = {t.name for t in await caller.list_tools()}
-            read = next(n for n in tools if n.endswith("read_source_page"))
-            commit = next(n for n in tools if n.endswith("commit_source_change"))
+            assert "repository_manager_tree" in tools
+            assert "repository_manager_commit" in tools
             page = (
-                await caller.call_tool(read, {"repository_id": "repo", "ref": "main"})
+                await caller.call_tool(
+                    "repository_manager_tree",
+                    {"method": "GET", "repository_id": "repo", "ref": "main"},
+                )
             ).structured_content
             assert page["paths"] == ["src/a.py"]
             assert page["cold"] == ["miss", DIGEST, CONTENT.decode()]
             assert page["warm"] == ["hit", DIGEST, CONTENT.decode()]
             assert state["blob_reads"] == 1
             good = (
-                await caller.call_tool(commit, {"base_revision": "r1"})
+                await caller.call_tool(
+                    "repository_manager_commit",
+                    {"method": "POST", "base_revision": "r1", "confirm": True},
+                )
             ).structured_content
             assert good["revision"] == "r2" and good["receipt"].startswith(
                 "receipt:commit-"
             )
             assert state["commits"] == 1
             stale = (
-                await caller.call_tool(commit, {"base_revision": "r1"})
+                await caller.call_tool(
+                    "repository_manager_commit",
+                    {"method": "POST", "base_revision": "r1", "confirm": True},
+                )
             ).structured_content
             assert stale["refused"] == "conflict"
             assert state["commits"] == 1 and state["revision"] == "r2"
