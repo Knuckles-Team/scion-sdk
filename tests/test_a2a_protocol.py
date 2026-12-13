@@ -157,6 +157,7 @@ async def test_r014_21_fetch_card_rejects_an_invalid_card() -> None:
     )
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21")
 def test_r014_21_app_factory_names_the_a2a_extra(monkeypatch) -> None:
     real_import = builtins.__import__
 
