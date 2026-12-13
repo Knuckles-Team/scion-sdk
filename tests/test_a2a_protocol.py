@@ -165,7 +165,11 @@ def test_r014_21_app_factory_names_the_a2a_extra(monkeypatch) -> None:
             raise ImportError(name)
         return real_import(name, *args, **kwargs)
 
-    monkeypatch.delitem(sys.modules, "fasta2a", raising=False)
+    # Every cached fasta2a entry goes: with a submodule still cached the
+    # re-import succeeds from the cache and never reaches the blocked
+    # starlette import, so the missing-extra path never runs.
+    for name in [k for k in sys.modules if k == "fasta2a" or k.startswith("fasta2a.")]:
+        monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setattr(builtins, "__import__", blocked)
     from scion_sdk.a2a.app import require_a2a_extra
 
