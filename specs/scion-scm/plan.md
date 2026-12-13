@@ -202,7 +202,7 @@ The hash also does not prove a multi-read result is revision-consistent.
 
 ### Change-proposal contract
 
-Rollup SCION-SCM-R003 adds the package `scion_sdk/scm/`. `records.py` holds the frozen change-proposal and feedback records; see [data-model.md](data-model.md). `events.py` holds the `ScmEventNormalizer` protocol, the `verify_webhook` verifier and `register_scm_normalizer`. The verifier supports an HMAC-SHA256 scheme and a static shared-token scheme, both compared in constant time. The owner-approval flag extends `_register_operation` in `scion_sdk/mcp/method_tools.py:163`. A flagged tool refuses without an approval reference before any client call. The SDK still serves nothing itself: each connector registers the normalize tool, and arbora calls it through `fleet.call`.
+Rollup SCION-SCM-R003 adds the package `scion_sdk/scm/`. `records.py` holds the frozen change-proposal and feedback records; see [data-model.md](data-model.md). `events.py` holds the `ScmEventNormalizer` protocol, the `verify_webhook` verifier and `register_scm_normalizer`. The verifier supports an HMAC-SHA256 scheme and a static shared-token scheme, both compared in constant time. The owner-approval flag is carried by the condensed surface (`scion_sdk/mcp/condensed_surface.py`). A flagged operation's tool refuses without an approval reference before any client call. The SDK still serves nothing itself: each connector registers the normalize tool, and arbora calls it through `fleet.call`.
 
 ## Phase 2: Task approach
 
@@ -224,7 +224,7 @@ Console scripts and connector imports reach the owners below; each row's Caller 
 - `scion_sdk/source/_blob_cache.py` (line 15): cited by 9 rows; its importers are named in each row's Caller chain.
 - `scion_sdk/source/_client_channel.py` (line 24): cited by 9 rows; its importers are named in each row's Caller chain.
 - `scion_sdk/mcp/tool_surface.py` (line 72): cited by 5 rows; its importers are named in each row's Caller chain.
-- `scion_sdk/mcp/method_tools.py` (line 163): `_register_operation` carries the owner-approval flag (SCION-SCM-R003.3).
+- `scion_sdk/mcp/condensed_surface.py`: the condensed registration carries the owner-approval flag (SCION-SCM-R003.3).
 - `scion_sdk/scm/events.py` (new): `register_scm_normalizer` adds the normalize tool (SCION-SCM-R003.4).
 - `scion_sdk/source/client.py` (line 84): cited by 4 rows; its importers are named in each row's Caller chain.
 

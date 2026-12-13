@@ -211,15 +211,15 @@ These are required future tests. None ran during definition authoring.
 
 All five tests serve a real `create_mcp_server` server. A fastmcp client calls it in memory or over streamable HTTP. No test fakes the identity layer.
 
-## One tool per API operation (SCION-CONNECTOR-CONTROL-R020, R026, R032)
+## The condensed MCP surface (SCION-CONNECTOR-CONTROL-R940; retired R020, R026, R032)
 
-- SCION-CONNECTOR-CONTROL-R020: `tests/test_operation_tools.py::test_default_surface_is_one_typed_annotated_tool_per_operation` serves a sample client with GET, POST, PUT and DELETE operations through `tools/list`. It checks the tool count, names, typed required fields, descriptions and verb annotations. `test_action_dispatch_is_opt_in_compatibility` proves only the opt-in keeps action-dispatch tools. `tests/test_tool_surface.py::test_client_registers_operations_and_retires_action_tools` proves the default drops them. `test_manifest_supplies_schema_name_description_and_verb` covers the OpenAPI manifest path.
-- SCION-CONNECTOR-CONTROL-R026: `tests/test_method_tools.py` proves per-method derivation, typed dispatch, base-infrastructure exclusion, destructive confirmation and asynchronous client resolution.
-- SCION-CONNECTOR-CONTROL-R032: `tests/test_tool_surface.py::test_verbose_register_runs_alongside_condensed` and `test_verbose_register_name_collision_with_condensed_rejected` prove callback-last ordering and collision refusal.
+- SCION-CONNECTOR-CONTROL-R020, R026 and R032 are retired with pointers; the condensed family (R940) owns the served surface. `tests/test_condensed_surface.py` and `tests/test_tool_surface.py` prove the family (see the R940 rows).
+- SCION-CONNECTOR-CONTROL-R026.2 stays live: `tests/test_operation_tools.py::test_keyword_field_is_exposed_under_its_wire_name` proves a manifest parameter named after a Python keyword keeps its wire `name` in the schema while the client method receives `python_name`.
+- The surviving per-operation coverage lives on in `tests/test_operation_tools.py`: the manifest schema path, the untyped `params_json` fallback, the result coercion, the verb inference and the name-collision refusal of the served surface.
 
 ## Destructive MCP confirmation compatibility (SCION-CONNECTOR-CONTROL-R026.1)
 
-- CC-107 / SCION-CONNECTOR-CONTROL-R026.1: `tests/test_mcp_confirmation_roundtrip.py::test_served_destructive_confirmation_never_bypasses_gate` calls both dispatch paths through served `tools/call`. Run auto 2026-07-28 and legacy 2025-11-25 sessions. Record FastMCP 4.0.11 and MCP 2.3.0. Explicit acceptance yields one HTTPX MockTransport effect. False, truthy-false, nonboolean, decline, cancel, missing content, or elicitation failure yields zero effects.
+- CC-107 / SCION-CONNECTOR-CONTROL-R026.1: `tests/test_mcp_confirmation_roundtrip.py::test_served_destructive_confirmation_never_bypasses_gate` calls both dispatch paths — the condensed tool handler and the hand-written action dispatch — through served `tools/call`. Run auto 2026-07-28 and legacy 2025-11-25 sessions. Record FastMCP 4.0.11 and MCP 2.3.0. Explicit acceptance yields one HTTPX MockTransport effect. False, truthy-false, nonboolean, decline, cancel, missing content, or elicitation failure yields zero effects.
 - CC-108 / SCION-CONNECTOR-CONTROL-R026.1: `tests/test_mcp_confirmation_roundtrip.py::test_legacy_boolean_guard_fails_closed_on_pending_modern_confirmation` runs as a served modern tool. Use the old `if not await` guard. Confirm pending confirmation raises before elicitation or backend effect.
 - CC-109 / SCION-CONNECTOR-CONTROL-R026.1: `tests/test_mcp_confirmation_roundtrip.py::test_nondestructive_served_call_does_not_request_confirmation` runs a nondestructive `tools/call` in both client modes and dispatch paths. Confirm it reaches the controlled backend without elicitation.
 - CC-110 / SCION-CONNECTOR-CONTROL-R026.1: `tests/test_mcp_confirmation_roundtrip.py::test_missing_or_unversioned_context_denies_before_provider_effect` proves those contexts cancel before the controlled backend. Record package versions from live request context. Helper-only tests cannot satisfy CC-107.
@@ -250,7 +250,7 @@ Run every mapped operation, including each default and explicitly enabled regist
 Record results and backend counts independently of the client response.
 A permitted call must reach its backend once; each refused call must reach it zero times.
 Negative cases include unknown operation, malformed input, denied caller, unsupported mode, name collision and schema mismatch.
-Run destructive acceptance and decline on both action and per-method dispatch paths under R026.1.
+Run destructive acceptance and decline on the condensed dispatch path and the hand-written action dispatch under R026.1.
 A dynamically resolved or unreadable loader must remain unresolved and block the gate.
 Removing a source operation or changing a schema, tag or refusal must fail the parity comparison.
 Repeat the seed and compare canonical receipts after excluding only declared observation timestamps.
@@ -386,7 +386,7 @@ Hot-path proof for `SCION-CONNECTOR-CONTROL-R069`: `tests/test_transport_contrac
 
 ## SCION-CONNECTOR-CONTROL-R019.2
 
-`tests/test_connector_hooks.py` declares each bootstrap hook on the fixture connector and builds it with `build_server`. It lists the tools for `tool_registry` with its declared tag and toggle. It lists the per-action tools of `action_tools` with a declared prefix, a default prefix and the toggle off. It lists a decorated and a plain inline tool. It requests the declared route and `/ready` for a ready, a down and a raising probe. The raising probe's message never appears in the response. It reads every `RegistrationContext` field and serves content from `content_root`. The SDK refuses reserved, relative and repeated routes and escaping content roots. It also refuses `tools` with `tool_registry` and `action_prefixes` without `action_tools`. `tests/test_ingest_strategies.py` runs `ingest_registration` with a `RegistrationContext`.
+`tests/test_connector_hooks.py` declares each bootstrap hook on the fixture connector and builds it with `build_server`. It lists the tools for `tool_registry` with its declared tag and toggle. It lists the action-routed registrar tool of `action_tools` preserved exactly as registered, with the toggle on and off. It lists a decorated and a plain inline tool. It requests the declared route and `/ready` for a ready, a down and a raising probe. The raising probe's message never appears in the response. It reads every `RegistrationContext` field and serves content from `content_root`. The SDK refuses reserved, relative and repeated routes and escaping content roots. It also refuses `tools` with `tool_registry`. `tests/test_ingest_strategies.py` runs `ingest_registration` with a `RegistrationContext`.
 
 ## SCION-CONNECTOR-CONTROL-R019.3
 
@@ -404,11 +404,11 @@ Hot-path proof for `SCION-CONNECTOR-CONTROL-R069`: `tests/test_transport_contrac
 
 `tests/test_certify_connector_rename.py` gives the fixture fingerprints an older connector name. `--check` refuses the checkout. `--write` rewrites the name from the manifest, and `--check` then passes. (planned: the file was removed with the declaration rework and is to be re-added.)
 
-## Never-drop splitter, successor parity and actor forwarding (R020.3, R020.4, R902)
+## Retired splitter and successor parity, and actor forwarding (R020.3, R020.4, R902)
 
-- `SCION-CONNECTOR-CONTROL-R020.3`: `tests/test_action_split.py::test_router_actions_remain_served` registers a router with three actions and a router with unlistable actions. It calls all four tools over MCP and asserts the split report records the retained router and its reason.
-- `SCION-CONNECTOR-CONTROL-R020.5`: `tests/test_action_split.py` splits a router and asserts parent and per-action inheritance. A purge action never inherits a read class and still raises. A stray tool is unclassified.
-- `SCION-CONNECTOR-CONTROL-R020.4`: `tests/test_successor_tool_parity.py` compares a predecessor and a successor tool list. It asserts kept, split and covered outcomes, and a refusal for one lost tool.
+- `SCION-CONNECTOR-CONTROL-R020.3`: retired; router tools are preserved whole and never split (SCION-CONNECTOR-CONTROL-R940.5). `tests/test_condensed_surface.py::test_hand_written_tools_are_preserved_whole` proves a routed tool is served exactly as registered.
+- `SCION-CONNECTOR-CONTROL-R020.5`: retired; the risk class comes from the condensed tool's method set and annotations (SCION-CONNECTOR-CONTROL-R940.2).
+- `SCION-CONNECTOR-CONTROL-R020.4`: retired; the release gate reports the tool-name diff instead of refusing a rename (SCION-CONNECTOR-CONTROL-R940.4). `tests/test_certify_tool_diff.py::test_the_release_diff_reports_kept_added_and_removed_tools` proves the report.
 - `SCION-CONNECTOR-CONTROL-R902`: The rollup holds when its six children hold.
 - `SCION-CONNECTOR-CONTROL-R902.1`: A unit test reads the flag from a fixture manifest.
 - `SCION-CONNECTOR-CONTROL-R902.2`: Tests cover one actor-required call and one ordinary call.
@@ -653,7 +653,7 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R918.2` | `tests/test_circuit_breaker.py::test_open_refuses_without_network_and_half_open_admits_one_probe` (L3), plus `tests/test_circuit_breaker.py::test_every_illegal_pair_is_refused_with_the_typed_error` (L2), parametrized with the ids `closed-cooldown_elapsed`, `open-call_ok`, `open-call_fail`, `halfopen-cooldown_elapsed`. |
 | Planned | `SCION-CONNECTOR-CONTROL-R918.3` | `tests/test_circuit_breaker.py::test_open_breaker_makes_lifecycle_degraded` (L3), plus `tests/test_connector_lifecycle_ontology.py::test_breaker_classes_extend_core` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R006.1` | `tests/test_decide_consumers.py::test_ranked_choice_returns_the_engine_order_filtered_to_candidates`, `tests/test_decide_consumers.py::test_ranked_choice_answers_the_fallback_on_abstention_error_or_unknown_question` and `tests/test_decide_consumers.py::test_ranked_choice_sends_no_score_rank_or_threshold` (L2). |
-| Planned | `SCION-CONNECTOR-CONTROL-R930` | `tests/test_destructive_declaration.py::test_declaration_becomes_destructive_hint_and_confirm_argument` (L3) lists the served tools: the declared action has `destructiveHint` true and a `confirm` argument; an undeclared action has `destructiveHint` false. |
+| Planned | `SCION-CONNECTOR-CONTROL-R930` | `tests/test_destructive_declaration.py::test_declaration_becomes_destructive_hint_and_confirm_argument` (L3) lists the served tools: the preserved action-routed tool carries `destructiveHint` true from its declaration and the `confirm` argument it declares itself; the SDK never splits or renames it. |
 | Planned | `SCION-CONNECTOR-CONTROL-R930.1` | `tests/test_destructive_declaration.py::test_undeclared_action_runs_and_declared_action_needs_confirmation` (L3) proves zero effects without confirmation and one effect with `confirm=true`. |
 | Planned | `SCION-CONNECTOR-CONTROL-R930.2` | `tests/test_destructive_declaration.py::test_operator_setting_allows_unattended_destructive_call` (L3). |
 | Planned | `SCION-CONNECTOR-CONTROL-R930.3` | `tests/test_destructive_declaration.py::test_declared_client_method_is_destructive_and_asks_first` (L3). |

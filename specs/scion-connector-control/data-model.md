@@ -2,9 +2,8 @@
 
 This spec adds no new persisted type. Its rows describe the following in-memory shapes, all in existing modules.
 
-- Risk class map (`scion_sdk/mcp/action_split.py`): a connector declares a risk class by tool name or per action. `split_tool_classes` returns the class of each split `<tool>_<action>` name: its own action's class, else its parent's single class. A parent listed as read-only passes only to an action whose verb reads.
-- Unclassified set (`unclassified_tools`): every split name that gets no class. `assert_tools_classified` raises `Unclassified MCP tools prevent startup` while this set is not empty (SCION-CONNECTOR-CONTROL-R020.5).
-- Tool surface (`scion_sdk/mcp/_tool_surface_actions.py`, `_tool_surface_base.py`): the registered tool names that the risk class map is checked against.
+- Tool annotations (`scion_sdk/mcp/condensed_surface.py::surface_annotations`): a condensed tool's `readOnlyHint`, `destructiveHint` and `idempotentHint` follow its method set (SCION-CONNECTOR-CONTROL-R940.2); a declared-destructive client method dispatches through the guard whatever the annotations say (SCION-CONNECTOR-CONTROL-R930.3).
+- Tool surface (`scion_sdk/mcp/tool_surface.py`, `_tool_surface_base.py`): the registered tool names — the generated condensed tools and the hand-written registrar tools, preserved whole.
 - Upstream declaration (`scion_sdk/mcp/upstreams/model.py`, SCION-CONNECTOR-CONTROL-R914.1): frozen `UpstreamDecl`, `SandboxRoots` and `BridgeDecl`. A connector declares them in code on `Connector.upstreams`, and an operator overlay file merges by name. No upstream declaration is persisted by the SDK.
 - Upstream status (`scion_sdk/mcp/upstreams/model.py`, SCION-CONNECTOR-CONTROL-R914.9): `UpstreamStatus` is in memory and is rebuilt from the live upstream. It holds error codes and never upstream error text.
 - Surface declaration (`scion_sdk/surface_contracts/__init__.py`, SCION-CONNECTOR-CONTROL-R916.2): frozen `Refusal`, `ToolStep`, `ToolUseContract`, `SurfaceLink`, `DataLocation`, `BusinessRole` and `SurfaceDeclaration`. A connector declares them in `connector_contracts.py`; the SDK persists none.
