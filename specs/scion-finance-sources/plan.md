@@ -40,6 +40,14 @@ no unknowns
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: each adapter row names the module it extends under `scion_sdk/`; vendor-specific parsing stays in the provider connectors and the emitted graph DTOs stay at the sink.
+- **Cohesion:** One normalized source-record and provenance contract from a provider page through validation to sink submission; every adapter shares it.
+- **Dependency direction:** The adapters depend on the shared `SourceAdapter` contract, the manifest presets and the runner; the connectors depend on the SDK; the engine is never imported.
+- **Interface depth:** Shallow: each adapter exposes the existing `SourceAdapter` extract surface; conformance runs through the offline kit before any live probe.
+- **Special cases:** An explicitly bounded delta source refuses reconciliation and authoritative pages; a stale property valuation refuses at the configured freshness threshold; a calendar ID that maps to different announcement instants refuses the page.
+- **State:** Account reads and CSV imports keep stable activity IDs and replay-safe checkpointing; a replayed import does not duplicate an activity.
+- **Environment:** Licensed live probes are opt-in with contributor-owned credentials; the offline evidence carries no secret and no licensed payload.
+
 1. Define shared normalized source-record/provenance model at the SDK adapter boundary and keep generated graph DTOs at the sink. Document explicit interval/session/adjustment semantics.
 2. Build stock history/quote/stream fixture adapter with bounded complete pagination, corporate actions, news/calendar metadata and licensing checks.
 3. Add macro/vintage, FX, spot/futures, and dated real-estate adapters by extending the same SourceAdapter and manifest presets.

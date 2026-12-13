@@ -78,9 +78,9 @@ Existing code: `McpToolSourceAdapter.discover` at `scion_sdk/adapters/mcp_tool.p
 Its `extract` at line 118 calls the connector tool and maps records into generated source types.
 `ConnectorWorker._sync` at `scion_sdk/runner/worker.py:180` calls the existing sync lifecycle.
 The command entry point is `scion_sdk/runner/cli.py:153`.
-`fetch_page` at `scion_sdk/adapters/web_fetch.py:86` fetches HTML through governed HTTP and extracts page metadata.
+`fetch_page` at `scion_sdk/adapters/web_fetch.py:102` fetches HTML through governed HTTP and extracts page metadata.
 `WebFetchSourceAdapter.extract` at line 182 supplies checkpointed URL pages.
-`create_async_http_client` at `scion_sdk/http/client.py:97` supplies transport and TLS policy.
+`build_http_client` at `scion_sdk/http/client.py:288` supplies transport and TLS policy.
 
 Reachable today: no. The MCP and web-fetch paths are reachable, but no shared paper-provider contract is present.
 The web-fetch helper returns normalized HTML or `None`; it does not supply complete binary downloads or typed provider failures.
@@ -193,14 +193,14 @@ Read results retain source identity, backend, retrieval time, content digest and
 An identical read retry retains request identity but may observe changed content. It guarantees neither durable effects nor unchanged content.
 Existing SourceIngest owns accepted records and checkpoints. A refused read must not be mapped to an empty accepted page or deletion snapshot.
 
-Production call sites: register_tool_surface at mcp/tool_surface.py:121 installs connector registrars; it does not itself implement fallback.
-`dispatch_async` at `scion_sdk/mcp/action_dispatch.py:194` invokes the resolved method through `invoke_client_method`. It currently returns that method's result.
-McpToolSourceAdapter.extract at adapters/mcp_tool.py:118 receives session.call_tool results at line 131 before record mapping.
+Production call sites: register_tool_surface at mcp/tool_surface.py:164 installs connector registrars; it does not itself implement fallback.
+`dispatch_async` at `scion_sdk/mcp/action_dispatch.py:218` invokes the resolved method through `invoke_client_method`. It currently returns that method's result.
+McpToolSourceAdapter.extract at adapters/mcp_tool.py:173 receives session.call_tool results at line 197 before record mapping.
 Its pinned tool schema and raw-record mapping must preserve successful records and reject a PlatformResult refusal before page construction.
 ConnectorWorker._sync at runner/worker.py:180 remains the ingestion caller; no new runner or checkpoint store is needed.
-`fetch_page` at `scion_sdk/adapters/web_fetch.py:86` is a governed read backend. It collapses HTTP and empty-content failures to None.
+`fetch_page` at `scion_sdk/adapters/web_fetch.py:102` is a governed read backend. It collapses HTTP and empty-content failures to None.
 Extend that adapter boundary with typed outcomes rather than guessing a reason from None or duplicating its HTTP implementation.
-Reuse `create_async_http_client` at `scion_sdk/http/client.py:97` for HTTP. Compose `RetryPolicy` at `scion_sdk/http/retry.py:71` for retries.
+Reuse `build_http_client` at `scion_sdk/http/client.py:288` for HTTP. Compose `RetryPolicy` at `scion_sdk/http/retry.py:71` for retries.
 Add shared platform models and fallback composition under `scion_sdk/adapters`. Register connector-owned read/search/status methods through existing registrars.
 The authenticated MCP client receives PlatformResult; the source adapter consumes it only after success and schema validation.
 Reachable today: generic dispatch and one web reader exist. Platform inventory, equivalent-backend fallback, status composition and refusal mapping are missing.
@@ -224,8 +224,8 @@ Component: Source ingestion
 Depends-on: SCION-GOVERNED-WRITEBACK-R001, SCION-CONNECTOR-CONTROL-R021
 Depends-on: [Source ingestion authority](https://github.com/Knuckles-Team/medulla/blob/fe6982b29d0b60ad2a10092c959c238eeb74e919/specs/repository-index-and-ingestion/requirements.md)
 Depends-on: [Approved query execution](https://github.com/Knuckles-Team/medulla/blob/fe6982b29d0b60ad2a10092c959c238eeb74e919/specs/federated-query-and-reasoning/requirements.md)
-Code: `../../scion_sdk/runner/worker.py:150` `../../scion_sdk/runner/syncing.py:200`
-Code: `../../scion_sdk/mcp/action_dispatch.py:194` `../../scion_sdk/ports/source_adapter.py:21`
+Code: `../../scion_sdk/runner/worker.py:151` `../../scion_sdk/runner/syncing.py:226`
+Code: `../../scion_sdk/mcp/action_dispatch.py:218` `../../scion_sdk/ports/source_adapter.py:22`
 
 ```mermaid
 flowchart LR
@@ -245,11 +245,11 @@ Data flow: connector tools/call -> register_tool_surface -> dispatch_async -> co
 The ingestion entry is connector-sync --once at `scion_sdk/runner/cli.py:153`.
 ConnectorWorker._sync at `scion_sdk/runner/worker.py:180` calls sync_stream at `scion_sdk/runner/syncing.py:200`.
 sync_stream reads source_status before extraction and submits each page through commit_page at line 106.
-MedullaSink at `scion_sdk/sinks/medulla.py:91` bridges the generated source contract.
-SourceAdapter at `scion_sdk/ports/source_adapter.py:21` remains the common discovery, extraction and reconciliation interface.
-Connector registrars attach tools through `scion_sdk/mcp/tool_surface.py:121`.
-Their handlers use dispatch_async at `scion_sdk/mcp/action_dispatch.py:194`.
-McpToolSourceAdapter.extract at `scion_sdk/adapters/mcp_tool.py:118` calls the source tool before mapping records.
+MedullaSink at `scion_sdk/sinks/medulla.py:89` bridges the generated source contract.
+SourceAdapter at `scion_sdk/ports/source_adapter.py:22` remains the common discovery, extraction and reconciliation interface.
+Connector registrars attach tools through `scion_sdk/mcp/tool_surface.py:164`.
+Their handlers use dispatch_async at `scion_sdk/mcp/action_dispatch.py:218`.
+McpToolSourceAdapter.extract at `scion_sdk/adapters/mcp_tool.py:173` calls the source tool before mapping records.
 The implementations must preserve typed refusals across that boundary instead of mapping them into empty successful pages.
 Arbora offers authenticated hosting and admission. AU consumes typed results and runs received harness calls.
 EG alone owns durable checkpoints, graph interpretation, ontology and semantic query decisions.
@@ -280,7 +280,7 @@ Concurrency values come from admitted configuration. SDK enforces them without c
 ### Concurrent stage resume: R001.1 through R001.6
 
 Existing code: ConnectorSyncRunner.run_once at `scion_sdk/runner/supervisor.py:62` already runs separate connectors concurrently.
-ConnectorWorker._cycle at `scion_sdk/runner/worker.py:150` still runs one connector's presets sequentially.
+ConnectorWorker.run_once at `scion_sdk/runner/worker.py:151` still runs one connector's presets sequentially.
 sync_stream at `scion_sdk/runner/syncing.py:200` already reads the accepted durable checkpoint for each stream.
 Reachable today: no. Concurrent connector cycles exist; independently resumable concurrent stages within a source remain missing.
 
@@ -355,7 +355,7 @@ Rejected alternative: a network enrichment service or duplicate metadata extract
 
 Existing code: EventFeedSourceAdapter.extract at `scion_sdk/adapters/event_feed.py:133` reads tool pages and validates event envelopes.
 Reachable today: no. Envelope validation does not decode node transaction logs or establish a registered JSON-RPC node method.
-Reuse create_async_http_client at `scion_sdk/http/client.py:97` for governed transport.
+Reuse build_http_client at `scion_sdk/http/client.py:288` for governed transport.
 Connector packages own chain-specific event schemas and node calls; the SDK owns the typed extraction and refusal contract.
 
 ChainLogRequest binds chain_id, contract_id, event_signature, decoder_revision, from_block, to_block, authority and limits.
@@ -374,7 +374,7 @@ Rejected alternative: treating generic event envelopes or finance reads as proof
 ### Workspace format reads: R005.19 through R005.24
 
 Existing code: McpToolSourceAdapter.extract and the worker offer tool calls and typed source-page acceptance.
-WebFetchSourceAdapter at `scion_sdk/adapters/web_fetch.py:182` handles URL pages, not these local binary formats.
+WebFetchSourceAdapter at `scion_sdk/adapters/web_fetch.py:279` handles URL pages, not these local binary formats.
 Searches for document, transcript and PDF found no bounded parallel workspace reader in the adapter package.
 Reachable today: no. The declared format reader and concrete connector registration are missing.
 
@@ -543,9 +543,9 @@ Failure after three published chunks remains failure with an incomplete identity
 
 ### Production attachment and checkpoint consumption
 
-Existing code: register_tool_surface at `scion_sdk/mcp/tool_surface.py:121` installs connector registrars.
-dispatch_async at `scion_sdk/mcp/action_dispatch.py:194` invokes their asynchronous client methods.
-McpToolSourceAdapter.extract at `scion_sdk/adapters/mcp_tool.py:118` calls the registered tool and maps its result.
+Existing code: register_tool_surface at `scion_sdk/mcp/tool_surface.py:164` installs connector registrars.
+dispatch_async at `scion_sdk/mcp/action_dispatch.py:218` invokes their asynchronous client methods.
+McpToolSourceAdapter.extract at `scion_sdk/adapters/mcp_tool.py:173` calls the registered tool and maps its result.
 ConnectorWorker._sync at `scion_sdk/runner/worker.py:180` calls sync_stream at `scion_sdk/runner/syncing.py:200`.
 commit_page at `scion_sdk/runner/syncing.py:106` remains the generated SourceIngest commit path.
 Reachable today: no. Approval-aware SQL methods, the page bridge and the generated EG approval operations are not implemented.
@@ -659,9 +659,9 @@ The runner ingests only under the contract revision that the engine accepted (`t
 
 The SDK owns the contract only. A connector owns the fetch, the `robots.txt` rule, the rate limit and the extraction. The primary connector is `webarchiver` (`CONN-WEBARCHIVER-WEB-SOURCE`). The secondary connector is `archivebox-api` (`CONN-ARCHIVEBOX-API-WEB-SOURCE`).
 
-Call path: engine `WebPage` work item -> ingest worker runner (`SCION-SOURCE-INGEST-R010`) -> `WebFetchSourceAdapter.extract` (`scion_sdk/adapters/web_fetch.py:182`) -> connector `web_extract` tool -> `SourceSyncRunner.sync` -> engine `SourceIngest`.
+Call path: engine `WebPage` work item -> ingest worker runner (`SCION-SOURCE-INGEST-R010`) -> `WebFetchSourceAdapter.extract` (`scion_sdk/adapters/web_fetch.py:328`) -> connector `web_extract` tool -> `SourceSyncRunner.sync` -> engine `SourceIngest`.
 
-Reuse: `fetch_page` (`scion_sdk/adapters/web_fetch.py:86`) stops issuing HTTP requests. The conformance kit reuses the fixture server in `scion_sdk/testing/http_server.py`. Enrichment belongs to `the Medulla unified-data-plane row R651.7`; the SDK transports records only.
+Reuse: `fetch_page` (`scion_sdk/adapters/web_fetch.py:102`) stops issuing HTTP requests. The conformance kit reuses the fixture server in `scion_sdk/testing/http_server.py`. Enrichment belongs to `the Medulla unified-data-plane row R651.7`; the SDK transports records only.
 
 Budget: 5 MiB default `max_bytes` and 1 request per second per domain. These are starting defaults. A measurement on this platform replaces them.
 

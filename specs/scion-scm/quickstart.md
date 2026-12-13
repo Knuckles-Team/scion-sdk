@@ -4,7 +4,7 @@ Run the served proof of the rows below from a fresh checkout after `uv sync`. Ea
 
 - SCION-SCM-R001.1: `PYTHONNOUSERSITE=1 uv run pytest tests/test_source_client.py::test_request_and_page_models_are_typed_and_frozen -q`
 - SCION-SCM-R001.2: `PYTHONNOUSERSITE=1 uv run pytest tests/test_source_client.py::test_cache_is_bounded_and_digest_checked -q`
-- SCION-SCM-R001.3: `PYTHONNOUSERSITE=1 uv run pytest tests/test_source_client_served.py::test_connector_tool_composes_the_client -q`
+- SCION-SCM-R001.3: `PYTHONNOUSERSITE=1 uv run pytest tests/test_source_client_served.py::test_served_client_pages_and_conflict_refusal -q`
 - SCION-SCM-R001.4: `PYTHONNOUSERSITE=1 uv run pytest tests/test_source_client.py::test_refusals_are_typed_and_zero_effect -q`
 - SCION-SCM-R001.5: `PYTHONNOUSERSITE=1 uv run pytest tests/test_source_client.py::test_results_bind_provenance_without_secrets -q`
 - SCION-SCM-R001.6: `PYTHONNOUSERSITE=1 uv run pytest tests/test_source_client_served.py::test_served_client_pages_and_conflict_refusal -q`

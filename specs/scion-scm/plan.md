@@ -40,6 +40,14 @@ no unknowns
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: each filed row names the new module it implements (the typed source client and the virtual workspace mount under `scion_sdk/`); the served development tools stay in the repository-manager connector, which composes the SDK client.
+- **Cohesion:** One path from a served development tool through the source client and the workspace mount to a committed changeset; no other write path is added.
+- **Dependency direction:** The client depends on the governed HTTP transport and the credential references of `scion_sdk/credentials/`; the connector depends on the SDK; the SDK never imports the connector.
+- **Interface depth:** Shallow: the client exposes one frozen method per served `source.*` operation and the mount one flush path; tests reach them only through the served tools and the module entries.
+- **Special cases:** A refused changeset never flushes partially; an unresolved credential reference never reaches the transport; resolved values never enter logs, receipts, or cache entries.
+- **State:** The only new state is the pending changeset; a replayed flush commits the same changeset and the digest-keyed blob cache stays bounded.
+- **Environment:** The spec files carry no credentials or host data; the client accepts credential references only.
+
 1. Add the typed source client module under `scion_sdk/` with one
    frozen method per served `source.*` operation and the bounded digest-keyed
    blob cache.
@@ -63,13 +71,13 @@ deployment for ordinary pull-request validation.
 - `scion_sdk/credentials/` resolves `env://` and `openbao://`
   references. The client accepts credential references only; resolved values
   never enter logs, receipts, or cache entries.
-- `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:305`
+- `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:164`
   is where the connector's served development tools register. `dispatch_async`
-  at `scion_sdk/mcp/action_dispatch.py:196` invokes their methods.
+  at `scion_sdk/mcp/action_dispatch.py:218` invokes their methods.
   The served side already exists in the SDK. This spec adds the client and
   the mount. The served side composes both. The SDK adds no new serving
   path.
-- `SourceAdapter` at `scion_sdk/ports/source_adapter.py:21` is the
+- `SourceAdapter` at `scion_sdk/ports/source_adapter.py:22` is the
   ingestion-side port. This spec does not reuse it. It extracts records from
   external sources into the graph service. The source client reads and
   commits development changesets.

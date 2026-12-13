@@ -396,7 +396,7 @@ No scanner gaming, no suppression and no duplicate implementation: a row reuses 
 
 ## Production caller chain
 
-Entry point: a connector's console script starts its server module, which calls `create_mcp_server` (scion_sdk/mcp/server.py:101) and the governed client factories (scion_sdk/http/client.py:243, :276). Sync runs start through `connector-sync` → `main` (scion_sdk/runner/cli.py:153). Certification starts through `connector-certify` → `main` (scion_sdk/certify/cli.py:204). Each row names its own chain. Obsolete paths to delete: any connector copy of a row's capability, found by `sdk-conformance`.
+Entry point: a connector's console script starts its server module, which calls `create_mcp_server` (scion_sdk/mcp/server.py:109) and the governed client factories (scion_sdk/http/client.py:271, :280). Sync runs start through `connector-sync` → `main` (scion_sdk/runner/cli.py:156). Certification starts through `connector-certify` → `main` (scion_sdk/certify/cli.py:204). Each row names its own chain. Obsolete paths to delete: any connector copy of a row's capability, found by `sdk-conformance`.
 
 ## Cross-repo seams
 
@@ -405,7 +405,7 @@ Entry point: a connector's console script starts its server module, which calls 
 
 ### Linked Data, SPARQL, instance profile and reconciliation clients (R052 to R055)
 
-Call paths. A connector's server module calls a client in `scion_sdk/transports/`: `linked_data.py`, `sparql.py` or `reconciliation.py`. Each client builds its HTTP client through `build_http_client` (`scion_sdk/http/client.py:287`), so the egress guard (R002), the retry policy (R001) and the TLS profile with a client certificate (R008, `scion_sdk/tls/profile.py:33`) apply. `build_instance_profile` (`scion_sdk/ontology/instance_profile.py`) calls `SparqlClient.select` and hands the profile to the engine client adapter (R018).
+Call paths. A connector's server module calls a client in `scion_sdk/transports/`: `linked_data.py`, `sparql.py` or `reconciliation.py`. Each client builds its HTTP client through `build_http_client` (`scion_sdk/http/client.py:288`), so the egress guard (R002), the retry policy (R001) and the TLS profile with a client certificate (R008, `scion_sdk/tls/profile.py:33`) apply. `build_instance_profile` (`scion_sdk/ontology/instance_profile.py`) calls `SparqlClient.select` and hands the profile to the engine client adapter (R018).
 
 Reuse inventory. The clients reuse `GovernedTransport`, the typed-problem redaction of R006 and the RDF parser already among the base dependencies. No new HTTP stack, retry loop or SSL context exists.
 

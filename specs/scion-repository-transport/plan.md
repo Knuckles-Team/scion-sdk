@@ -40,6 +40,14 @@ no unknowns
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: `repository/models.py`, `provider.py`, `transport.py` and `indexing.py` stay the sole public path; each adapter row names the provider adapter it adds behind `RepositorySnapshotProvider`.
+- **Cohesion:** One snapshot path: resolve a branch to one immutable revision/tree tuple once, page deterministically against it, diff, and consume graph receipts before completion.
+- **Dependency direction:** Provider adapters depend on the repository transport models; consumers depend on the SDK transport after the cutover; the SDK never imports a forge client outside the adapters.
+- **Interface depth:** Shallow: each provider implements the one existing `RepositorySnapshotProvider` surface; no second indexer or duplicate producer path is added.
+- **Special cases:** A page above the requested size is rejected before adding paths; a blob read must name a blob of the declared tree; tombstones count with files; a failed or unsupported parse outcome stays retryable.
+- **State:** The diff state is the last admitted revision; earlier graph submissions stay applied when a later page fails, and completion waits for the graph receipts.
+- **Environment:** Providers authenticate per revision tuple; the benchmark and parity fixtures are reproducible and carry no credentials or host data.
+
 1. Preserve `repository/models.py`, `provider.py`, `transport.py`, `indexing.py` as the sole public transport path. Add provider adapters behind `RepositorySnapshotProvider`, not a second indexer.
 2. Resolve a branch to immutable revision/tree once, authenticate, and bind every page and graph submission to that tuple. Fetch deterministic pages and validate paths/digests.
 3. Diff against the last admitted revision, emit tombstones and changed files, maintain retryable failed/unsupported parse outcomes, and consume graph receipts before reporting completion.

@@ -40,6 +40,14 @@ no unknowns
 
 ## Phase 1: Design
 
+- **Owner:** This spec family: the rows name the shared event-envelope validation layer and the three provider adapters; vendor-specific parsing stays in the provider connectors.
+- **Cohesion:** One event-envelope contract from a provider page through validation and staging to a durable sink receipt; every feed adapter shares it.
+- **Dependency direction:** The adapters depend on the existing `SourceAdapter`, manifest, runner and generated-client sink contracts; the connectors depend on the SDK; no vendor module is imported by the SDK.
+- **Interface depth:** Shallow: the feeds reuse the existing adapter and sink surfaces; the new layer is one validation step the worker already calls, reached only through the served sync path.
+- **Special cases:** A rejected event page is validated whole before staging; concurrent use of one adapter refuses while a page is unfinished; a failed or cancelled submission discards the stage.
+- **State:** Staged event identity is promoted only after the matching sink receipt; a replayed page keeps the same receipt and reads back one logical event.
+- **Environment:** Feed and graph integration evidence is opt-in and contributor-owned; the receipts are redacted.
+
 1. Add a shared event-envelope validation layer using existing `SourceAdapter`, manifest, runner and generated-client sink contracts.
 2. Implement RUM, security-audit and CI/CD provider adapters independently; keep vendor-specific parsing in their connector repositories.
 3. Bind checkpoint/replay to durable receipts and add schema drift quarantine before submission.
