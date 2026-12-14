@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
+from connector_dist import build
 from ingest_fakes import bind
 from pydantic import ValidationError
 
+from scion_sdk.ingest import DeclarationError, load_declaration
+from scion_sdk.ingest._sync_models import MAX_REFUSAL_SAMPLES
 from scion_sdk.ingest.live_declaration import source_meta
 from scion_sdk.ingest.model import EntityRef
 from scion_sdk.ingest.request import build_request
+from scion_sdk.ingest.source_sync import LinkRefusalSample
 from scion_sdk.manifest.sources import EdgeSpec, IngestSourceSpec
 from tests.links.link_support import install, source, ticket_contract
 from tests.test_source_sync import _Checkpoints, _Ingest, _runner, _Session
@@ -262,7 +268,7 @@ async def test_contract_edge_mints_the_shared_key_node(
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
-async def test_contract_edge_refuses_a_malformed_key_an_unknown_contract_and_a_wrong_role(
+async def test_a_declaration_error_fails_the_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     install(monkeypatch, ticket_contract())
@@ -288,7 +294,6 @@ async def test_contract_edge_refuses_a_malformed_key_an_unknown_contract_and_a_w
         "contract": "ticket-link",
         "role": "anchor",
     }
-    assert await refusal(anchor, "not a ticket") == "LINK_KEY_INVALID"
     assert await refusal(anchor | {"contract": "missing"}, "INC0012345") == (
         "LINK_CONTRACT_UNKNOWN"
     )
@@ -361,3 +366,96 @@ def test_edge_spec_validates_the_contract_declaration() -> None:
             "role": "reference",
         }
     )
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+async def test_a_malformed_key_refuses_one_edge_and_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install(monkeypatch, ticket_contract())
+    spec = IngestSourceSpec.model_validate(
+        source(
+            "Ticket",
+            [
+                {
+                    "relationship": "hasLinkKey",
+                    "target_field": "number",
+                    "contract": "ticket-link",
+                    "role": "anchor",
+                },
+                EDGES[1] | {"target_field": "owner"},
+            ],
+            cursor_field="updated",
+        )
+    )
+    records = [
+        {"id": "t-1", "number": "INC0012345", "owner": "usr-ann", "updated": "1"},
+        {"id": "t-2", "number": "not a ticket", "owner": "usr-bob", "updated": "2"},
+    ] + [
+        {
+            "id": f"bad-{i}",
+            "number": "??",
+            "owner": "usr-cat",
+            "updated": f"{i + 3:03d}",
+        }
+        for i in range(MAX_REFUSAL_SAMPLES + 5)
+    ]
+    ingest = _Ingest()
+    report = await _runner(_Session(records), ingest, _Checkpoints()).sync(
+        spec, mode="full"
+    )
+    assert report.state == "completed"
+    assert report.submitted == len(records)
+    (_binding, changes) = ingest.batches[0]
+    assert {e.id for e in changes.entities if e.node_type == "Ticket"} >= {"t-1", "t-2"}
+    edges = {(r.source.id, r.relationship) for r in changes.relationships}
+    # The record keeps its other edges; the refused key emits no edge and no key node.
+    assert ("t-2", "assignedTo") in edges and ("t-2", "hasLinkKey") not in edges
+    assert ("t-1", "hasLinkKey") in edges
+    assert [e.id for e in changes.entities if e.node_type == "LinkKey"] == [
+        "linkkey:ticket-link:ticket:INC0012345"
+    ]
+    # Never silent: an exact count and a bounded sample, in the report the runner returns.
+    assert report.link_refusals == MAX_REFUSAL_SAMPLES + 6
+    assert len(report.link_refusal_samples) == MAX_REFUSAL_SAMPLES
+    first = report.link_refusal_samples[0]
+    assert isinstance(first, LinkRefusalSample)
+    assert (first.record_id, first.code, first.contract) == (
+        "t-2",
+        "LINK_KEY_INVALID",
+        "ticket-link",
+    )
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+def test_the_manifest_loader_refuses_a_connector_error_before_any_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install(monkeypatch, ticket_contract())
+
+    def sources(record_type: str, contract: str) -> str:
+        return (
+            "from scion_sdk.ingest.live_declaration import source_meta\n"
+            f"SOURCES = (source_meta(tool='demo_list_items', source_id='tickets',"
+            f" record_type='{record_type}', id_field='id', edges=[{{'relationship':"
+            f" 'hasLinkKey', 'target_field': 'number', 'contract': '{contract}',"
+            " 'role': 'anchor'}]),)\n"
+            "SCHEMA_MAPPINGS = {}\nRESOURCES = ()\n"
+        )
+
+    def load(record_type: str, contract: str) -> Any:
+        build(tmp_path, sources=sources(record_type, contract))
+        monkeypatch.syspath_prepend(str(tmp_path))
+        for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+            monkeypatch.delitem(sys.modules, name)
+        try:
+            return load_declaration("democonn")
+        finally:
+            for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+                sys.modules.pop(name)
+
+    assert load("Ticket", "ticket-link").sources[0].edges[0].contract == "ticket-link"
+    with pytest.raises(DeclarationError, match="LINK_CONTRACT_UNKNOWN"):
+        load("Ticket", "missing")
+    with pytest.raises(DeclarationError, match="LINK_ROLE_CLASS_MISMATCH"):
+        load("ChatRoom", "ticket-link")

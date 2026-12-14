@@ -33,6 +33,7 @@ from scion_sdk.manifest.sources import IngestSourceSpec
 from ._sync_models import (
     CHECKPOINT_NAMESPACE,
     KvSourceCheckpoints,
+    LinkRefusalSample,
     SourceCheckpointState,
     SourceSession,
     SourceSyncError,
@@ -43,11 +44,12 @@ from ._sync_models import (
     record_digest,
 )
 from ._sync_records import _edges, _properties, _records
-from ._sync_run import _is_unchanged, _Run
+from ._sync_run import _is_unchanged, _note_refusal, _Run
 
 __all__ = [
     "CHECKPOINT_NAMESPACE",
     "KvSourceCheckpoints",
+    "LinkRefusalSample",
     "SourceCheckpointState",
     "SourceSession",
     "SourceSyncError",
@@ -246,7 +248,14 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
         )
         run.pending_tool = tool
         run.pending.append((entity, record_digest(record)))
-        run.pending_edges.extend(_edges(record_id, record, spec))
+        run.pending_edges.extend(
+            _edges(
+                record_id,
+                record,
+                spec,
+                lambda rid, code, contract: _note_refusal(run, rid, code, contract),
+            )
+        )
         if cursor is not None and (run.cursor is None or cursor > run.cursor):
             run.cursor = cursor
         if len(run.pending) >= self._budget.batch_size:
@@ -299,4 +308,6 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
             cursor_before=run.cursor_before,
             cursor_after=run.state.cursor,
             reason=reason,
+            link_refusals=run.link_refusals,
+            link_refusal_samples=tuple(run.link_refusal_samples),
         )

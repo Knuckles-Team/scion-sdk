@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from scion_sdk.links.contracts import LinkContractError, get_contract
+from scion_sdk.links.contracts import declaration_problem, get_contract
 from scion_sdk.manifest.sources import IngestSourceSpec
 from scion_sdk.ontology.core_catalog import resolve_property
 
@@ -65,19 +65,12 @@ def check_link_edges(
             if edge.contract is None or edge.role is None:
                 continue
             code, detail = "", ""
-            try:
-                contract = get_contract(edge.contract)
-            except LinkContractError as exc:
-                code, detail = exc.code, str(exc)
-            else:
-                problem = contract.role_problem(edge.role, source.record_type)
-                if problem is not None:
-                    code, detail = "LINK_ROLE_CLASS_MISMATCH", problem
-                elif not resolve_property(contract.derived_property):
-                    code = "LINK_PROPERTY_UNDECLARED"
-                    detail = (
-                        f"the core catalog does not declare {contract.derived_property}"
-                    )
+            refusal = declaration_problem(edge.contract, edge.role, source.record_type)
+            if refusal is not None:
+                code, detail = refusal.code, str(refusal)
+            elif not resolve_property(get_contract(edge.contract).derived_property):
+                code = "LINK_PROPERTY_UNDECLARED"
+                detail = f"the core catalog does not declare {get_contract(edge.contract).derived_property}"
             verdicts.append(
                 LinkEdgeVerdict(
                     source_id=source.source_id,

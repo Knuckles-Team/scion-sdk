@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from scion_sdk.ingest.model import (
@@ -14,6 +14,7 @@ from scion_sdk.links.contracts import (
     HAS_LINK_KEY,
     LINK_KEY_NODE_TYPE,
     LinkContractError,
+    declaration_problem,
     get_contract,
     key_node_id,
     normalize_key,
@@ -105,26 +106,44 @@ def _resolve(record: Mapping[str, Any], path: str) -> list[Any]:
     return [ref for value in values for ref in _references(value)]
 
 
+#: Called with ``(record_id, code)`` when one record's link key is refused.
+KeyRefused = Callable[[str, str, str], None]
+
+
 def _edges(
-    record_id: str, record: Mapping[str, Any], spec: IngestSourceSpec
+    record_id: str,
+    record: Mapping[str, Any],
+    spec: IngestSourceSpec,
+    refused: KeyRefused,
 ) -> list[tuple[Entity | None, Relationship]]:
-    """The target records and relationships ``spec.edges`` declare for ``record``."""
+    """The target records and relationships ``spec.edges`` declare for ``record``.
+
+    A link key that does not normalize is refused for that one edge: ``refused``
+    hears it and the record keeps its other edges.
+    """
     out: list[tuple[Entity | None, Relationship]] = []
     for edge in spec.edges:
         for ref in _resolve(record, edge.target_field):
-            out.extend(_edge(record_id, spec.record_type, edge=edge, ref=ref))
+            out.extend(
+                _edge(record_id, spec.record_type, edge=edge, ref=ref, refused=refused)
+            )
     return out
 
 
 def _edge(
-    record_id: str, record_type: str, *, edge: EdgeSpec, ref: Any
+    record_id: str,
+    record_type: str,
+    *,
+    edge: EdgeSpec,
+    ref: Any,
+    refused: KeyRefused,
 ) -> list[tuple[Entity | None, Relationship]]:
     element = ref if isinstance(ref, Mapping) else {}
     raw = element.get(edge.target_id_key) if edge.target_id_key and element else ref
     if raw is None or isinstance(raw, Mapping | list) or not str(raw).strip():
         return []
     if edge.contract is not None:
-        return _link_edge(record_id, record_type, edge=edge, raw=raw)
+        return _link_edge(record_id, record_type, edge=edge, raw=raw, refused=refused)
     target_id = edge.target_id_template.format(type=edge.target_type, id=raw)
     if edge.target_stream is not None:
         reference = EntityRef(id=target_id, stream=edge.target_stream)
@@ -153,7 +172,12 @@ def _edge(
 
 
 def _link_edge(
-    record_id: str, record_type: str, *, edge: EdgeSpec, raw: Any
+    record_id: str,
+    record_type: str,
+    *,
+    edge: EdgeSpec,
+    raw: Any,
+    refused: KeyRefused,
 ) -> list[tuple[Entity | None, Relationship]]:
     """The shared key node and the one relationship a contract edge emits.
 
@@ -161,16 +185,21 @@ def _link_edge(
     so two connectors (and a replay) mint the same node
     (SCION-SOURCE-INGEST-R926.3). Cost per reference: one registry lookup, one
     role check, one normalizer call and two small allocations.
+
+    A malformed key is a data error of one record: the edge is refused through
+    ``refused`` and nothing is emitted for it. An unknown contract or a wrong role
+    or class is a declaration error and fails the run.
     """
+    contract_name, role = edge.contract or "", edge.role or "anchor"
+    problem = declaration_problem(contract_name, role, record_type)
+    if problem is not None:
+        raise SourceSyncError(problem.code, str(problem))
+    contract = get_contract(contract_name)
     try:
-        contract = get_contract(edge.contract or "")
-        role = edge.role or "anchor"
-        problem = contract.role_problem(role, record_type)
-        if problem is not None:
-            raise LinkContractError("LINK_ROLE_CLASS_MISMATCH", problem)
         key = normalize_key(contract, raw)
     except LinkContractError as exc:
-        raise SourceSyncError(exc.code, str(exc)) from exc
+        refused(record_id, exc.code, contract.name)
+        return []
     node_id = key_node_id(contract, key)
     target = Entity(
         id=node_id,

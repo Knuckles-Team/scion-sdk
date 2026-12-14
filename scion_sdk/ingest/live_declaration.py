@@ -21,6 +21,7 @@ from scion_sdk.ingest.source_metadata import (
     _entries,
     source_meta,
 )
+from scion_sdk.links.contracts import declaration_problem
 from scion_sdk.manifest.model import ResourceSpec, SchemaMapping
 from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
 from scion_sdk.manifest.sources import (
@@ -178,6 +179,21 @@ def _declared_pairs(
     return pairs
 
 
+def _check_link_edges(sources: Iterable[IngestSourceSpec]) -> None:
+    """Refuse a declared link edge that names no contract or the wrong role or class.
+
+    A connector error, so it fails at load, before any sync starts
+    (SCION-SOURCE-INGEST-R926.3).
+    """
+    for spec in sources:
+        for edge in spec.edges:
+            if edge.contract is None or edge.role is None:
+                continue
+            refusal = declaration_problem(edge.contract, edge.role, spec.record_type)
+            if refusal is not None:
+                raise DeclarationError(f"source {spec.source_id!r}: {refusal}")
+
+
 def load_declaration(package: str) -> IngestSourceDeclaration:
     """Build ``package``'s ingest declaration from its ``connector_sources`` data.
 
@@ -187,6 +203,8 @@ def load_declaration(package: str) -> IngestSourceDeclaration:
 
     Raises:
         DeclarationError: the package ships no ``connector_sources`` module, or
+            declares a link edge that names an unknown contract or the wrong role
+            or class (certification reports the same edge as a verdict), or
             declares a duplicate source, an unknown field set or an unsupported
             ``SCHEMA_VERSION``.
     """
@@ -201,6 +219,7 @@ def load_declaration(package: str) -> IngestSourceDeclaration:
     sources, mappings = _collect_declared_sources(declared["SOURCES"])
     for key, mapping in declared["SCHEMA_MAPPINGS"].items():
         mappings[key] = SchemaMapping.model_validate(mapping)
+    _check_link_edges(sources.values())
     return IngestSourceDeclaration(
         connector=connector_name(top),
         sources=tuple(sources.values()),

@@ -18,6 +18,7 @@ from scion_sdk.links import (
     LinkMode,
     LinkRole,
     build_registry,
+    declaration_problem,
     get_contract,
     key_node_id,
     lower_trimmed,
@@ -101,3 +102,15 @@ def test_the_shared_names_are_stable() -> None:
     assert peer_contract().mode == mode and peer_contract().classes_for(role) == (
         "Node",
     )
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+def test_declaration_problem_names_a_connector_error_and_never_a_data_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install(monkeypatch, ticket_contract())
+    assert declaration_problem("ticket-link", "anchor", "Ticket") is None
+    unknown = declaration_problem("missing", "anchor", "Ticket")
+    assert unknown is not None and unknown.code == "LINK_CONTRACT_UNKNOWN"
+    wrong = declaration_problem("ticket-link", "anchor", "ChatRoom")
+    assert wrong is not None and wrong.code == "LINK_ROLE_CLASS_MISMATCH"

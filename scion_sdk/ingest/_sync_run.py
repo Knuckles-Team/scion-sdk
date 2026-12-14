@@ -8,7 +8,12 @@ from typing import Any
 from scion_sdk.ingest.model import Entity, Relationship
 from scion_sdk.manifest.sources import IngestSourceSpec
 
-from ._sync_models import SourceCheckpointState, record_digest
+from ._sync_models import (
+    MAX_REFUSAL_SAMPLES,
+    LinkRefusalSample,
+    SourceCheckpointState,
+    record_digest,
+)
 
 
 @dataclass
@@ -28,8 +33,19 @@ class _Run:
     pending_edges: list[tuple[Entity | None, Relationship]] = field(
         default_factory=list
     )
+    link_refusals: int = 0
+    link_refusal_samples: list[LinkRefusalSample] = field(default_factory=list)
     cursor: str | None = None
     cursor_before: str | None = None
+
+
+def _note_refusal(run: _Run, record_id: str, code: str, contract: str) -> None:
+    """Count one refused link key and keep a bounded sample of the records."""
+    run.link_refusals += 1
+    if len(run.link_refusal_samples) < MAX_REFUSAL_SAMPLES:
+        run.link_refusal_samples.append(
+            LinkRefusalSample(record_id=record_id, code=code, contract=contract)
+        )
 
 
 def _is_unchanged(

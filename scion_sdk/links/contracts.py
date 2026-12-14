@@ -30,6 +30,7 @@ __all__ = [
     "LinkMode",
     "LinkRole",
     "build_registry",
+    "declaration_problem",
     "get_contract",
     "key_node_id",
     "normalize_key",
@@ -127,6 +128,26 @@ def get_contract(name: str) -> LinkContract:
         raise LinkContractError(
             "LINK_CONTRACT_UNKNOWN", f"no link contract named {name!r}"
         ) from None
+
+
+def declaration_problem(
+    contract_name: str, role: LinkRole, record_type: str
+) -> LinkContractError | None:
+    """Why an edge declaration is wrong, or ``None`` when it is right.
+
+    A declaration error of the connector, not of any record: an unknown contract
+    (``LINK_CONTRACT_UNKNOWN``) or a role or record type the contract does not
+    take (``LINK_ROLE_CLASS_MISMATCH``). Certification and the declaration
+    loaders refuse it before any sync starts (SCION-SOURCE-INGEST-R926.3).
+    """
+    try:
+        contract = get_contract(contract_name)
+    except LinkContractError as exc:
+        return exc
+    problem = contract.role_problem(role, record_type)
+    if problem is None:
+        return None
+    return LinkContractError("LINK_ROLE_CLASS_MISMATCH", problem)
 
 
 def normalize_key(contract: LinkContract, raw: object) -> str:

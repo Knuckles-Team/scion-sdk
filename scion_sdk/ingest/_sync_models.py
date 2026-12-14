@@ -57,6 +57,20 @@ class SourceCheckpointState(BaseModel):
     last_report: dict[str, Any] | None = None
 
 
+#: How many refused-key records one report names; the count stays exact.
+MAX_REFUSAL_SAMPLES = 20
+
+
+class LinkRefusalSample(BaseModel):
+    """One record whose link key was refused (SCION-SOURCE-INGEST-R926.3)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    record_id: str
+    code: str
+    contract: str
+
+
 class SourceSyncReport(BaseModel):
     """What one sync run did. Holds no credential and no record payload."""
 
@@ -77,6 +91,11 @@ class SourceSyncReport(BaseModel):
     #: The engine's refusal code (for example ``UNKNOWN_MAPPING_REFERENCE``)
     #: when ``reason`` is ``ingest_refused``; never a payload.
     engine_code: str | None = None
+    #: Link keys refused as malformed (``LINK_KEY_INVALID``); each refused edge is
+    #: left out and the record keeps its other edges. Never silently dropped.
+    link_refusals: int = 0
+    #: The first records refused, at most ``MAX_REFUSAL_SAMPLES``.
+    link_refusal_samples: tuple[LinkRefusalSample, ...] = ()
 
 
 @dataclass(frozen=True)
