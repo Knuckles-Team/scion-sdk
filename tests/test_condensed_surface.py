@@ -53,6 +53,7 @@ from scion_sdk.mcp.condensed_surface import (
     CondensedTool,
     condensed_census,
     group_operations,
+    needs_owner_approval,
     operations_from_client,
     operations_from_graphql,
     operations_from_openapi,
@@ -860,3 +861,25 @@ def test_control_fragments_are_advertised_on_every_branch() -> None:
         assert "confirm" in branch["properties"]
         assert "approval_ref" in branch["properties"]
     assert tool_controls(tool.operations, with_instance=False).confirm is True
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.4")
+def test_needs_owner_approval_flags_merge_writes_only() -> None:
+    # The one rule of the owner-approval flag (SCION-SCM-R003.3): a merge or
+    # arm-merge write carries it; a read, a cancel/disable prefix and a name
+    # without the merge token do not. A generator asks this rule instead of
+    # copying it.
+    assert needs_owner_approval("merge_pull_request")
+    assert needs_owner_approval("post_merge_versions")
+    assert needs_owner_approval(
+        "put_api_v4_projects_id_merge_requests_merge_request_iid_merge_ref"
+    )
+    assert needs_owner_approval(
+        "delete_api_v4_projects_id_merge_requests_merge_request_iid"
+    )
+    assert not needs_owner_approval("get_merge_request")
+    assert not needs_owner_approval("list_merge_requests")
+    assert not needs_owner_approval("cancel_merge_queue")
+    assert not needs_owner_approval("disable_merge_bot")
+    assert not needs_owner_approval("list_items")
+    assert not needs_owner_approval("post_pull_request")

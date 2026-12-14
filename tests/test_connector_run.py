@@ -227,6 +227,54 @@ def test_connector_forwards_every_tool_surface_keyword(democonn, monkeypatch) ->
     assert "demo_extra" in tools and "dm_items" in tools
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.4")
+def test_build_server_forwards_the_declared_manifest(democonn, monkeypatch) -> None:
+    import democonn
+
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    class MergeApi:
+        def merge_pull_request(self, number: int = 1) -> dict[str, str]:
+            """Merge the pull request.
+
+            POST /merge
+            """
+            return {"id": str(number)}
+
+    manifest = ({"method": "merge_pull_request", "owner_approval_required": True},)
+    monkeypatch.setattr(
+        democonn,
+        "connector",
+        Connector(api=MergeApi, get_client=lambda: MergeApi(), manifest=manifest),
+    )
+    _, mcp = build_server("democonn", command_args=["--transport", "stdio"])
+    tool = registered_tools(mcp)["demo_merge"]
+    assert tool.meta == {"owner_approval_required": True}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.4")
+def test_build_server_refuses_a_merge_write_without_the_flag(
+    democonn, monkeypatch
+) -> None:
+    import democonn
+
+    class MergeApi:
+        def merge_pull_request(self, number: int = 1) -> dict[str, str]:
+            """Merge the pull request.
+
+            POST /merge
+            """
+            return {"id": str(number)}
+
+    monkeypatch.setattr(
+        democonn,
+        "connector",
+        Connector(api=MergeApi, get_client=lambda: MergeApi()),
+    )
+    with pytest.raises(ValueError, match="TOOL_APPROVAL_FLAG_MISSING"):
+        build_server("democonn", command_args=["--transport", "stdio"])
+
+
 def test_build_server_loads_config_before_transport_defaults(
     democonn, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

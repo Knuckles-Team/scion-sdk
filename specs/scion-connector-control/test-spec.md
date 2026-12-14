@@ -392,6 +392,10 @@ Hot-path proof for `SCION-CONNECTOR-CONTROL-R069`: `tests/test_transport_contrac
 
 `tests/test_connector_hooks.py` parses interpolated and absolute config mount sources from a `pyproject.toml` table. It refuses a non-list field, relative or escaping paths, a target outside `/etc`, an extra key, a non-string value and a repeated target. It reads the schema's required keys. The `config_mounts` conformance check passes for the fixture and fails for a mount on `/`.
 
+## SCION-CONNECTOR-CONTROL-R019.4
+
+`tests/test_connector_run.py` builds the fixture connector with a declared `manifest` for a merge operation. It asserts `build_server` forwards the manifest to the tool surface and the served merge tool carries `meta.owner_approval_required`. It asserts a merge write without the flag refuses at registration with `TOOL_APPROVAL_FLAG_MISSING`. `tests/test_condensed_surface.py` pins `needs_owner_approval`: a merge or arm-merge write needs the flag, a read, a `cancel_` or `disable_` prefix and a name without the `merge` token do not.
+
 ## SCION-CONNECTOR-CONTROL-R071.1
 
 `tests/test_connector_run.py` resolves content directories and the installed declaration for a fixture with one entry point. `tests/test_conformance_plugin.py` rejects a removed provider group.

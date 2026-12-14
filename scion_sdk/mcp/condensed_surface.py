@@ -70,6 +70,7 @@ __all__ = [
     "ServedOperation",
     "condensed_census",
     "group_operations",
+    "needs_owner_approval",
     "operations_from_client",
     "operations_from_graphql",
     "operations_from_openapi",
@@ -183,11 +184,14 @@ def _approval_flags(manifest: list[dict[str, Any]] | None) -> dict[str, bool]:
     }
 
 
-def _needs_owner_approval(name: str) -> bool:
+def needs_owner_approval(name: str) -> bool:
     """Whether a merge or arm-merge write must carry the owner-approval flag.
 
     A write whose name holds the ``merge`` token must be flagged, unless it
-    starts with ``cancel_`` or ``disable_`` (SCION-SCM-R003.3).
+    starts with ``cancel_`` or ``disable_`` (SCION-SCM-R003.3). This is the
+    one rule of the flag: a connector declaration or a surface generator asks
+    it which operations carry ``owner_approval_required`` instead of copying
+    the rule.
     """
     if name.startswith(("cancel_", "disable_")):
         return False
@@ -202,7 +206,7 @@ def _check_approval_flags(
     for operation in operations:
         if operation.method in ("GET", "HEAD"):
             continue
-        if _needs_owner_approval(operation.operation_id) and not approvals.get(
+        if needs_owner_approval(operation.operation_id) and not approvals.get(
             operation.operation_id
         ):
             raise ValueError(

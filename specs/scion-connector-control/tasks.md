@@ -357,3 +357,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T354 [US1] SCION-CONNECTOR-CONTROL-R940.4 The release tool-name diff report replaces the parity refusal.
 - [ ] T355 [US1] SCION-CONNECTOR-CONTROL-R940.5 Condensed dispatch through layer 1, the destructive guard, and preserved hand-written tools.
 - [ ] T356 [US1] SCION-CONNECTOR-CONTROL-R940.6 Hard cutover: retire the verbose 1:1 mode.
+- [x] T357 [US1] SCION-CONNECTOR-CONTROL-R019.4 The connector declaration carries the operation manifest and build_server forwards it.

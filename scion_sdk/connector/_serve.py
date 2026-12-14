@@ -80,6 +80,7 @@ def build_server(
         package_root=resolved.dirs.root,
         tool_prefix=connector.tool_prefix,
         result_coercer=connector.result_coercer,
+        manifest=list(connector.manifest) or None,
     )
     if connector.action_tools:
         register_action_tools(mcp, connector.action_tools)

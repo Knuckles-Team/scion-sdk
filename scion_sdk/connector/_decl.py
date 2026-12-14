@@ -52,6 +52,10 @@ class Connector:
         tool_prefix: Condensed-tool name prefix; defaults to one derived from
             the fleet name.
         result_coercer: Coerces each operation result.
+        manifest: Per-operation declaration entries keyed by ``method``;
+            ``build_server`` forwards them to the tool surface, so the
+            owner-approval flag of SCION-SCM-R003.3 reaches the condensed
+            surface from the declaration.
         tool_registry: Explicit ``(tag, toggle_setting, registrar)`` entries,
             used instead of ``tools`` when a tag or toggle is not derived from
             the ``register_<tag>_tools`` name.
@@ -82,6 +86,7 @@ class Connector:
     transports: Sequence[str] | None = None
     tool_prefix: str | None = None
     result_coercer: Callable[[Any], Any] | None = None
+    manifest: tuple[dict[str, Any], ...] = ()
     tool_registry: tuple[ToolRegistryEntry, ...] = ()
     action_tools: tuple[ToolRegistryEntry, ...] = ()
     inline_tools: tuple[InlineTool, ...] = ()
