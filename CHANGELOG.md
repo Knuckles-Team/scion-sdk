@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.17.0
+
+### Added
+
+- Cross-connector link contracts: `scion_sdk.links` (`LinkContract`, `LINK_CONTRACTS`, `get_contract`,
+  `normalize_key`, `make_normalizer`) and the 16 shipped contracts with their key functions and recorded
+  fixture pairs (SCION-SOURCE-INGEST-R926.1 to R926.20).
+- `EdgeSpec.contract` and `EdgeSpec.role` mint the shared `linkkey:<contract>:<key>` node; certification reports
+  `link_edges` verdicts; a source report counts refused link keys (`link_refusals`, `link_refusal_samples`)
+  (SCION-SOURCE-INGEST-R926.3, R926.4, R926.21).
+- The core catalog's object properties (`declared_properties`, `resolve_property`) and the generated core
+  catalog for connector parent selection.
+- The Kerberos SPNEGO Negotiate auth helper (SCION-CONNECTOR-CONTROL-R028.4.1).
+
+### Changed
+
+- The connector client built by `client_factory` raises a stable refusal on an error status after its retries:
+  429 `RATE_LIMITED`, 400 and 422 `INVALID_ARGUMENT`, 401 and 403 `UNAUTHORIZED`, other statuses `UPSTREAM_UNAVAILABLE`,
+  timeouts `TIMEOUT` (SCION-CONNECTOR-CONTROL-R940). A connector that read an error reply as data now receives the
+  refusal; one that maps declared error statuses must catch `HttpStatusError`.
+- A source's `id_field` is read as a dotted path, and each source keeps its own field map; sources of one record
+  type that disagree no longer share a record-type mapping, so a reference to that type refuses
+  (SCION-SOURCE-INGEST-R927, R928).
+
+### Fixed
+
+- A GraphQL mutation retries only with a caller idempotency key.
+- The extraction worker reads the unit's text and the engine's slice through the engine client.
+
 ## 0.16.0
 
 ### Added
