@@ -321,3 +321,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T314 [US1] SCION-SOURCE-INGEST-R926.19 Add the `cdc-table-link` contract entry, its key normalizer and its fixture pair.
 - [ ] T315 [US1] SCION-SOURCE-INGEST-R926.20 Add the `meal-nutrition-link` contract entry, its key normalizer and its fixture pair.
 - [ ] T316 [US1] SCION-SOURCE-INGEST-R926.21 Add the served hot-path proof for the shared key.
+- [x] T317 [US1] SCION-SOURCE-INGEST-R927 Read a source's record ID at a dotted path and refuse an unresolved path.
+- [x] T318 [US1] SCION-SOURCE-INGEST-R928 Key a source's field map by the source and resolve it per source.

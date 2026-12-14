@@ -92,7 +92,8 @@ def _sources(text: str) -> tuple[tuple[str, str, str], ...]:
     found = []
     for source in declaration.get("sources") or []:
         record = str(source.get("record_type") or "")
-        held = (mappings.get(record) or {}).get("ontology_class") or record
+        own = (declaration.get("source_mappings") or {}).get(source.get("source_id"))
+        held = ((own or mappings.get(record)) or {}).get("ontology_class") or record
         tools = source.get("tools") or []
         if source.get("source_id") and held and tools:
             found.append((str(source["source_id"]), str(held), str(tools[0])))

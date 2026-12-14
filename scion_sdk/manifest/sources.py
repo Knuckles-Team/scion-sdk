@@ -163,6 +163,7 @@ class IngestSourceDeclaration(_Strict):
     connector: str = Field(min_length=1, max_length=128)
     sources: tuple[IngestSourceSpec, ...] = ()
     schema_mappings: dict[str, SchemaMapping] = Field(default_factory=dict)
+    source_mappings: dict[str, SchemaMapping] = Field(default_factory=dict)
     resources: tuple[ResourceSpec, ...] = ()
     descriptors: tuple[dict[str, Any], ...] = ()
     surfaces: dict[str, SurfaceDigest] = Field(default_factory=dict)
@@ -173,7 +174,20 @@ class IngestSourceDeclaration(_Strict):
         if len(set(ids)) != len(ids):
             raise ValueError("source_id values must be unique within a connector")
         check_for_each({s.source_id: s.for_each for s in self.sources})
+        unknown = sorted(set(self.source_mappings) - set(ids))
+        if unknown:
+            raise ValueError(f"source_mappings name no declared source: {unknown}")
         return self
+
+    def mapping_for(self, source: IngestSourceSpec) -> SchemaMapping | None:
+        """The mapping that applies to ``source``: its own, else its record type's.
+
+        ``source_mappings`` is keyed by source name, which is unique, so two
+        sources of one record type each keep their own field map.
+        """
+        return self.source_mappings.get(source.source_id) or self.schema_mappings.get(
+            source.record_type
+        )
 
     def source(self, source_id: str) -> IngestSourceSpec | None:
         """The declared source ``source_id``, or ``None``."""

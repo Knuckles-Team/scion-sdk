@@ -43,7 +43,7 @@ from ._sync_models import (
     checkpoint_key,
     record_digest,
 )
-from ._sync_records import _edges, _properties, _records
+from ._sync_records import _edges, _properties, _record_id, _records
 from ._sync_run import _is_unchanged, _note_refusal, _Run
 
 __all__ = [
@@ -231,10 +231,7 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
     async def _take(self, run: _Run, record: Mapping[str, Any], tool: str) -> None:
         spec = run.spec
         run.seen += 1
-        raw_id = record.get(spec.id_field)
-        if raw_id is None or not str(raw_id).strip():
-            return
-        record_id = str(raw_id)
+        record_id = _record_id(record, spec)
         cursor_value = record.get(spec.cursor_field) if spec.cursor_field else None
         cursor = None if cursor_value is None else str(cursor_value)
         if _is_unchanged(run, record_id, cursor=cursor, record=record):

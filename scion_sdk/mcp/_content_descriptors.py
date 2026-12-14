@@ -43,7 +43,7 @@ def _apply_source(
 ) -> ResourceDescriptor:
     from dataclasses import replace
 
-    mapping = sources.schema_mappings.get(source.record_type)
+    mapping = sources.mapping_for(source)
     class_iri = _source_class(descriptor, source, mapping, terms=terms)
     fields = _mapped_fields(descriptor, mapping)
     descriptor = replace(

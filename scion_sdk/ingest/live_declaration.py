@@ -142,9 +142,29 @@ def _declared_upstream_names(package: str) -> tuple[str, ...]:
     )
 
 
+def _by_record_type(
+    sources: Mapping[str, IngestSourceSpec], own: Mapping[str, SchemaMapping]
+) -> dict[str, SchemaMapping]:
+    """The record-type mappings the sources' own mappings agree on.
+
+    Two sources of one record type may map different raw keys. A record type
+    whose sources disagree gets no record-type mapping, so a reference to it
+    refuses; each source keeps its own in ``source_mappings``.
+    """
+    agreed: dict[str, SchemaMapping] = {}
+    disputed: set[str] = set()
+    for source_id, mapping in own.items():
+        record_type = sources[source_id].record_type
+        if record_type in agreed and agreed[record_type] != mapping:
+            disputed.add(record_type)
+        agreed.setdefault(record_type, mapping)
+    return {k: v for k, v in agreed.items() if k not in disputed}
+
+
 def _collect_declared_sources(
     items: Iterable[Mapping[str, Any]],
 ) -> tuple[dict[str, IngestSourceSpec], dict[str, SchemaMapping]]:
+    """The declared sources and each source's own mapping, by source name."""
     sources: dict[str, IngestSourceSpec] = {}
     mappings: dict[str, SchemaMapping] = {}
     for item in items:
@@ -155,7 +175,7 @@ def _collect_declared_sources(
                 raise DeclarationError(f"duplicate source_id {spec_.source_id!r}")
             sources[spec_.source_id] = spec_
             if entry.get("mapping"):
-                mappings[spec_.record_type] = SchemaMapping.model_validate(
+                mappings[spec_.source_id] = SchemaMapping.model_validate(
                     entry["mapping"]
                 )
     return sources, mappings
@@ -216,7 +236,8 @@ def load_declaration(package: str) -> IngestSourceDeclaration:
     declared = load_sources_module(Path(locations[0])) if locations else None
     if declared is None:
         raise DeclarationError(f"{top} ships no {SOURCES_MODULE} module")
-    sources, mappings = _collect_declared_sources(declared["SOURCES"])
+    sources, own = _collect_declared_sources(declared["SOURCES"])
+    mappings = _by_record_type(sources, own)
     for key, mapping in declared["SCHEMA_MAPPINGS"].items():
         mappings[key] = SchemaMapping.model_validate(mapping)
     _check_link_edges(sources.values())
@@ -224,6 +245,7 @@ def load_declaration(package: str) -> IngestSourceDeclaration:
         connector=connector_name(top),
         sources=tuple(sources.values()),
         schema_mappings=mappings,
+        source_mappings=own,
         resources=tuple(ResourceSpec.model_validate(r) for r in declared["RESOURCES"]),
     )
 
@@ -244,20 +266,22 @@ def build_declaration(
     declared = declared or {}
     pairs = _declared_pairs(list(tools), declared)
     sources: dict[str, IngestSourceSpec] = {}
-    mappings: dict[str, SchemaMapping] = {}
+    own: dict[str, SchemaMapping] = {}
     for name, entry in pairs:
         body = {k: v for k, v in entry.items() if k != "tool"}
         mapping = body.pop("mapping", None)
         spec = IngestSourceSpec.model_validate({**body, "tools": (name,)})
         sources[spec.source_id] = spec
         if mapping:
-            mappings[spec.record_type] = SchemaMapping.model_validate(mapping)
+            own[spec.source_id] = SchemaMapping.model_validate(mapping)
+    mappings = _by_record_type(sources, own)
     for key, mapping in declared.get("SCHEMA_MAPPINGS", {}).items():
         mappings.setdefault(key, SchemaMapping.model_validate(mapping))
     return IngestSourceDeclaration(
         connector=connector,
         sources=tuple(sources.values()),
         schema_mappings=mappings,
+        source_mappings=own,
         resources=tuple(
             ResourceSpec.model_validate(r) for r in declared.get("RESOURCES", ())
         ),

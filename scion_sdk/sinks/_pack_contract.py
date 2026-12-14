@@ -36,9 +36,10 @@ def _resource_declaration(pack: CapturedConnectorPack, entry: Any) -> dict[str, 
 
 def _refuse_typed_mappings(declaration: dict[str, Any]) -> None:
     mappings = declaration.get("schema_mappings", {})
-    if not isinstance(mappings, dict):
+    per_source = declaration.get("source_mappings", {})
+    if not isinstance(mappings, dict) or not isinstance(per_source, dict):
         raise ValueError("connector schema mappings must be an object")
-    for mapping in mappings.values():
+    for mapping in (*mappings.values(), *per_source.values()):
         if not isinstance(mapping, dict):
             raise ValueError("connector schema mapping must be an object")
         if "datatypes" in mapping and mapping["datatypes"] != {}:

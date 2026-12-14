@@ -54,17 +54,29 @@ def _records(result: Any, spec: IngestSourceSpec) -> list[Mapping[str, Any]]:
             raise SourceSyncError(
                 "malformed_result", "page contains a non-object record"
             )
-        identifier = item.get(spec.id_field)
-        if (
-            identifier is None
-            or isinstance(identifier, Mapping | list)
-            or not str(identifier).strip()
-        ):
-            raise SourceSyncError(
-                "malformed_result", "record has no usable declared ID"
-            )
+        _record_id(item, spec)
         records.append(item)
     return records
+
+
+def _record_id(record: Mapping[str, Any], spec: IngestSourceSpec) -> str:
+    """The record's ID at ``spec.id_field`` (a dotted path, as ``fields`` reads).
+
+    Raises:
+        SourceSyncError: ``malformed_result`` when the path does not resolve to a
+            non-empty scalar on this record; the run fails, it never skips.
+    """
+    identifier = _path(record, spec.id_field)
+    if (
+        identifier is None
+        or isinstance(identifier, Mapping | list)
+        or not str(identifier).strip()
+    ):
+        raise SourceSyncError(
+            "malformed_result",
+            f"record has no usable declared ID at {spec.id_field!r}",
+        )
+    return str(identifier)
 
 
 def _properties(record: Mapping[str, Any], spec: IngestSourceSpec) -> dict[str, Any]:
