@@ -101,21 +101,39 @@ def plan(
     ]
 
 
-def sdk_extras(src: Path) -> tuple[str, ...]:
-    """The scion-sdk extras the consumer itself declares (empty when it declares none).
+def sdk_extras(src: Path, requested: Sequence[str] = ()) -> tuple[str, ...]:
+    """The scion-sdk extras the consumer's install actually asks for (empty when none).
 
     An ``--override`` replaces the whole requirement, extras included, so the
     override must carry the extras the consumer asked for or the candidate would
-    be tested without the packages those extras bring.
+    be tested without the packages those extras bring. Only the requirements the
+    gate installs count: the base dependencies and the ``requested`` extras,
+    following a consumer extra that names another of its own extras. An extra the
+    gate does not install (a platform-only binding, say) adds nothing, so its
+    system build requirements never reach the gate.
     """
     pyproject = src / "pyproject.toml"
     if not pyproject.is_file():
         return ()
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     project = data.get("project", {})
+    name = re.sub(r"[-_.]+", "-", str(project.get("name", ""))).lower()
+    groups = project.get("optional-dependencies", {})
     requirements = list(project.get("dependencies", []))
-    for group in project.get("optional-dependencies", {}).values():
-        requirements.extend(group)
+    pending = list(requested)
+    seen: set[str] = set()
+    while pending:
+        group = pending.pop()
+        if group in seen:
+            continue
+        seen.add(group)
+        for requirement in groups.get(group, []):
+            requirements.append(requirement)
+            own = re.match(
+                r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*\[([^\]]*)\]", requirement
+            )
+            if own and re.sub(r"[-_.]+", "-", own.group(1)).lower() == name:
+                pending.extend(e.strip() for e in own.group(2).split(",") if e.strip())
     extras: set[str] = set()
     for requirement in requirements:
         match = re.match(r"\s*scion[-_.]sdk\s*\[([^\]]*)\]", requirement, re.IGNORECASE)
@@ -125,7 +143,7 @@ def sdk_extras(src: Path) -> tuple[str, ...]:
 
 
 def write_override(consumer: Consumer, wheel: Path, workdir: Path) -> None:
-    extras = sdk_extras(workdir / consumer.name)
+    extras = sdk_extras(workdir / consumer.name, consumer.extras)
     spec = f"scion-sdk[{','.join(extras)}]" if extras else "scion-sdk"
     (workdir / f"{consumer.name}.override.txt").write_text(
         f"{spec} @ {wheel.resolve().as_uri()}\n", encoding="utf-8"

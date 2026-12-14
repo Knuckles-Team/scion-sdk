@@ -45,7 +45,7 @@ def test_plan_overrides_the_sdk_with_the_candidate_and_collects_tests(tmp_path) 
 
 def test_the_override_keeps_the_extras_the_consumer_declares(tmp_path) -> None:
     gate = _load()
-    consumer = gate.Consumer("Org/conn", "main", "conn", (), "tests")
+    consumer = gate.Consumer("Org/conn", "main", "conn", ("test",), "tests")
     src = tmp_path / "conn"
     src.mkdir()
     (src / "pyproject.toml").write_text(
@@ -58,6 +58,28 @@ def test_the_override_keeps_the_extras_the_consumer_declares(tmp_path) -> None:
     gate.write_override(consumer, wheel, tmp_path)
     text = (tmp_path / "conn.override.txt").read_text(encoding="utf-8")
     assert text.startswith("scion-sdk[graphql,mcp,requests] @ file://")
+
+
+def test_the_override_leaves_out_extras_the_gate_does_not_install(tmp_path) -> None:
+    gate = _load()
+    consumer = gate.Consumer("Org/host", "main", "host", ("test",), "tests")
+    src = tmp_path / "host"
+    src.mkdir()
+    (src / "pyproject.toml").write_text(
+        '[project]\nname = "host"\ndependencies = ["scion-sdk[a2a,mcp]>=0.10"]\n'
+        "[project.optional-dependencies]\n"
+        'test = ["pytest>=9", "host[extra-io]"]\n'
+        'extra-io = ["scion-sdk[requests]>=0.10"]\n'
+        'fuse = ["scion-sdk[fuse]>=0.10"]\n',
+        encoding="utf-8",
+    )
+    wheel = tmp_path / "w.whl"
+    wheel.write_bytes(b"")
+    gate.write_override(consumer, wheel, tmp_path)
+    text = (tmp_path / "host.override.txt").read_text(encoding="utf-8")
+    # the requested test extra and the extra it names come along; the unrequested
+    # platform-only binding does not
+    assert text.startswith("scion-sdk[a2a,mcp,requests] @ file://")
 
 
 def test_a_failing_consumer_step_fails_the_gate(tmp_path) -> None:
