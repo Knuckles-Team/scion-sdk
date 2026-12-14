@@ -14,6 +14,8 @@ so this script derives it from that release's source:
   ``crates/medulla-graph-core/src/graph/schema_sources.rs`` at the pinned tag,
   each parsed for the classes it declares (``rdf:type owl:Class`` or
   ``rdfs:Class``);
+* the object properties of those same ontologies with their domain and range
+  (SCION-SOURCE-INGEST-R926.2), which the link-contract certification resolves;
 * the classes of the engine's generated decision module, derived from
   ``crates/medulla-decision-types/src/ontology.rs`` (its contract classes) under
   the namespace of ``crates/medulla-types/src/ontology_base.rs``.
@@ -166,22 +168,11 @@ def decision_classes(source: str, base_source: str) -> tuple[str, list[str]]:
     return base.group(1) + namespace.group(1), sorted(classes)
 
 
-def declared_classes(
-    specs: list[dict],
-    read: Callable[[str], str],
-    decision: tuple[str, list[str]],
-) -> frozenset[str]:
-    """Every class IRI the engine's compiled catalog declares for this revision.
+def _core_graphs(specs: list[dict], read: Callable[[str], str]) -> list:
+    """The parsed non-optional core ontologies. One that fails to parse is a refusal."""
+    from rdflib import Graph
 
-    ``read(path)`` returns the text of a file in the medulla tree. A core
-    ontology that cannot be parsed is a refusal, never an empty contribution.
-    """
-    from rdflib import Graph, URIRef
-    from rdflib.namespace import RDF, Namespace
-
-    owl_class = Namespace("http://www.w3.org/2002/07/owl#").Class
-    rdfs_class = Namespace("http://www.w3.org/2000/01/rdf-schema#").Class
-    declared: set[str] = set()
+    graphs = []
     for spec in specs:
         path = spec["ontology"]
         if path is None or spec["optional"]:
@@ -193,6 +184,27 @@ def declared_classes(
             raise CatalogError(
                 f"the core ontology {path} of module {spec['module']} does not parse: {exc}"
             ) from exc
+        graphs.append(graph)
+    return graphs
+
+
+def declared_classes(
+    specs: list[dict],
+    read: Callable[[str], str],
+    decision: tuple[str, list[str]],
+) -> frozenset[str]:
+    """Every class IRI the engine's compiled catalog declares for this revision.
+
+    ``read(path)`` returns the text of a file in the medulla tree. A core
+    ontology that cannot be parsed is a refusal, never an empty contribution.
+    """
+    from rdflib import URIRef
+    from rdflib.namespace import RDF, Namespace
+
+    owl_class = Namespace("http://www.w3.org/2002/07/owl#").Class
+    rdfs_class = Namespace("http://www.w3.org/2000/01/rdf-schema#").Class
+    declared: set[str] = set()
+    for graph in _core_graphs(specs, read):
         for subject, _, obj in graph.triples((None, RDF.type, None)):
             # rdflib identifiers compare strict-typed: keep plain IRIs, never BNodes.
             if obj in (owl_class, rdfs_class) and isinstance(subject, URIRef):
@@ -202,7 +214,42 @@ def declared_classes(
     return frozenset(declared)
 
 
-def build_catalog(version: str, classes: frozenset[str]) -> dict:
+def declared_properties(
+    specs: list[dict], read: Callable[[str], str]
+) -> list[dict[str, object]]:
+    """Every object property the core ontologies declare, with its domain and range.
+
+    A property declared by several modules merges its domains and ranges. Only
+    plain IRIs are kept; a blank-node (union) domain or range is not listed.
+    """
+    from rdflib import URIRef
+    from rdflib.namespace import OWL, RDF, RDFS
+
+    found: dict[str, dict[str, set[str]]] = {}
+    for graph in _core_graphs(specs, read):
+        for subject in graph.subjects(RDF.type, OWL.ObjectProperty):
+            if not isinstance(subject, URIRef):
+                continue
+            entry = found.setdefault(str(subject), {"domain": set(), "range": set()})
+            for key, predicate in (("domain", RDFS.domain), ("range", RDFS.range)):
+                entry[key].update(
+                    str(value)
+                    for value in graph.objects(subject, predicate)
+                    if isinstance(value, URIRef)
+                )
+    return [
+        {
+            "iri": iri,
+            "domain": sorted(found[iri]["domain"]),
+            "range": sorted(found[iri]["range"]),
+        }
+        for iri in sorted(found)
+    ]
+
+
+def build_catalog(
+    version: str, classes: frozenset[str], properties: list[dict[str, object]]
+) -> dict:
     """The shipped document: deterministic, no date, user or host name."""
     return {
         "medulla_version": version,
@@ -212,6 +259,7 @@ def build_catalog(version: str, classes: frozenset[str]) -> dict:
             "contract classes of crates/medulla-decision-types/src/ontology.rs"
         ),
         "classes": sorted(classes),
+        "properties": properties,
     }
 
 
@@ -242,7 +290,11 @@ def _tree_reader(checkout: Path) -> Callable[[str], str]:
 def _generate(version: str, read) -> dict:
     specs = core_specs(read(SCHEMA_SOURCES))
     decision = decision_classes(read(DECISION_ONTOLOGY), read(ONTOLOGY_BASE))
-    return build_catalog(version, declared_classes(specs, read, decision))
+    return build_catalog(
+        version,
+        declared_classes(specs, read, decision),
+        declared_properties(specs, read),
+    )
 
 
 def _canonical(document: dict) -> str:

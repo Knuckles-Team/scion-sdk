@@ -14,6 +14,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from scion_sdk.manifest.for_each import ForEach, check_for_each
+from scion_sdk.manifest.link_vocabulary import (
+    HAS_LINK_KEY,
+    LINK_KEY_NODE_TYPE,
+    LinkRole,
+)
 from scion_sdk.manifest.model import ResourceSpec, SchemaMapping
 
 __all__ = ["EdgeSpec", "IngestSourceDeclaration", "IngestSourceSpec"]
@@ -40,21 +45,55 @@ class EdgeSpec(_Strict):
     object property whose domain is the source record type. With
     ``target_stream`` the target is that source's own record (for example a CI
     of ``cmdb-cis``): no stub is emitted and the edge names that stream.
+
+    With ``contract`` the edge joins the record to a shared key node of that
+    link contract instead (SCION-SOURCE-INGEST-R926.3): ``target_field`` is the
+    field the key is read from, and ``role`` says how the record takes part. An
+    ``anchor`` or ``peer`` emits ``hasLinkKey`` to the key node, so its
+    ``relationship`` is ``hasLinkKey``; a ``reference`` emits its own
+    ``relationship``, which the pack declares a sub-property of the contract's
+    derived core property. The target is always the key node, so ``target_type``,
+    ``target_id_template``, ``target_fields`` and ``target_stream`` are not set.
     """
 
     relationship: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
     target_field: str = Field(min_length=1)
-    target_type: str = Field(min_length=1, max_length=128)
+    target_type: str = Field(default=LINK_KEY_NODE_TYPE, min_length=1, max_length=128)
     target_id_key: str | None = None
     target_id_template: str = "{type}:{id}"
     target_fields: dict[str, str] = Field(default_factory=dict)
     target_stream: str | None = Field(default=None, pattern=_ID_PATTERN)
+    contract: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9-]{0,63}$")
+    role: LinkRole | None = None
 
     @model_validator(mode="after")
     def _check(self) -> EdgeSpec:
+        if self.contract is None:
+            if self.role is not None:
+                raise ValueError("role needs a contract")
+            if "target_type" not in self.model_fields_set:
+                raise ValueError("target_type is required without a contract")
+        else:
+            self._check_contract_edge()
         if "{id}" not in self.target_id_template:
             raise ValueError("target_id_template must contain {id}")
         return self
+
+    def _check_contract_edge(self) -> None:
+        if self.role is None:
+            raise ValueError("a contract edge needs a role")
+        if self.role != "reference" and self.relationship != HAS_LINK_KEY:
+            raise ValueError(f"an {self.role} edge emits {HAS_LINK_KEY}")
+        extras = self.model_fields_set & {
+            "target_type",
+            "target_id_template",
+            "target_fields",
+            "target_stream",
+        }
+        if extras:
+            raise ValueError(
+                f"a contract edge targets the shared key node; remove {sorted(extras)}"
+            )
 
 
 class IngestSourceSpec(_Strict):

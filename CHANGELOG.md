@@ -4,6 +4,10 @@
 
 ### Added
 
+- Cross-connector link contracts: `scion_sdk.links` (`LinkContract`, `LINK_CONTRACTS`, `get_contract`,
+  `normalize_key`, `make_normalizer`), `EdgeSpec.contract` and `EdgeSpec.role` minting the shared
+  `linkkey:<contract>:<key>` node, the core catalog's object properties (`declared_properties`,
+  `resolve_property`) and the `link_edges` certification verdicts (SCION-SOURCE-INGEST-R926.1 to R926.4, R926.21).
 - `scion_sdk.exceptions.RefusalError(reason, message)`: a connector raises its declared refusal and the caller
   receives the stable code, `"<reason>: <message>"` and `data={"reason": <reason>}`, not a plain
   `-32602 Invalid params` (SCION-CONNECTOR-CONTROL-R025.9).

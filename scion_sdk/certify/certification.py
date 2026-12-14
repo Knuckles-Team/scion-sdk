@@ -23,8 +23,10 @@ from scion_sdk.certify.listing import (
 from scion_sdk.certify.read_only_check import ToolFixture
 from scion_sdk.certify.successor_parity import compare_successor_tools
 from scion_sdk.certify.verdicts import ToolStatus, ToolVerdict, tool_verdicts
+from scion_sdk.links.conformance import LinkEdgeVerdict, check_link_edges
 from scion_sdk.manifest.declaration import ContractError
 from scion_sdk.manifest.fingerprints import tool_name
+from scion_sdk.manifest.sources import IngestSourceSpec
 from scion_sdk.manifest.tool_schema import (
     ToolSchemaContractError,
     canonical_input_schema,
@@ -64,6 +66,7 @@ class CertificationReport:
     upstreams: tuple[UpstreamReport, ...] = ()
     transports: tuple[dict[str, Any], ...] = ()
     transport_defects: tuple[str, ...] = ()
+    link_edges: tuple[LinkEdgeVerdict, ...] = ()
 
     @property
     def passed(self) -> bool:
@@ -72,6 +75,7 @@ class CertificationReport:
             self.listed
             and not self.transport_defects
             and self.exact_name_check is not False
+            and all(edge.certified for edge in self.link_edges)
             and bool(self.verdicts)
             and all(verdict.status is ToolStatus.CERTIFIED for verdict in self.verdicts)
         )
@@ -104,6 +108,7 @@ class CertificationReport:
             ],
             "transports": [dict(row) for row in self.transports],
             "transport_defects": list(self.transport_defects),
+            "link_edges": [edge.document() for edge in self.link_edges],
             "upstreams": [
                 {
                     "name": upstream.name,
@@ -137,6 +142,7 @@ async def certify_connector(
             predecessor=predecessor,
         )
         upstreams = upstream_reports(listing.upstreams_body)
+        link_edges = _link_edges(listing.resources)
     except (ToolListingError, ContractError) as exc:
         _logger.warning("connector certification failed: %s", exc)
         return CertificationReport(
@@ -158,7 +164,31 @@ async def certify_connector(
         exact_name_check=exact[0],
         exact_name_reason=exact[1],
         upstreams=upstreams,
+        link_edges=link_edges,
     )
+
+
+def _link_edges(resources: str) -> tuple[LinkEdgeVerdict, ...]:
+    """The verdicts on the declared edges that name a link contract.
+
+    Only a source that declares such an edge is parsed, so a connector with none
+    certifies exactly as before (SCION-SOURCE-INGEST-R926.4).
+    """
+    try:
+        body = json.loads(resources)
+        entries = body.get("sources", []) if isinstance(body, dict) else []
+        declared = [
+            IngestSourceSpec.model_validate(entry)
+            for entry in entries
+            if isinstance(entry, dict)
+            and any(
+                isinstance(edge, dict) and "contract" in edge
+                for edge in entry.get("edges") or []
+            )
+        ]
+    except ValueError as exc:  # JSON and pydantic validation errors
+        raise ContractError(f"the declared link edges do not validate: {exc}") from exc
+    return check_link_edges(declared)
 
 
 def _declared_transports(

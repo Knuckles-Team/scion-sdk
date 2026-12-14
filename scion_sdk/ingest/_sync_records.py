@@ -10,6 +10,14 @@ from scion_sdk.ingest.model import (
     EntityRef,
     Relationship,
 )
+from scion_sdk.links.contracts import (
+    HAS_LINK_KEY,
+    LINK_KEY_NODE_TYPE,
+    LinkContractError,
+    get_contract,
+    key_node_id,
+    normalize_key,
+)
 from scion_sdk.manifest.sources import EdgeSpec, IngestSourceSpec
 
 from ._sync_models import SourceSyncError
@@ -115,6 +123,8 @@ def _edge(
     raw = element.get(edge.target_id_key) if edge.target_id_key and element else ref
     if raw is None or isinstance(raw, Mapping | list) or not str(raw).strip():
         return []
+    if edge.contract is not None:
+        return _link_edge(record_id, record_type, edge=edge, raw=raw)
     target_id = edge.target_id_template.format(type=edge.target_type, id=raw)
     if edge.target_stream is not None:
         reference = EntityRef(id=target_id, stream=edge.target_stream)
@@ -138,5 +148,38 @@ def _edge(
         source=EntityRef(id=record_id, node_type=record_type),
         target=target_id,
         relationship=edge.relationship,
+    )
+    return [(target, relationship)]
+
+
+def _link_edge(
+    record_id: str, record_type: str, *, edge: EdgeSpec, raw: Any
+) -> list[tuple[Entity | None, Relationship]]:
+    """The shared key node and the one relationship a contract edge emits.
+
+    The key node id is a pure function of the contract and the normalized key,
+    so two connectors (and a replay) mint the same node
+    (SCION-SOURCE-INGEST-R926.3). Cost per reference: one registry lookup, one
+    role check, one normalizer call and two small allocations.
+    """
+    try:
+        contract = get_contract(edge.contract or "")
+        role = edge.role or "anchor"
+        problem = contract.role_problem(role, record_type)
+        if problem is not None:
+            raise LinkContractError("LINK_ROLE_CLASS_MISMATCH", problem)
+        key = normalize_key(contract, raw)
+    except LinkContractError as exc:
+        raise SourceSyncError(exc.code, str(exc)) from exc
+    node_id = key_node_id(contract, key)
+    target = Entity(
+        id=node_id,
+        node_type=LINK_KEY_NODE_TYPE,
+        properties={"contract": contract.name, "key": key},
+    )
+    relationship = Relationship(
+        source=EntityRef(id=record_id, node_type=record_type),
+        target=node_id,
+        relationship=HAS_LINK_KEY if role != "reference" else edge.relationship,
     )
     return [(target, relationship)]

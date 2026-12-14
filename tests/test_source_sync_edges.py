@@ -12,6 +12,7 @@ from scion_sdk.ingest.live_declaration import source_meta
 from scion_sdk.ingest.model import EntityRef
 from scion_sdk.ingest.request import build_request
 from scion_sdk.manifest.sources import EdgeSpec, IngestSourceSpec
+from tests.links.link_support import install, source, ticket_contract
 from tests.test_source_sync import _Checkpoints, _Ingest, _runner, _Session
 
 INCIDENTS = [
@@ -201,3 +202,162 @@ async def test_target_stream_names_the_other_sources_record_without_a_stub() -> 
     assert [e.id for e in changes.entities] == ["rel-1"]
     (edge,) = changes.relationships
     assert edge.target == EntityRef(id="ci-app", stream="cmdb-cis")
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+async def test_contract_edge_mints_the_shared_key_node(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install(monkeypatch, ticket_contract())
+    records = [
+        {"id": "t-1", "number": " inc0012345 ", "owner": "usr-ann", "updated": "1"},
+        {"id": "t-2", "number": "INC0099999", "owner": "usr-bob", "updated": "2"},
+        {"id": "t-3", "number": "INC0012345", "owner": "", "updated": "3"},
+    ]
+    spec = IngestSourceSpec.model_validate(
+        source(
+            "Ticket",
+            [
+                {
+                    "relationship": "hasLinkKey",
+                    "target_field": "number",
+                    "contract": "ticket-link",
+                    "role": "anchor",
+                },
+                EDGES[1] | {"target_field": "owner"},
+            ],
+            cursor_field="updated",
+        )
+    )
+    session, ingest, checkpoints = _Session(records), _Ingest(), _Checkpoints()
+    report = await _runner(session, ingest, checkpoints).sync(spec, mode="full")
+    assert report.state == "completed" and report.submitted == 3
+    (_binding, changes) = ingest.batches[0]
+    keys = {e.id: e for e in changes.entities if e.node_type == "LinkKey"}
+    assert sorted(keys) == [
+        "linkkey:ticket-link:ticket:INC0012345",
+        "linkkey:ticket-link:ticket:INC0099999",
+    ]
+    assert keys["linkkey:ticket-link:ticket:INC0012345"].properties == {
+        "contract": "ticket-link",
+        "key": "ticket:INC0012345",
+    }
+    links = {
+        (r.source.id, r.target)
+        for r in changes.relationships
+        if r.relationship == "hasLinkKey"
+    }
+    assert links == {
+        ("t-1", "linkkey:ticket-link:ticket:INC0012345"),
+        ("t-2", "linkkey:ticket-link:ticket:INC0099999"),
+        ("t-3", "linkkey:ticket-link:ticket:INC0012345"),
+    }
+    # An edge with no contract keeps the declared target template.
+    assert {
+        r.target for r in changes.relationships if r.relationship == "assignedTo"
+    } == {
+        "Person:usr-ann",
+        "Person:usr-bob",
+    }
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+async def test_contract_edge_refuses_a_malformed_key_an_unknown_contract_and_a_wrong_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install(monkeypatch, ticket_contract())
+
+    async def refusal(
+        edge: dict[str, Any], number: str, record_type: str = "Ticket"
+    ) -> str:
+        spec = IngestSourceSpec.model_validate(
+            source(record_type, [edge], cursor_field="updated")
+        )
+        records = [{"id": "t-1", "number": number, "updated": "1"}]
+        ingest = _Ingest()
+        report = await _runner(_Session(records), ingest, _Checkpoints()).sync(
+            spec, mode="full"
+        )
+        assert report.state == "failed" and report.submitted == 0
+        assert ingest.batches == []
+        return str(report.reason)
+
+    anchor = {
+        "relationship": "hasLinkKey",
+        "target_field": "number",
+        "contract": "ticket-link",
+        "role": "anchor",
+    }
+    assert await refusal(anchor, "not a ticket") == "LINK_KEY_INVALID"
+    assert await refusal(anchor | {"contract": "missing"}, "INC0012345") == (
+        "LINK_CONTRACT_UNKNOWN"
+    )
+    assert await refusal(anchor, "INC0012345", "ChatRoom") == "LINK_ROLE_CLASS_MISMATCH"
+    peer = anchor | {"role": "peer"}
+    assert await refusal(peer, "INC0012345") == "LINK_ROLE_CLASS_MISMATCH"
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+async def test_a_reference_edge_emits_its_own_relationship_and_replays_to_the_same_node(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install(monkeypatch, ticket_contract())
+    spec = IngestSourceSpec.model_validate(
+        source(
+            "ChatRoom",
+            [
+                {
+                    "relationship": "timelineOf",
+                    "target_field": "incident",
+                    "contract": "ticket-link",
+                    "role": "reference",
+                }
+            ],
+        )
+    )
+    records = [{"id": "room-9", "incident": "inc0012345"}]
+    nodes = []
+    for _ in range(2):
+        ingest = _Ingest()
+        await _runner(_Session(records), ingest, _Checkpoints()).sync(spec, mode="full")
+        (_binding, changes) = ingest.batches[0]
+        (edge,) = changes.relationships
+        assert (edge.source.id, edge.relationship) == ("room-9", "timelineOf")
+        nodes.append(edge.target)
+    assert nodes == ["linkkey:ticket-link:ticket:INC0012345"] * 2
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+def test_edge_spec_validates_the_contract_declaration() -> None:
+    base = {"relationship": "hasLinkKey", "target_field": "number"}
+    assert (
+        EdgeSpec.model_validate(
+            base | {"contract": "ticket-link", "role": "anchor"}
+        ).target_type
+        == "LinkKey"
+    )
+    for bad in (
+        base | {"contract": "ticket-link"},
+        base | {"role": "anchor"},
+        {
+            "relationship": "refersTo",
+            "target_field": "n",
+            "contract": "c",
+            "role": "peer",
+        },
+        base | {"contract": "c", "role": "anchor", "target_type": "Thing"},
+        base | {"contract": "c", "role": "anchor", "target_stream": "other"},
+        base | {"contract": "Bad Name", "role": "anchor"},
+        base | {"contract": "c", "role": "owner"},
+        {"relationship": "refersTo", "target_field": "n"},
+    ):
+        with pytest.raises(ValidationError):
+            EdgeSpec.model_validate(bad)
+    EdgeSpec.model_validate(
+        {
+            "relationship": "timelineOf",
+            "target_field": "n",
+            "contract": "c",
+            "role": "reference",
+        }
+    )

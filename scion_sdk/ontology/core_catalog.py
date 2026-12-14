@@ -17,17 +17,40 @@ it when the medulla pin moves.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from typing import TypedDict
 
-__all__ = ["catalog_medulla_version", "classes_by_namespace", "declared_classes"]
+__all__ = [
+    "CoreProperty",
+    "catalog_medulla_version",
+    "classes_by_namespace",
+    "declared_classes",
+    "declared_properties",
+    "resolve_property",
+]
+
+
+@dataclass(frozen=True)
+class CoreProperty:
+    """One object property the engine's core ontologies declare."""
+
+    iri: str
+    domain: tuple[str, ...]
+    range: tuple[str, ...]
+
+    @property
+    def name(self) -> str:
+        """The local name: the part of the IRI after its last ``#`` or ``/``."""
+        return self.iri.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
 
 
 class _Document(TypedDict):
     medulla_version: str
     source: str
     classes: list[str]
+    properties: list[CoreProperty]
 
 
 @cache
@@ -55,7 +78,36 @@ def _document() -> _Document:
         raise ValueError(
             "the core catalog document holds classes that are not IRIs; regenerate it"
         )
-    return {"medulla_version": version, "source": source, "classes": classes}
+    return {
+        "medulla_version": version,
+        "source": source,
+        "classes": classes,
+        "properties": _properties(raw.get("properties")),
+    }
+
+
+def _properties(raw: object) -> list[CoreProperty]:
+    """The validated property list; a malformed entry refuses the whole document."""
+    problem = "the core catalog document holds malformed properties; regenerate it"
+    if not isinstance(raw, list):
+        raise ValueError(problem)
+    out: list[CoreProperty] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise ValueError(problem)
+        iri = entry.get("iri")
+        domain = _iri_list(entry.get("domain"), problem)
+        range_ = _iri_list(entry.get("range"), problem)
+        if not isinstance(iri, str) or not iri:
+            raise ValueError(problem)
+        out.append(CoreProperty(iri, domain, range_))
+    return out
+
+
+def _iri_list(raw: object, problem: str) -> tuple[str, ...]:
+    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+        raise ValueError(problem)
+    return tuple(str(item) for item in raw)
 
 
 def catalog_medulla_version() -> str:
@@ -66,6 +118,29 @@ def catalog_medulla_version() -> str:
 def declared_classes() -> frozenset[str]:
     """Every class IRI the engine's compiled core catalog declares for that release."""
     return frozenset(_document()["classes"])
+
+
+def declared_properties() -> tuple[CoreProperty, ...]:
+    """Every object property of the pinned release, with its domain and range."""
+    return tuple(_document()["properties"])
+
+
+@cache
+def _by_name() -> dict[str, tuple[CoreProperty, ...]]:
+    groups: dict[str, list[CoreProperty]] = {}
+    for prop in _document()["properties"]:
+        groups.setdefault(prop.name, []).append(prop)
+    return {name: tuple(group) for name, group in groups.items()}
+
+
+def resolve_property(name: str) -> tuple[CoreProperty, ...]:
+    """The declared properties whose local name (or full IRI) is ``name``.
+
+    An empty tuple means the pinned release does not declare it.
+    """
+    if "#" in name or "/" in name:
+        return tuple(p for p in _document()["properties"] if p.iri == name)
+    return _by_name().get(name, ())
 
 
 def _namespace(iri: str) -> str:

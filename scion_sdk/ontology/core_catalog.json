@@ -1030,5 +1030,6162 @@
   "https://knuckles-team.github.io/ontology/virtual-graph#SyncConflict",
   "https://knuckles-team.github.io/ontology/virtual-graph#SyncState",
   "https://knuckles-team.github.io/ontology/virtual-graph#VirtualMapping"
+ ],
+ "properties": [
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#actionType",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#ToolAsset"
+   ],
+   "range": [
+    "http://www.w3.org/2000/01/rdf-schema#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#assignedTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#StewardshipAssignment"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#definesClass",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#GlossaryTerm"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#describesAgent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#AgentAsset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#describesSkill",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#SkillAsset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Skill"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#from",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#LineageEdge"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#fromSource",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/catalog#DataResource"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#hasField",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#DataResource"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/catalog#Field"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#hasOwner",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#hasSteward",
+   "domain": [],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#inCatalog",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#Asset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/catalog#Catalog"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#lineageTo",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#principal",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#StewardshipAssignment"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#role",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#StewardshipAssignment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/catalog#StewardshipRole"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/catalog#to",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#LineageEdge"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#appliesTo",
+   "domain": [],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#contractOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#IngestContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Connector"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#declaredOwner",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Connector"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#executes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Tool"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#governedBy",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#IngestContract"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#hasAccessPolicy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#IngestContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#AccessPolicy"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#hasContract",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Connector"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#IngestContract"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#hasCursorPolicy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#IngestContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#CursorPolicy"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#hasFieldMapping",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#SourceObject"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#FieldMapping"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#hasKeyRule",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#SourceObject"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#KeyRule"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#hasSourceObject",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#IngestContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#SourceObject"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#ofConnector",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#Asset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Connector"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#ontologyClass",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#SourceObject"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#operatesOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Tool"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#produces",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Tool"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#providesCapability",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Tool"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCapability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#providesFeature",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Connector"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Feature"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#realizedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#Feature"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#requiresProvenance",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/connector-pack#IngestContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/connector-pack#ProvenanceRequirement"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#servesClass",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#Asset"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/connector-pack#servesProperty",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#Field"
+   ],
+   "range": [
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#CHECKED_UNDER_PERSPECTIVE",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ConformanceRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessPerspective"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#DIRECTLY_FOLLOWS",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#HAS_DEVIATION",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ConformanceRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Deviation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#HAS_EVENT",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#HAS_EVENT_TYPE",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectCentricEventLog"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEventType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#HAS_NEURAL_REPRESENTATION",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#HAS_OBJECT",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#HAS_OBJECT_TYPE",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectCentricEventLog"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObjectType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#HAS_PARTICIPATION",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#INSTANCE_OF_EVENT_TYPE",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEventType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#INSTANCE_OF_OBJECT_TYPE",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObject"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObjectType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#OBSERVED_AT_STATE",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#PARTICIPATES_AS",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#PREDICTS_OBJECT",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#PREDICTS_SUBJECT",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#PROPOSES_RESOLUTION",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#RELATION_SOURCE",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#RELATION_TARGET",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#STATE_OF",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#a2aDelegatesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#A2AAgentCard"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#A2AAgentCard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aboutTopic",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ScholarlyPaper"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Topic"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#acceptedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AcceptanceCriteria"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#activityPosition",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Activity"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Position"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#actsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#OntologyAction"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#actsOnObject",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ActionInvocation"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#affects",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ConfigurationItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#affectsComponent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Vulnerability"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ComponentVersion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#affectsConfigurationItem",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ConfigurationItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#affectsPackage",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Vulnerability"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#EcosystemPackage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#affectsPriceOf",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#affectsService",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aifFulfills",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AIFSchemeNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AIFScheme"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aifHasConclusion",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AIFSchemeNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AIFNode"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aifHasPremise",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AIFSchemeNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AIFNode"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aifIsConclusionOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AIFNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AIFSchemeNode"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aifIsPremiseOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AIFNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AIFSchemeNode"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#alertsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Alert"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ConfigurationItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aliasOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#aliasesIndex",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#IndexAlias"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SearchIndex"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#alignedWith",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#alternativesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ArchitectureDecisionRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ArchitectureDecisionRecord"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#amountOfNutrient",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NutrientAmount"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Nutrient"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#analysisOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AnalysisSnapshot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Listing"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#announcedTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Torrent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Tracker"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#answersQuery",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SearchResult"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SearchQuery"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliedByDomainOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DevelopmentDomain"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DevelopmentStandard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliedHarnessConfig",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Decision"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliesCriterion",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Assessment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ComparisonCriterion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliesEdit",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HarnessVariant"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessEdit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliesToAnalysis",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FinanceAlgorithm"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AnalysisType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliesToDomain",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DevelopmentStandard"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DevelopmentDomain"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliesToInstrumentType",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FinanceAlgorithm"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#appliesToTaskClass",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DevelopmentStandard"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#approvedBy",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#artifactOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Artifact"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assessedAgainst",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Assessment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assessedVendor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PrivacyAssessment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Vendor"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assesses",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Assessment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assessmentCovers",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PrivacyAssessment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessingActivity"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assetHost",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AssetInstance"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Host"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assignedAgent",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#A2AAgentCard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assignedApp",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Application"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assignedTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#assignedToDepartment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Department"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#atHook",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessHook"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#attachedFile",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CalendarEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#File"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#attachedTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ClientSession"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Workstream"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#attachedToHook",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Processor"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessHook"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#attendedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CalendarEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#authorOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#authored",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Author"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Commit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#authorizedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#System"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AuthorizationToOperate"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#automates",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessProcess"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#awaits",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DurableExecutionUnit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DurableExecutionUnit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#backedByBlob",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Blob"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#backtestOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BacktestRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#IndicatorSpec"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#barSeriesOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BarSeries"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Listing"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#bearerOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000020"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#belongsToFamily",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SecurityControl"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ControlFamily"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#birthPlace",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Place"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#blockedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#blockedByIncident",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CalendarEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#blocksTask",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Task"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#boundTest",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BoundTest"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#boundToTeam",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Team"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#branchOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Branch"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Repository"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#builds",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PipelineRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerImage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#builtByRun",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SearchIndex"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#IndexingRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#builtFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerImage"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#calibratedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NeuralRelationPrediction"
+   ],
+   "range": [
+    "http://www.w3.org/ns/prov#Entity"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#calls",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#canHandle",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#canServe",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#captureOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WebCapture"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WebResource"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#cascadesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#OKR"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#OKR"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#causedByEvent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunEvent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#causesRegression",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HarnessEdit"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#certifiedFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Credential"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Procedure"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#changes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Changeset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CodeSymbol"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#changesResource",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Change"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WebResource"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#changesWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#File"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#File"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#checkOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Heartbeat"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Monitor"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#childWorkItemOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WorkItem"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Loop"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#chunkOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Chunk"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#cites",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ResearchPaper"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ResearchPaper"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#citesRequirement",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Changeset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#citesSource",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Citation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#InformationSource"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#classifiedAs",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000031"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#classifiedAsTopic",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Topic"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#closesTicket",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CodeChangeProposal"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#codedAs",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ClinicalCondition"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DiagnosisCode"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#companyEnrolledIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BenefitsPlan"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#companyReportsTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AgentRole"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentRole"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#companyUsesTool",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AgentRole"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MCPServer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#compensatedAt",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PositionRole"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CompensationBand"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#competesWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#compiledFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CompiledProgram"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#composes",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Skill"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#configuredWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ExperimentRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HyperParameterSetting"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#confirmsFix",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HarnessEdit"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#conformsToStandard",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyStandard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#consolidates",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Recommendation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#constrainedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareFeature"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ComplianceConstraint"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#consumes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Organism"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000040"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#contactOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Customer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#containedIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SourceContainer"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SourceContainer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#contains",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Place"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#containsComponent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerImage"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ComponentVersion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#contractCustomer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CustomerContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Customer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#contradicts",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#contraindicatedWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Medication"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Medication"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#contributor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MediaWork"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#controls",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#coordinatedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DurableExecutionUnit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SagaCoordination"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#corrects",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Correction"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#counterparty",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agreement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LegalEntity"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#covers",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Test"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#coversService",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CustomerContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#createdBy",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#currentState",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#State"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#dataplatformVersionOf",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deadLetters",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WorkItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#decidedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ArchitectureDecisionRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#definedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Score"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ScoreDefinition"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#definesAsset",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/catalog#GlossaryTerm"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/catalog#Asset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#delegatesTo",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deliversItem",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Release"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PortfolioBacklogItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#departmentPartOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Department"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Department"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#dependencyOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#dependsOn",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#dependsOnRow",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deploySoftware",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DeploymentBlueprint"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CompanySoftware"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deployedAs",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Workload"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deployedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CompanySoftware"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#InfrastructureHost"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deployedToEnvironment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DeploymentRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Environment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deploys",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerImage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#deploysRelease",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DeploymentRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Release"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#derivedFrom",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#derivedFromExtractionRun",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ExtractionRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#derives",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#describesFood",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FoodCompositionRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FoodTerm"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#diagnosedWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Patient"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ClinicalCondition"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#diagnoses",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ErrorDetail"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#directlyFollows",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEvent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#disruptsSupplyTo",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#documentsProblem",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#KnownError"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Problem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#downloadOutput",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DownloadJob"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#duplicateOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DocumentCollection"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Table"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#editedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectEdit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Actor"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#edits",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectEdit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Object"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#embeddingIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Embedding"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#VectorIndex"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#embeddingOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Embedding"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#enforces",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Policy"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#enforcesPattern",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#OptimizationPattern"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#enqueuedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WorkItem"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#enqueues",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WorkItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#enrolledIn",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#enterpriseSupersedes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ArchitectureDecisionRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ArchitectureDecisionRecord"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#episodeOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MediaEpisode"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#evaluatedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ModelEvaluation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#evaluatesModel",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ModelEvaluation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ModelVersion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#evidencedByRun",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MeasuredModelFact"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#EvaluationRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#evolvedFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Prompt"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Prompt"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#executedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#VersionedOrder"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ExchangeBackend"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#executedProcess",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessProcess"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#exercises",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TestCase"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CodeSymbol"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#exhibitsPathology",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessPathology"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#exposesAPI",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareComponent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#APIContract"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#exposesSkill",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#A2AAgentCard"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Skill"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#extends",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Concept"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Concept"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#extractedFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Evidence"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AssetOccurrence"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#factOfModel",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MeasuredModelFact"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ModelProfile"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#federatesWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ResourceRegistry"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ResourceRegistry"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#fineTunedFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ModelVersion"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ModelVersion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#firedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Transition"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TransitionEvent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#fixedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Defect"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Changeset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#flipOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TrendFlip"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SignalState"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#flowsTo",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEventType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#flsaClassifiedAs",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FLSAClassification"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#followsPathway",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Patient"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CarePathway"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#forEmployee",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PayrollRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#forkedFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunCommit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#fragmentOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Fragment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Artifact"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#fromState",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Transition"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#State"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#fulfilsEntry",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ServiceRequest"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCatalogEntry"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#gameOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RomFile"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Game"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#goalCascadesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#StrategicGoal"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StrategicGoal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#governedBy",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#grabOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#GrabEvent"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#grabbedFromIndexer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#GrabEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MediaIndexer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#groundsTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#GuiAction"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#UIElement"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#guardedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Transition"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TransitionGuard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#guidelineFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DesignGuideline"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#habitatOf",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hadDerivation",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hadParticipant",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Event"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000002"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#handsOffTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TaskStep"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TaskStep"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasAccommodation",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ADAAccommodation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasAgentKind",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentKind"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasAgentRole",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Department"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentRole"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasAncestor",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasArchiveResult",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WebSnapshot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ArchiveResult"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasArtifact",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Artifact"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasAssessment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TRMRequest"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Assessment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasBankAccount",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Company"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BankAccount"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasBlob",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000031"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Blob"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasBusMessage",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BusAgent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusMessage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasChild",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasChunk",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Chunk"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasCitation",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Citation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasColumn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Schema"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Column"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasCommit",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunCommit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasCompetency",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Competency"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasConsent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Patient"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ConsentRecord"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasContext",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ContextBlob"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasContextAnchor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Session"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ContextBlob"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasDepartment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Company"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Department"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasDescendant",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasDistribution",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Distribution"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasDocumentationEvidence",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DocumentationRevision"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DocumentationEvidence"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasDocumentationRevision",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DocumentationPage"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DocumentationRevision"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasElement",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ScreenObservation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#UIElement"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasEpcNode",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessModel"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEventType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasEvent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunEvent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasExtensionPoint",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessExtensionPoint"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasFragment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Artifact"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Fragment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasGenre",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Genre"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasGoal",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Company"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StrategicGoal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasHabitat",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Organism"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Habitat"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasI9",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#I9Verification"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasInput",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasInterfaceProperty",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Interface"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#InterfaceProperty"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasKPI",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Company"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#KeyPerformanceIndicator"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasLegalEntity",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Company"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LegalEntity"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasLifecycleStep",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LifecycleStep"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasMarking",
+   "domain": [
+    "http://www.w3.org/2002/07/owl#Thing"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Marking"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasMember",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasMessage",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Session"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentMessage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasModelArtifact",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ModelVersion"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ModelArtifact"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasNeuralRepresentation",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#NeuralRepresentation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasNutrientAmount",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FoodCompositionRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#NutrientAmount"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasObservation",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ComputerUseSession"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ScreenObservation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasOccurrence",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SourceObject"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AssetOccurrence"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasOutput",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasParameter",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#OntologyAction"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ActionParameter"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasParent",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasPart",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasParticipant",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000002"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasParticipation",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#EventObjectParticipation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasPhase",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyStandard"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TRMPhase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasPrompt",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Prompt"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasPurpose",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#VPNPurpose"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRealization",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000017"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRendition",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AssetOccurrence"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Rendition"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRenewalAction",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agreement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Action"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasReplica",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRequirement",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCapability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRisk",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyRisk"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRiskOn",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRole",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#IdentityRole"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasRun",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Session"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasSchema",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Table"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Schema"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasSibling",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasSkill",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Skill"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasState",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#StateMachine"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#State"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasStateWithholding",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StateWithholding"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasStep",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TaskStep"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasSubProcess",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasTask",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Team"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TeamTask"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasTopic",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Topic"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasTranscript",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Transcript"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasVariant",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Harness"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessVariant"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasVulnerability",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerImage"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Vulnerability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasW4",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#W4Form"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#headCommit",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Branch"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Commit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#heldOnExchange",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PortfolioPosition"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ExchangeBackend"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hitFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SearchHit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#holdsCredential",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Credential"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#holdsLicense",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Company"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CompanyLicense"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hostedOn",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Server"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hostsSoftware",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#InfrastructureHost"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CompanySoftware"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hrReportsTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#impactsConcept",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ArchitectureDecisionRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Concept"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#impactsDemandFor",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#implementedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareFeature"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareComponent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#implementedByCommit",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Commit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#implements",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Spec"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CodeChange"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#implementsControl",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Procedure"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SecurityControl"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#implementsInterface",
+   "domain": [
+    "http://www.w3.org/2002/07/owl#Thing"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Interface"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#implementsPattern",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Pattern"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#imposesSanctionOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#GeopoliticalEntity"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inCatalog",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DataCatalog"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inContainer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SourceRecord"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SourceContainer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inCycle",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#IterationCycle"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inFramework",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SecurityControl"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Framework"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inLibrary",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MediaLibrary"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inLineup",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BroadcastChannel"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ChannelLineup"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inModule",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WorkModule"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inTaxon",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000040"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#incidentAssignee",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#includesExercise",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WorkoutRoutine"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Exercise"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#includesItem",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MediaCollection"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MediaItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#includesPackage",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Release"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BuildPackage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#incursCost",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Cost"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#indexedWithModel",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#VectorIndex"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#EmbeddingModel"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#influenced",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#influencedBy",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#influencesVolatility",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inheresIn",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000020"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inherits",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#initialState",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#StateMachine"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#State"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#inspiredChange",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Concept"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#instanceOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AssetInstance"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#instanceOfProcessModel",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessInstance"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessModelVersion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#instanceOfTemplate",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentTemplate"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#instanceOfTerm",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ReferenceTerm"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#integratesWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#introducedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Defect"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Changeset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#invoiceSupplier",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PurchaseInvoice"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Supplier"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#invokedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ActionInvocation"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#invokes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ActionInvocation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#OntologyAction"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#invokesFunction",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FunctionInvocation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Function"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#itemOf",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MediaWork"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#itemOfBacklog",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PortfolioBacklogItem"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Backlog"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#itemOfFeed",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FeedItem"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FeedSource"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#judges",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#GateVerdict"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Changeset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#leverageInstrument",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#LeverageTerms"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FinancialInstrument"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#licenseJurisdiction",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CompanyLicense"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Jurisdiction"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#licensedUnder",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#License"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#linksSource",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#JunctionLink"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#linksTarget",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#JunctionLink"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#listedInstrument",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Listing"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FinancialInstrument"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#listedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Listing"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Venue"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#locatedIn",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Place"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#lotOpenedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Lot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Activity"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#lotPosition",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Lot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Position"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#managedByAgent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CompanySoftware"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mayBeInvokedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#OntologyAction"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#measuredSupersedes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MeasuredModelFact"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MeasuredModelFact"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#measuresGoal",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#KeyPerformanceIndicator"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StrategicGoal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#medicalEnrolledIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Patient"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ClinicalTrial"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#memberOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#memberOfGroup",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#IdentityUser"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#IdentityGroup"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#memberOfLibrary",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentLibrary"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#memberOfPeerGroup",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PeerGroup"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#memberOfTeam",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Team"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mentionsHandle",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Mention"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mentionsTopic",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Topic"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#migratesFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Recommendation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#migratesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Recommendation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mitigatedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HarnessPathology"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessEdit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mitigatesPathology",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HarnessEdit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessPathology"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mitigatesRisk",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SecurityControl"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RiskScenario"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#monitorsItem",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Monitor"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ConfigurationItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mustFollow",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Team"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DevelopmentStandard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mustFollowChain",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mutated",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WorkspaceAction"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#needsSkill",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TaskStep"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Skill"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#nextFragment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Fragment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Fragment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#nutritionalRequirementOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NutritionalRequirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Organism"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#observedAtState",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ObjectState"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#observedEntity",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Observation"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#observedIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Deployment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#observedOrganism",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#OrganismObservation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Organism"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#observedQuality",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Observation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#QualityTerm"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#observedTaxon",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#OrganismObservation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#occurredAt",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Event"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Place"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#occurredDuring",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Event"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Phase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#occursIn",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#ocelHasEvent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectCentricEventLog"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEvent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#ocelHasObject",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectCentricEventLog"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObject"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#offersService",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCatalogEntry"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#onPlatform",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Game"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#GamePlatform"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#opportunityCustomer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Opportunity"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Customer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#orchestrates",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Workflow"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#orchestrationDelegatesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#orchestrationProduced",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DurableExecutionUnit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#orchestrationReportsTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#orchestrationUsesTool",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Tool"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#originatedFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PersonalTask"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CalendarEvent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#ownedBy",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#owns",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000004"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#panelOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Panel"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Dashboard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#parentFragment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Fragment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Fragment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#parentOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Commit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Commit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#parentTaxon",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#partOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#partOfAlbum",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MusicTrack"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MusicAlbum"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#partOfBookSeries",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Audiobook"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BookSeries"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#partOfFeature",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Feature"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#partOfSeason",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TelevisionEpisode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TelevisionSeason"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#partOfSeries",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TelevisionSeries"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#participatedIn",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000002"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Event"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#participatesAs",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#EventObjectParticipation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObject"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#participatesIn",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000002"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#partitionOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Partition"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#performedBy",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Artist"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#pipelineEventOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PipelineRunEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PipelineRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#pipelineJobOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PipelineJob"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PipelineRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#pipelineRunOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PipelineRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Repository"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#planForFeature",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ImplementationPlan"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareFeature"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#planProvider",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BenefitsPlan"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Organization"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#playedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PlaybackSession"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#playsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#GameTitle"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#GameSystem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#portfolioMember",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PortfolioGroup"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#positionAccount",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Position"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Account"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#positionInstrument",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Position"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FinancialInstrument"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#postedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ChatMessage"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#precedes",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#predictedImpact",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#predictsObject",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NeuralRelationPrediction"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#predictsSubject",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NeuralRelationPrediction"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#prescribedMedication",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Patient"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Medication"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#produced",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#producedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DurableExecutionUnit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#producedByCapability",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WarmSnapshot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WarmForkFanoutCapability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#producesModelVersion",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ExperimentRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ModelVersion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#producesPackage",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Build"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BuildPackage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#producesRecording",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RecordingRule"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Recording"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#profiledCollection",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FieldProfile"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DocumentCollection"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#progressOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PlaybackProgress"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MediaItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#progressViewer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#PlaybackProgress"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Viewer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#proposalBranch",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CodeChangeProposal"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Branch"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#proposes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CodeChange"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CodeChangeProposal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#proposesCommit",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RetainedRunProposal"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RunCommit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#proposesResolution",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#EntityResolutionProposal"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#providedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCapability"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#provides",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Tool"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#providesCapability",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCapability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#provisions",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Resource"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#publishedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareComponent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Supplier"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#publishedBySource",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#InformationSource"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#queriesIndex",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SearchQuery"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SearchIndex"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#quoteInstrument",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Listing"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FinancialInstrument"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#raisedIncident",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessInstance"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ApplicationEvent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#raises",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Defect"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#readThrough",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#InformationSource"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SourceBackend"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#readsDataset",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#realizationOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000017"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#realizedByAsset",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SupplyChainItem"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AssetInstance"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#realizes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#realizesProcess",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Workflow"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessProcess"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#recommends",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Recommendation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#recordedFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Recording"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BroadcastChannel"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#referenceNutrient",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NutrientReferenceIntake"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Nutrient"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#referenceTaxon",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NutrientReferenceIntake"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#referencesTable",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Column"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Table"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#referencesTool",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Tool"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#refusesWith",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RefusalCode"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#registeredIn",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ResourceRegistry"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#regulates",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#relSource",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ArchimateRelationship"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#relTarget",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ArchimateRelationship"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#relatedTo",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#relationSource",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectRelationship"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObject"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#relationTarget",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectRelationship"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObject"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#reportsTo",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#representationOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NeuralRepresentation"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requestedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DownloadRequest"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requestedReviewer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CodeChangeProposal"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requestsMedia",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MediaRequest"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requestsWork",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DownloadRequest"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MediaWork"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requiredBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCapability"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requirementForNutrient",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#NutritionalRequirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Nutrient"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requiresCapability",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCapability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requiresInput",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FinanceAlgorithm"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requiresNutrient",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Organism"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Nutrient"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requiresReview",
+   "domain": [
+    "http://www.w3.org/ns/prov#Entity"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requiresTransport",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TransportCapability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#requiresVPNForPurpose",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#VPNPurpose"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#resolvedIncident",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Action"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#resolves",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Validation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Incident"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#resolvesFailure",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WorkspaceAction"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#reviewedIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PerformanceReview"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#revisesFlip",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TrendFlip"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TrendFlip"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#riskAffectsService",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RiskScenario"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Service"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#roleGrantsAccessTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#IdentityRole"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Application"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#romOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RomFile"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#GameTitle"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#routedTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#rowStatus",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#RowStatus"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#runModel",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ModelProfile"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#runOfExperiment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ExperimentRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Experiment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#runOfTransformation",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TransformationRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Transformation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#runTaskClass",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TaskClass"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#runsOnEngine",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SearchQuery"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SearchEngine"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#runsWorkflow",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AgentDepartment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WorkflowDefinition"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#sampleOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ViewerSample"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BroadcastStream"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#saveOf",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#GameTitle"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#scheduledBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WorkItem"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Schedule"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#scheduledFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CalendarEvent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Person"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#schedules",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Schedule"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WorkItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#scoresRun",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Score"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ExperimentRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#sddSpecifies",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Specification"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareFeature"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#sdlcLifecycleSpecifies",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Spec"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#seamConsumer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SeamSide"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#seamProvider",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SeamSide"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#seasonOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Season"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Series"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#segmentOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TranscriptSegment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Transcript"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#selfHealedVia",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Action"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#servedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Route"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#servedByEngine",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SearchResult"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SearchEngine"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#serves",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Route"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#servesFunction",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CompanySoftware"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentDepartment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#servesIndex",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SearchEngine"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SearchIndex"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#servesObjective",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StrategicGoal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#serviceSupplier",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#sharesFile",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#FileShare"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#signalOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SignalState"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BarSeries"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#signalSpec",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#SignalState"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#IndicatorSpec"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#similarTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Code"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#snapshotOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Snapshot"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#snapshots",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunCommit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#FsSnapshot"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#softwareProduced",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#WorkspaceAction"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#WorkspaceObservation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#solves",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Goal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#spawnsTask",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Transcript"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PersonalTask"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#specifies",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#stackedIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Photo"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AssetStack"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#staffsRole",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Employee"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentRole"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#stateOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ObjectState"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessObject"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#statedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ShapeStatement"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#statusOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#StatusPage"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#stepAssignedAgent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TaskStep"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#stoppedAtActivity",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ProcessInstance"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ProcessEventType"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#storedIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StorageContainer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#storedInContainer",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Blob"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StorageContainer"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#strategyRunSpec",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#StrategyRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StrategySpec"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#strategySpecUniverse",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#StrategySpec"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PortfolioGroup"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#subProcessOf",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000015"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#subscribesToEntry",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Subscription"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ServiceCatalogEntry"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#subscribesToTopic",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BusSubscription"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Topic"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#succeededBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ScreenObservation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ScreenObservation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#succeeds",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#supersedes",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TemporalFact"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TemporalFact"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#supersedesPlan",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ImplementationPlan"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ImplementationPlan"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#suppliedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyProduct"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Vendor"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#suppliesItem",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Supplier"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SupplyChainItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#suppliesService",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Supplier"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#suppliesServiceViaHost",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#suppliesTo",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#supplyChainVersionOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ComponentVersion"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#SoftwareComponent"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#supports",
+   "domain": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ],
+   "range": [
+    "http://purl.obolibrary.org/obo/BFO_0000001"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#supportsCapability",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessCapability"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#swappableWith",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#systemPromptFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Prompt"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Task"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#taggedMedia",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#MediaTag"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#taggedWithHashtag",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Document"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Hashtag"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#targetsDimension",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HarnessEdit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HarnessDimension"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#targetsService",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ServiceLevelTarget"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BusinessService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#taskStatus",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TeamTask"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TeamTaskState"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#taxonCapableOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#BiologicalProcessTerm"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#taxonEats",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ReferenceTerm"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#taxonHabitat",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#EnvironmentTerm"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#taxonRank",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Taxon"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TaxonRank"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#teamConfig",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AgentDepartment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TeamConfig"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#termAssignedTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#GlossaryTerm"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#testedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TestCase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#toState",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Transition"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#State"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#touched",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Commit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#File"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#touches",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ChangeRequest"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ConfigurationItem"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#tracePrompt",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#RunTrace"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Prompt"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#trackOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AudioTrack"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Album"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#tracksBranch",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Worktree"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Branch"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#trainedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ModelVersion"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#transcribedFrom",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Transcript"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#VoiceMessage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#transcriptOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TranscriptSegment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Transcript"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#transferOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#DownloadTransfer"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#transfersMedia",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Torrent"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#transformationOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Transformation"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DataPipeline"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#transportsVia",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#triggeredIncident",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#System"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Incident"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#triggers",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Incident"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Ticket"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#triggersPipeline",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#CodeChangeProposal"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#PipelineRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesComponent",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ComponentVersion"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesExchange",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TradingStrategy"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#ExchangeBackend"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesFeature",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ModelVersion"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#MLFeature"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesImage",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerImage"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesIngredient",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Recipe"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Food"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesModel",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Agent"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Model"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesQualityProfile",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#QualityProfile"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesSoftware",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#AgentDepartment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#CompanySoftware"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesTechnology",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ConfigurationItem"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TechnologyStandard"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesTerm",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#GlossaryTerm"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#usesTool",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#validates",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Validation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#validatesStrategy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#BacktestResult"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TradingStrategy"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#variantOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HarnessVariant"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Harness"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#verifiedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Requirement"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#TestCase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#versionOf",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#watches",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Viewer"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LiveStream"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#weightedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#ComparisonCriterion"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#StrategicGoal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#worksOnDomain",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Team"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#DevelopmentDomain"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#writesDataset",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#TransformationRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Dataset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#yieldsRecommendation",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Assessment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Recommendation"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#baselineRun",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#TrainingRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#TrainingRun"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#evaluatedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#EvaluationResult"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Dataset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#grantPath",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#PolicyPathGrant"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#SecretPath"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#grantPolicy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#PolicyPathGrant"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#AccessPolicy"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#hasColumn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#Table"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Column"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#hasRotationState",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#SecretPath"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#RotationState"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#inSchema",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#Table"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Schema"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#inStore",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#DataStore"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#partitionOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#Partition"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Topic"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#producedModel",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#TrainingRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Model"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#referencesTable",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#ForeignKey"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Table"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#subscribesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#ConsumerGroup"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Topic"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#trainedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#TrainingRun"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#Dataset"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#usesEmbeddingSpace",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#VectorCollection"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/data-platform#EmbeddingSpace"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/data-platform#viaConnection",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/data-platform#DataStore"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceConnection"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/identity-metadata#collaborates",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/identity-metadata#InteractionNetwork"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/identity-metadata#delegates",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/identity-metadata#InteractionNetwork"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/identity-metadata#follows",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/identity-metadata#InteractionNetwork"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/identity-metadata#supersedes",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#affectsEntity",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#attachedStorage",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HardwareNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#StorageArray"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#belongsToStack",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Container"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerStack"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#bootstrappedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Container"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentManifest"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#buildsImageFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerRegistry"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#PlatformService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#connectedToFabric",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HardwareNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#FabricSwitch"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#connects",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#NetworkPath"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#connectsVia",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HardwareNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#VPNTunnel"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#containerRunsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Container"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#cooledBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Rack"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#CoolingUnit"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#dependsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#deployedInPhase",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Container"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPhase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#deployedOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#PlatformService"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerStack"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#exportsMetricsTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#MetricsExporter"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ObservabilityStack"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#hasAccelerator",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HardwareNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#GPUAccelerator"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#hasInterface",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HardwareNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#NetworkInterface"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#hasPhase",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentManifest"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPhase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#hostedBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#isHost",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Node"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Host"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#jobFromTemplate",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#AutomationJob"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#AutomationJobTemplate"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#limitOf",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#HostLimit"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Host"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#managesDNSFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DNSService"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#NetworkSubnet"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#monitors",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ObservabilityStack"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#PlatformService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#mountedIn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#HardwareNode"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Rack"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#podRunsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Pod"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#poweredBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Rack"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#PowerDistribution"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#ranAgainstHost",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#AutomationJob"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Host"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#requiresPrerequisite",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPhase"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPrerequisite"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#resolvesDNSFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DNSRewrite"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#PlatformService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#routesTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ProxyRoute"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#PlatformService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#runsOn",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#HardwareNode"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#scheduledBy",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Pod"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Workload"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#servesEndpoint",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#MCPServerDeployment"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#PlatformService"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#serviceRunsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Service"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#Host"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#stackInEnvironment",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerStack"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ManagementEnvironment"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#stackSourceRepository",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#ContainerStack"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Repository"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#transitionedTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPhase"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPhase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/infrastructure#usesProfile",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentManifest"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/infrastructure#DeploymentProfile"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/sdd-spec#crossesSeam",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/sdd-spec#Contract"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/sdd-spec#dependsOn",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/core#Specification"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#Specification"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/sdd-spec#governedBy",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/sdd-spec#ConstitutionPrinciple"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/sdd-spec#inBundle",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/sdd-spec#ReleaseBundle"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/sdd-spec#servesPhase",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/sdd-spec#Phase"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/sdd-spec#targetsGoal",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/sdd-spec#Goal"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#admits",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#class",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#feeds",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/swarm#Slot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/swarm#Slot"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#hasSlot",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#hasStopRule",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#lease",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#loopsBackTo",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/swarm#Slot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/swarm#Slot"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#requiresAgentKind",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/swarm#Slot"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#AgentKind"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/swarm#role",
+   "domain": [],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#authoritativeSource",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceAuthority"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceConnection"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#authorityFacet",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceAuthority"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#authorityFor",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceAuthority"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#authorityMapping",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceAuthority"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#VirtualMapping"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#contractSource",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#MetadataContract"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceConnection"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#endpointRef",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceConnection"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#EndpointRef"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#hasPredicateFieldPair",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#VirtualMapping"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#PredicateFieldPair"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#mapsContract",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#VirtualMapping"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#MetadataContract"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#mapsOntologyClass",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#VirtualMapping"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#predicate",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#PredicateFieldPair"
+   ],
+   "range": []
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#syncClass",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SyncState"
+   ],
+   "range": [
+    "http://www.w3.org/2002/07/owl#Class"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/virtual-graph#syncConnection",
+   "domain": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SyncState"
+   ],
+   "range": [
+    "https://knuckles-team.github.io/ontology/virtual-graph#SourceConnection"
+   ]
+  }
  ]
 }

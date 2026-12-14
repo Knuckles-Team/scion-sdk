@@ -849,6 +849,7 @@ units = [
     "finance",
     "inference_kv",
     "ingest",
+    "links",
     "machine",
     "manifest",
     "meeting",

@@ -13,9 +13,12 @@ from pathlib import Path
 import pytest
 
 from scion_sdk.ontology.core_catalog import (
+    CoreProperty,
     catalog_medulla_version,
     classes_by_namespace,
     declared_classes,
+    declared_properties,
+    resolve_property,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -151,9 +154,9 @@ macro_rules! ontology_base {
             "https://example.test/onto/core#FinalRecord",
         }
     )
-    document = gen.build_catalog("9.9.9", classes)
+    document = gen.build_catalog("9.9.9", classes, [])
     assert document["classes"] == sorted(document["classes"])
-    assert json.dumps(document) == json.dumps(gen.build_catalog("9.9.9", classes))
+    assert json.dumps(document) == json.dumps(gen.build_catalog("9.9.9", classes, []))
 
     broken = dict(files)
     broken["crates/mini/ontology/mini-v1.ttl"] = "@prefix : <x> . :Thing a owl:Class"
@@ -163,6 +166,7 @@ macro_rules! ontology_base {
 
 # spec: SCION-CONNECTOR-CONTROL-R939
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R939")
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.2")
 def test_the_generator_cli_writes_and_checks_a_catalog_from_a_medulla_checkout(
     tmp_path: Path,
 ) -> None:
@@ -216,7 +220,9 @@ macro_rules! ontology_base {
     (checkout / "crates" / "mini" / "ontology" / "mini-v1.ttl").write_text(
         "@prefix : <https://example.test/onto/mini#> .\n"
         "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\n"
-        ":Thing a owl:Class .\n",
+        "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\n"
+        ":Thing a owl:Class .\n"
+        ":partOf a owl:ObjectProperty ; rdfs:domain :Thing ; rdfs:range :Thing .\n",
         encoding="utf-8",
     )
     env = {
@@ -266,20 +272,28 @@ macro_rules! ontology_base {
         "https://example.test/onto/core#AskRequest",
         "https://example.test/onto/mini#Thing",
     ]
-    assert (
-        gen.main(
-            [
-                "--medulla-src",
-                str(checkout),
-                "--pyproject",
-                str(pyproject),
-                "--out",
-                str(out),
-                "--check",
-            ]
-        )
-        == 0
+    assert document["properties"] == [
+        {
+            "iri": "https://example.test/onto/mini#partOf",
+            "domain": ["https://example.test/onto/mini#Thing"],
+            "range": ["https://example.test/onto/mini#Thing"],
+        }
+    ]
+    check = [
+        "--medulla-src",
+        str(checkout),
+        "--pyproject",
+        str(pyproject),
+        "--out",
+        str(out),
+        "--check",
+    ]
+    assert gen.main(check) == 0
+    assert gen.main(check) == 0
+    out.write_text(
+        json.dumps({**document, "properties": []}, indent=1) + "\n", encoding="utf-8"
     )
+    assert gen.main(check) == 1
 
     missing = gen.main(
         [
@@ -292,3 +306,53 @@ macro_rules! ontology_base {
         ]
     )
     assert missing == 2
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.2")
+def test_catalog_lists_declared_object_properties_with_domain_and_range() -> None:
+    properties = declared_properties()
+    assert properties
+    assert all(isinstance(prop, CoreProperty) for prop in properties)
+    (found,) = resolve_property("affectsService")
+    assert found.iri == "https://knuckles-team.github.io/ontology/core#affectsService"
+    assert found.name == "affectsService"
+    assert found.range == (
+        "https://knuckles-team.github.io/ontology/infrastructure#Service",
+    )
+    assert resolve_property(found.iri) == (found,)
+    assert resolve_property("notYetDeclaredLink") == ()
+    shipped = json.loads(
+        (_SCRIPT.parents[1] / "scion_sdk" / "ontology" / "core_catalog.json").read_text(
+            "utf-8"
+        )
+    )
+    assert [p["iri"] for p in shipped["properties"]] == sorted(
+        p["iri"] for p in shipped["properties"]
+    )
+    assert {p.iri for p in properties} == {p["iri"] for p in shipped["properties"]}
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.2")
+def test_a_malformed_catalog_document_refuses_to_load(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scion_sdk.ontology import core_catalog
+
+    base = {"medulla_version": "1", "source": "s", "classes": []}
+    (tmp_path / "ontology").mkdir()
+    document = tmp_path / "ontology" / "core_catalog.json"
+    monkeypatch.setattr(core_catalog.resources, "files", lambda _package: tmp_path)
+    for bad in (
+        {**base},
+        {**base, "properties": "x"},
+        {**base, "properties": [{"iri": "", "domain": [], "range": []}]},
+        {**base, "properties": [{"iri": "i", "domain": [1], "range": []}]},
+        {**base, "properties": [{"iri": "i", "domain": [], "range": "r"}]},
+    ):
+        document.write_text(json.dumps(bad), encoding="utf-8")
+        core_catalog._document.cache_clear()
+        with pytest.raises(ValueError, match="properties"):
+            core_catalog._document()
+    monkeypatch.undo()
+    core_catalog._document.cache_clear()
+    assert declared_properties()
