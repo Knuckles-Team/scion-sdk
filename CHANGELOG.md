@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.17.1
+
+### Fixed
+
+- A connector that declares a link contract edge serves its `connector://resources` declaration again: the resource
+  re-validates only the fields the declaration set, so a contract edge no longer carries its default target fields
+  (SCION-SOURCE-INGEST-R926.3).
+- Each link contract accepts the record types connectors actually declare, matched exactly and case-sensitively
+  (SCION-SOURCE-INGEST-R926.1).
+- No key is minted from a value that names no real thing: a URL without a network host, a loopback or unspecified
+  address, a placeholder word, an all-zero hardware address or digest, or a no-reply mailbox refuses that one edge
+  with `LINK_KEY_INVALID` (SCION-SOURCE-INGEST-R926.7).
+- `person_key` strips a `mailto:` scheme (SCION-SOURCE-INGEST-R926.13).
+
+### Changed
+
+- `repository_key` keys only an `owner/name` path on a host listed in `LINK_FORGE_HOSTS`; with no hosts configured
+  it mints no repository key (SCION-SOURCE-INGEST-R926.14).
+- An incident id that is not a shared change-management number is namespaced by its emitting system,
+  `incident:<system>:<id>`, through the new contract-edge `key_namespace` (SCION-SOURCE-INGEST-R926.5).
+
+### Added
+
+- An edge path selects one list entry by a field: `field[key=value].leaf` (SCION-SOURCE-INGEST-R926.3).
+
 ## 0.17.0
 
 ### Added
