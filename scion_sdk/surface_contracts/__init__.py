@@ -504,6 +504,16 @@ def _is_dispatch_selector(prop: Any, root: Mapping[str, Any]) -> bool:
     return not _is_object_payload(prop, root)
 
 
+def _is_condensed_shape(properties: Mapping[str, Any]) -> bool:
+    """Whether a schema keys on the ``method`` discriminator of the condensed standard.
+
+    Every condensed schema carries the ``method`` enum (SCION-CONNECTOR-CONTROL-R940.2);
+    its ``action`` enum is part of that standard shape — a write leaf after an item
+    parameter — not an action-routed tool.
+    """
+    return "method" in properties
+
+
 def _surface_gaps(
     *,
     tools: set[str],
@@ -518,7 +528,9 @@ def _surface_gaps(
     for name in sorted(tool_schemas):
         schema = tool_schemas[name] or {}
         properties = schema.get("properties") or {}
-        if _is_dispatch_selector(properties.get("action"), schema):
+        if _is_dispatch_selector(
+            properties.get("action"), schema
+        ) and not _is_condensed_shape(properties):
             found.append(f"tool {name} routes an action parameter (condensed tool)")
     if not any(not uri.startswith(_CONTENT_SCHEMES) for uri in resources):
         found.append("no data resource served")

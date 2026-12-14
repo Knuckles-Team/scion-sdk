@@ -619,6 +619,54 @@ def test_an_action_body_field_of_the_upstream_api_is_not_a_condensed_tool() -> N
     assert [f for f in routed if "condensed" in f]
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.4")
+def test_the_standard_condensed_shape_is_not_an_action_finding() -> None:
+    """The condensed standard keys every schema on its ``method`` discriminator and
+    carries the ``action`` enum of its write leaves as part of that shape
+    (SCION-CONNECTOR-CONTROL-R940.2); only a schema without the discriminator is
+    the action-routed tool the finding names."""
+    condensed = {
+        "type": "object",
+        "properties": {
+            "method": {"type": "string", "enum": ["GET", "POST"]},
+            "action": {
+                "type": "string",
+                "enum": ["refund"],
+                "description": "The sub-action to run; its method is implied.",
+            },
+        },
+        "required": ["method"],
+        "oneOf": [
+            {
+                "type": "object",
+                "properties": {"method": {"const": "GET"}},
+                "required": ["method"],
+            },
+            {
+                "type": "object",
+                "properties": {
+                    "method": {"const": "POST"},
+                    "action": {"const": "refund"},
+                },
+                "required": ["method", "action"],
+            },
+        ],
+    }
+    found = surface_findings(
+        _declaration(), **_SERVED, tool_schemas={"demo_get": condensed}
+    )
+    assert found == []
+    selector = {"type": "string", "enum": ["refund"]}
+    routed = surface_findings(
+        _declaration(),
+        **_SERVED,
+        tool_schemas={"demo_get": {"properties": {"action": selector}}},
+    )
+    assert [f for f in routed if "condensed" in f] == [
+        "tool demo_get routes an action parameter (condensed tool)"
+    ]
+
+
 def _flag_variant(tag: str) -> dict[str, object]:
     return {
         "type": "object",
