@@ -218,6 +218,7 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("LEANIX_ENABLE_WRITE", "bool", ("scion_sdk.writeback_sinks.sinks.leanix",)),
     ("LEGAL_ENABLE_WRITE", "bool", ("scion_sdk.writeback_sinks.sinks.legal",)),
     ("LGTM_ENABLE_WRITE", "bool", ("scion_sdk.writeback_sinks.sinks.ops",)),
+    ("LINK_FORGE_HOSTS", "str", ("scion_sdk.links.keys",)),
     ("MCP_CONFIG", "str", ("scion_sdk.source_connectors.connectors._mcp_stdio",)),
     ("MCP_DISABLED_TAGS", "str", ("scion_sdk.mcp.visibility_policy",)),
     ("MCP_DISABLED_TOOLS", "str", ("scion_sdk.mcp.visibility_policy",)),

@@ -1,0 +1,264 @@
+{
+ "forge_hosts": "github.com",
+ "refused": [
+  {
+   "contract": "workload-inventory-link",
+   "raw": "unix:///var/run/docker.sock"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "unix:/var/run/docker.sock"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "file:///etc/hosts"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "npipe:////./pipe/docker_engine"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "tcp://"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "http://"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "localhost"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "tcp://localhost:2375"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "127.0.0.1"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "https://127.0.0.1:9443"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "0.0.0.0"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "00:00:00:00:00:00"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "ff:ff:ff:ff:ff:ff"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "device:000000000000"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "host:"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": ""
+  },
+  {
+   "contract": "network-edge-link",
+   "raw": "localhost"
+  },
+  {
+   "contract": "network-edge-link",
+   "raw": "unix:///run/proxy.sock"
+  },
+  {
+   "contract": "network-edge-link",
+   "raw": "app.localhost"
+  },
+  {
+   "contract": "network-edge-link",
+   "raw": "https://localhost/"
+  },
+  {
+   "contract": "customer-commitment-link",
+   "raw": "customer:"
+  },
+  {
+   "contract": "service-slo-link",
+   "raw": "unknown"
+  },
+  {
+   "contract": "service-slo-link",
+   "raw": "None"
+  },
+  {
+   "contract": "service-slo-link",
+   "raw": "n/a"
+  },
+  {
+   "contract": "service-slo-link",
+   "raw": "---"
+  },
+  {
+   "contract": "process-instance-link",
+   "raw": "unknown"
+  },
+  {
+   "contract": "process-instance-link",
+   "raw": "app:none"
+  },
+  {
+   "contract": "workload-identity-link",
+   "raw": "unknown"
+  },
+  {
+   "contract": "workload-identity-link",
+   "raw": "app:null"
+  },
+  {
+   "contract": "robot-device-link",
+   "raw": "unknown"
+  },
+  {
+   "contract": "robot-device-link",
+   "raw": "000000000000"
+  },
+  {
+   "contract": "robot-device-link",
+   "raw": "device:ffffffffffff"
+  },
+  {
+   "contract": "media-library-link",
+   "raw": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "contract": "media-library-link",
+   "raw": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "noreply@example.com"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "mailto:no-reply@example.com"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "mailto:"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "person:"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "https://example.com/login"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "https://github.com/login"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "https://github.com/acme"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "https://github.com/acme/api/issues"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "https://shop.example/acme/api"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "ftp://github.com/acme/api"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "git@forge.example:acme/api.git"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "acme/api"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "12345"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "microsoft:"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "incident:12345"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "change:99"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "microsoft:0000"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "microsoft:unknown"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "two words"
+  }
+ ],
+ "accepted": [
+  {
+   "contract": "workload-inventory-link",
+   "raw": "tcp://Node.example.invalid:9001",
+   "key": "host:node.example.invalid"
+  },
+  {
+   "contract": "workload-inventory-link",
+   "raw": "node.example.invalid:2375",
+   "key": "host:node.example.invalid"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "mailto:Ada@Example.com?subject=hi",
+   "key": "same-as:ada@example.com"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "microsoft:4711",
+   "key": "incident:microsoft:4711"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "servicenow:INC0010001",
+   "key": "incident:INC0010001"
+  },
+  {
+   "contract": "incident-timeline-link",
+   "raw": "INC0010001",
+   "key": "incident:INC0010001"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "https://github.com/Acme/api",
+   "key": "repository:github.com/acme/api"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "ssh://git@github.com/acme/api.git",
+   "key": "repository:github.com/acme/api"
+  },
+  {
+   "contract": "secret-repo-reference",
+   "raw": "git@github.com:acme/api.git",
+   "key": "repository:github.com/acme/api"
+  }
+ ]
+}

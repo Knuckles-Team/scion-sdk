@@ -50,6 +50,11 @@ def _spec(side: Mapping[str, Any], contract: str) -> IngestSourceSpec:
                     "target_field": side["field"],
                     "contract": contract,
                     "role": side["role"],
+                    **(
+                        {"key_namespace": side["key_namespace"]}
+                        if "key_namespace" in side
+                        else {}
+                    ),
                 }
             ],
             tools=(side["tool"],),
@@ -95,6 +100,7 @@ async def assert_pair_mints_one_key(stem: str, monkeypatch: pytest.MonkeyPatch) 
     """Both recorded sides reach the same ``linkkey:`` node; a malformed key refuses."""
     recorded = json.loads((FIXTURES / f"{stem}.json").read_text(encoding="utf-8"))
     name = recorded["contract"]
+    monkeypatch.setenv("LINK_FORGE_HOSTS", "github.com")
     monkeypatch.setenv(KEY_ENV, "pair-test-tenant-key-0123456789abcdef")
     monkeypatch.setenv("PERSISTENCE_IDENTITY_HMAC_KEY_REF", f"env://{KEY_ENV}")
     from scion_sdk import privacy_reference

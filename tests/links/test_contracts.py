@@ -254,8 +254,9 @@ async def test_meal_nutrition_two_sources_mint_one_key(
     ],
 )
 def test_a_contract_mints_each_of_its_key_kinds(
-    contract: str, raw: str, key: str
+    contract: str, raw: str, key: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setenv("LINK_FORGE_HOSTS", "host.example")
     assert normalize_key(get_contract(contract), raw) == key
 
 

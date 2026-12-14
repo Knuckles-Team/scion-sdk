@@ -19,6 +19,7 @@ from scion_sdk.links.contracts import (
     key_node_id,
     normalize_key,
 )
+from scion_sdk.manifest.edge_path import parse_path_segment, split_path
 from scion_sdk.manifest.sources import EdgeSpec, IngestSourceSpec
 
 from ._sync_models import SourceSyncError
@@ -107,13 +108,31 @@ def _step_into(values: list[Any], part: str) -> list[Any]:
         for value in values
         for item in (value if isinstance(value, list) else [value])
     ]
-    return [item[part] for item in items if isinstance(item, Mapping) and part in item]
+    selector = parse_path_segment(part)
+    found = [
+        item[selector.field]
+        for item in items
+        if isinstance(item, Mapping) and selector.field in item
+    ]
+    if selector.match_key is None:
+        return found
+    return [
+        entry
+        for value in found
+        for entry in (value if isinstance(value, list) else [value])
+        if isinstance(entry, Mapping)
+        and str(entry.get(selector.match_key)) == selector.match_value
+    ]
 
 
 def _resolve(record: Mapping[str, Any], path: str) -> list[Any]:
-    """The values at dotted ``path``; a list on the way is mapped element-wise."""
+    """The values at ``path``; a list on the way is mapped element-wise.
+
+    A segment ``field[key=value]`` keeps only the entries of ``field`` whose
+    ``key`` equals ``value`` (see :func:`parse_path_segment`).
+    """
     values: list[Any] = [record]
-    for part in path.split("."):
+    for part in split_path(path):
         values = _step_into(values, part)
     return [ref for value in values for ref in _references(value)]
 
@@ -155,6 +174,8 @@ def _edge(
     if raw is None or isinstance(raw, Mapping | list) or not str(raw).strip():
         return []
     if edge.contract is not None:
+        if edge.key_namespace is not None:
+            raw = f"{edge.key_namespace}:{raw}"
         return _link_edge(record_id, record_type, edge=edge, raw=raw, refused=refused)
     target_id = edge.target_id_template.format(type=edge.target_type, id=raw)
     if edge.target_stream is not None:

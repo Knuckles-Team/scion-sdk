@@ -1,0 +1,58 @@
+{
+ "contract": "workload-identity-link",
+ "key": "app:app-1",
+ "sides": [
+  {
+   "connector": "keycloak-agent",
+   "tool": "keycloak_get_clients",
+   "record_type": "Client",
+   "role": "anchor",
+   "relationship": "hasLinkKey",
+   "field": "clientId",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "clientId": "App-1"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "portainer-agent",
+   "tool": "portainer_get_stacks",
+   "record_type": "Stack",
+   "role": "reference",
+   "relationship": "protectedByApp",
+   "field": "Env[name=CLIENT_ID].value",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "Env": [
+      {
+       "name": "TZ",
+       "value": "UTC"
+      },
+      {
+       "name": "CLIENT_ID",
+       "value": "App-1"
+      },
+      {
+       "name": "CLIENT_ID_OLD",
+       "value": "app-0"
+      }
+     ]
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "unknown"
+}

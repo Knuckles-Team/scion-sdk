@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from scion_sdk.manifest.edge_path import check_path
 from scion_sdk.manifest.for_each import ForEach, check_for_each
 from scion_sdk.manifest.link_vocabulary import (
     HAS_LINK_KEY,
@@ -52,7 +53,11 @@ class EdgeSpec(_Strict):
     ``anchor`` or ``peer`` emits ``hasLinkKey`` to the key node, so its
     ``relationship`` is ``hasLinkKey``; a ``reference`` emits its own
     ``relationship``, which the pack declares a sub-property of the contract's
-    derived core property. The target is always the key node, so ``target_type``,
+    derived core property. ``key_namespace`` names the emitting system and is
+    put before the field value as ``<namespace>:<value>``, for a contract whose
+    key is namespaced by system (``incident:<system>:<id>``). ``target_field``
+    may select one entry of a list by a field of the entry
+    (``Env[name=CLIENT_ID].value``, :mod:`scion_sdk.manifest.edge_path`). The target is always the key node, so ``target_type``,
     ``target_id_template``, ``target_fields`` and ``target_stream`` are not set.
     """
 
@@ -65,10 +70,17 @@ class EdgeSpec(_Strict):
     target_stream: str | None = Field(default=None, pattern=_ID_PATTERN)
     contract: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9-]{0,63}$")
     role: LinkRole | None = None
+    key_namespace: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,31}$")
 
     @model_validator(mode="after")
     def _check(self) -> EdgeSpec:
+        try:
+            check_path(self.target_field)
+        except ValueError as exc:
+            raise ValueError(f"target_field: {exc}") from None
         if self.contract is None:
+            if self.key_namespace is not None:
+                raise ValueError("key_namespace needs a contract")
             if self.role is not None:
                 raise ValueError("role needs a contract")
             if "target_type" not in self.model_fields_set:
