@@ -1,0 +1,45 @@
+{
+ "contract": "network-edge-link",
+ "key": "hostname:www.home.example",
+ "sides": [
+  {
+   "connector": "technitium-dns-mcp",
+   "tool": "technitium_get_records",
+   "record_type": "DnsRecord",
+   "role": "peer",
+   "relationship": "hasLinkKey",
+   "field": "name",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "name": "www.Home.Example"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "adguard-home-agent",
+   "tool": "adguard_home_list_rewrites",
+   "record_type": "AdGuardRewrite",
+   "role": "peer",
+   "relationship": "hasLinkKey",
+   "field": "domain",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "domain": "www.home.example."
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "has space"
+}

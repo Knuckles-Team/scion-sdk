@@ -1,0 +1,45 @@
+{
+ "contract": "source-citation-link",
+ "key": "url:016177872359062b01a92eb7fed5ddb07b429a0521318f3c77d02e6dde1592ca",
+ "sides": [
+  {
+   "connector": "archivebox-api",
+   "tool": "archivebox_get_snapshots",
+   "record_type": "WebSnapshot",
+   "role": "anchor",
+   "relationship": "hasLinkKey",
+   "field": "url",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "url": "HTTPS://Example.invalid:443/a/?utm_source=x#frag"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "pulselink-mcp",
+   "tool": "pulse_search",
+   "record_type": "Source",
+   "role": "reference",
+   "relationship": "citesCapture",
+   "field": "url",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "url": "https://example.invalid/a"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "ftp://example.invalid/a"
+}

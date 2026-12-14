@@ -25,7 +25,9 @@ from scion_sdk.links import (
     make_normalizer,
     normalize_key,
 )
+from scion_sdk.links.entries import builtin_contracts
 from tests.links.link_support import install, peer_contract, ticket_contract
+from tests.links.pair_support import assert_pair_mints_one_key
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R926.1")
@@ -114,3 +116,181 @@ def test_declaration_problem_names_a_connector_error_and_never_a_data_error(
     assert unknown is not None and unknown.code == "LINK_CONTRACT_UNKNOWN"
     wrong = declaration_problem("ticket-link", "anchor", "ChatRoom")
     assert wrong is not None and wrong.code == "LINK_ROLE_CLASS_MISMATCH"
+
+
+# --- The shipped contracts: both recorded sides reach one key node ---
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.5")
+async def test_incident_timeline_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("incident_timeline", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.6")
+async def test_service_slo_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("service_slo", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.7")
+async def test_workload_inventory_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("workload_inventory", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.8")
+async def test_customer_commitment_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("customer_commitment", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.9")
+async def test_code_data_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("code_data", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.10")
+async def test_network_edge_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("network_edge", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.11")
+async def test_process_instance_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("process_instance", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.12")
+async def test_control_evidence_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("control_evidence", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.13")
+async def test_identity_alias_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("identity_alias", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.14")
+async def test_secret_repo_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("secret_repo", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.15")
+async def test_media_library_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("media_library", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.16")
+async def test_robot_device_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("robot_device", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.17")
+async def test_source_citation_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("source_citation", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.18")
+async def test_workload_identity_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("workload_identity", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.19")
+async def test_cdc_table_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("cdc_table", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.20")
+async def test_meal_nutrition_two_sources_mint_one_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await assert_pair_mints_one_key("meal_nutrition", monkeypatch)
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.5")
+@pytest.mark.parametrize(
+    ("contract", "raw", "key"),
+    [
+        ("incident-timeline-link", "CHG0030001", "change:CHG0030001"),
+        ("workload-inventory-link", "AA:BB:CC:00:11:22", "device:aabbcc001122"),
+        ("workload-inventory-link", "device:AA-BB-CC-00-11-22", "device:aabbcc001122"),
+        ("customer-commitment-link", "https://www.Acme.com/x", "customer:acme.com"),
+        ("code-data-link", "topic:orders.v1", "topic:orders.v1"),
+        ("code-data-link", "collection:Main.Docs", "collection:main.docs"),
+        ("process-instance-link", "app:Billing App", "app:billing-app"),
+        ("network-edge-link", "*.Home.Example", "hostname:*.home.example"),
+        ("cdc-table-link", "topic:cdc.orders", "topic:cdc.orders"),
+        (
+            "secret-repo-reference",
+            "ssh://git@Host.example/Acme/Api/",
+            "repository:host.example/acme/api",
+        ),
+    ],
+)
+def test_a_contract_mints_each_of_its_key_kinds(
+    contract: str, raw: str, key: str
+) -> None:
+    assert normalize_key(get_contract(contract), raw) == key
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.5")
+def test_the_identity_key_refuses_when_no_tenant_key_is_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scion_sdk import privacy_reference
+
+    monkeypatch.delenv("PERSISTENCE_IDENTITY_HMAC_KEY_REF", raising=False)
+    privacy_reference._reference_key.cache_clear()
+    with pytest.raises(LinkContractError) as refusal:
+        normalize_key(get_contract("identity-alias-links"), "ada@example.com")
+    assert refusal.value.code == "LINK_KEY_INVALID"
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.5")
+def test_a_reference_edge_must_emit_the_contract_relationship() -> None:
+    assert (
+        declaration_problem(
+            "service-slo-link", "reference", "UptimeMonitor", "observesService"
+        )
+        is None
+    )
+    problem = declaration_problem(
+        "service-slo-link", "reference", "UptimeMonitor", "timelineOf"
+    )
+    assert problem is not None and problem.code == "LINK_ROLE_CLASS_MISMATCH"
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.5")
+def test_every_shipped_contract_names_a_complete_entry() -> None:
+    assert len(LINK_CONTRACTS) == 16
+    assert list(LINK_CONTRACTS.values()) == list(builtin_contracts())
+    for contract in LINK_CONTRACTS.values():
+        assert (contract.mode == "peer") == (contract.reference_relationship is None)
+        assert contract.key_kind in contract.key_kinds
+        assert any(contract.classes_for(role) for role in ("anchor", "peer"))

@@ -1,0 +1,45 @@
+{
+ "contract": "customer-commitment-link",
+ "key": "service:billing-service",
+ "sides": [
+  {
+   "connector": "servicenow-api",
+   "tool": "servicenow_get_table",
+   "record_type": "CmdbBusinessService",
+   "role": "anchor",
+   "relationship": "hasLinkKey",
+   "field": "name",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "name": "Billing Service"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "atlassian-agent",
+   "tool": "confluence_get_pages",
+   "record_type": "ConfluencePage",
+   "role": "reference",
+   "relationship": "commitsService",
+   "field": "title",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "title": "billing-service"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "!!!"
+}

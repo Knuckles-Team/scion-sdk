@@ -1,0 +1,45 @@
+{
+ "contract": "control-evidence-link",
+ "key": "control:nist-csf:PR.AC-1",
+ "sides": [
+  {
+   "connector": "ciso-assistant-api",
+   "tool": "ciso_get_audits",
+   "record_type": "Audit",
+   "role": "anchor",
+   "relationship": "hasLinkKey",
+   "field": "controlRef",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "controlRef": "NIST-CSF:PR.AC-1"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "onetrust-api",
+   "tool": "onetrust_get_issues",
+   "record_type": "ComplianceIssue",
+   "role": "reference",
+   "relationship": "evidencesControl",
+   "field": "control",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "control": "nist-csf: PR.AC-1"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "PR.AC-1"
+}

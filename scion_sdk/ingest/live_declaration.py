@@ -209,7 +209,9 @@ def _check_link_edges(sources: Iterable[IngestSourceSpec]) -> None:
         for edge in spec.edges:
             if edge.contract is None or edge.role is None:
                 continue
-            refusal = declaration_problem(edge.contract, edge.role, spec.record_type)
+            refusal = declaration_problem(
+                edge.contract, edge.role, spec.record_type, edge.relationship
+            )
             if refusal is not None:
                 raise DeclarationError(f"source {spec.source_id!r}: {refusal}")
 

@@ -203,7 +203,7 @@ def _link_edge(
     or class is a declaration error and fails the run.
     """
     contract_name, role = edge.contract or "", edge.role or "anchor"
-    problem = declaration_problem(contract_name, role, record_type)
+    problem = declaration_problem(contract_name, role, record_type, edge.relationship)
     if problem is not None:
         raise SourceSyncError(problem.code, str(problem))
     contract = get_contract(contract_name)

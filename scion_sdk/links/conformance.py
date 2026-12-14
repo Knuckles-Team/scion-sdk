@@ -65,7 +65,9 @@ def check_link_edges(
             if edge.contract is None or edge.role is None:
                 continue
             code, detail = "", ""
-            refusal = declaration_problem(edge.contract, edge.role, source.record_type)
+            refusal = declaration_problem(
+                edge.contract, edge.role, source.record_type, edge.relationship
+            )
             if refusal is not None:
                 code, detail = refusal.code, str(refusal)
             elif not resolve_property(get_contract(edge.contract).derived_property):

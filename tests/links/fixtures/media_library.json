@@ -1,0 +1,45 @@
+{
+ "contract": "media-library-link",
+ "key": "media:268a532cd46399e30a7f69d2ea3b02364749abda88771e4bdb4f277d79e6ee39",
+ "sides": [
+  {
+   "connector": "jellyfin-mcp",
+   "tool": "jellyfin_get_items",
+   "record_type": "MediaItem",
+   "role": "peer",
+   "relationship": "hasLinkKey",
+   "field": "identity",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "identity": "movie|Blade Runner|1982"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "hdhomerun-mcp",
+   "tool": "hdhomerun_get_recording_rules",
+   "record_type": "Recording",
+   "role": "peer",
+   "relationship": "hasLinkKey",
+   "field": "identity",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "identity": "Movie | blade runner! | 1982"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "movie|blade runner"
+}

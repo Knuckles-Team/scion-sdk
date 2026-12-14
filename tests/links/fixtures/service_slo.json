@@ -1,0 +1,45 @@
+{
+ "contract": "service-slo-link",
+ "key": "service:billing-service",
+ "sides": [
+  {
+   "connector": "leanix-agent",
+   "tool": "leanix_source_factsheets",
+   "record_type": "FactSheet",
+   "role": "anchor",
+   "relationship": "hasLinkKey",
+   "field": "name",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "name": "Billing Service"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "uptime-kuma-agent",
+   "tool": "uptime_kuma_get_monitors",
+   "record_type": "uptimekuma",
+   "role": "reference",
+   "relationship": "observesService",
+   "field": "name",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "name": "Billing service"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "!!!"
+}

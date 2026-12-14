@@ -1,0 +1,45 @@
+{
+ "contract": "process-instance-link",
+ "key": "process:invoice",
+ "sides": [
+  {
+   "connector": "camunda-mcp",
+   "tool": "camunda7_get_process_definitions",
+   "record_type": "ProcessDefinition",
+   "role": "anchor",
+   "relationship": "hasLinkKey",
+   "field": "key",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "key": "invoice"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "leanix-agent",
+   "tool": "leanix_source_factsheets",
+   "record_type": "FactSheet",
+   "role": "reference",
+   "relationship": "loadsProcess",
+   "field": "name",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "name": "Invoice"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "bad key!"
+}

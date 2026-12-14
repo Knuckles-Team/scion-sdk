@@ -1,0 +1,47 @@
+{
+ "contract": "robot-device-link",
+ "key": "device:aabbcc001122",
+ "sides": [
+  {
+   "connector": "home-assistant-agent",
+   "tool": "homeassistant_get_registry",
+   "record_type": "Device",
+   "role": "peer",
+   "relationship": "hasLinkKey",
+   "field": "connections.0",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "connections": {
+      "0": "AA:BB:CC:00:11:22"
+     }
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "firmwright-connector",
+   "tool": "firmwright_board_list",
+   "record_type": "BoardInventory",
+   "role": "peer",
+   "relationship": "hasLinkKey",
+   "field": "serial",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "serial": "aabbcc001122"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "x"
+}

@@ -35,6 +35,7 @@ def ticket_contract(
         or make_normalizer("ticket", upper_trimmed, r"[A-Z]{2,5}[0-9]{3,10}"),
         mode="anchor_reference",
         derived_property=derived_property,
+        reference_relationship="timelineOf",
         anchor_classes=("Ticket",),
         reference_classes=("ChatRoom",),
     )

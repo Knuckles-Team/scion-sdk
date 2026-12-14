@@ -1,0 +1,47 @@
+{
+ "contract": "workload-identity-link",
+ "key": "app:billing-app",
+ "sides": [
+  {
+   "connector": "keycloak-agent",
+   "tool": "keycloak_list_clients",
+   "record_type": "Client",
+   "role": "anchor",
+   "relationship": "hasLinkKey",
+   "field": "clientId",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "clientId": "Billing-App"
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "connector": "container-manager-mcp",
+   "tool": "k8s_list_pods",
+   "record_type": "Deployment",
+   "role": "reference",
+   "relationship": "protectedByApp",
+   "field": "labels.app",
+   "records": [
+    {
+     "id": "r-1",
+     "updated": "2026-11-01",
+     "labels": {
+      "app": "billing-app"
+     }
+    },
+    {
+     "id": "r-2",
+     "updated": "2026-11-02"
+    }
+   ]
+  }
+ ],
+ "malformed": "bad id!"
+}
