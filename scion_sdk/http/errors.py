@@ -19,8 +19,15 @@ from scion_sdk.http.retry import (
 )
 
 __all__ = [
+    "REASON_INVALID_ARGUMENT",
+    "REASON_RATE_LIMITED",
+    "REASON_TIMEOUT",
+    "REASON_UNAUTHORIZED",
+    "REASON_UPSTREAM_UNAVAILABLE",
+    "HttpInvalidArgumentError",
     "HttpProblemError",
     "HttpRateLimitedError",
+    "HttpStatusError",
     "HttpUnauthorizedError",
     "ResponseTooLargeError",
     "RetriesExhaustedError",
@@ -32,8 +39,30 @@ __all__ = [
 ]
 
 
+#: The stable refusal codes an upstream failure is served under.
+REASON_RATE_LIMITED = "RATE_LIMITED"
+REASON_INVALID_ARGUMENT = "INVALID_ARGUMENT"
+REASON_UPSTREAM_UNAVAILABLE = "UPSTREAM_UNAVAILABLE"
+REASON_TIMEOUT = "TIMEOUT"
+REASON_UNAUTHORIZED = "UNAUTHORIZED"
+
+
 class HttpProblemError(ApiError):
-    """An upstream call failed; ``problem`` describes how."""
+    """An upstream call failed; ``problem`` describes how.
+
+    ``reason`` and ``code`` make it a typed refusal: the MCP error handling serves
+    it as ``"<reason>: <message>"`` with ``{"reason": <reason>}``, so the caller
+    sees a stable code instead of an internal error (SCION-CONNECTOR-CONTROL-R025.9).
+    """
+
+    #: JSON-RPC server error code the refusal is served under.
+    code: int = -32000
+    _reason: str = REASON_UPSTREAM_UNAVAILABLE
+
+    @property
+    def reason(self) -> str:
+        """The stable refusal code."""
+        return self._reason
 
     def __init__(self, problem: ProblemDetails) -> None:
         super().__init__(problem.title or problem.type)
@@ -43,9 +72,27 @@ class HttpProblemError(ApiError):
 class HttpUnauthorizedError(HttpProblemError, UnauthorizedError):
     """The upstream rejected the credentials (401) or the access (403)."""
 
+    _reason = REASON_UNAUTHORIZED
+
+
+class HttpInvalidArgumentError(HttpProblemError):
+    """The upstream refused the request as malformed or unprocessable (400, 422)."""
+
+    _reason = REASON_INVALID_ARGUMENT
+
+
+class HttpStatusError(HttpProblemError):
+    """Any other error status; the message names it (``... (HTTP 503)``)."""
+
+    def __init__(self, problem: ProblemDetails) -> None:
+        super().__init__(problem)
+        self.args = (f"{problem.title or problem.type} (HTTP {problem.status})",)
+
 
 class HttpRateLimitedError(HttpProblemError):
     """The upstream answered 429; ``retry_after`` is in seconds when known."""
+
+    _reason = REASON_RATE_LIMITED
 
     @property
     def retry_after(self) -> float | None:
@@ -57,6 +104,8 @@ class HttpRateLimitedError(HttpProblemError):
 class UpstreamTimeoutError(HttpProblemError):
     """The upstream did not answer within the timeout."""
 
+    _reason = REASON_TIMEOUT
+
 
 class UpstreamUnavailableError(HttpProblemError):
     """No connection to the upstream could be established."""
@@ -67,7 +116,17 @@ class TlsVerificationError(HttpProblemError):
 
 
 class RetriesExhaustedError(HttpProblemError):
-    """Every attempt the retry policy allowed failed."""
+    """Every attempt the retry policy allowed failed.
+
+    ``reason`` is ``TIMEOUT`` when the failures were timeouts.
+    """
+
+    @property
+    def reason(self) -> str:
+        """``TIMEOUT`` for timeouts, otherwise ``UPSTREAM_UNAVAILABLE``."""
+        cause = self.problem.extensions.get("cause")
+        timed_out = isinstance(cause, str) and cause.endswith("Timeout")
+        return REASON_TIMEOUT if timed_out else REASON_UPSTREAM_UNAVAILABLE
 
 
 class ResponseTooLargeError(HttpProblemError):
@@ -86,8 +145,10 @@ def error_for_response(
     problem = ProblemDetails.for_status(status)
     if status in (401, 403):
         return HttpUnauthorizedError(problem)
+    if status in (400, 422):
+        return HttpInvalidArgumentError(problem)
     if status != 429:
-        return HttpProblemError(problem)
+        return HttpStatusError(problem)
     retry_after = parse_retry_after(response.headers.get("retry-after"))
     if retry_after is not None:
         extensions = {**problem.extensions, "retry_after": retry_after}

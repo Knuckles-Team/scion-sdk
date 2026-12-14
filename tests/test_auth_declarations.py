@@ -25,7 +25,7 @@ from scion_sdk.auth.declare import (
     open_client,
 )
 from scion_sdk.auth.tokens import TokenRequestError
-from scion_sdk.http.errors import TlsVerificationError
+from scion_sdk.http.errors import HttpUnauthorizedError, TlsVerificationError
 from scion_sdk.testing.certificates import issue_test_certificates
 from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
 
@@ -105,9 +105,12 @@ def test_static_credential_retries_once_after_rotation(
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R028.4")
 def test_unchanged_credential_is_not_retried() -> None:
-    with ScriptedHttpServer(ScriptedResponse(status=401)) as server:
-        with _open(server, Bearer(env="DEMO_TOKEN")) as managed:
-            assert managed.client.get("/x").status_code == 401
+    with (
+        ScriptedHttpServer(ScriptedResponse(status=401)) as server,
+        _open(server, Bearer(env="DEMO_TOKEN")) as managed,
+    ):
+        with pytest.raises(HttpUnauthorizedError):
+            managed.client.get("/x")
         assert len(server.requests) == 1
 
 

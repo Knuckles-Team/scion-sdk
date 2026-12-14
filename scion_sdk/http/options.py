@@ -105,6 +105,11 @@ class HttpClientOptions:
         allow_loopback: Permit loopback destinations under ``pin_egress``.
         verify_pinned_peer: Check the connected peer against the pin; disable
             only for an injected in-process test transport.
+        raise_on_status: Raise the typed refusal for a final response with status 400
+            or above (after the retry policy has run) instead of returning it. The
+            connector client factory sets it, so a reply is never read as data
+            when the upstream failed. Off by default: a caller that inspects
+            statuses itself keeps the response.
         payment: The caller's grant for answering an HTTP 402 challenge; with none,
             a 402 is returned unchanged and nothing is paid.
 
@@ -126,6 +131,7 @@ class HttpClientOptions:
     allow_loopback: bool = False
     verify_pinned_peer: bool = True
     payment: PaymentAuthorization | None = None
+    raise_on_status: bool = False
 
     def __post_init__(self) -> None:
         credential_headers = any(is_sensitive_name(name) for name in self.headers)

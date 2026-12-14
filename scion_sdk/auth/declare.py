@@ -395,6 +395,7 @@ def _assemble_client(
             headers=dict(headers or {}),
             retry=retry or RetryPolicy(),
             allow_plaintext=allow_plaintext,
+            raise_on_status=True,
         ),
         transport=transport,
     )
@@ -412,6 +413,12 @@ def client_factory(
     headers: Mapping[str, str] | None = None,
 ) -> Callable[[], httpx.Client]:
     """A ``get_client()`` that builds the declared client once and reuses it.
+
+    The client raises the typed refusal for a final response with status 400 or
+    above, after its retries (``RATE_LIMITED``, ``INVALID_ARGUMENT``,
+    ``UNAUTHORIZED``, otherwise ``UPSTREAM_UNAVAILABLE`` naming the status; a
+    timeout is ``TIMEOUT``). A connector never reads a failed reply as data
+    (SCION-CONNECTOR-CONTROL-R940).
 
     Raises (when called):
         AuthConfigurationError: ``url_env`` is not set or the declaration is

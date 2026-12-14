@@ -11,8 +11,10 @@ import pytest
 
 from scion_sdk.exceptions import ApiError, UnauthorizedError
 from scion_sdk.http.errors import (
+    HttpInvalidArgumentError,
     HttpProblemError,
     HttpRateLimitedError,
+    HttpStatusError,
     HttpUnauthorizedError,
     RetriesExhaustedError,
     TlsVerificationError,
@@ -168,7 +170,15 @@ def test_error_for_response_classes() -> None:
         isinstance(bare_limit, HttpRateLimitedError) and bare_limit.retry_after is None
     )
     generic = error_for_response(_response(500), b"")
-    assert type(generic) is HttpProblemError
+    assert type(generic) is HttpStatusError
+    assert isinstance(generic, HttpProblemError)
+    assert (generic.reason, str(generic)) == (
+        "UPSTREAM_UNAVAILABLE",
+        "Internal Server Error (HTTP 500)",
+    )
+    invalid = error_for_response(_response(422), b"")
+    assert type(invalid) is HttpInvalidArgumentError
+    assert invalid.reason == "INVALID_ARGUMENT"
 
 
 def test_error_for_transport_failure_classes() -> None:

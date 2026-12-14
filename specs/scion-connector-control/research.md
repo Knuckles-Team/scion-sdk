@@ -103,6 +103,25 @@ None.
 - deploy: SCION-CONNECTOR-CONTROL-R650.1.2
 - non-goals: SCION-CONNECTOR-CONTROL-R067
 
+## Upstream status refusals (R940)
+
+Finding. `client_factory` returned a client that retried under its policy but returned the final 4xx or 5xx response unchanged. A connector that called `.json()` on the reply turned an upstream failure into an empty or misleading answer. Transport failures (timeouts, connection loss, TLS) already raised typed errors; only statuses did not.
+
+Options.
+
+1. The governed client raises a stable refusal on a final status of 400 or above (chosen).
+2. One checked-response helper (`ensure_success` already exists) that every connector must call.
+
+Decision. Option 1. A helper only protects code that remembers to call it, and the failure it prevents is silent. The survey of the fleet found response reads with no status check in 30 of 93 connectors, and the one-shot builder's generated `_result` (`response.json()` when the body is non-empty) has none. A client that raises protects all of them without touching a connector, and a connector that wants statuses opts out by building its client without the option.
+
+Why not a transport or an httpx response hook. A hook runs before the auth flow sees the response, so a refresh-on-401 auth would never get to retry; a transport would break the 402 payment and cookie-session transports that inspect statuses above it. The check therefore lives in the client's `send`, after the whole auth and transport stack has run.
+
+Scope. Only the client built by `open_client` and `client_factory` raises; `build_http_client` keeps returning responses unless `raise_on_status` is set, so the token and login clients, the OIDC probes and the SDK adapters that map statuses themselves are unchanged. Statuses below 400 (including redirects the client does not follow) are returned.
+
+Mapping. 429 `RATE_LIMITED`; 400 and 422 `INVALID_ARGUMENT`; 401 and 403 `UNAUTHORIZED` (the existing `HttpUnauthorizedError`, still an `UnauthorizedError`); every other status `UPSTREAM_UNAVAILABLE` naming the status; a timeout `TIMEOUT`. Error messages come from the SDK's own status text; the upstream body is never echoed.
+
+Known cost. A connector that reads declared non-2xx responses as data (an OpenAPI runtime that maps documented 404 or 409 answers) now sees the refusal first, and must build its client with the option off or catch the refusal.
+
 ## Contradictions
 
 - same-repo: C-1, C-2, C-3, C-4, C-5, C-6, C-7, C-8, C-9, C-10

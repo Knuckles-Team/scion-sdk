@@ -43,6 +43,7 @@ from scion_sdk.http.egress_resolution import _check_pinned_base_host
 from scion_sdk.http.options import HttpClientOptions
 from scion_sdk.http.payments import AsyncPaymentTransport, PaymentTransport
 from scion_sdk.http.redaction import redact_origin
+from scion_sdk.http.responses import aensure_success, ensure_success
 from scion_sdk.http.transport import AsyncGovernedTransport, GovernedTransport
 from scion_sdk.version import __version__
 
@@ -107,6 +108,52 @@ class _AsyncSessionClient(httpx.AsyncClient):
             return await super().send(request, **kwargs)
         finally:
             request.extensions.pop("scion_session_guard", None)
+
+
+def _refuse(response: httpx.Response) -> None:
+    """Raise the typed refusal for a final status of 400 or above, closing the response."""
+    try:
+        ensure_success(response)
+    except BaseException:
+        response.close()
+        raise
+
+
+async def _arefuse(response: httpx.Response) -> None:
+    """The asynchronous form of :func:`_refuse`."""
+    try:
+        await aensure_success(response)
+    except BaseException:
+        await response.aclose()
+        raise
+
+
+class _RaisingClient(httpx.Client):
+    def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        response = super().send(request, **kwargs)
+        _refuse(response)
+        return response
+
+
+class _RaisingSessionClient(_SessionClient):
+    def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        response = super().send(request, **kwargs)
+        _refuse(response)
+        return response
+
+
+class _AsyncRaisingClient(httpx.AsyncClient):
+    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        response = await super().send(request, **kwargs)
+        await _arefuse(response)
+        return response
+
+
+class _AsyncRaisingSessionClient(_AsyncSessionClient):
+    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        response = await super().send(request, **kwargs)
+        await _arefuse(response)
+        return response
 
 
 class _SessionTransport(httpx.BaseTransport):
@@ -304,7 +351,11 @@ def build_http_client(
         airgap_type: Any = _AsyncAirgapTransport
         session_transport_type: Any = _AsyncSessionTransport
         session_client_type: Any = _AsyncSessionClient
-        client_type: Any = httpx.AsyncClient
+        client_type: Any = (
+            _AsyncRaisingClient if options.raise_on_status else httpx.AsyncClient
+        )
+        if options.raise_on_status:
+            session_client_type = _AsyncRaisingSessionClient
     else:
         base = httpx.HTTPTransport
         governed_type = GovernedTransport
@@ -312,7 +363,9 @@ def build_http_client(
         airgap_type = _AirgapTransport
         session_transport_type = _SessionTransport
         session_client_type = _SessionClient
-        client_type = httpx.Client
+        client_type = _RaisingClient if options.raise_on_status else httpx.Client
+        if options.raise_on_status:
+            session_client_type = _RaisingSessionClient
     inner = transport or base(**_transport_kwargs(options))
     governed = governed_type(
         inner,
