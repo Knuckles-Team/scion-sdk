@@ -185,3 +185,106 @@ def test_an_incident_id_of_another_system_is_namespaced_by_that_system() -> None
     assert normalize_key(contract, "ms:INC0010001") == normalize_key(
         contract, "INC0010001"
     )
+
+
+def _edge_sources() -> list[dict[str, Any]]:
+    edges = {
+        "Client": ("hasLinkKey", "clientId", "workload-identity-link", "anchor"),
+        "Host": ("hasLinkKey", "name", "workload-inventory-link", "peer"),
+        "Stack": (
+            "protectedByApp",
+            "Env[name=CLIENT_ID].value",
+            "workload-identity-link",
+            "reference",
+        ),
+    }
+    return [
+        {
+            "source_id": record_type.lower(),
+            "record_type": record_type,
+            "tools": (f"list_{record_type.lower()}",),
+            "records_path": "data",
+            "id_field": "id",
+            "edges": [
+                {
+                    "relationship": relationship,
+                    "target_field": field,
+                    "contract": contract,
+                    "role": role,
+                }
+            ],
+        }
+        for record_type, (relationship, field, contract, role) in edges.items()
+    ]
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+def test_a_declaration_with_contract_edges_round_trips_through_its_dump() -> None:
+    from scion_sdk.manifest.sources import IngestSourceDeclaration
+
+    declaration = IngestSourceDeclaration.model_validate(
+        {"connector": "demo", "sources": _edge_sources()}
+    )
+    again = IngestSourceDeclaration.model_validate(
+        declaration.model_dump(exclude_unset=True)
+    )
+    assert again == declaration
+    assert {e.role for s in again.sources for e in s.edges} == {
+        "anchor",
+        "peer",
+        "reference",
+    }
+    # a target_type the connector supplies stays refused
+    supplied = _edge_sources()
+    supplied[0]["edges"][0]["target_type"] = "LinkKey"
+    with pytest.raises(ValidationError, match="target_type"):
+        IngestSourceDeclaration.model_validate(
+            {"connector": "demo", "sources": supplied}
+        )
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")
+async def test_the_served_declaration_resource_carries_contract_edges() -> None:
+    from fastmcp import Client, FastMCP
+    from mcp_types import ToolAnnotations
+
+    from scion_sdk.ingest.live_declaration import source_meta
+    from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
+    from scion_sdk.manifest.sources import IngestSourceDeclaration
+    from scion_sdk.mcp.declaration_resource import register_live_declaration
+
+    server = FastMCP("demo")
+    for spec in _edge_sources():
+
+        def read() -> dict:
+            return {"data": []}
+
+        server.tool(
+            read,
+            name=spec["tools"][0],
+            annotations=ToolAnnotations(readOnlyHint=True),
+            meta=source_meta(
+                source_id=spec["source_id"],
+                record_type=spec["record_type"],
+                id_field="id",
+                preset={"params_style": "args"},
+                edges=spec["edges"],
+            ),
+        )
+
+    async def surfaces(_: list[dict[str, Any]]) -> dict[str, Any]:
+        return {}
+
+    register_live_declaration(server, "demo", surface_summary=surfaces)
+    async with Client(server) as client:
+        contents = await client.read_resource(RESOURCES_URI)
+    body = json.loads(contents[0].text)
+    served = IngestSourceDeclaration.model_validate(body)
+    edges = {s.record_type: s.edges[0] for s in served.sources}
+    assert {k: e.role for k, e in edges.items()} == {
+        "Client": "anchor",
+        "Host": "peer",
+        "Stack": "reference",
+    }
+    assert edges["Stack"].target_field == "Env[name=CLIENT_ID].value"
+    assert all("target_type" not in e for s in body["sources"] for e in s["edges"])

@@ -51,7 +51,7 @@ def register_live_declaration(
         if surface_summary is not None:
             declaration = IngestSourceDeclaration.model_validate(
                 {
-                    **declaration.model_dump(),
+                    **declaration.model_dump(exclude_unset=True),
                     "surfaces": await surface_summary(current_descriptors),
                 }
             )
