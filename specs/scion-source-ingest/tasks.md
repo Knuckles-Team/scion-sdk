@@ -300,3 +300,24 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T293 [US1] SCION-SOURCE-INGEST-R924 The robotics edge adapter batches robot streams for edge ingest: bounded pages, device identity and sequence stamp, digest-idempotent resend and full-queue backpressure.
 - [ ] T294 [US1] SCION-SOURCE-INGEST-R925.1 model the subsystem in the planned model file, prove `si/sync_replay_is_idempotent` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_sync_replay_idempotence.py::test_replay_applies_each_change_once` (planned).
 - [ ] T295 [US1] SCION-SOURCE-INGEST-R925.2 model the subsystem in the planned model file, prove `si/cursor_advances_monotonically` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_cursor_monotonicity.py::test_cursor_never_moves_backwards` (planned).
+- [ ] T296 [US1] SCION-SOURCE-INGEST-R926.1 Add the `scion_sdk/links/` package with the contract model, the registry and the key normalizers.
+- [ ] T297 [US1] SCION-SOURCE-INGEST-R926.2 Extend the core catalog generator and loader with object properties.
+- [ ] T298 [US1] SCION-SOURCE-INGEST-R926.3 Add `contract` and `role` to `EdgeSpec` and branch in `_edge`.
+- [ ] T299 [US1] SCION-SOURCE-INGEST-R926.4 Add the link edge check to certification.
+- [ ] T300 [US1] SCION-SOURCE-INGEST-R926.5 Add the `incident-timeline-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T301 [US1] SCION-SOURCE-INGEST-R926.6 Add the `service-slo-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T302 [US1] SCION-SOURCE-INGEST-R926.7 Add the `workload-inventory-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T303 [US1] SCION-SOURCE-INGEST-R926.8 Add the `customer-commitment-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T304 [US1] SCION-SOURCE-INGEST-R926.9 Add the `code-data-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T305 [US1] SCION-SOURCE-INGEST-R926.10 Add the `network-edge-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T306 [US1] SCION-SOURCE-INGEST-R926.11 Add the `process-instance-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T307 [US1] SCION-SOURCE-INGEST-R926.12 Add the `control-evidence-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T308 [US1] SCION-SOURCE-INGEST-R926.13 Add the `identity-alias-links` contract entry, its key normalizer and its fixture pair.
+- [ ] T309 [US1] SCION-SOURCE-INGEST-R926.14 Add the `secret-repo-reference` contract entry, its key normalizer and its fixture pair.
+- [ ] T310 [US1] SCION-SOURCE-INGEST-R926.15 Add the `media-library-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T311 [US1] SCION-SOURCE-INGEST-R926.16 Add the `robot-device-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T312 [US1] SCION-SOURCE-INGEST-R926.17 Add the `source-citation-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T313 [US1] SCION-SOURCE-INGEST-R926.18 Add the `workload-identity-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T314 [US1] SCION-SOURCE-INGEST-R926.19 Add the `cdc-table-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T315 [US1] SCION-SOURCE-INGEST-R926.20 Add the `meal-nutrition-link` contract entry, its key normalizer and its fixture pair.
+- [ ] T316 [US1] SCION-SOURCE-INGEST-R926.21 Add the served hot-path proof for the shared key.
