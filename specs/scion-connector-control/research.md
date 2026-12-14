@@ -120,7 +120,12 @@ Scope. Only the client built by `open_client` and `client_factory` raises; `buil
 
 Mapping. 429 `RATE_LIMITED`; 400 and 422 `INVALID_ARGUMENT`; 401 and 403 `UNAUTHORIZED` (the existing `HttpUnauthorizedError`, still an `UnauthorizedError`); every other status `UPSTREAM_UNAVAILABLE` naming the status; a timeout `TIMEOUT`. Error messages come from the SDK's own status text; the upstream body is never echoed.
 
-Known cost. A connector that reads declared non-2xx responses as data (an OpenAPI runtime that maps documented 404 or 409 answers) now sees the refusal first, and must build its client with the option off or catch the refusal.
+Known cost and the one decision about it. The default is global: there is no per-connector opt-out. A connector that reads declared non-2xx responses as data (an OpenAPI runtime that maps documented 404 or 409 answers) now sees the refusal first and must change in one of two ways, its choice per case:
+
+1. Catch `HttpStatusError`, `HttpInvalidArgumentError` or `HttpRateLimitedError` around the call, read `error.problem.status`, and map that status to the operation's declared response exactly as it maps a returned response today.
+2. Stop treating declared error statuses as data: let the refusal reach the caller as the stable code and return only declared 2xx bodies as results.
+
+The one connector found that does this is `immich-api`: `immich_api/openapi_runtime.py` passes every response through `require_response_status(operation, response.status_code)` and `immich_api/openapi_response.py` maps declared statuses. Its declared non-2xx answers must be mapped from the refusal (option 1), or its runtime must stop reading declared error statuses as data (option 2). That change is its own connector packet; this SDK change does not touch it.
 
 ## Contradictions
 
