@@ -13,6 +13,7 @@ from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
 
 
 @pytest.mark.asyncio
+@pytest.mark.spec("SCION-SOURCE-INGEST-R008.1")
 async def test_weather_authorization_and_checkpoint_binding():
     @asynccontextmanager
     async def quota(name):

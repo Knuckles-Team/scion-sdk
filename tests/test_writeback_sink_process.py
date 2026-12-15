@@ -106,10 +106,12 @@ class Aris:
         return self.attrs.get(model_id, {})
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R600.7")
 def test_gather_collects_all_four_sections() -> None:
     assert gather_intelligence(Reader(), "bpmn_process:invoice") == EXPECTED
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R600.7")
 def test_camunda_write_is_hash_idempotent() -> None:
     client = Camunda()
     first = push_process_intelligence(Reader(), camunda_client=client)
@@ -120,6 +122,7 @@ def test_camunda_write_is_hash_idempotent() -> None:
     assert (second.enriched, second.skipped, client.writes) == (0, 1, ["PI-1"])
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R600.7")
 def test_aris_write_sets_the_model_attribute_once() -> None:
     client = Aris()
     reader = Reader("aris_model:M1")
@@ -128,6 +131,7 @@ def test_aris_write_sets_the_model_attribute_once() -> None:
     assert push_process_intelligence(reader, aris_client=client).skipped == 1
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R600.7")
 @pytest.mark.parametrize(
     ("client", "enriched", "skipped", "errors"),
     [
@@ -146,6 +150,7 @@ def test_no_instance_skips_and_a_failing_client_does_not_abort(
     )
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R600.7")
 def test_dry_run_proposes_without_writing_and_no_client_is_a_no_op() -> None:
     client = Camunda()
     result = push_process_intelligence(Reader(), camunda_client=client, dry_run=True)
@@ -180,6 +185,7 @@ class _Engine:
         self.graph_compute = _GraphCompute(Reader())
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R600.7")
 def test_sink_reads_the_engine_graph_and_pushes() -> None:
     reader = GraphComputeReader(_Engine())
     assert {pid for pid, _ in reader.process_nodes()} == {

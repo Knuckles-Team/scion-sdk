@@ -52,6 +52,7 @@ def _write(path: Path, document: object) -> Path:
     return path
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.55")
 async def test_config_anchors_paths_and_lists_connectors(tmp_path: Path) -> None:
     config = _write(
         tmp_path / "runner.yml",
@@ -71,6 +72,7 @@ async def test_config_anchors_paths_and_lists_connectors(tmp_path: Path) -> None
     assert isinstance(listed, ConnectorDescriptor) and listed == descriptor
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.55")
 def test_config_rejects_literal_secrets_without_echoing_them(tmp_path: Path) -> None:
     literal = "example-literal-value-9f2c"
     endpoint = {"url": "https://freshrss.example.invalid/mcp", "bearer_token": literal}
@@ -96,6 +98,7 @@ def test_config_rejects_literal_secrets_without_echoing_them(tmp_path: Path) -> 
             load_runner_config(path)
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.55")
 def test_endpoint_spec_rules() -> None:
     for bad in (
         {},
@@ -107,6 +110,7 @@ def test_endpoint_spec_rules() -> None:
             EndpointSpec.model_validate(bad)
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.55")
 def test_credential_endpoints_resolve_or_refuse(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

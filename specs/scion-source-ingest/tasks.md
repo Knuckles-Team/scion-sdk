@@ -323,3 +323,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T316 [US1] SCION-SOURCE-INGEST-R926.21 Add the served hot-path proof for the shared key.
 - [x] T317 [US1] SCION-SOURCE-INGEST-R927 Read a source's record ID at a dotted path and refuse an unresolved path.
 - [x] T318 [US1] SCION-SOURCE-INGEST-R928 Key a source's field map by the source and resolve it per source.
+- [ ] T319 [US1] SCION-SOURCE-INGEST-R004.54 Bind the shipped typed-record ingest path to its row: the document and media entity builders and the blob-first media store, with the proving tests.
+- [ ] T320 [US1] SCION-SOURCE-INGEST-R004.55 Bind the shipped runner configuration and endpoint surface to its row: the validated config load, the config registry, the endpoint rules and the credential endpoints, with the proving tests.
+- [ ] T321 [US1] SCION-SOURCE-INGEST-R008.1 Bind the shipped admitted weather MCP source to its row: the registration, the pre-request authorization and the checkpoint binding, with the proving test.
+- [ ] T322 [US1] SCION-SOURCE-INGEST-R902.7 Bind the shipped connector-parity catalog to its row: the preset listing and the parity map with its summary, with the proving test.
+- [ ] T323 [US1] SCION-SOURCE-INGEST-R600.7 Bind the shipped process-intelligence write-back sink to its row: the gather, the hash-idempotent push, the dry-run proposal and the sink wiring, with the proving tests.

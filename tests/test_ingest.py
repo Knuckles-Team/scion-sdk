@@ -198,6 +198,7 @@ def test_relationship_source_type_is_never_guessed() -> None:
     assert edge.relation_reference.endswith("relations/Item/rel")
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.54")
 def test_malformed_change_sets_fail_before_io() -> None:
     raw = bind("demo-mcp", "demo", sanitize=False)
     with pytest.raises(IngestError, match="JSON"):
@@ -245,6 +246,7 @@ async def test_submissions_chain_the_durable_checkpoint() -> None:
     assert later.provider_checkpoint.position["sequence"] == 2
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.54")
 async def test_media_bytes_go_to_blob_storage_first() -> None:
     transport = _Transport()
     asset = MediaAsset(b"\x89PNG", "image/png", name="cover")

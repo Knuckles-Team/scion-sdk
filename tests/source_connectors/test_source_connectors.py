@@ -448,6 +448,7 @@ def test_slim_and_perm_sync_connectors_enumerate_ids_and_access():
         SlimConnector()  # type: ignore[abstract]
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R902.7")
 def test_package_presets_and_onyx_parity_catalog():
     assert list_presets() == sorted(PACKAGE_PRESETS)
     first = list_presets()[0]
