@@ -71,6 +71,7 @@ class RecordingRegistry:
 @pytest.mark.parametrize(
     "client", [object(), SimpleNamespace(server_registry=SimpleNamespace())]
 )
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941")
 def test_medulla_registry_requires_register_server(client: object) -> None:
     with pytest.raises(
         ServerRegistryUnavailableError,
@@ -79,6 +80,7 @@ def test_medulla_registry_requires_register_server(client: object) -> None:
         MedullaServerRegistry(client)
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941")
 def test_medulla_registry_uses_register_server() -> None:
     recorder = RecordingRegistry([True])
     registry: ServerRegistry = MedullaServerRegistry(
@@ -97,6 +99,7 @@ def test_medulla_dependency_declares_first_compatible_floor() -> None:
     assert "medulla>=3.3.5,<4.0.0" in project["dependencies"]
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941")
 def test_lease_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(
         "MCP_FLEET_REGISTRATION_TTL_SECS", str(MIN_LEASE_TTL_SECONDS - 1)
@@ -111,6 +114,7 @@ def test_lease_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941")
 async def test_maintain_registration_retries_after_failures(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -128,6 +132,7 @@ async def test_maintain_registration_retries_after_failures(
     assert "retrying" in caplog.text and "refused" in caplog.text
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941")
 async def test_registration_lifespan_starts_and_stops() -> None:
     registry = RecordingRegistry([True])
     lifespan = registration_lifespan(

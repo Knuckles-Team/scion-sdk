@@ -62,6 +62,7 @@ def provider(*, allowed=True):
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019")
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045")
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.13")
 def test_native_search_manifest_fragments_and_json_schemas():
     server, disclosure = provider()
 
@@ -96,6 +97,7 @@ def test_native_search_manifest_fragments_and_json_schemas():
     asyncio.run(run())
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.13")
 def test_auth_denial_also_denies_known_manifest_and_fragment_uris():
     server, disclosure = provider(allowed=False)
 
@@ -111,6 +113,7 @@ def test_auth_denial_also_denies_known_manifest_and_fragment_uris():
     asyncio.run(run())
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.13")
 @pytest.mark.parametrize("suffix", ["-1", "01", "true", "1000000"])
 def test_native_fragment_index_refuses(suffix):
     server, disclosure = provider()
@@ -125,6 +128,7 @@ def test_native_fragment_index_refuses(suffix):
     asyncio.run(run())
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.13")
 def test_stale_schema_uri_refuses():
     server, disclosure = provider()
 
@@ -140,6 +144,7 @@ def test_stale_schema_uri_refuses():
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019")
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.13")
 @pytest.mark.parametrize("field", ["parameters", "output_schema"])
 def test_same_alias_schema_replacement_refuses_stale_metadata(field):
     server, disclosure = provider()
