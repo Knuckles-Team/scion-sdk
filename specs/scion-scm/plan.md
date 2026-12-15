@@ -40,13 +40,13 @@ no unknowns
 
 ## Phase 1: Design
 
-- **Owner:** This spec family: each filed row names the new module it implements (the typed source client and the virtual workspace mount under `scion_sdk/`); the served development tools stay in the repository-manager connector, which composes the SDK client.
-- **Cohesion:** One path from a served development tool through the source client and the workspace mount to a committed changeset; no other write path is added.
-- **Dependency direction:** The client depends on the governed HTTP transport and the credential references of `scion_sdk/credentials/`; the connector depends on the SDK; the SDK never imports the connector.
-- **Interface depth:** Shallow: the client exposes one frozen method per served `source.*` operation and the mount one flush path; tests reach them only through the served tools and the module entries.
-- **Special cases:** A refused changeset never flushes partially; an unresolved credential reference never reaches the transport; resolved values never enter logs, receipts, or cache entries.
-- **State:** The only new state is the pending changeset; a replayed flush commits the same changeset and the digest-keyed blob cache stays bounded.
-- **Environment:** The spec files carry no credentials or host data; the client accepts credential references only.
+- **Owner:** This spec family: the source client rows own `scion_sdk/source/`, the mount rows own `scion_sdk/source/mount.py`, the change-proposal rows own `scion_sdk/scm/`; the connector composes the client and arbora hosts the served tools. No row hands its rule to another spec.
+- **Cohesion:** One typed path from a served `source.*` operation to a receipt: the client method builds the request, the bounded cache serves or fetches the blob, the receipt records the digest and identity. The change-proposal records and their normalizer stay together in `scion_sdk/scm/`.
+- **Dependency direction:** the client and the mount depend on the governed HTTP transport (`scion_sdk/http/`) and the credential references (`scion_sdk/credentials/`); the connector and arbora depend on the SDK, never the reverse; the normalizer is a protocol the SDK owns and the connector implements.
+- **Interface depth:** Shallow: the client exposes one frozen typed method per served `source.*` operation, the mount one read/write/flush surface, the SCM contract one normalizer and two registration functions; tests reach the rule only through them or through the served MCP tools.
+- **Special cases:** A refused write produces no effect and advances no revision; a cache read whose digest does not match evicts and re-reads; a bad webhook signature and an unknown event are refused before any client call; a flagged merge tool refuses without an approval reference before any client call.
+- **State:** The client keeps no state beyond the bounded digest-keyed blob cache (entry and byte bounds, LRU eviction); the mount keeps the pending changeset until flush; the SCM records are frozen value objects.
+- **Environment:** The client accepts credential references only (`env://`, `openbao://`); resolved values never enter logs, receipts or cache entries; the served tools carry no host data.
 
 1. Add the typed source client module under `scion_sdk/` with one
    frozen method per served `source.*` operation and the bounded digest-keyed
@@ -71,7 +71,7 @@ deployment for ordinary pull-request validation.
 - `scion_sdk/credentials/` resolves `env://` and `openbao://`
   references. The client accepts credential references only; resolved values
   never enter logs, receipts, or cache entries.
-- `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:164`
+- `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:142`
   is where the connector's served development tools register. `dispatch_async`
   at `scion_sdk/mcp/action_dispatch.py:218` invokes their methods.
   The served side already exists in the SDK. This spec adds the client and
@@ -210,7 +210,7 @@ The hash also does not prove a multi-read result is revision-consistent.
 
 ### Change-proposal contract
 
-Rollup SCION-SCM-R003 adds the package `scion_sdk/scm/`. `records.py` holds the frozen change-proposal and feedback records; see [data-model.md](data-model.md). `events.py` holds the `ScmEventNormalizer` protocol, the `verify_webhook` verifier and `register_scm_normalizer`. The verifier supports an HMAC-SHA256 scheme and a static shared-token scheme, both compared in constant time. The owner-approval flag extends `_register_operation` in `scion_sdk/mcp/method_tools.py:163`. A flagged tool refuses without an approval reference before any client call. The SDK still serves nothing itself: each connector registers the normalize tool, and arbora calls it through `fleet.call`.
+Rollup SCION-SCM-R003 adds the package `scion_sdk/scm/`. `records.py` holds the frozen change-proposal and feedback records; see [data-model.md](data-model.md). `events.py` holds the `ScmEventNormalizer` protocol, the `verify_webhook` verifier and `register_scm_normalizer`. The verifier supports an HMAC-SHA256 scheme and a static shared-token scheme, both compared in constant time. The owner-approval flag is carried by the condensed surface (`scion_sdk/mcp/condensed_surface.py`). A flagged operation's tool refuses without an approval reference before any client call. The SDK still serves nothing itself: each connector registers the normalize tool, and arbora calls it through `fleet.call`.
 
 ## Phase 2: Task approach
 
@@ -232,7 +232,7 @@ Console scripts and connector imports reach the owners below; each row's Caller 
 - `scion_sdk/source/_blob_cache.py` (line 15): cited by 9 rows; its importers are named in each row's Caller chain.
 - `scion_sdk/source/_client_channel.py` (line 24): cited by 9 rows; its importers are named in each row's Caller chain.
 - `scion_sdk/mcp/tool_surface.py` (line 72): cited by 5 rows; its importers are named in each row's Caller chain.
-- `scion_sdk/mcp/method_tools.py` (line 163): `_register_operation` carries the owner-approval flag (SCION-SCM-R003.3).
+- `scion_sdk/mcp/condensed_surface.py`: the condensed registration carries the owner-approval flag (SCION-SCM-R003.3).
 - `scion_sdk/scm/events.py` (new): `register_scm_normalizer` adds the normalize tool (SCION-SCM-R003.4).
 - `scion_sdk/source/client.py` (line 84): cited by 4 rows; its importers are named in each row's Caller chain.
 

@@ -54,7 +54,7 @@ def test_build_server_registers_tools_and_content_from_the_declaration(
     tools, resources, prompts = asyncio.run(_read(mcp))
     assert args.transport == "stdio"
     assert mcp.name == "demo-mcp"
-    assert any("list_items" in t for t in tools)
+    assert "demo_items" in tools
     assert "ontology://demo-mcp/demo.ttl" in resources
     assert "connector://resources" in resources
     assert any(u.startswith("skill://") for u in resources)
@@ -213,22 +213,66 @@ def test_connector_forwards_every_tool_surface_keyword(democonn, monkeypatch) ->
             api=Api,
             get_client=get_client,
             tool_prefix="dm",
-            verbose_register=more,
+            tool_registry=(("extra", "EXTRATOOL", more),),
             result_coercer=coerce,
-            action_dispatch=True,
-            verbose_targets=(
-                {"client_cls": Api, "get_client": get_client, "prefix": "vb"},
-            ),
         ),
     )
     _, mcp = build_server("democonn", command_args=["--transport", "stdio"])
     assert seen["tool_prefix"] == "dm"
     assert seen["result_coercer"] is coerce
-    assert seen["verbose_register"] is more
-    assert seen["action_dispatch"] is True
-    assert seen["verbose_targets"][0]["prefix"] == "vb"
+    assert seen["tool_registry"] == [("extra", "EXTRATOOL", more)]
+    # The verbose fields are retired (SCION-CONNECTOR-CONTROL-R941.6).
+    assert not {"verbose_register", "action_dispatch", "verbose_targets"} & set(seen)
     tools, _, _ = asyncio.run(_read(mcp))
-    assert "demo_extra" in tools and "dm_list_items" in tools
+    assert "demo_extra" in tools and "dm_items" in tools
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.4")
+def test_build_server_forwards_the_declared_manifest(democonn, monkeypatch) -> None:
+    import democonn
+
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    class MergeApi:
+        def merge_pull_request(self, number: int = 1) -> dict[str, str]:
+            """Merge the pull request.
+
+            POST /merge
+            """
+            return {"id": str(number)}
+
+    manifest = ({"method": "merge_pull_request", "owner_approval_required": True},)
+    monkeypatch.setattr(
+        democonn,
+        "connector",
+        Connector(api=MergeApi, get_client=lambda: MergeApi(), manifest=manifest),
+    )
+    _, mcp = build_server("democonn", command_args=["--transport", "stdio"])
+    tool = registered_tools(mcp)["demo_merge"]
+    assert tool.meta == {"owner_approval_required": True}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.4")
+def test_build_server_refuses_a_merge_write_without_the_flag(
+    democonn, monkeypatch
+) -> None:
+    import democonn
+
+    class MergeApi:
+        def merge_pull_request(self, number: int = 1) -> dict[str, str]:
+            """Merge the pull request.
+
+            POST /merge
+            """
+            return {"id": str(number)}
+
+    monkeypatch.setattr(
+        democonn,
+        "connector",
+        Connector(api=MergeApi, get_client=lambda: MergeApi()),
+    )
+    with pytest.raises(ValueError, match="TOOL_APPROVAL_FLAG_MISSING"):
+        build_server("democonn", command_args=["--transport", "stdio"])
 
 
 def test_build_server_loads_config_before_transport_defaults(

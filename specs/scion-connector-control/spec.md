@@ -34,7 +34,7 @@ vendor connector package ──manifest and entry point──▶ SDK discovery/c
 7. Connector-internal tool choice or inbound event triage may request a proposal from a decision service. This proposal is observational only. It never directly authorizes a side effect or bypasses deterministic write-back rules.
 8. The release contract locks a published compatible graph-client wheel. An isolated installed consumer verifies its generated types, native kernels, and error catalog. A source overlay, unpinned wheel, or stale lock cannot replace the release dependency.
 9. Every connector package performs HTTPS calls through the SDK's shared TLS profile in `tls/`; no connector may disable certificate verification with a bare boolean flag or silence the underlying TLS warning library (SCION-CONNECTOR-CONTROL-R017). The SDK's full test suite, strict type checking, and documentation build must pass cleanly against the connector control implementation from a fresh checkout, with no partial or broken module left in the merged source tree (SCION-CONNECTOR-CONTROL-R018).
-10. `register_tool_surface` must register one typed, annotated tool per API operation by default, without environment mode selection. Action-dispatch tools are an opt-in compatibility mode. R026 derives the operation tools and R032 preserves explicit additional registration.
+10. `register_tool_surface` serves the condensed MCP surface: one tool per resource with a `method` parameter, generated deterministically from the connector's operations by `scion_sdk/mcp/condensed_surface.py` (SCION-CONNECTOR-CONTROL-R941). Layer 1 keeps one typed client method per upstream operation. Hand-written registrar tools are preserved whole and listed in the surface contracts. No environment mode selects the surface; the verbose 1:1 mode is retired.
 
 ## Portable development and contribution
 
@@ -150,7 +150,7 @@ The SDK transports visual observations and provenance between steps. EG owns dur
 
 **SCION-CONNECTOR-CONTROL-R052.2 — Behavior.** Pass ordered observation references to the next authorized step in the same run. EG owns durable storage and retention. SDK request_cache is not cross-request memory.
 
-**SCION-CONNECTOR-CONTROL-R052.3 — Wiring.** Bind create_mcp_server tools/call through tool_surface or method_tools and dispatch_async. Forward the observation to EG state, then AU. The current SDK path lacks this producer and binding.
+**SCION-CONNECTOR-CONTROL-R052.3 — Wiring.** Bind create_mcp_server tools/call through tool_surface and dispatch_async. Forward the observation to EG state, then AU. The current SDK path lacks this producer and binding.
 
 **SCION-CONNECTOR-CONTROL-R052.4 — Refusal.** Refuse expired, invalidated, uncommitted, unauthorized, cross-tenant/run, and wrong-schema references before provider calls. Never substitute another request's cache.
 

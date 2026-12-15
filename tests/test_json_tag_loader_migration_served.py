@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 
+from scion_sdk.mcp.action_dispatch import dispatch_async
 from scion_sdk.mcp.server import create_mcp_server
 from scion_sdk.mcp.tool_surface import register_tool_surface
 from scion_sdk.testing.fleet_migration import (
@@ -24,13 +26,20 @@ from scion_sdk.testing.fleet_migration import (
 
 
 class Backend:
-    """The controlled backend each connector fixture supplies."""
+    """The controlled backend each connector fixture supplies.
+
+    It is also the layer-1 client of the condensed replacement: one typed
+    method per operation, with its path in the docstring.
+    """
 
     def __init__(self) -> None:
         self.calls = 0
 
     def get_item(self, item_id: str) -> dict[str, str]:
-        """Read one item."""
+        """Read one item.
+
+        GET /items/{item_id}
+        """
         if not item_id:
             raise ToolError("denied: item_id required")
         self.calls += 1
@@ -56,8 +65,13 @@ def _replacement(backend: Backend, kind: str) -> FastMCP[Any]:
     _a, mcp, _m = create_mcp_server(
         "new", version="0.0.0", command_args=["--transport", "stdio"]
     )
-    if kind == "explicit_callback":
-
+    if kind == "operation":
+        # The default: the condensed surface of the layer-1 client.
+        register_tool_surface(
+            mcp, service="svc", client_cls=Backend, get_client=lambda: backend
+        )
+    elif kind == "explicit_callback":
+        # A hand-written tool, preserved exactly as registered.
         def extra(server: Any) -> None:
             @server.tool(name="svc_get_item", tags={"backend", "gated", "operation"})
             def get_item(item_id: str) -> dict[str, str]:
@@ -66,24 +80,32 @@ def _replacement(backend: Backend, kind: str) -> FastMCP[Any]:
                     raise ToolError("denied: item_id required")
                 return backend.get_item(item_id)
 
-        register_tool_surface(mcp, service="svc", verbose_register=extra)
+        register_tool_surface(
+            mcp, service="svc", registrars=[("operation", "OPERATIONTOOL", extra)]
+        )
     else:
+        # A hand-written tool dispatching through the action dispatch.
+        def dispatch_tools(server: Any) -> None:
+            @server.tool(name="svc_get_item", tags={"backend", "gated", "operation"})
+            async def get_item(item_id: str, ctx: Context) -> Any:
+                return await dispatch_async(
+                    backend, "get_item", {"item_id": item_id}, ctx=ctx
+                )
+
         register_tool_surface(
             mcp,
             service="svc",
-            client_cls=Backend,
-            get_client=lambda: backend,
-            action_dispatch=kind == "action_dispatch",
+            registrars=[("operation", "OPERATIONTOOL", dispatch_tools)],
         )
     return mcp
 
 
 def _entries(
-    kind: str, *, target: str = "svc_get_item", tags=("backend", "gated", "operation")
+    kind: str, *, target: str | None = None, tags=("backend", "gated", "operation")
 ):
     mapping = OperationMapping(
         "svc_get_item",
-        target,
+        target or ("svc_items" if kind == "operation" else "svc_get_item"),
         "i",
         "i",
         "o",
@@ -114,11 +136,19 @@ async def _run(
 ):
     old, new = Backend(), Backend()
     source = _source(old) if source_tags is None else _source(old, tags=source_tags)
+    # The condensed target takes the method of the call; the source fixture
+    # stays legacy-faithful.
+    driven = tuple(
+        replace(call, target_arguments={"method": "GET", **call.arguments})
+        if kind == "operation"
+        else call
+        for call in calls
+    )
     return await run_loader_parity(
         entries if entries is not None else _entries(kind),
         ServerUnderParity(source, lambda: old.calls) if with_source else None,
         ServerUnderParity(_replacement(new, kind), lambda: new.calls),
-        calls,
+        driven,
         sdk_revision="r1",
         protocol_version="2025-06",
         fixture_seed="seed",
@@ -134,8 +164,15 @@ async def test_tools_list_and_call_reach_backend() -> None:
     receipt = await _run("operation", [PERMIT])
     assert isinstance(receipt, ParityReceipt)
     assert receipt.backend_counts == (("svc_get_item", 1, 1),)
-    assert ("svc_get_item", "input_schema", "equal") in receipt.comparisons
+    # The condensed target's tool shape differs from the legacy tool it
+    # replaces: the comparison records the difference, and only
+    # schema_difference tolerates it.
+    assert ("svc_get_item", "input_schema", "different") in receipt.comparisons
     assert [p for p in receipt.problems if p.code != "schema_difference"] == []
+    # A preserved hand-written tool keeps the source shape: equal everywhere.
+    same_shape = await _run("explicit_callback", [PERMIT])
+    assert ("svc_get_item", "input_schema", "equal") in same_shape.comparisons
+    assert same_shape.problems == ()
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R054.4")

@@ -26,7 +26,7 @@ through fastmcp's own API:
 | Field | Applied as |
 |---|---|
 | `tool_registry` | `(tag, toggle_setting, registrar)` entries, used instead of `tools` |
-| `action_tools`, `action_prefixes` | registrars whose action-routed tools are served one typed tool per action, named `<prefix>_<action>` |
+| `action_tools` | registrars whose action-routed tools are preserved exactly as registered |
 | `inline_tools` | functions or fastmcp `Tool` values, added with `FastMCP.add_tool` |
 | `routes` | `Route(path, handler, methods, name)`, added with `FastMCP.custom_route`; never `/health` or `/ready` |
 | `readiness` | an async probe returning `Readiness(ready, detail)`, served at `GET /ready` (200 or 503) |
@@ -118,25 +118,34 @@ An unknown mode is an error, never an unauthenticated server. With
 ## Tool surface
 
 `register_tool_surface(mcp, service=..., client_cls=Api, get_client=...)`
-registers one MCP tool per API operation: one per public method of the client
-class, named `<prefix>_<operation>`. A fleet gateway scales the catalog through
-lazy `find` and load. The SDK tags every tool `gated`, and the gateway reveals it on demand.
+registers the condensed MCP surface: one tool per resource with a `method`
+parameter, generated deterministically from the operations of the client class
+(layer 1, one typed method per upstream operation). A collection path and its
+item path form one resource; a write leaf after an item parameter becomes an
+`action` on the parent resource. A fleet gateway scales the catalog through
+lazy `find` and load. The SDK tags every generated tool `gated`, and the
+gateway reveals it on demand.
 
 | Tool property | Source |
 |---|---|
-| Name | `<prefix>_<method>`; `prefix` is `tool_prefix` or the service name without `-mcp`/`-agent`/`-api`/`-server` |
-| Input schema | the OpenAPI operation manifest (`manifest=`), else the method signature and type hints |
-| Description | the manifest summary, else the docstring |
-| Annotations | the HTTP verb: GET is read-only; DELETE is destructive; PUT and DELETE are idempotent; other verbs are not read-only |
+| Name | `<prefix>_<resource>`; `prefix` is `tool_prefix` or the service name without `-mcp`/`-agent`/`-api`/`-server` |
+| Input schema | a discriminated union keyed by the resource's HTTP methods: one branch per operation holding the operation's own schema — its path, query, header and body parameters. An operation the spec types nothing for keeps a `params_json` fallback on its own branch |
+| Description | the resource's operations, in serve order, with their summaries |
+| Annotations | the method set: read-only only when every method reads; destructive when DELETE is present; idempotent only when every method is idempotent |
+
+The served server carries the surface census, and every upstream operation is
+reachable through exactly one tool, method and action; a duplicate or an
+uncovered operation refuses registration.
 
 Registrars (`tools_module`, `tool_registry` or `registrars`) add the tools that
-are not client-method wrappers, such as ingest tools; each honours a
-`<TAG>TOOL` setting. With a client, the SDK splits a registrar tool that routes
-an `action` string into one typed tool per action. An action that an operation
-tool serves stays with that tool. `register_action_tools(mcp, entries, prefixes=...)`
-splits action tools with or without a client. `action_dispatch=True` keeps them
-whole for compatibility. No environment mode selects the surface. A destructive
-operation asks the connected user to confirm and is cancelled when it cannot.
+are not generated from the client, such as ingest tools and hand-written
+action-routed tools; each honours a `<TAG>TOOL` setting and its tools are
+preserved exactly as registered — the condensed surface never splits, renames
+or drops a hand-written tool. `register_action_tools(mcp, entries)` serves
+their tools with or without a client. No environment mode selects the surface.
+Every write method and every declared-destructive operation asks the connected
+user to confirm and is cancelled when it cannot; a tool carrying a write
+advertises the standard `confirm` argument on every branch.
 
 ## Visibility
 

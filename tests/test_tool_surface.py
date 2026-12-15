@@ -1,14 +1,23 @@
-"""The condensed, intent-gated tool surface entry point."""
+"""The condensed, intent-gated tool surface entry point.
+
+SCION-CONNECTOR-CONTROL-R941.6: the verbose 1:1 mode is retired. The
+``Connector`` declaration and ``register_tool_surface`` hold no verbose
+field, the per-operation registration module and the action splitter are
+gone, and no environment mode selects the surface.
+"""
 
 from __future__ import annotations
 
 import ast
+import importlib.util
+import inspect
 from pathlib import Path
 from typing import Any, Literal
 
 import pytest
 from fastmcp import Client, FastMCP
 
+from scion_sdk.connector import Connector
 from scion_sdk.mcp.tool_surface import (
     GATED_TAG,
     GATED_TOOLS_ATTRIBUTE,
@@ -35,6 +44,62 @@ def register_free_tools(mcp: FastMCP[Any]) -> None:
     def demo_free(action: str, params_json: str = "{}") -> str:
         """Free-form action tool."""
         return action
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941.6")
+def test_the_retired_verbose_fields_are_gone() -> None:
+    """The declaration and the surface hold no verbose field; the retired
+    modules are gone; a declaration passing one fails at construction."""
+    fields = set(Connector.__dataclass_fields__)
+    retired_fields = {
+        "verbose_targets",
+        "verbose_register",
+        "action_dispatch",
+        "action_prefixes",
+    }
+    assert not fields & retired_fields
+    params = inspect.signature(register_tool_surface).parameters
+    assert not set(params) & retired_fields
+    assert "action_providers" not in params
+    for module in (
+        "scion_sdk.mcp.method_tools",
+        "scion_sdk.mcp.action_split",
+        "scion_sdk.mcp._tool_surface_actions",
+        "scion_sdk.certify.successor_parity",
+    ):
+        assert importlib.util.find_spec(module) is None, f"{module} still exists"
+    with pytest.raises(TypeError):
+        Connector(verbose_targets=())
+    with pytest.raises(TypeError):
+        Connector(action_dispatch=True)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941")
+def test_the_condensed_surface_replaces_the_per_operation_surface() -> None:
+    """``client_cls``/``get_client`` register one condensed tool per resource;
+    the hand-written registrar tool is preserved exactly as registered."""
+
+    def register_router_tools(mcp: FastMCP[Any]) -> None:
+        @mcp.tool()
+        def demo_router(action: Literal["get_item", "list_users"]) -> str:
+            """Hand-written action-routed tool."""
+            return action
+
+    mcp: FastMCP[Any] = FastMCP("demo")
+    register_tool_surface(
+        mcp,
+        service="demo-api",
+        client_cls=DemoApiUsers,
+        get_client=get_client,
+        registrars=[register_router_tools],
+        tool_prefix="demo",
+    )
+    names = set(registered_tools(mcp))
+    # One tool per resource (items, users), not one per client method.
+    assert names == {"demo_items", "demo_users", "demo_router"}
+    router = registered_tools(mcp)["demo_router"]
+    assert "action" in router.parameters["properties"]  # preserved whole
+    assert gated_tool_names(mcp) == {"demo_items", "demo_users", "demo_router"}
 
 
 def test_condensed_tools_always_register_gated() -> None:
@@ -92,27 +157,6 @@ async def test_condensed_tool_is_callable() -> None:
     assert result.content[0].text == "get_item"
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R020")
-def test_client_registers_operations_and_retires_action_tools() -> None:
-    """``client_cls``/``get_client`` register one tool per client operation.
-
-    A registrar's ``action``-routed tool leaves the served surface when the
-    operation tools register (SCION-CONNECTOR-CONTROL-R020).
-    """
-    mcp: FastMCP[Any] = FastMCP("demo")
-    register_tool_surface(
-        mcp,
-        service="demo-api",
-        client_cls=DemoApiUsers,
-        get_client=get_client,
-        registrars=[register_items_tools],
-        tool_prefix="demo",
-        action_providers={"demo_items": ["get_item"]},
-    )
-    names = set(registered_tools(mcp))
-    assert names == {"demo_get_item", "demo_delete_item", "demo_list_users"}
-
-
 def test_invalid_surface_declarations() -> None:
     mcp: FastMCP[Any] = FastMCP("demo")
     with pytest.raises(ValueError):
@@ -121,58 +165,13 @@ def test_invalid_surface_declarations() -> None:
         register_tool_surface(mcp, service="demo", registrars=["not callable"])
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R032")
-def test_verbose_register_runs_alongside_condensed() -> None:
-    """SCION-CONNECTOR-CONTROL-R032: an opt-in verbose registrar runs too."""
-    mcp: FastMCP[Any] = FastMCP("demo")
-
-    def register_verbose(server: FastMCP[Any]) -> None:
-        @server.tool()
-        def demo_get_item(params_json: str = "{}") -> str:
-            """Verbose per-method tool."""
-            return params_json
-
-    tags = register_tool_surface(
-        mcp,
-        service="demo-api",
-        registrars=[register_items_tools],
-        verbose_register=register_verbose,
-    )
-    assert tags == ["items"]
-    names = set(registered_tools(mcp))
-    assert names == {"demo_items", "demo_get_item"}
-    assert gated_tool_names(mcp) == {"demo_items"}  # no client: registrars only
-
-
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R032")
-def test_verbose_register_name_collision_with_condensed_rejected() -> None:
-    """A verbose tool reusing a condensed tool's name is refused."""
-    mcp: FastMCP[Any] = FastMCP("demo")
-
-    def register_colliding(server: FastMCP[Any]) -> None:
-        @server.tool(name="demo_items")
-        def demo_items_again(params_json: str = "{}") -> str:
-            """Collides with the condensed tool name."""
-            return params_json
-
-    with pytest.raises(ValueError, match="collides"):
-        register_tool_surface(
-            mcp,
-            service="demo-api",
-            registrars=[register_items_tools],
-            verbose_register=register_colliding,
-        )
-
-
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R020")
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941.6")
 def test_no_mode_parameter_or_environment_toggle() -> None:
     """No ``MCP_TOOL_MODE``/mode parameter or environment branch selects the surface.
 
     Registrar tools register gated; a repository-wide scan confirms no live
     reference to a mode toggle remains outside explanatory prose.
     """
-    import inspect
-
     mcp: FastMCP[Any] = FastMCP("demo")
     tags = register_tool_surface(
         mcp, service="demo-api", registrars=[register_items_tools]

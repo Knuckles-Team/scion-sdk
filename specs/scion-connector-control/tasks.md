@@ -353,3 +353,11 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T350 [US1] SCION-CONNECTOR-CONTROL-R939 Generate the core catalog data, serve it from the ontology package and bind its tests.
 - [ ] T351 [US1] SCION-CONNECTOR-CONTROL-R030.1.1 A mutation retries only with a caller idempotency key that the server honors; every attempt carries the same key.
 - [ ] T352 [US1] SCION-CONNECTOR-CONTROL-R940 The connector client raises a stable typed refusal for a final status of 400 or above, and the SDK-served client never returns a failed reply as data.
+- [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R941 The condensed MCP surface is the only served surface (rollup).
+- [ ] T354 [US1] SCION-CONNECTOR-CONTROL-R941.1 Layer 1: the operation model and its OpenAPI, route-table and GraphQL loaders.
+- [ ] T355 [US1] SCION-CONNECTOR-CONTROL-R941.2 Layer 2: the one deterministic grouping algorithm with its schema, enums and annotations.
+- [ ] T356 [US1] SCION-CONNECTOR-CONTROL-R941.3 The surface census measures both layers and refuses an unreachable or duplicated operation.
+- [ ] T357 [US1] SCION-CONNECTOR-CONTROL-R941.4 The release tool-name diff report replaces the parity refusal.
+- [ ] T358 [US1] SCION-CONNECTOR-CONTROL-R941.5 Condensed dispatch through layer 1, the destructive guard, and preserved hand-written tools.
+- [ ] T359 [US1] SCION-CONNECTOR-CONTROL-R941.6 Hard cutover: retire the verbose 1:1 mode.
+- [x] T360 [US1] SCION-CONNECTOR-CONTROL-R019.4 The connector declaration carries the operation manifest and build_server forwards it.

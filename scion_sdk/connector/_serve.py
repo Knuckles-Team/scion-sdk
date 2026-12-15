@@ -79,15 +79,11 @@ def build_server(
         tools_module=_tools_module(resolved),
         package_root=resolved.dirs.root,
         tool_prefix=connector.tool_prefix,
-        verbose_targets=list(connector.verbose_targets) or None,
-        verbose_register=connector.verbose_register,
         result_coercer=connector.result_coercer,
-        action_dispatch=connector.action_dispatch,
+        manifest=list(connector.manifest) or None,
     )
     if connector.action_tools:
-        register_action_tools(
-            mcp, connector.action_tools, prefixes=connector.action_prefixes
-        )
+        register_action_tools(mcp, connector.action_tools)
     _serve_hooks(mcp, args, resolved)
     for middleware in middlewares:
         mcp.add_middleware(middleware)

@@ -192,7 +192,7 @@ def test_load_surface_reads_the_package_module(demo) -> None:
     root = demo()
     decl = load_surface("democonn")
     assert decl is not None and decl.connector == "demo-mcp"
-    assert decl.contracts[0].steps[0].tool == "demo_list_items"
+    assert decl.contracts[0].steps[0].tool == "demo_items"
     assert decl.roles[0].name == "demo curator"
     _drop_demo()
     (root / "democonn/connector_contracts.py").unlink()
@@ -355,7 +355,7 @@ def test_served_contracts_resource_carries_the_declaration(demo) -> None:
     assert (
         step,
         CONTRACT_NS + "callsTool",
-        "urn:scion:demo-mcp:tool:demo_list_items",
+        "urn:scion:demo-mcp:tool:demo_items",
     ) in triples
     assert (
         "urn:scion:demo-mcp:prompt:demo-curator",
@@ -404,7 +404,7 @@ def test_complete_drafts_a_full_declaration_for_a_bare_connector(demo) -> None:
         json.dumps(
             {
                 "identity": {"role": "r", "goal": "g"},
-                "instructions": {"core_directive": "Run demo_list_items."},
+                "instructions": {"core_directive": "Run demo_items."},
             }
         )
     )
@@ -413,7 +413,7 @@ def test_complete_drafts_a_full_declaration_for_a_bare_connector(demo) -> None:
     namespace: dict = {}
     exec(compile(source, "connector_contracts.py", "exec"), namespace)
     contract = namespace["CONTRACTS"][0]
-    assert contract.task == "demo-list-items"
+    assert contract.task == "demo-items"
     assert contract.steps[0].result == ("id",) or contract.steps[0].result
     assert {r.code for r in contract.steps[0].refusals} == {
         "ACCESS_DENIED",
@@ -428,7 +428,7 @@ def test_complete_drafts_a_full_declaration_for_a_bare_connector(demo) -> None:
         "prompts/demo-mcp-demo-administrator.json",
     }
     drafted = json.loads(prompts["prompts/demo-mcp-operator.json"])
-    assert drafted["agent"]["tools"] == ["demo_list_items"]
+    assert drafted["agent"]["tools"] == ["demo_items"]
     assert main(["complete", "democonn", "--write"]) == 0
     assert (root / "democonn/connector_contracts.py").is_file()
     assert (root / "democonn/prompts/demo-mcp-operator.json").is_file()
@@ -617,6 +617,54 @@ def test_an_action_body_field_of_the_upstream_api_is_not_a_condensed_tool() -> N
         tool_schemas={"demo_get": {"properties": {"action": selector}}},
     )
     assert [f for f in routed if "condensed" in f]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.4")
+def test_the_standard_condensed_shape_is_not_an_action_finding() -> None:
+    """The condensed standard keys every schema on its ``method`` discriminator and
+    carries the ``action`` enum of its write leaves as part of that shape
+    (SCION-CONNECTOR-CONTROL-R941.2); only a schema without the discriminator is
+    the action-routed tool the finding names."""
+    condensed = {
+        "type": "object",
+        "properties": {
+            "method": {"type": "string", "enum": ["GET", "POST"]},
+            "action": {
+                "type": "string",
+                "enum": ["refund"],
+                "description": "The sub-action to run; its method is implied.",
+            },
+        },
+        "required": ["method"],
+        "oneOf": [
+            {
+                "type": "object",
+                "properties": {"method": {"const": "GET"}},
+                "required": ["method"],
+            },
+            {
+                "type": "object",
+                "properties": {
+                    "method": {"const": "POST"},
+                    "action": {"const": "refund"},
+                },
+                "required": ["method", "action"],
+            },
+        ],
+    }
+    found = surface_findings(
+        _declaration(), **_SERVED, tool_schemas={"demo_get": condensed}
+    )
+    assert found == []
+    selector = {"type": "string", "enum": ["refund"]}
+    routed = surface_findings(
+        _declaration(),
+        **_SERVED,
+        tool_schemas={"demo_get": {"properties": {"action": selector}}},
+    )
+    assert [f for f in routed if "condensed" in f] == [
+        "tool demo_get routes an action parameter (condensed tool)"
+    ]
 
 
 def _flag_variant(tag: str) -> dict[str, object]:

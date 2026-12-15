@@ -32,7 +32,10 @@ class Api:
         self.base_url = base_url
 
     def list_items(self) -> list[dict[str, str]]:
-        """List the demo items."""
+        """List the demo items.
+
+        GET /items
+        """
         return [{"id": "1"}]
 
 
@@ -48,7 +51,7 @@ FIELD_SETS = {"common": {"name": "xsd:string", "created": "xsd:dateTime"}}
 
 SOURCES = (
     source_meta(
-        tool="demo_list_items",
+        tool="demo_items",
         source_id="demo-items",
         record_type="DemoItem",
         id_field="id",
@@ -77,7 +80,7 @@ CONTRACTS = (
         task="list-demo-items",
         steps=(
             ToolStep(
-                tool="demo_list_items",
+                tool="demo_items",
                 result=("id",),
                 refusals=(Refusal(code="UNAUTHORIZED", when="the token is rejected"),),
             ),
@@ -87,7 +90,7 @@ CONTRACTS = (
 LINKS = (
     SurfaceLink(
         task="list-demo-items",
-        tools=("demo_list_items",),
+        tools=("demo_items",),
         prompts=("demo", "demo-curator"),
         skills=("demo-skill",),
     ),
@@ -98,7 +101,7 @@ LOCATIONS = (
         name="demo-items",
         holds=("DemoItem",),
         instance="demo-default",
-        read_tool="demo_list_items",
+        read_tool="demo_items",
     ),
 )
 """
@@ -107,7 +110,7 @@ LOCATIONS = (
 def _prompt(kind: str, role: str = "") -> str:
     agent = {
         "kind": kind,
-        "tools": ["demo_list_items"],
+        "tools": ["demo_items"],
         "skills": ["demo-skill"],
         "data": {"reads": ["demo-items"], "writes": []},
         "guardrails": {"approval_required": [], "never": ["delete items"]},

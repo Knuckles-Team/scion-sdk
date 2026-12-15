@@ -1,4 +1,4 @@
-"""Typed parameter shapes of operation tools, for :mod:`scion_sdk.mcp.method_tools`."""
+"""Typed parameter shapes of operation tools, for :mod:`scion_sdk.mcp.condensed_surface`."""
 
 from __future__ import annotations
 

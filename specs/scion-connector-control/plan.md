@@ -89,7 +89,7 @@ Failure and refusal. An undeclared tool gets `read_only = false` and `side_effec
 
 Reuse. `_TOOL_HINTS` (`annotations.py:17`) maps `readOnlyHint`, `destructiveHint` and `idempotentHint` already. `is_destructive_action` (`scion_sdk/mcp/action_dispatch.py:112`) classifies destructive operations. `canonical_json` and `canonical_input_schema` supply the body that `schema_tokens` measures. No token size exists in the SDK today, so `schema_tokens` is new. `_TOOL_HINTS` also drops `read_only_hint` into the generated `PackAnnotations`, which lacks `side_effects` and `schema_tokens`. The generated type is new work in the engine.
 
-New. `ToolContractFacts`, `SideEffect`, `schema_tokens`, `ToolFixture`, `check_read_only`, and the manifest rendering. The SDK records no fixtures today (`certify_connector`, `certification.py:123`, compares pins only). R045.9 therefore creates the fixture type before the check.
+New. `ToolContractFacts`, `SideEffect`, `schema_tokens`, `ToolFixture`, `check_read_only`, and the manifest rendering. The SDK records no fixtures today (`certify_connector`, `certification.py:124`, compares pins only). R045.9 therefore creates the fixture type before the check.
 
 Decisions.
 
@@ -142,7 +142,7 @@ Static-token connectors retain their mode but still require the scoped credentia
 The actual certify call site is `scion_sdk/certify/cli.py:142` invoking _oidc_auth at `scion_sdk/certify/options.py:35`.
 _run_certification at cli.py:201 drives the existing command. _oidc_auth currently returns client-credentials authentication only.
 The previous `build_outbound_auth` reference names no production function. Add the PKCE selection to the real options composition.
-Register connector credential-missing handling through `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:164` and existing `dispatch_async`.
+Register connector credential-missing handling through `register_tool_surface` at `scion_sdk/mcp/tool_surface.py:142` and existing `dispatch_async`.
 Reuse governed HTTP, endpoint validation and credential references. PkceAuthManager and its host ports remain unimplemented.
 For `no_credential`, the host projects `credential_missing`; preserve the shared challenge error names unchanged.
 All new R035 children and the refined R046 children require real local issuer/callback and served connector evidence.
@@ -181,7 +181,7 @@ Cross-repository rows. The delegation rule that decides when to invoke an agent 
 
 ### Agent-readable tool output (SCION-CONNECTOR-CONTROL-R048)
 
-Data flow: certify command run loop -> `certify_connector` (`scion_sdk/certify/certification.py:75`) -> `check_readable_form` (new) -> verdict; and `ToolArtifactKind.list_entries` (`scion_sdk/artifacts/tools.py:64`) -> `_tool_entry` (`scion_sdk/artifacts/tools.py:25`) -> pack annotations.
+Data flow: certify command run loop -> `certify_connector` (`scion_sdk/certify/certification.py:124`) -> `check_readable_form` (new) -> verdict; and `ToolArtifactKind.list_entries` (`scion_sdk/artifacts/tools.py:64`) -> `_tool_entry` (`scion_sdk/artifacts/tools.py:25`) -> pack annotations.
 
 Types. `ReadableForm` is new and extends `ToolContractFacts`. The question set is a list of question and expected-answer pairs held in a fixture file.
 
@@ -226,11 +226,11 @@ Cross-repository rows. The graph node type for a transaction belongs to the know
 Data flow: served `tools/call` -> registered tool -> authenticated context binding ->
 `dispatch_async` -> connector method -> ordered notifications -> terminal result.
 
-Existing code: `create_mcp_server` in `scion_sdk/mcp/server.py:88`
+Existing code: `create_mcp_server` in `scion_sdk/mcp/server.py:109`
 builds the served MCP boundary. `_register_condensed` in
-`scion_sdk/mcp/tool_surface.py:97` invokes connector registrars.
-`_build_tool` in `scion_sdk/mcp/method_tools.py:141` receives a context
-and calls the client method. `dispatch_async` in
+`scion_sdk/mcp/tool_surface.py:115` invokes connector registrars.
+`_register_one` in `scion_sdk/mcp/condensed_surface.py:219` registers one
+condensed tool and calls the layer-1 client method. `dispatch_async` in
 `scion_sdk/mcp/action_dispatch.py:218` guards destructive actions.
 `ctx_confirm_destructive` in `scion_sdk/mcp/confirmation.py:159` denies
 missing context; `ctx_log` at line 136 forwards client logs.
@@ -414,7 +414,7 @@ R007.1 precedes R007.2; R007.2 precedes R007.3. R007.3 and R007.4 precede R007.6
 ### SCION-CONNECTOR-CONTROL-R052
 1. SCION-CONNECTOR-CONTROL-R052.1: Define VisualObservationEnvelope. Include observation ID, modality, source operation, and frame or sequence. Bind capture time, content digest/reference, tenant/run/request scope, and schema revision. Keep payload behind governed references.
 2. SCION-CONNECTOR-CONTROL-R052.2: Pass ordered observation references to the next authorized step in the same run. EG owns durable storage and retention. SDK request_cache is not cross-request memory.
-3. SCION-CONNECTOR-CONTROL-R052.3: Bind create_mcp_server tools/call through tool_surface or method_tools and dispatch_async. Forward the observation to EG state, then AU. The current SDK path lacks this producer and binding.
+3. SCION-CONNECTOR-CONTROL-R052.3: Bind create_mcp_server tools/call through tool_surface and dispatch_async. Forward the observation to EG state, then AU. The current SDK path lacks this producer and binding.
 4. SCION-CONNECTOR-CONTROL-R052.4: Refuse expired, invalidated, uncommitted, unauthorized, cross-tenant/run, and wrong-schema references before provider calls. Never substitute another request's cache.
 5. SCION-CONNECTOR-CONTROL-R052.5: Bind the digest, source/frame, producer operation, tenant/run, schema revision, retention decision, and consumer step. Exclude raw visual content and secrets.
 6. SCION-CONNECTOR-CONTROL-R052.6: Future served tests cross MCP tools/call, EG state write/readback, and AU next-step use. Prove same-run reuse, cross-run isolation, and stale-reference refusal.
@@ -431,7 +431,7 @@ Code: ../../scion_sdk/config/__init__.py:75
 
 Code: ../../scion_sdk/credentials/resolver.py:36
 
-Code: ../../scion_sdk/mcp/tool_surface.py:102
+Code: ../../scion_sdk/mcp/tool_surface.py:142
 
 Code: ../../scion_sdk/config_git.py:8
 
@@ -493,11 +493,11 @@ Depends-on: SCION-CONNECTOR-CONTROL-R020, SCION-CONNECTOR-CONTROL-R026, SCION-CO
 
 Code: ../../scion_sdk/testing/fleet_migration.py:93
 
-Code: ../../scion_sdk/mcp/server.py:88
+Code: ../../scion_sdk/mcp/server.py:109
 
-Code: ../../scion_sdk/mcp/tool_surface.py:164
+Code: ../../scion_sdk/mcp/tool_surface.py:142
 
-Code: ../../scion_sdk/mcp/method_tools.py:157
+Code: ../../scion_sdk/mcp/condensed_surface.py:219
 
 Code: ../../scion_sdk/mcp/action_dispatch.py:218
 
@@ -526,6 +526,7 @@ Decision: R020 removes implicit mode selection, while R026 and R032 retain expli
 The verbose_register callback runs after operation and registrar tools; register_method_tools is the per-operation primitive.
 Reject a blanket ban on explicit callbacks because it contradicts R026/R032 and removes supported connector behavior.
 Do not change R026.1 confirmation or its producer dependencies.
+Superseded by the 2026-12-13 condensed cutover (SCION-CONNECTOR-CONTROL-R941.6): the verbose fields, verbose_register and register_method_tools are removed; R026 and R032 are retired and hand-written registrar tools are preserved whole. R026.1 confirmation is unchanged.
 
 ```mermaid
 flowchart LR
@@ -1007,6 +1008,39 @@ Both rows are filed spec-only: the envelope, the key table and the refusal
 codes are the contract, and the bound tests land in the commits that
 implement them.
 
+
+### 2026-12-13: the condensed MCP surface (SCION-CONNECTOR-CONTROL-R941)
+
+The owner direction of 2026-12-12 supersedes the 2026-10-18 one-tool-per-operation rule:
+CRUD-related endpoints combine into a single MCP tool that also provides a `method`
+parameter, the API wrapper stays 1:1 with the upstream spec, and the MCP surface is
+condensed for MCP optimization. The pattern is deterministic and generated from the
+upstream spec as far as possible.
+
+Layer 1 is the connector's API client: one typed method per upstream operation
+(operationId), loaded from OpenAPI 2/3, route tables or GraphQL through the one
+intermediate model `Operation` (`scion_sdk/mcp/condensed_surface.py`). Layer 2 is the
+served MCP surface: one tool per resource with a `method` parameter, generated from
+layer 1 by the one deterministic algorithm `group_operations` — the same input spec
+gives a byte-identical tool set. A collection path and its item path form one resource;
+a nested literal chain names the resource `parent_child`; a write leaf after an item
+parameter becomes an `action` on the parent resource with the method implied (tie-breakers:
+operation tags, then path order). The input schema is a discriminated union keyed by
+method (and action), each branch exactly the operation's own schema. Annotations:
+`readOnlyHint` only when every method is GET or HEAD; `destructiveHint` when DELETE is
+present; `idempotentHint` only when every method is idempotent. Writes dispatch through
+the one destructive-ops mechanism whatever the annotations say, and a condensed tool
+calls only layer-1 methods, so a hand-written guard inside a client method always runs.
+Hand-written registrar tools are preserved whole and listed in the surface contracts.
+
+Hard cutover: `register_tool_surface` serves condensed tools only; the verbose fields
+(`verbose_targets`, `verbose_register`, `action_dispatch`, `action_providers`), the
+per-operation registration module, the action splitter and the successor-parity refusal
+are removed without aliases. Rows R020, R020.2, R020.3, R020.4, R020.5, R026 and R032
+are retired with pointers to this family. The release gate reports the tool-name diff
+(R941.4); the census measures both layers (R941.3) and the pipelines api-parity gate
+reads it (row `PIPE-VALIDATION-R001.12.1`, contract `contracts/condensed-surface-census.md`).
+
 ## Phase 2: Task approach
 
 The rows `SCION-CONNECTOR-CONTROL-R936`, `SCION-CONNECTOR-CONTROL-R936.1`, `SCION-CONNECTOR-CONTROL-R936.7` and `SCION-CONNECTOR-CONTROL-R937` are part of the current release train: the current medulla release depends on them.
@@ -1059,6 +1093,8 @@ Entry points to attach points:
 Wiring row: R917.3 and R917.4. Hot-path proof row: R917.7. `scion_sdk/ontology/connector_lifecycle.ttl` describes the states, events, guards and the refusal as subclasses of the core `StateMachine`, `State`, `Transition`, `Event`, `Guard` and `TransitionRefused` classes, with no `owl:imports` bridge. The breaker machine (R918) has states `Closed`, `Open` and `HalfOpen`, one stored field `CircuitBreaker.state` and one `transition` in `scion_sdk/resilience.py`; `before_call` is called from `scion_sdk/http/retry.py`.
 
 ## Cross-repo seams
+
+- Served condensed surface census read by the connector api-parity gate: `SCION-CONNECTOR-CONTROL-R941.3`, consumer `PIPE-VALIDATION-R001.12.1`; see [contracts/condensed-surface-census.md](contracts/condensed-surface-census.md).
 
 - Connector SDK import boundary with meristem (`SCION-CONNECTOR-CONTROL-R067`, consumer `MERISTEM-RUN-R016`): counterpart contract [meristem specs/run/contracts/scion-sdk.md](https://github.com/Knuckles-Team/meristem/blob/main/specs/run/contracts/scion-sdk.md); local document `contracts/meristem.md`.
 - Connector consumer of the upstream registry: `SCION-CONNECTOR-CONTROL-R914`, consumer `CONN-CRAFT-SUITE-API-APPS-R002`; see [contracts/upstream-registry.md](contracts/upstream-registry.md).

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 import json
 from functools import partial
 from typing import Any
@@ -32,7 +31,10 @@ class _RecordedClient:
         self.kwargs = kwargs
 
     def list_users(self) -> list[str]:
-        """List users; the result names the instance it was built for."""
+        """List users; the result names the instance it was built for.
+
+        GET /users
+        """
         return [self.base_url]
 
 
@@ -183,22 +185,23 @@ async def test_tool_surface_advertises_the_instance_argument(
         get_client=lambda: default_client,
         instances=instances,
     )
-    tool = registered_tools(mcp)["crm_list_users"]
+    tool = registered_tools(mcp)["crm_users"]
 
-    # The advertised argument sits on the tool signature, like ``ctx``.
-    parameters = inspect.signature(tool.fn).parameters
-    assert "instance" in parameters
-    assert parameters["instance"].default is None
+    # The advertised argument sits on the schema of every method branch.
+    branches = tool.parameters.get("oneOf") or (tool.parameters,)
+    assert all("instance" in branch["properties"] for branch in branches)
 
     # No instance: the connector's default client serves.
-    assert await tool.fn() == ["https://default.example.com"]
+    assert await tool.fn(method="GET") == ["https://default.example.com"]
 
     # A named instance: its client serves, and the result names it.
-    assert await tool.fn(instance="staging") == ["https://staging.example.com"]
+    assert await tool.fn(method="GET", instance="staging") == [
+        "https://staging.example.com"
+    ]
 
     # An unknown instance refuses through the tool as well.
     with pytest.raises(UnknownInstanceError):
-        await tool.fn(instance="qa")
+        await tool.fn(method="GET", instance="qa")
 
 
 @pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R050")
@@ -218,7 +221,9 @@ async def test_advertised_instance_crosses_the_mcp_schema(
         instances=instances,
     )
     async with Client(mcp) as client:
-        result = await client.call_tool("crm_list_users", {"instance": "staging"})
+        result = await client.call_tool(
+            "crm_users", {"method": "GET", "instance": "staging"}
+        )
     assert json.loads(result.content[0].text) == ["https://staging.example.com"]
 
 
@@ -234,8 +239,9 @@ def test_unopted_surface_advertises_no_instance_argument(
         client_cls=_RecordedClient,
         get_client=lambda: _RecordedClient(base_url="https://default.example.com"),
     )
-    tool = registered_tools(mcp)["crm_list_users"]
-    assert "instance" not in inspect.signature(tool.fn).parameters
+    tool = registered_tools(mcp)["crm_users"]
+    branches = tool.parameters.get("oneOf") or (tool.parameters,)
+    assert all("instance" not in branch["properties"] for branch in branches)
 
 
 @pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R050")
@@ -255,7 +261,7 @@ async def test_instance_entitlement_applies_per_instance(
         get_client=lambda: _RecordedClient(base_url="https://default.example.com"),
         instances=instances,
     )
-    tool = registered_tools(mcp)["crm_list_users"]
+    tool = registered_tools(mcp)["crm_users"]
     operator = ActorContext(
         actor_id="operator",
         actor_type=ActorType.AUTOMATED_SERVICE,
@@ -266,17 +272,19 @@ async def test_instance_entitlement_applies_per_instance(
 
     # The caller reaches the instance its capability names...
     with use_actor(operator):
-        assert await tool.fn(instance="prod") == ["https://prod.example.com"]
+        assert await tool.fn(method="GET", instance="prod") == [
+            "https://prod.example.com"
+        ]
 
     # ...and is refused for the one it cannot reach, named.
     with use_actor(operator), pytest.raises(EntitlementError) as exc:
-        await tool.fn(instance="staging")
+        await tool.fn(method="GET", instance="staging")
     assert exc.value.reason == "not_entitled"
     assert "crm:staging" in str(exc.value)
 
     # An anonymous caller is refused before any instance is built.
     with use_actor(ANONYMOUS_ACTOR), pytest.raises(EntitlementError) as exc:
-        await tool.fn(instance="prod")
+        await tool.fn(method="GET", instance="prod")
     assert exc.value.reason == "anonymous_caller"
 
     # The default client path carries no new gate: a deployment that sets
@@ -286,4 +294,4 @@ async def test_instance_entitlement_applies_per_instance(
     plain = ConnectorInstances("crm", client_cls=_RecordedClient)
     with use_actor(ANONYMOUS_ACTOR):
         assert plain.client_for().base_url == "https://crm.example.com"
-    assert await tool.fn() == ["https://default.example.com"]
+    assert await tool.fn(method="GET") == ["https://default.example.com"]

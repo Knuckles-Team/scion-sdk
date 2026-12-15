@@ -561,11 +561,17 @@ class ServerUnderParity:
 
 @dataclass(frozen=True)
 class ParityCall:
-    """One served ``tools/call`` driven against both servers."""
+    """One served ``tools/call`` driven against both servers.
+
+    ``target_arguments`` drives the replacement with its own arguments when
+    its tool shape differs from the source tool's (a condensed tool takes a
+    ``method``); absent, both servers receive ``arguments``.
+    """
 
     source_operation_id: str
     arguments: Mapping[str, Any]
     permitted: bool
+    target_arguments: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -686,7 +692,13 @@ async def run_loader_parity(
                 call.source_operation_id, dict(call.arguments), raise_on_error=False
             )
             new_result = await new.call_tool(
-                bound.target_operation_id, dict(call.arguments), raise_on_error=False
+                bound.target_operation_id,
+                dict(
+                    call.target_arguments
+                    if call.target_arguments is not None
+                    else call.arguments
+                ),
+                raise_on_error=False,
             )
             used_old = source.backend_calls() - before_old
             used_new = replacement.backend_calls() - before_new

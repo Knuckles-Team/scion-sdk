@@ -1,15 +1,17 @@
-"""Operation discovery, naming and HTTP-verb inference for :mod:`scion_sdk.mcp.method_tools`."""
+"""Operation discovery, naming and HTTP-verb inference for :mod:`scion_sdk.mcp.condensed_surface`."""
 
 from __future__ import annotations
 
 import inspect
-import os.path
 import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
 _VERBS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
 _DOC_VERB = re.compile(r"^\s*(GET|HEAD|POST|PUT|PATCH|DELETE)\s+/", re.MULTILINE)
+_DOC_VERB_PATH = re.compile(
+    r"^\s*(GET|HEAD|POST|PUT|PATCH|DELETE)\s+(/\S*)", re.MULTILINE
+)
 _LITERAL_VERB = re.compile(r"""["'](GET|HEAD|POST|PUT|PATCH|DELETE)["']""")
 _CALL_VERB = re.compile(
     r"\b\w*(?:session|client|http|requests)\w*\.(get|head|post|put|patch|delete)\("
@@ -64,6 +66,18 @@ def _camel_to_snake(name: str) -> str:
     return re.sub(r"\W+", "_", s).strip("_").lower()
 
 
+def _common_prefix(strings: list[str]) -> str:
+    """The longest character prefix shared by every string in ``strings``."""
+    shared = strings[0]
+    for other in strings[1:]:
+        limit = min(len(shared), len(other))
+        cut = 0
+        while cut < limit and shared[cut] == other[cut]:
+            cut += 1
+        shared = shared[:cut]
+    return shared
+
+
 def _derive_domains(owners: dict[str, type]) -> dict[str, str]:
     """Map each method to a snake_case domain tag from its defining class name.
 
@@ -73,7 +87,7 @@ def _derive_domains(owners: dict[str, type]) -> dict[str, str]:
     class_names = sorted({owner.__name__ for owner in owners.values()})
     common = ""
     if len(class_names) > 1:
-        common = os.path.commonprefix(class_names)
+        common = _common_prefix(class_names)
         ref = class_names[0]
         k = len(common)
         while k > 0 and not ref[k : k + 1].isupper():
@@ -133,16 +147,3 @@ def _manifest_index(
             raise ValueError(f"duplicate manifest entry for method {method!r}")
         index[str(method)] = entry
     return index
-
-
-def operation_tool_names(
-    client_cls: type, *, prefix: str, manifest: list[dict[str, Any]] | None = None
-) -> dict[str, str]:
-    """``{method: tool_name}`` for every operation :func:`register_method_tools` serves."""
-    operations = _manifest_index(manifest)
-    return {
-        method_name: _tool_name(
-            str(operations.get(method_name, {}).get("name") or method_name), prefix
-        )
-        for method_name in _domain_methods(client_cls)
-    }

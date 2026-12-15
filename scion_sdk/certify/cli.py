@@ -9,12 +9,12 @@ The stdio child receives only the MCP client's minimal environment plus
 ``--placeholder NAME`` (a fixed non-secret value) and ``--env NAME=REFERENCE``
 (a resolved ``env://`` or ``openbao://`` reference).
 
-``--predecessor-url`` adds the successor tool parity check
-(SCION-CONNECTOR-CONTROL-R020.4) against a separately supplied live endpoint:
-every predecessor tool must be kept or split into ``<tool>_<action>`` tools, and
-no action-dispatch tool may remain; a lost tool fails certification. The
-operator must authenticate that endpoint as the actual predecessor.
-Per-operation coverage of a renamed tool is not checked.
+``--predecessor-url`` adds the release tool-name diff
+(SCION-CONNECTOR-CONTROL-R941.4) against a separately supplied live endpoint:
+the kept, added and removed tool names of the two releases are reported, and a
+lost or renamed predecessor tool no longer fails certification — the condensed
+cutover changes tool names wholesale. The operator must authenticate that
+endpoint as the actual predecessor.
 
 Exit ``0``: every declared preset tool is valid. ``1``: a tool is missing or
 invalid. ``2``: the server could not list its tools or declaration.
@@ -84,7 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--predecessor-url",
         default="",
-        help="predecessor endpoint for the successor tool parity check",
+        help="predecessor endpoint for the release tool-name diff",
     )
     parser.add_argument(
         "--predecessor-bearer-token", default="", help="predecessor token reference"

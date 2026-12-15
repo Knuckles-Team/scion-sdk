@@ -94,7 +94,7 @@ Search method: `grep -rn` over `specs/` for the module name and the capability t
 | `SCION-CENTRALIZED-CAPABILITIES-R012` | OIDC delegation and actor identity | `SCION-CONNECTOR-CONTROL-R014.8`, `SCION-CONNECTOR-CONTROL-R902`, `SCION-CONNECTOR-CONTROL-R780.1` | `auth/delegation.py`, `auth/oidc.py`, `identity/`, `mcp/auth/` | unchecked |
 | `SCION-CENTRALIZED-CAPABILITIES-R013` | Browser OAuth with PKCE | `SCION-CONNECTOR-CONTROL-R014.11`, `SCION-CONNECTOR-CONTROL-R046` | `auth/browser.py` | unchecked |
 | `SCION-CENTRALIZED-CAPABILITIES-R014` | MCP server factory and served security | `SCION-CONNECTOR-CONTROL-R014.17`, `SCION-CONNECTOR-CONTROL-R014.18` | `mcp/server.py`, `mcp/served_security.py`, `mcp/middleware.py`, extra `mcp` | unchecked |
-| `SCION-CENTRALIZED-CAPABILITIES-R015` | Tool surface and tool context | `SCION-CONNECTOR-CONTROL-R020`, `SCION-CONNECTOR-CONTROL-R026`, `SCION-CONNECTOR-CONTROL-R032`, `SCION-CONNECTOR-CONTROL-R050` | `mcp/tool_surface.py`, `mcp/method_tools.py`, `mcp/context.py`, `mcp/action_dispatch.py` | unchecked |
+| `SCION-CENTRALIZED-CAPABILITIES-R015` | Tool surface and tool context | `SCION-CONNECTOR-CONTROL-R941`, `SCION-CONNECTOR-CONTROL-R050` | `mcp/tool_surface.py`, `mcp/condensed_surface.py`, `mcp/context.py`, `mcp/action_dispatch.py` | unchecked |
 | `SCION-CENTRALIZED-CAPABILITIES-R016` | GraphQL | `SCION-CONNECTOR-CONTROL-R014.12`, `SCION-CONNECTOR-CONTROL-R030`, `SCION-CONNECTOR-CONTROL-R043`, `SCION-SOURCE-INGEST-R901` | `mcp/graphql.py`, `source_connectors/connectors/graphql_document.py`, extra `graphql` | pipelines `sdk-conformance` (`PIPE-GATES-R013`): own GraphQL client. Pipelines `connector-graphql` (`PIPE-GATES-R012`): the extra declaration. Both warn; `--strict` blocks. |
 | `SCION-CENTRALIZED-CAPABILITIES-R017` | A2A protocol | `SCION-CONNECTOR-CONTROL-R014.21`, `SCION-CONNECTOR-CONTROL-R041` | `a2a/models.py`, `a2a/client.py`, `a2a/app.py`, extra `a2a` | unchecked |
 | `SCION-CENTRALIZED-CAPABILITIES-R018` | Engine client adapter and compute | `SCION-CONNECTOR-CONTROL-R014.23`, `SCION-CONNECTOR-CONTROL-R014.24`, `SCION-CONNECTOR-CONTROL-R005` | `sinks/medulla.py`, `compute/engine.py`, `decide/` | unchecked |
@@ -261,7 +261,7 @@ Sequence. `.1` first (it fixes the table), then `.2`, then tag `v0.10.0`, then `
 |---|---|
 | `scion_sdk.credentials.provider_profile` | `scion_sdk.auth.provider_profile` |
 | `scion_sdk.credentials.source` | `scion_sdk.auth.source_credentials` |
-| `scion_sdk.testing.successor_parity` | `scion_sdk.certify.successor_parity` |
+| `scion_sdk.testing.successor_parity` | `scion_sdk.certify.tool_diff` |
 | `scion_sdk._connector_decl` | `scion_sdk.connector._decl` |
 | `scion_sdk._connector_serve` | `scion_sdk.connector._serve` |
 | `scion_sdk._connector_metadata` | `scion_sdk.connector_identity._metadata` |
@@ -396,7 +396,7 @@ No scanner gaming, no suppression and no duplicate implementation: a row reuses 
 
 ## Production caller chain
 
-Entry point: a connector's console script starts its server module, which calls `create_mcp_server` (scion_sdk/mcp/server.py:109) and the governed client factories (scion_sdk/http/client.py:271, :280). Sync runs start through `connector-sync` → `main` (scion_sdk/runner/cli.py:156). Certification starts through `connector-certify` → `main` (scion_sdk/certify/cli.py:204). Each row names its own chain. Obsolete paths to delete: any connector copy of a row's capability, found by `sdk-conformance`.
+Entry point: a connector's console script starts its server module, which calls `create_mcp_server` (scion_sdk/mcp/server.py:109) and the governed client factories (scion_sdk/http/client.py:271, :280). Sync runs start through `connector-sync` → `main` (scion_sdk/runner/cli.py:156). Certification starts through `connector-certify` → `main` (scion_sdk/certify/cli.py:224). Each row names its own chain. Obsolete paths to delete: any connector copy of a row's capability, found by `sdk-conformance`.
 
 ## Cross-repo seams
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from importlib.metadata import entry_points
 from pathlib import Path
 from types import ModuleType
@@ -37,7 +37,9 @@ class Connector:
 
     Args:
         instructions: Server instructions for models.
-        api: The client class; one MCP tool is registered per public method.
+        api: The client class: layer 1, one typed method per upstream
+            operation; the condensed surface serves one tool per resource
+            (SCION-CONNECTOR-CONTROL-R941).
         get_client: Per-call client factory (a FastMCP dependency).
         tools: The module (or dotted name) holding the connector's own
             ``register_<tag>_tools`` functions. Defaults to ``<package>.tools``
@@ -47,20 +49,19 @@ class Connector:
             after the tool surface registers, for registrations the SDK does
             not own.
         transports: Offered transports; defaults to every SDK transport.
-        tool_prefix: Operation-tool name prefix; defaults to one derived from
+        tool_prefix: Condensed-tool name prefix; defaults to one derived from
             the fleet name.
-        verbose_targets: Extra ``{client_cls, get_client, prefix?, manifest?,
-            result_coercer?}`` operation-tool sources.
-        verbose_register: Callable run last to register further tools.
         result_coercer: Coerces each operation result.
-        action_dispatch: Keep action-routed tools whole instead of splitting.
+        manifest: Per-operation declaration entries keyed by ``method``;
+            ``build_server`` forwards them to the tool surface, so the
+            owner-approval flag of SCION-SCM-R003.3 reaches the condensed
+            surface from the declaration.
         tool_registry: Explicit ``(tag, toggle_setting, registrar)`` entries,
             used instead of ``tools`` when a tag or toggle is not derived from
             the ``register_<tag>_tools`` name.
-        action_tools: ``(tag, toggle_setting, registrar)`` entries whose
-            action-routed tools are always served one typed tool per action.
-        action_prefixes: Per-action tool prefix by routed tool name; the
-            prefix defaults to the routed tool's name.
+        action_tools: ``(tag, toggle_setting, registrar)`` entries whose tools
+            are preserved exactly as registered: the condensed surface never
+            splits a hand-written tool (R941.5).
         inline_tools: Tool functions or fastmcp ``Tool`` values added with
             ``FastMCP.add_tool`` before the tool surface registers.
         routes: Extra HTTP routes added with ``FastMCP.custom_route``.
@@ -84,13 +85,10 @@ class Connector:
     extra_registrations: tuple[Registration, ...] = ()
     transports: Sequence[str] | None = None
     tool_prefix: str | None = None
-    verbose_targets: tuple[dict[str, Any], ...] = ()
-    verbose_register: Callable[[Any], None] | None = None
     result_coercer: Callable[[Any], Any] | None = None
-    action_dispatch: bool = False
+    manifest: tuple[dict[str, Any], ...] = ()
     tool_registry: tuple[ToolRegistryEntry, ...] = ()
     action_tools: tuple[ToolRegistryEntry, ...] = ()
-    action_prefixes: Mapping[str, str] = field(default_factory=dict)
     inline_tools: tuple[InlineTool, ...] = ()
     routes: tuple[Route, ...] = ()
     readiness: ReadinessProbe | None = None
@@ -103,8 +101,6 @@ class Connector:
             raise ValueError("api and get_client are declared together or not at all")
         if self.tool_registry and self.tools is not None:
             raise ValueError("declare tools or tool_registry, not both")
-        if self.action_prefixes and not self.action_tools:
-            raise ValueError("action_prefixes name tools of action_tools")
         if self.content_root is not None:
             content_subdir(self.content_root)
         if self.upstreams:

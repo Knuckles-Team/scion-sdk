@@ -193,7 +193,7 @@ Read results retain source identity, backend, retrieval time, content digest and
 An identical read retry retains request identity but may observe changed content. It guarantees neither durable effects nor unchanged content.
 Existing SourceIngest owns accepted records and checkpoints. A refused read must not be mapped to an empty accepted page or deletion snapshot.
 
-Production call sites: register_tool_surface at mcp/tool_surface.py:164 installs connector registrars; it does not itself implement fallback.
+Production call sites: register_tool_surface at mcp/tool_surface.py:142 installs connector registrars; it does not itself implement fallback.
 `dispatch_async` at `scion_sdk/mcp/action_dispatch.py:218` invokes the resolved method through `invoke_client_method`. It currently returns that method's result.
 McpToolSourceAdapter.extract at adapters/mcp_tool.py:173 receives session.call_tool results at line 197 before record mapping.
 Its pinned tool schema and raw-record mapping must preserve successful records and reject a PlatformResult refusal before page construction.
@@ -247,7 +247,7 @@ ConnectorWorker._sync at `scion_sdk/runner/worker.py:180` calls sync_stream at `
 sync_stream reads source_status before extraction and submits each page through commit_page at line 106.
 MedullaSink at `scion_sdk/sinks/medulla.py:89` bridges the generated source contract.
 SourceAdapter at `scion_sdk/ports/source_adapter.py:22` remains the common discovery, extraction and reconciliation interface.
-Connector registrars attach tools through `scion_sdk/mcp/tool_surface.py:164`.
+Connector registrars attach tools through `scion_sdk/mcp/tool_surface.py:142`.
 Their handlers use dispatch_async at `scion_sdk/mcp/action_dispatch.py:218`.
 McpToolSourceAdapter.extract at `scion_sdk/adapters/mcp_tool.py:173` calls the source tool before mapping records.
 The implementations must preserve typed refusals across that boundary instead of mapping them into empty successful pages.
@@ -543,7 +543,7 @@ Failure after three published chunks remains failure with an incomplete identity
 
 ### Production attachment and checkpoint consumption
 
-Existing code: register_tool_surface at `scion_sdk/mcp/tool_surface.py:164` installs connector registrars.
+Existing code: register_tool_surface at `scion_sdk/mcp/tool_surface.py:142` installs connector registrars.
 dispatch_async at `scion_sdk/mcp/action_dispatch.py:218` invokes their asynchronous client methods.
 McpToolSourceAdapter.extract at `scion_sdk/adapters/mcp_tool.py:173` calls the registered tool and maps its result.
 ConnectorWorker._sync at `scion_sdk/runner/worker.py:180` calls sync_stream at `scion_sdk/runner/syncing.py:200`.

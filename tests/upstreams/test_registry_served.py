@@ -97,7 +97,7 @@ async def test_two_stdio_upstreams_are_namespaced_and_lazy(
         names = sorted(tool.name for tool in await client.list_tools())
         # The initial list holds the local tools and the four registry tools
         # only: nothing from either upstream is revealed.
-        assert any("list_items" in name for name in names)
+        assert "demo_items" in names
         assert set(names) >= REGISTRY_TOOLS
         assert "alpha_save" not in names and "beta_save" not in names
         assert not startup_marker(out_a, "tools").exists()

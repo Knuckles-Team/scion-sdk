@@ -14,6 +14,7 @@ from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 
 from scion_sdk.mcp.action_dispatch import dispatch_async
+from scion_sdk.mcp.condensed_surface import register_condensed_surface
 from scion_sdk.mcp.confirmation import (
     confirmation_refusal as confirmation_refusal_direct,
 )
@@ -25,7 +26,6 @@ from scion_sdk.mcp.context import (
     ctx_confirm_destructive,
     elicitation_unavailable,
 )
-from scion_sdk.mcp.method_tools import register_method_tools
 
 
 class _Api:
@@ -33,18 +33,37 @@ class _Api:
         self._client = client
 
     async def delete_item(self, item_id: str) -> int:
-        """Delete an item through the controlled provider transport."""
+        """Delete an item through the controlled provider transport.
+
+        DELETE /items/{item_id}
+        """
         response = await self._client.delete(f"https://provider.test/items/{item_id}")
         return response.status_code
 
     async def get_item(self, item_id: str) -> int:
-        """Read an item through the controlled provider transport."""
+        """Read an item through the controlled provider transport.
+
+        GET /items/{item_id}
+        """
         response = await self._client.get(f"https://provider.test/items/{item_id}")
         return response.status_code
 
 
+class _ReadApi:
+    async def get_item(self, item_id: str) -> int:
+        """Read an item through the controlled provider transport.
+
+        GET /items/{item_id}
+        """
+        response = await self._client.get(f"https://provider.test/items/{item_id}")
+        return response.status_code
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._client = client
+
+
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
-@pytest.mark.parametrize("path", ["generated_method", "action_dispatch"])
+@pytest.mark.parametrize("path", ["condensed_tool", "action_dispatch"])
 @pytest.mark.parametrize(
     ("mode", "protocol"),
     [("auto", "2026-07-28"), ("legacy", "2025-11-25")],
@@ -75,14 +94,12 @@ async def test_served_destructive_confirmation_never_bypasses_gate(
     async with httpx.AsyncClient(transport=transport) as provider:
         api = _Api(provider)
         server = FastMCP("confirmation-regression")
-        if path == "generated_method":
-            assert register_method_tools(
-                server, _Api, lambda: api, prefix="provider"
-            ) == [
-                "provider_delete_item",
-                "provider_get_item",
-            ]
-            tool_name = "provider_delete_item"
+        if path == "condensed_tool":
+            assert register_condensed_surface(
+                server, client_cls=_Api, get_client=lambda: api, prefix="provider"
+            ) == ["provider_items"]
+            tool_name = "provider_items"
+            tool_arguments: dict[str, Any] = {"method": "DELETE", "item_id": "x"}
         else:
 
             @server.tool(name="provider_delete_item")
@@ -92,6 +109,7 @@ async def test_served_destructive_confirmation_never_bypasses_gate(
                 )
 
             tool_name = "provider_delete_item"
+            tool_arguments = {"item_id": "x"}
 
         observed_protocols: list[str] = []
         elicitation_requests: list[str] = []
@@ -127,7 +145,6 @@ async def test_served_destructive_confirmation_never_bypasses_gate(
 
         async with Client(server, mode=mode, elicitation_handler=elicit) as mcp_client:
             await mcp_client.call_tool("observed_protocol", {})
-            tool_arguments = {"item_id": "x"}
             if decision == "error" and mode == "auto":
                 with pytest.raises(MCPError, match="elicitation transport failed"):
                     await mcp_client.call_tool(tool_name, tool_arguments)
@@ -147,7 +164,7 @@ async def test_served_destructive_confirmation_never_bypasses_gate(
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
-@pytest.mark.parametrize("path", ["generated_method", "action_dispatch"])
+@pytest.mark.parametrize("path", ["condensed_tool", "action_dispatch"])
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
 async def test_nondestructive_served_call_does_not_request_confirmation(
     path: str, mode: str
@@ -168,10 +185,12 @@ async def test_nondestructive_served_call_does_not_request_confirmation(
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as provider:
         api = _Api(provider)
         server = FastMCP("nondestructive-confirmation-regression")
-        if path == "generated_method":
-            register_method_tools(server, _Api, lambda: api, prefix="provider")
-            tool_name = "provider_get_item"
-            arguments = {"item_id": "x"}
+        if path == "condensed_tool":
+            register_condensed_surface(
+                server, client_cls=_Api, get_client=lambda: api, prefix="provider"
+            )
+            tool_name = "provider_items"
+            arguments: dict[str, Any] = {"method": "GET", "item_id": "x"}
         else:
 
             @server.tool(name="provider_get_item")
@@ -249,7 +268,7 @@ async def test_legacy_boolean_guard_fails_closed_on_pending_modern_confirmation(
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
-@pytest.mark.parametrize("path", ["generated_method", "action_dispatch"])
+@pytest.mark.parametrize("path", ["condensed_tool", "action_dispatch"])
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
 @pytest.mark.parametrize("confirm", [False, True])
 async def test_client_without_elicitation_refuses_cleanly_or_confirms_explicitly(
@@ -265,8 +284,12 @@ async def test_client_without_elicitation_refuses_cleanly_or_confirms_explicitly
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as provider:
         api = _Api(provider)
         server = FastMCP("no-elicitation-regression")
-        if path == "generated_method":
-            register_method_tools(server, _Api, lambda: api, prefix="provider")
+        if path == "condensed_tool":
+            register_condensed_surface(
+                server, client_cls=_Api, get_client=lambda: api, prefix="provider"
+            )
+            tool_name = "provider_items"
+            arguments: dict[str, Any] = {"method": "DELETE", "item_id": "x"}
         else:
 
             @server.tool(name="provider_delete_item")
@@ -277,11 +300,13 @@ async def test_client_without_elicitation_refuses_cleanly_or_confirms_explicitly
                     api, "delete_item", {"item_id": item_id}, ctx=ctx, confirm=confirm
                 )
 
+            tool_name = "provider_delete_item"
+            arguments = {"item_id": "x"}
+
         async with Client(server, mode=mode) as mcp_client:
-            arguments: dict[str, Any] = {"item_id": "x"}
             if confirm:
                 arguments["confirm"] = True
-            result = await mcp_client.call_tool("provider_delete_item", arguments)
+            result = await mcp_client.call_tool(tool_name, arguments)
 
     if confirm:
         assert observed == ["/items/x"]
@@ -292,15 +317,37 @@ async def test_client_without_elicitation_refuses_cleanly_or_confirms_explicitly
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
-async def test_only_destructive_method_tools_carry_the_confirm_parameter() -> None:
+async def test_only_tools_with_a_write_carry_the_confirm_parameter() -> None:
     server = FastMCP("confirm-parameter-surface")
-    register_method_tools(
-        server, _Api, lambda: _Api(httpx.AsyncClient()), prefix="provider"
+    register_condensed_surface(
+        server,
+        client_cls=_Api,
+        get_client=lambda: _Api(httpx.AsyncClient()),
+        prefix="provider",
+    )
+    read_server = FastMCP("confirm-parameter-readonly")
+    register_condensed_surface(
+        read_server,
+        client_cls=_ReadApi,
+        get_client=lambda: _ReadApi(httpx.AsyncClient()),
+        prefix="provider",
     )
     async with Client(server) as mcp_client:
         tools = {tool.name: tool for tool in await mcp_client.list_tools()}
-    assert "confirm" in tools["provider_delete_item"].input_schema["properties"]
-    assert "confirm" not in tools["provider_get_item"].input_schema["properties"]
+    async with Client(read_server) as read_client:
+        read_tools = {tool.name: tool for tool in await read_client.list_tools()}
+    # The resource carries a DELETE: every branch advertises the confirm
+    # argument of the one destructive-ops mechanism.
+    write_tool = tools["provider_items"]
+    assert all(
+        "confirm" in branch["properties"] for branch in write_tool.input_schema["oneOf"]
+    )
+    # A read-only resource advertises none.
+    read_tool = read_tools["provider_items"]
+    assert all(
+        "confirm" not in branch["properties"]
+        for branch in read_tool.input_schema["oneOf"]
+    )
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
@@ -350,8 +397,12 @@ async def test_confirmation_round_trip_survives_secret_redaction() -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as provider:
         api = _Api(provider)
         server = FastMCP("redaction-confirmation")
-        register_method_tools(server, _Api, lambda: api, prefix="provider")
+        register_condensed_surface(
+            server, client_cls=_Api, get_client=lambda: api, prefix="provider"
+        )
         install_secret_redaction(server)
         async with Client(server, mode="auto", elicitation_handler=elicit) as client:
-            await client.call_tool("provider_delete_item", {"item_id": "x"})
+            await client.call_tool(
+                "provider_items", {"method": "DELETE", "item_id": "x"}
+            )
     assert effects == ["/items/x"]

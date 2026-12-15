@@ -21,16 +21,12 @@ from scion_sdk.certify.listing import (
     upstream_reports,
 )
 from scion_sdk.certify.read_only_check import ToolFixture
-from scion_sdk.certify.successor_parity import compare_successor_tools
+from scion_sdk.certify.tool_diff import ToolNameDiff, tool_name_diff
 from scion_sdk.certify.verdicts import ToolStatus, ToolVerdict, tool_verdicts
 from scion_sdk.links.conformance import LinkEdgeVerdict, check_link_edges
 from scion_sdk.manifest.declaration import ContractError
 from scion_sdk.manifest.fingerprints import tool_name
 from scion_sdk.manifest.sources import IngestSourceSpec
-from scion_sdk.manifest.tool_schema import (
-    ToolSchemaContractError,
-    canonical_input_schema,
-)
 from scion_sdk.ontology_namespaces import ACCESS_NAMESPACE
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.ports.transport import Transport
@@ -252,31 +248,15 @@ def _name_problem(current: list[str], previous: list[str]) -> str | None:
     return None
 
 
-def _dispatch_tools(tools: tuple[Any, ...]) -> list[str] | None:
-    """Names of action-dispatch tools, or ``None`` when a schema is invalid."""
-    dispatch: list[str] = []
-    for tool in tools:
-        try:
-            schema = canonical_input_schema(tool, include_presentation=False)
-        except ToolSchemaContractError:
-            return None
-        properties = schema.get("properties", {})
-        if not isinstance(properties, dict):
-            return None
-        if "action" in properties:
-            dispatch.append(tool_name(tool))
-    return dispatch
-
-
-def _parity_problem(
-    previous: list[str], current: list[str], dispatch: list[str]
-) -> str | None:
-    parity = compare_successor_tools(previous, current, dispatch_tools=dispatch)
-    if parity.lost:
-        return f"predecessor tool name is missing: {', '.join(parity.lost)}"
-    if parity.dispatch_remaining:
-        return "successor contains an action-dispatch tool"
-    return None
+def _diff_report(diff: ToolNameDiff) -> str:
+    """The printed release report: the kept, added and removed tool names."""
+    report = (
+        f"tool-name diff: kept {len(diff.kept)}, added {len(diff.added)}, "
+        f"removed {len(diff.removed)}"
+    )
+    if diff.removed:
+        report += ": removed " + ", ".join(diff.removed)
+    return report
 
 
 def _exact_names(
@@ -286,16 +266,18 @@ def _exact_names(
     old_connector: str,
     old_tools: tuple[Any, ...],
 ) -> tuple[bool, str]:
+    """The release diff of two connectors' tool listings (R941.4).
+
+    Renaming is a report, never a refusal: the condensed cutover changes
+    tool names wholesale, so lost and dispatch tools no longer fail the
+    check. A different connector identity, or a listing without names or
+    with duplicates, still refuses.
+    """
     if connector != old_connector:
         return False, "predecessor connector identity differs"
     current = [tool_name(tool) for tool in tools]
     previous = [tool_name(tool) for tool in old_tools]
     problem = _name_problem(current, previous)
-    dispatch = None if problem else _dispatch_tools(tools)
-    if problem is None and dispatch is None:
-        problem = "successor tool schema is invalid"
-    if problem is None and dispatch is not None:
-        problem = _parity_problem(previous, current, dispatch)
     if problem is not None:
         return False, problem
-    return True, "kept or split; per-operation coverage is not checked"
+    return True, _diff_report(tool_name_diff(previous, current))
