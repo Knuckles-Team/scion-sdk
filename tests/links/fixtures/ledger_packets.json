@@ -268,7 +268,8 @@
   "role": "peer",
   "record_types": [
    "ImmichPersonRecord",
-   "ImmichAsset"
+   "ImmichAsset",
+   "ImmichAlbum"
   ]
  },
  {
@@ -277,7 +278,8 @@
   "role": "peer",
   "record_types": [
    "ImmichAsset",
-   "ImmichLibrary"
+   "ImmichLibrary",
+   "ImmichAlbum"
   ]
  },
  {

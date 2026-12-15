@@ -154,6 +154,22 @@
    "raw": "person:"
   },
   {
+   "contract": "identity-alias-links",
+   "raw": "person:ada@example.com"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "person:not-a-digest"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "person:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "person:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde"
+  },
+  {
    "contract": "secret-repo-reference",
    "raw": "https://example.com/login"
   },
@@ -229,6 +245,11 @@
    "contract": "identity-alias-links",
    "raw": "mailto:Ada@Example.com?subject=hi",
    "key": "same-as:ada@example.com"
+  },
+  {
+   "contract": "identity-alias-links",
+   "raw": "person:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+   "key": "person:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   },
   {
    "contract": "incident-timeline-link",

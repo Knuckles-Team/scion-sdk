@@ -1,4 +1,4 @@
-"""Class lists against the gap ledger, keys with no real host, entry selection and namespaced ids (SCION-SOURCE-INGEST-R926.1, .3, .5, .7, .13, .14)."""
+"""Class lists against the gap ledger, keys with no real host, entry selection, namespaced ids and the keyed person pass-through (SCION-SOURCE-INGEST-R926.1, .3, .5, .7, .13, .13.1, .14)."""
 
 from __future__ import annotations
 
@@ -108,6 +108,25 @@ def test_a_real_value_still_mints_its_key(case: dict[str, str], tenant: None) ->
         )
     else:
         assert normalize_key(contract, case["raw"]) == key
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.13.1")
+def test_an_already_keyed_person_value_passes_through_unchanged() -> None:
+    """A zero-PII projection emits the alias from the keyed value alone."""
+    contract = get_contract("identity-alias-links")
+    keyed = "person:" + "0123456789abcdef" * 4
+    assert normalize_key(contract, keyed) == keyed
+    assert normalize_key(contract, f"  {keyed}  ") == keyed
+    for other in (
+        "person:",
+        "person:ada@example.com",
+        "person:not-a-digest",
+        "person:" + "0123456789ABCDEF" * 4,
+        "person:" + ("0123456789abcdef" * 4)[:-1],
+    ):
+        with pytest.raises(LinkContractError) as refusal:
+            normalize_key(contract, other)
+        assert refusal.value.code == "LINK_KEY_INVALID"
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R926.3")

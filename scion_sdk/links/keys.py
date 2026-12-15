@@ -431,8 +431,18 @@ def person_key(raw: str) -> str:
     configured the address would be only SHA-256 hashed and so guessable, so this
     refuses rather than mint a key. The result is a function of the address and
     that key, the same on every connector of the tenant.
+
+    An already-keyed value ``person:<64 lowercase hex>`` passes through unchanged,
+    exact shape only (SCION-SOURCE-INGEST-R926.13.1), so a zero-PII projection
+    that computed the key with this function can emit the alias without the raw
+    address; any other value behind the ``person:`` prefix refuses.
     """
-    address = raw.strip().lower().removeprefix("person:").removeprefix("mailto:")
+    text = raw.strip()
+    if text.startswith("person:"):
+        if _SHA256.fullmatch(text.removeprefix("person:")) is None:
+            raise ValueError("not an already-keyed person value")
+        return text
+    address = text.lower().removeprefix("mailto:")
     address = address.partition("?")[0]
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", address):
         raise ValueError("not an email address")

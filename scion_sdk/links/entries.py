@@ -217,7 +217,18 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
                 "Provision",
                 "Citation",
                 "Incident",
+                # onetrust-api declares record_type Assessment (source
+                # onetrust-assessments) and the ledger reads the control
+                # reference in the issue or the assessment; an assessment that
+                # covers controls is control evidence (SCION-SOURCE-INGEST-R926.12).
+                "Assessment",
             ),
+            # Refused, with the reason (SCION-SOURCE-INGEST-R926.12): the ledger
+            # names Provision and Citation for global-law-connector only — a
+            # Jurisdiction is a legal region and a legislative Change is not
+            # control evidence — and names Control, RiskAssessment and Audit as
+            # the ciso-assistant-api anchors; a RiskScenario sits inside a risk
+            # assessment and carries no control reference.
         ),
         LinkContract(
             name="identity-alias-links",
@@ -233,6 +244,10 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
                 "ContactCard",
                 "ImmichPersonRecord",
                 "ImmichAsset",
+                # immich-api's only declared source records are ImmichAlbum
+                # (source immich-album-metadata), so the album joins the peers
+                # (SCION-SOURCE-INGEST-R926.13).
+                "ImmichAlbum",
                 "person",
                 "microsoft-person-reference",
             ),
@@ -268,6 +283,11 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
                 "Podcast",
                 "ImmichAsset",
                 "ImmichLibrary",
+                # immich-api's only declared source records are ImmichAlbum
+                # (source immich-album-metadata); the ledger had named
+                # ImmichLibrary, so the album joins the peers too
+                # (SCION-SOURCE-INGEST-R926.15).
+                "ImmichAlbum",
                 "File",
                 "MediaArtifact",
                 "Recording",
