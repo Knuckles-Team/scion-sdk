@@ -65,3 +65,5 @@ bootstrap skill, together with the [SDD full lifecycle](https://github.com/Knuck
 - [`SCION-SCM`](scion-scm/spec.md) — source client, virtual workspace and change-proposal contract.
 - [SCION-VIDEO — Repo onboarding video](repo-onboarding-video/spec.md)
 - [`SCION-SOURCE-INGEST`](scion-source-ingest/spec.md) — source ingestion contracts.
+
+- [SCION-MEAL-NUTRITION — Meal nutrition](meal-nutrition/spec.md)
