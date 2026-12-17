@@ -66,7 +66,7 @@ def _module_violations(path: Path, root: Path) -> list[str]:
                 )
         if isinstance(node, ast.Constant) and node.value == "MCP_TOOL_MODE":
             violations.append(
-                f"{relative}:{node.lineno}: retired MCP_TOOL_MODE setting"
+                f"{relative}:{node.lineno}: retired tool-mode environment toggle"
             )
     return violations
 
@@ -325,34 +325,41 @@ def _version_violations(
     return out
 
 
+#: The pipelines hooks the whole pre-commit configuration of a connector enables
+#: (the reference configuration of pipelines; everything else lives in pipelines at `rev: main`).
+REQUIRED_HOOKS = (
+    "connector-standard",
+    "secrets",
+    "spec",
+    "tests-fast",
+    "dependency-readiness",
+)
+_PIPELINES_REPO = "https://github.com/Knuckles-Team/pipelines"
+
+
 def _hook_violations(root: Path) -> list[str]:
     config = root / ".pre-commit-config.yaml"
     if not config.is_file():
         return [".pre-commit-config.yaml: missing [SCION-CONNECTOR-BUILDER-R008]"]
     text = config.read_text(encoding="utf-8")
+    block = re.search(
+        rf"(?ms)^- repo: {re.escape(_PIPELINES_REPO)}\n(?:  .*\n|\n)*", text
+    )
+    if block is None:
+        return [
+            f"pre-commit: the {_PIPELINES_REPO} repository is not configured [SCION-CONNECTOR-BUILDER-R008]"
+        ]
+    held = block.group(0)
     out = []
-    if not re.search(r"(?m)^\s*- id: connector-name\n\s*args: \[--strict\]", text):
+    if not re.search(r"(?m)^  rev: main$", held):
         out.append(
-            "pre-commit: enable connector-name with args [--strict] [SCION-CONNECTOR-BUILDER-R008]"
+            "pre-commit: pipelines must be referenced at `rev: main` [SCION-CONNECTOR-BUILDER-R008]"
         )
-    live = re.search(r"(?m)^\s*- id: sdk-conformance\n\s*args: \[--strict\]", text)
-    pending = re.search(
-        r"(?m)^\s*# PENDING .*\n(?:\s*#.*\n)*?\s*# - id: sdk-conformance\n\s*#\s*args: \[--strict\]",
-        text,
+    out.extend(
+        f"pre-commit: enable the pipelines hook {hook} [SCION-CONNECTOR-BUILDER-R008]"
+        for hook in REQUIRED_HOOKS
+        if not re.search(rf"(?m)^  - id: {re.escape(hook)}$", held)
     )
-    if not (live or pending):
-        out.append(
-            "pre-commit: enable sdk-conformance with args [--strict] [SCION-CONNECTOR-BUILDER-R008]"
-        )
-    match = re.search(
-        r"(?m)^\s*- id: check-cli-help\n(?:\s+.*\n)*?\s+entry: (.+)$", text
-    )
-    if not match:
-        out.append("pre-commit: missing check-cli-help [SCION-CONNECTOR-BUILDER-R008]")
-    elif any(token in match.group(1) for token in ("uv run", "find ", "bash -c")):
-        out.append(
-            "pre-commit: check-cli-help must run from a plain install [SCION-CONNECTOR-BUILDER-R008]"
-        )
     return out
 
 
@@ -508,6 +515,36 @@ def _ontology_violations(package_root: Path) -> list[str]:
     return out
 
 
+def _readme_violations(root: Path, project: dict[str, Any]) -> list[str]:
+    """The README opens with the front-door header (SCION-CONNECTOR-BUILDER-R022)."""
+    from .api_surface import SurfaceError
+    from .scaffold_readme import check_front_door
+
+    readme = root / "README.md"
+    if not readme.is_file():
+        return ["README.md: missing [SCION-CONNECTOR-BUILDER-R022]"]
+    try:
+        check_front_door(readme.read_text(encoding="utf-8"), str(project["name"]))
+    except SurfaceError as error:
+        return [f"README.md: {error} [SCION-CONNECTOR-BUILDER-R022]"]
+    return []
+
+
+def _declaration_violations(package_root: Path) -> list[str]:
+    """The package root carries the typed `connector_declaration.DECLARATION` (SCION-CONNECTOR-BUILDER-R046)."""
+    module = package_root / "connector_declaration.py"
+    if not module.is_file():
+        return [
+            f"{package_root.name}/connector_declaration.py: missing; declare DECLARATION"
+            " (provides_nothing when the connector claims no capability) [SCION-CONNECTOR-BUILDER-R046]"
+        ]
+    if not re.search(r"(?m)^DECLARATION\b", module.read_text(encoding="utf-8")):
+        return [
+            f"{package_root.name}/connector_declaration.py: binds no DECLARATION [SCION-CONNECTOR-BUILDER-R046]"
+        ]
+    return []
+
+
 def check_sdk_rules(root: Path, package: str) -> list[str]:
     """Return violations of the SDK centralized-capability rules."""
     package_root = root / package
@@ -521,6 +558,8 @@ def check_sdk_rules(root: Path, package: str) -> list[str]:
         *_delivery_violations(root),
         *_version_violations(root, project, package_root),
         *_hook_violations(root),
+        *_readme_violations(root, project),
+        *_declaration_violations(package_root),
         *_ontology_violations(package_root),
         *_skill_violations(package_root),
     ]

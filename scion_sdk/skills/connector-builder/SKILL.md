@@ -33,11 +33,19 @@ release that runs it. Never hand-write what it generates.
 4. **Generate.** `uvx --from "scion-sdk[builder]" scion-connector new brief.yml --output-dir <dir>`.
    A refusal prints a stable code and the schema path; fix the brief and run
    again (`reference/failure_recovery.md`). Nothing is written on a refusal.
-5. **Test.** In the generated repository run `uv run --all-extras pytest` and
+5. **Declare what it provides.** `<package>/connector_declaration.py` holds the
+   typed `DECLARATION`. The generated one says `provides_nothing`, which is a
+   decision, not an omission. A capability is something the core asks a connector
+   for (for example a service the core can call); claim it with a
+   `CapabilityClaim` naming the tool and mapping the core parameters to the
+   tool's. Choose one only when a tool really does that. A sensitive capability
+   (it changes access or spends money) must stay unclaimed until the operator
+   chooses it. The generated test certifies the served declaration.
+6. **Test.** In the generated repository run `uv run --all-extras pytest` and
    `uvx --from "scion-sdk[builder]" scion-connector check .`; both must pass with
    nothing skipped. Start it with `uv run <fleet>-connector --transport stdio`;
    an MCP client lists the tools it serves.
-6. **Show the person what needs approval,** and do not push, publish or create
+7. **Show the person what needs approval,** and do not push, publish or create
    credentials yourself: the connector name; the record classes and joins; every
    tool that writes or deletes (the generated spec lists them); the environment
    variables that hold credentials; and the fleet connectors it joins.

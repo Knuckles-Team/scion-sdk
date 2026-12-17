@@ -168,7 +168,7 @@ def test_new_generates_the_whole_repository_and_check_passes_on_it(
     printed = capsys.readouterr().out
     assert "regeneration: the committed brief renders the tree unchanged" in printed
     assert "lock: uv.lock is present and current" in printed
-    assert "contract:" not in printed
+    assert "contract: passed" in printed
     # A checkout the organization does not hold yet is refused, not rendered over.
     assert cli.main(["regenerate", str(repo), "--catalog", str(CATALOG)]) == 2
     assert "REGENERATE_NOT_HELD" in capsys.readouterr().err
@@ -307,7 +307,7 @@ def test_a_generated_pyproject_declares_the_range_of_the_sdk_that_generated_it(
     brief = yaml.safe_load(brief_draft.draft(str(openapi), None, WORKSPACE, CATALOG))
     files = scaffold_brief.tree(brief, CATALOG, WORKSPACE)
     dependencies = tomllib.loads(files["pyproject.toml"])["project"]["dependencies"]
-    assert "scion-sdk[mcp]>=0.31.4,<0.32" in dependencies
+    assert "scion-sdk[mcp,integrity]>=0.31.4,<0.32" in dependencies
 
 
 # spec: SCION-CONNECTOR-BUILDER-R041

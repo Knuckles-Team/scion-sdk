@@ -279,7 +279,7 @@ def test_r014_20_entry_point_groups_use_the_sdk_namespace() -> None:
         "scion_sdk.artifact_kinds",
         "scion_sdk.transports",
         "scion_sdk.sinks",
-        "scion_sdk.skill_providers",
+        "scion_sdk.connector",
         "pytest11",
     }
     offenders = [

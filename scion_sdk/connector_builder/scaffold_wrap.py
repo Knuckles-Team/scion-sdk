@@ -355,14 +355,19 @@ import os
 import sys
 
 from fastmcp import Client
+from scion_sdk.credentials.resolution import resolve_secret_reference
+from scion_sdk.credentials.resolver import CredentialUnavailableError
 from scion_sdk.mcp.upstreams.drift import fingerprint_tools
 
-from .upstreams import FINGERPRINT_SETTING, URL_SETTING
+from .upstreams import CREDENTIAL, FINGERPRINT_SETTING, URL_SETTING
 
 
 async def _tools(url: str) -> list:
     headers = {{}}
-    token = os.environ.get("{upper}_TOKEN")
+    try:
+        token = resolve_secret_reference(CREDENTIAL)
+    except CredentialUnavailableError:
+        token = ""
     if token:
         headers["Authorization"] = f"Bearer {{token}}"
     from fastmcp.client.transports import StreamableHttpTransport

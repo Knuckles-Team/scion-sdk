@@ -67,7 +67,7 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T063 SCION-CONNECTOR-BUILDER-R020.8 The generated repository is hook-clean and needs no hand edit.
 - [ ] T064 SCION-CONNECTOR-BUILDER-R021 The skill document is short and the rationale lives in the reference.
 - [ ] T065 SCION-CONNECTOR-BUILDER-R020.9 The brief step refuses a connector the fleet already covers.
-- [ ] T066 SCION-CONNECTOR-BUILDER-R022 The generated README opens with the front-door header: the three pointers as badges or links after the title, the fleet regeneration command, and the gate refusal when a generated README loses the header.
+- [ ] T066 SCION-CONNECTOR-BUILDER-R022 The generated README opens with the front-door header: the three pointers as links after the title, the regeneration command, the current door shape, and the refusals README_HEADER_MISSING and README_HEADER_INCOMPLETE.
 - [ ] T067 SCION-CONNECTOR-BUILDER-R020.10 The generated tree is hook-clean at any brief width, and its ignore list keeps build artifacts out.
 - [ ] T068 SCION-CONNECTOR-BUILDER-R020.14 The one-shot flow ships `uv.lock`, and validation refuses an absent or stale lock.
 - [ ] T069 SCION-CONNECTOR-BUILDER-R020.15 The package description comes from the brief.
@@ -96,3 +96,4 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T092 SCION-CONNECTOR-BUILDER-R043 The generated SDK range comes from the installed SDK.
 - [ ] T093 SCION-CONNECTOR-BUILDER-R044 The builder adds nothing to the base install or to a running connector.
 - [ ] T094 SCION-CONNECTOR-BUILDER-R045 The skill is shipped and found by the door.
+- [ ] T095 SCION-CONNECTOR-BUILDER-R046 A generated connector declares what it provides.

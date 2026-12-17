@@ -80,30 +80,32 @@ def _regenerate(args: argparse.Namespace) -> int:
 
 
 def _check(args: argparse.Namespace) -> int:
-    """Validate a connector repository.
+    """Validate a connector repository with every validator the builder has.
 
-    A repository that commits its brief is checked for regeneration drift: the
-    brief must render the committed tree unchanged. A hand-written repository
-    is checked against the SDK connector contract. Both are checked for a
-    current lock.
+    The SDK connector contract (dependencies, sources, identity, delivery files,
+    version and hooks), the regeneration drift when the repository commits its
+    brief, and a current lock. Generated and hand-written repositories are held
+    to the same contract.
     """
     repo: Path = args.repo
-    failures = 0
+    package = args.package or _package_of(repo)
+    violations = [
+        *check_connector_contract.check_project(repo, package),
+        *check_connector_contract.check_sdk_rules(repo, package),
+    ]
+    print(f"contract: {'passed' if not violations else 'FAILED'}")
+    for violation in violations:
+        print(f"  {violation}")
     if (repo / scaffold_brief.BRIEF_PATH).is_file():
         scaffold_regenerate.check_regenerate(repo, args.catalog)
         print("regeneration: the committed brief renders the tree unchanged")
     else:
-        package = args.package or _package_of(repo)
-        violations = check_connector_contract.check_project(
-            repo, package
-        ) or check_connector_contract.check_sdk_rules(repo, package)
-        print(f"contract: {'passed' if not violations else 'FAILED'}")
-        for violation in violations:
-            print(f"  {violation}")
-        failures += bool(violations)
+        print(
+            f"regeneration: skipped, {scaffold_brief.BRIEF_PATH} is absent (a hand-written connector)"
+        )
     scaffold_brief.check_lock(repo)
     print("lock: uv.lock is present and current")
-    return 1 if failures else 0
+    return 1 if violations else 0
 
 
 def _brief(args: argparse.Namespace) -> int:

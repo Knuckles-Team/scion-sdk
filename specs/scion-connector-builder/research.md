@@ -33,8 +33,8 @@
 ## Contradictions
 
 - same-repo: C-2, C-3
-- C-3: Row `SCION-CONNECTOR-BUILDER-R022` states the README front-door header and two refusal codes, and the former spec cited two tests for it that never existed. The generator emits no such header and no code `README_HEADER_MISSING` exists. Resolution: decided D-7.
-- C-2: `check_connector_contract.check_project` reports on a tree the brief generator wrote: an `httpx` and an `rdflib` dependency, no `scripts/bootstrap.sh`, no agent-contract section in `AGENTS.md` and three missing pre-commit entries. Resolution: decided D-6.
+- C-3: Row `SCION-CONNECTOR-BUILDER-R022` stated the README front-door header and two refusal codes, and the former spec cited tests that never existed. Resolution: decided D-7 (emitted and bound).
+- C-2: `check_connector_contract` reported findings on a tree the brief generator wrote. Resolution: decided D-6 (templates fixed; one validator rewritten).
 - cross-repo-index: `US-CONNECTOR-BUILDER-` rows no longer exist in universal-skills; pipelines references moved to `SCION-CONNECTOR-BUILDER-`
 - constitution: none found against the SDK constitution
 - ecosystem-boundaries: the routing table named universal-skills as owner of the connector scaffold; it names scion-sdk after this move
@@ -51,8 +51,8 @@
 - D-2: The overlap search is never skipped: it reads the published fleet manifest or refuses.
 - D-3: `sdk_pin.sdk_pin` is the only place that derives the range.
 - D-4: Rows moved with their numbers unchanged under the prefix `SCION-CONNECTOR-BUILDER`; the table below is the old-to-new map.
-- D-6: `check` runs the contract validators only on a repository that has no committed brief, and the drift check only on one that has. Aligning the validators with the generator output is left as a follow-up row; no validator is weakened here.
-- D-7: Row R022 is moved unchanged and left without a bound test instead of a test written to match nothing; emitting the header (or retiring the row) is a follow-up owned by the next edit of this spec.
+- D-6: `check` runs every validator on every repository. Per finding: the `httpx` and `rdflib` pins were a template defect (the generator now declares `scion-sdk[mcp,integrity]` and nothing else; the validator was right); `scripts/bootstrap.sh` and the AGENTS.md agent-contract section were template defects (now generated, the section and the script follow the pipelines `agent-contract` check); the three pre-commit entries were a validator defect (it demanded the retired `connector-name`, `sdk-conformance` and `check-cli-help` entries, which pipelines now runs inside `connector-standard`; the validator now requires the pipelines repository at `rev: main` and its five reference hooks).
+- D-7: Row R022 is implemented: `scaffold_readme.front_door_header` renders the header from the fleet name and `check_front_door` refuses README_HEADER_MISSING and README_HEADER_INCOMPLETE; both generators call it and `check` runs it. The generator never emitted `act(action=...)`; it now emits the current `act(op=...)` door shape so the shape is bound.
 - D-5: The model-evaluation harness (`evaluation.py`, `connections.py`, `example_evaluation.xml`) was not moved: it has no caller and no test, it needs the agents extra, and it evaluates an MCP server in general, not a connector build.
 
 ## Old row to new row

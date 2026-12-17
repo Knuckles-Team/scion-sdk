@@ -196,6 +196,14 @@ def test_no_mode_parameter_or_environment_toggle() -> None:
             and isinstance(node.body[0], ast.Expr)
             and isinstance(node.body[0].value, ast.Constant)
         }
+        # A comparison against the name detects the retired toggle in another
+        # repository (the connector validator); only that exact shape is exempt.
+        detections = {
+            id(operand)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Compare)
+            for operand in node.comparators
+        }
         for node in ast.walk(tree):
             # Prose may name the retired toggle; code must not read or define it.
             if isinstance(node, ast.Name):
@@ -205,5 +213,6 @@ def test_no_mode_parameter_or_environment_toggle() -> None:
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, str)
                 and id(node) not in docstrings
+                and id(node) not in detections
             ):
                 assert "MCP_TOOL_MODE" not in node.value, f"{path}:{node.lineno}"

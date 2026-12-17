@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
+from packaging.requirements import Requirement
+from packaging.version import Version
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scion_sdk/connector_builder"
 patterns = importlib.import_module("scion_sdk.connector_builder.unicode_patterns")
@@ -23,10 +25,31 @@ def test_range_data_has_reviewed_source_identity():
     assert patterns.UNICODE_VERSION == "18.0.0"
 
 
+def _regex_floor() -> Version:
+    """The reviewed Unicode 18 runtime: the floor the SDK itself declares for `regex`."""
+    import tomllib
+
+    project = tomllib.loads(
+        (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text()
+    )
+    declared = [
+        Requirement(text)
+        for group in project["project"]["optional-dependencies"].values()
+        for text in group
+    ]
+    floors = {
+        next(iter(req.specifier)).version for req in declared if req.name == "regex"
+    }
+    assert len(floors) == 1, floors
+    return Version(floors.pop())
+
+
 @pytest.mark.parametrize("category", ["L", "M", "N"])
 def test_every_unicode_codepoint_matches_pinned_runtime(category):
     regex = pytest.importorskip("regex")
-    assert regex.__version__ == "2026.12.2", "Use the reviewed Unicode 18 runtime"
+    assert Version(regex.__version__) >= _regex_floor(), (
+        "Use the reviewed Unicode 18 runtime"
+    )
     source = regex.compile(r"\p{" + category + "}").fullmatch
     native = re.compile(patterns.translate_pattern(r"\p{" + category + "}")).fullmatch
     for point in range(0x110000):

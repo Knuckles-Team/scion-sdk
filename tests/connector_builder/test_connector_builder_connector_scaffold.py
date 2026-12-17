@@ -26,7 +26,7 @@ from pathlib import Path
 import connector_builder_support
 import pytest
 import yaml
-from connector_builder_support import SDK_RANGE
+from connector_builder_support import SDK_RANGE, install_sdk_under_test
 
 from scion_sdk.connector_builder import api_surface, proposed_surfaces
 
@@ -52,6 +52,9 @@ EXPECTED = {
     "AGENTS.md",
     "CLAUDE.md",
     "README.md",
+    "scripts/bootstrap.sh",
+    "tests/test_connector_declaration.py",
+    "demo_mcp/connector_declaration.py",
     "demo_mcp/__init__.py",
     "demo_mcp/__main__.py",
     "demo_mcp/api_client.py",
@@ -362,6 +365,7 @@ def installed(connector, tmp_path_factory):
         "import site; site.addsitedir(" + repr(sysconfig.get_path("purelib")) + ")\n",
         encoding="utf-8",
     )
+    install_sdk_under_test(uv, python)
     subprocess.run(
         [uv, "pip", "install", "--python", str(python), "-q", "-e", str(connector)],
         check=True,
@@ -1374,6 +1378,7 @@ TEST_EXTRA = ["pytest>=9.1.1", "pytest-asyncio>=1.4.0", "pytest-timeout>=2.4.0"]
 README_SECTIONS = [
     "Overview",
     "Tools",
+    "Calling it through arbora",
     "Data sources",
     "Installation",
     "Configuration",

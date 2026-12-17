@@ -34,6 +34,7 @@ from typing import Any
 from .api_surface import Operation, SurfaceError
 from .scaffold_catalog import CatalogError
 from .scaffold_overlap import OverlapError
+from .scaffold_standard import AGENT_CONTRACT
 from .sdk_pin import sdk_pin
 
 __all__ = [
@@ -556,8 +557,12 @@ GEOSPATIAL_ONTOLOGY = """@prefix : <https://knuckles-team.github.io/ontology/con
     rdfs:range core:{core} .
 """
 
-AGENTS = """# {fleet}
+AGENTS = (
+    """# {fleet}
 
+"""
+    + AGENT_CONTRACT
+    + """
 ## Spec-driven development
 
 Every feature starts with a spec, in this order. Read `.specify/memory/constitution.md` first; it inherits the [organization constitution](https://github.com/Knuckles-Team/pipelines/blob/main/.specify/memory/constitution.md). Route the feature with the [ecosystem boundaries](https://github.com/Knuckles-Team/pipelines/blob/main/reference/ecosystem-boundaries.md) and file each part in its owner's `specs/`. Run the flow with the skills in the table (universal-skills). Rules: [spec standard](https://github.com/Knuckles-Team/pipelines/blob/main/reference/spec-standard.md); templates: `.specify/templates/`, vended by pipelines.
@@ -602,6 +607,7 @@ fails when the tag differs from the package version or the version is already on
 6. Tag on the wrong commit and nothing published: delete the tag and re-tag. Anything
    published: cut the next patch; never move a published tag.
 """
+)
 
 # The reference pre-commit configuration of pipelines (templates/connector/pre-commit-config.yaml).
 PRECOMMIT = """default_install_hook_types: [pre-commit, pre-push]
@@ -930,6 +936,15 @@ def tree(
     out[f"{pkg}/prompts/{n['short']}-operator.json"] = prompt + "\n"
     out[f"{pkg}/prompts/{n['short']}-steward.json"] = render_prompt(ROLE_PROMPT) + "\n"
     out[".gitignore"] = scaffold_standard.GITIGNORE
+    out["scripts/bootstrap.sh"] = scaffold_standard.BOOTSTRAP
+    out[f"{pkg}/connector_declaration.py"] = (
+        scaffold_standard.DECLARATION_MODULE.format(
+            Display=n["Display"], spec_id=n["spec_id"]
+        )
+    )
+    out["tests/test_connector_declaration.py"] = (
+        scaffold_standard.DECLARATION_TEST.format(spec_id=n["spec_id"], pkg=pkg)
+    )
     notes: list[tuple[str, str]] = []
     guard = True
     if geospatial:

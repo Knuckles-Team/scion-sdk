@@ -16,6 +16,8 @@ import pytest
 #: The range every generated connector declares: the installed SDK release up to its next minor line.
 _RELEASE = version("scion-sdk").split(".")
 SDK_RANGE = f"scion-sdk[mcp]>={'.'.join(_RELEASE[:3])},<0.{int(_RELEASE[1]) + 1}"
+#: The range of a connector generated from a brief: it also declares the `integrity` extra.
+SDK_RANGE_BRIEF = SDK_RANGE.replace("[mcp]", "[mcp,integrity]")
 
 _PROBE = """
 import json
@@ -27,6 +29,29 @@ print(json.dumps({{name: {{"read": bool(tool.annotations.read_only_hint),
     "args": sorted(tool.parameters.get("properties", {{}}))}}
     for name, tool in registered_tools(mcp).items()}}))
 """
+
+
+def install_sdk_under_test(uv: str, python: Path) -> None:
+    """Install this checkout's SDK so the connector's pin is satisfied by the code under review.
+
+    A generated suite certifies its declaration against the SDK that generated it; a
+    release that predates that check would fail it for a reason that is not the tree's.
+    """
+    sdk = Path(__file__).resolve().parents[2]
+    subprocess.run(
+        [
+            uv,
+            "pip",
+            "install",
+            "--python",
+            str(python),
+            "-q",
+            "-e",
+            f"{sdk}[mcp,integrity,testing]",
+        ],
+        check=True,
+        capture_output=True,
+    )
 
 
 def install_connector(connector: Path, base: Path) -> Path:
@@ -45,6 +70,7 @@ def install_connector(connector: Path, base: Path) -> Path:
         "import site; site.addsitedir(" + repr(sysconfig.get_path("purelib")) + ")\n",
         encoding="utf-8",
     )
+    install_sdk_under_test(uv, python)
     subprocess.run(
         [uv, "pip", "install", "--python", str(python), "-q", "-e", str(connector)],
         check=True,

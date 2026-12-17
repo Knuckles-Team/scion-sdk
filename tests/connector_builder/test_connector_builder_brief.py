@@ -23,7 +23,7 @@ from pathlib import Path
 import connector_builder_support
 import pytest
 import yaml
-from connector_builder_support import SDK_RANGE
+from connector_builder_support import SDK_RANGE_BRIEF
 
 from scion_sdk.connector_builder import scaffold_brief
 from scion_sdk.connector_builder.scaffold_catalog import (
@@ -432,11 +432,7 @@ def test_a_rest_brief_generates_one_sdk_client_per_upstream(tmp_path):
         "ndbc_get_station" not in operator["agent"]["guardrails"]["approval_required"]
     )
     project = tomllib.loads(files["pyproject.toml"])["project"]
-    assert project["dependencies"] == [
-        SDK_RANGE,
-        "httpx>=0.29.0",
-        "rdflib>=7.6.0",
-    ]
+    assert project["dependencies"] == [SDK_RANGE_BRIEF]
     for rel, text in files.items():
         if rel.endswith(".py"):
             ast.parse(text)
@@ -483,7 +479,7 @@ def test_a_cli_brief_generates_bounded_sandboxed_vectors_with_artifacts(tmp_path
     # The vector is built from the arguments; the command is never repeated.
     assert '["-c", circuit, "-o", output]' in client
     project = tomllib.loads(files["pyproject.toml"])["project"]
-    assert project["dependencies"] == [SDK_RANGE, "rdflib>=7.6.0"]
+    assert project["dependencies"] == [SDK_RANGE_BRIEF]
     for rel, text in files.items():
         if rel.endswith(".py"):
             ast.parse(text)

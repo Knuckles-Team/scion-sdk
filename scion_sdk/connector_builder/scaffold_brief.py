@@ -82,6 +82,9 @@ from .scaffold_connector import (
 )
 from .scaffold_overlap import require_free
 from .scaffold_standard import (
+    BOOTSTRAP,
+    DECLARATION_MODULE,
+    DECLARATION_TEST,
     GITIGNORE,
     PYTEST_INI,
     TEST_EXTRA,
@@ -135,8 +138,6 @@ READ_TOKENS = frozenset(
 CONTRACTS_CAP = 300
 #: The floors of the two libraries the generated tests import directly, pinned
 #: the way the scion-sdk pins them.
-HTTPX_FLOOR = "0.29.0"
-RDFLIB_FLOOR = "7.6.0"
 DEFUSEDXML_FLOOR = "0.7.1"
 
 #: The samples of the generated tests: one value per argument type.
@@ -3055,8 +3056,9 @@ def _readme(n: dict[str, Any], model: dict[str, Any]) -> str:
         if model["upstreams"]
         else f"The SDK serves one tool per vector, named `{n['short_snake']}_<vector>`."
     )
-    return (
+    text = (
         f"# {n['fleet']}\n\n"
+        f"{scaffold_readme.front_door_header(n['fleet'], brief=True)}\n\n"
         f"![PyPI - Version](https://img.shields.io/pypi/v/{n['fleet']})\n"
         f"![PyPI - License](https://img.shields.io/pypi/l/{n['fleet']})\n"
         f"![GitHub last commit](https://img.shields.io/github/last-commit/Knuckles-Team/{n['fleet']})\n\n"
@@ -3064,7 +3066,9 @@ def _readme(n: dict[str, Any], model: dict[str, Any]) -> str:
         f"## Overview\n\n{overview}\n\n"
         f"## Tools\n\n{tools_intro}\n\n"
         + scaffold_readme._table(("Tool", "What it does"), rows)
-        + f"\n\n## Data sources\n\n{data}\n\n"
+        + "\n\n"
+        + scaffold_readme.door_section(n["fleet"], rows[0][0])
+        + f"## Data sources\n\n{data}\n\n"
         "## Installation\n\n"
         "```bash\n"
         f"pip install {n['fleet']}\n"
@@ -3087,6 +3091,8 @@ def _readme(n: dict[str, Any], model: dict[str, Any]) -> str:
         "`AGENTS.md` holds the contributor guidance, the spec-driven flow and the release steps (bump first, tag last).\n\n"
         "## License\n\nMIT. See `LICENSE`.\n"
     )
+    scaffold_readme.check_front_door(text, n["fleet"])
+    return text
 
 
 # --- The tree and the write path -------------------------------------------------------
@@ -3198,9 +3204,9 @@ def tree(
     n["_sources"] = _sources(n, model)
     pkg, fleet = n["pkg"], n["fleet"]
     floor, cap = sdk_pin()
-    deps = [f'"scion-sdk[mcp]>={floor},<{cap}"', f'"rdflib>={RDFLIB_FLOOR}"']
-    if not cli:
-        deps.insert(1, f'"httpx>={HTTPX_FLOOR}"')
+    # The ontology test reads the pack with rdflib, which the `integrity` extra
+    # carries; the base install already carries httpx.
+    deps = [f'"scion-sdk[mcp,integrity]>={floor},<{cap}"']
     if any(
         vector.report and vector.report[0] == "junit" for vector in model["vectors"]
     ):
@@ -3285,6 +3291,13 @@ def tree(
     out[".github/workflows/connector.yml"] = connector_workflow()
     out["LICENSE"] = license_text()
     out["pytest.ini"] = PYTEST_INI
+    out["scripts/bootstrap.sh"] = BOOTSTRAP
+    out[f"{pkg}/connector_declaration.py"] = DECLARATION_MODULE.format(
+        Display=n["Display"], spec_id=n["spec_id"]
+    )
+    out["tests/test_connector_declaration.py"] = DECLARATION_TEST.format(
+        spec_id=n["spec_id"], pkg=pkg
+    )
     out.update(_prompt_docs(n, model))
     from . import scaffold_complete
 

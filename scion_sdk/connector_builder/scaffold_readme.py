@@ -12,7 +12,80 @@ import ast
 import re
 from collections.abc import Sequence
 
-__all__ = ["render", "sources"]
+from .api_surface import SurfaceError
+
+__all__ = ["check_front_door", "door_section", "front_door_header", "render", "sources"]
+
+ORG_PAGE = "https://knuckles-team.github.io/"
+CANOPY_PAGE = "https://knuckles-team.github.io/.github/architecture/"
+
+
+def front_door_header(fleet: str, *, brief: bool) -> str:
+    """The front-door block: the repository's Pages site, its Canopy view and the organization page.
+
+    The three pointers are links; a fleet tree also names the command that
+    regenerates it (SCION-CONNECTOR-BUILDER-R022, PIPE-PAGES-R070).
+    """
+    pointers = (
+        f"[Pages](https://knuckles-team.github.io/{fleet}/) | "
+        f"[Canopy]({CANOPY_PAGE}#repo={fleet}) | "
+        f"[Organization]({ORG_PAGE})"
+    )
+    command = (
+        "Regenerate this tree from its brief with `scion-connector regenerate .`."
+        if brief
+        else "Check this tree against the connector standard with `scion-connector check .`."
+    )
+    return f"{pointers}\n\n{command}"
+
+
+def door_section(fleet: str, tool_cell: str) -> str:
+    """How a caller reaches the first tool through arbora's door: an operation id and its params."""
+    tool = tool_cell.strip("`")
+    return (
+        "## Calling it through arbora\n\n"
+        f"Arbora serves the connector as the fleet server `{fleet}`. Call a tool with the operation id and its params, "
+        "and read what an operation takes with `find(op='<operation>')`:\n\n"
+        "```python\n"
+        "act(\n"
+        '    op="fleet.call",\n'
+        "    params={\n"
+        f'        "server": "{fleet}",\n'
+        f'        "tool": "{tool}",\n'
+        '        "arguments": {},\n'
+        "    },\n"
+        ")\n"
+        "```\n\n"
+    )
+
+
+def check_front_door(text: str, fleet: str) -> None:
+    """Refuse a README whose first block after the title lacks the three pointers.
+
+    `README_HEADER_MISSING` when no block follows the title, and
+    `README_HEADER_INCOMPLETE` naming every pointer the block lacks.
+    """
+    lines = text.splitlines()
+    if not lines or not lines[0].startswith("# "):
+        raise SurfaceError("README_HEADER_MISSING", "the README has no title line")
+    rest = "\n".join(lines[1:]).lstrip("\n")
+    block = rest.split("\n\n", 1)[0] if rest else ""
+    if not block.strip():
+        raise SurfaceError("README_HEADER_MISSING", "no header block follows the title")
+    wanted = {
+        "pages": f"](https://knuckles-team.github.io/{fleet}/)",
+        "canopy": f"]({CANOPY_PAGE}#repo={fleet})",
+        "organization": f"]({ORG_PAGE})",
+    }
+    absent = [name for name, link in wanted.items() if link not in block]
+    if absent == list(wanted):
+        raise SurfaceError("README_HEADER_MISSING", "the first block names no pointer")
+    if absent:
+        raise SurfaceError(
+            "README_HEADER_INCOMPLETE",
+            f"the header lacks the {', '.join(absent)} pointer",
+        )
+
 
 #: The setting rows every variant of an API connector carries: (suffix, kind, meaning).
 API_SETTINGS = (
@@ -179,7 +252,9 @@ def render(n: dict[str, str], out: dict[str, str], *, wrap: bool, proxy: bool) -
         )
         for suffix, kind, meaning in settings
     ]
-    return f"""# {fleet}
+    text = f"""# {fleet}
+
+{front_door_header(fleet, brief="connector/brief.yml" in out)}
 
 ![PyPI - Version](https://img.shields.io/pypi/v/{fleet})
 ![PyPI - License](https://img.shields.io/pypi/l/{fleet})
@@ -197,7 +272,7 @@ def render(n: dict[str, str], out: dict[str, str], *, wrap: bool, proxy: bool) -
 
 {_table(("Tool", "What it does"), tool_rows)}
 
-## Data sources
+{door_section(fleet, tool_rows[0][0])}## Data sources
 
 {data}
 
@@ -234,3 +309,5 @@ uvx pre-commit run --all-files
 
 MIT. See `LICENSE`.
 """
+    check_front_door(text, fleet)
+    return text
