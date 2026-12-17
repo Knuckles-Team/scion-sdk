@@ -129,3 +129,8 @@ with the same `joins:` block as above. The generated tests drive
 `httpx.MockTransport` (REST) or a fake executable (CLI) and assert the
 operations, the bounds and the refusals; the ontology test asserts every join
 property exists with a core range.
+
+Each vector may state `effect: read` or `effect: write`. When omitted, a vector whose
+name starts with a reading word (`get`, `list`, `search`, `read`, `fetch`, `find`, `query`, `count`, `ping`)
+is `read` and any other is `write`; a `write` vector needs an approval reference. The
+effect is written to `connector_contracts.EFFECTS` and appears in the README.

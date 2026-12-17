@@ -179,11 +179,16 @@ def test_the_shared_conformance_run_names_the_dead_call(tmp_path, monkeypatch) -
     tools = TOOLS.replace("target_manager.RUNNER", "target_manager.list_deployments()")
     build(tmp_path, extra_files={"client.py": CLIENT, "tools.py": tools})
     monkeypatch.syspath_prepend(str(tmp_path))
-    resolved = resolve_connector("democonn")
-    with pytest.raises(AssertionError, match=r"demo_group.*list_deployments"):
-        run_check("dispatch_reach", resolved)
+    # Another test of this worker may have left its own `democonn` imported: start clean.
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
-        sys.modules.pop(name)
+        monkeypatch.delitem(sys.modules, name)
+    try:
+        resolved = resolve_connector("democonn")
+        with pytest.raises(AssertionError, match=r"demo_group.*list_deployments"):
+            run_check("dispatch_reach", resolved)
+    finally:
+        for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+            sys.modules.pop(name)
 
 
 UNLOADED_TOOLS = TOOLS.replace(

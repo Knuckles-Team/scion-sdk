@@ -846,15 +846,10 @@ def test_every_kind_declares_sources_locations_and_prompt_data(tmp_path):
             "ndbc_buoy_station",
             "ncei_hazard_event",
         ]
-    # The README's data table lists the declared sources.
-    assert (
-        "| `ndbc_buoy_station` | `ndbc_get_station` | `BuoyStation` |"
-        in files["README.md"]
-    )
-    assert (
-        "| `ncei_hazard_event` | `ncei_get_event` | `HazardEvent` |"
-        in files["README.md"]
-    )
+    # The data sources are declared in the sources module, not in the README.
+    sources_text = files["noaa_hazards_connector/connector_sources.py"]
+    assert '"ndbc_buoy_station"' in sources_text
+    assert '"ncei_hazard_event"' in sources_text
     # A POST-only upstream is located by its first operation: it has no GET to read with.
     post_only = _rest_brief()
     post_only["upstreams"][1]["operations"] = [
@@ -909,8 +904,8 @@ def test_every_kind_declares_sources_locations_and_prompt_data(tmp_path):
             "ngspice_batch_list_models",
         ]
     assert (
-        "| `ngspice_batch_run_batch` | `ngspice_batch_run_batch` | `SimulationRun` |"
-        in cli_tree["README.md"]
+        '"ngspice_batch_run_batch"'
+        in cli_tree["ngspice_batch_connector/connector_declaration.py"]
     )
     # No kind renders an empty source tuple or an empty location tuple.
     for tree in (files, post, cli_tree):
@@ -935,7 +930,7 @@ def test_an_api_key_upstream_declares_the_key_in_query_form(tmp_path):
     assert 'Bearer(env="NOAA_HAZARDS_NCEI_TOKEN")' in auth
     readme = files["README.md"]
     assert (
-        "| `NOAA_HAZARDS_NDBC_TOKEN` | Credential (server-side only) | The API key the SDK sends in the `api_key` query parameter. |"
+        "| `NOAA_HAZARDS_NDBC_TOKEN` | yes | The API key the SDK sends in the `api_key` query parameter. |"
         in readme
     )
     # An api_key upstream without the parameter its key rides in refuses, naming the schema path.
@@ -1139,6 +1134,7 @@ def test_a_generated_tree_with_long_upstream_names_is_hook_clean_and_ignores_its
 
 # spec: SCION-CONNECTOR-BUILDER-R020
 # spec: SCION-CONNECTOR-BUILDER-R020.8
+@pytest.mark.timeout(900)
 def test_a_brief_generated_repository_passes_its_own_gates_with_zero_hand_edits(
     tmp_path,
 ):

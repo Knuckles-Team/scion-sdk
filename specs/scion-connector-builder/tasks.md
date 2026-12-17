@@ -97,3 +97,4 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T093 SCION-CONNECTOR-BUILDER-R044 The builder adds nothing to the base install or to a running connector.
 - [ ] T094 SCION-CONNECTOR-BUILDER-R045 The skill is shipped and found by the door.
 - [ ] T095 SCION-CONNECTOR-BUILDER-R046 A generated connector declares what it provides.
+- [ ] T096 SCION-CONNECTOR-BUILDER-R047 The README is rendered from a typed profile and the served tools: the profile model, the render, the `readme` command, the drift check and the generated README test.

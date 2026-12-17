@@ -40,7 +40,10 @@ release that runs it. Never hand-write what it generates.
    `CapabilityClaim` naming the tool and mapping the core parameters to the
    tool's. Choose one only when a tool really does that. A sensitive capability
    (it changes access or spends money) must stay unclaimed until the operator
-   chooses it. The generated test certifies the served declaration.
+   chooses it. The generated test certifies the served declaration. The same
+   file holds `PROFILE`, the sentence, three questions, example call, purposes
+   and settings the README is rendered from; edit it, then run
+   `scion-connector readme --write`. Every served tool needs a declared effect.
 6. **Test.** In the generated repository run `uv run --all-extras pytest` and
    `uvx --from "scion-sdk[builder]" scion-connector check .`; both must pass with
    nothing skipped. Start it with `uv run <fleet>-connector --transport stdio`;

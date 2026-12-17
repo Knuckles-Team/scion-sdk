@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 import tomllib
 from pathlib import Path
 
@@ -115,32 +116,26 @@ def test_a_pre_commit_file_with_the_pipelines_hooks_missing_is_refused(tmp_path)
     assert any("secrets" in line for line in found), found
 
 
+def _fleet(readme: str) -> str:
+    return re.search(
+        r"\]\(https://knuckles-team\.github\.io/([a-z0-9-]+)/\)", readme
+    ).group(1)
+
+
 # spec: SCION-CONNECTOR-BUILDER-R022
 @pytest.mark.spec("SCION-CONNECTOR-BUILDER-R022")
 def test_every_generated_readme_opens_with_the_three_front_door_pointers(tmp_path):
     for name, files in _trees(tmp_path).items():
-        lines = files["README.md"].splitlines()
-        fleet = lines[0].removeprefix("# ")
-        block = files["README.md"].split("\n\n")[1]
+        readme = files["README.md"]
+        fleet = _fleet(readme)
+        block = readme.split("\n\n")[1]
         assert f"](https://knuckles-team.github.io/{fleet}/)" in block, name
         assert (
-            f"](https://knuckles-team.github.io/.github/architecture/#repo={fleet})"
-            in block
+            f"](https://knuckles-team.github.io/architecture/#repo={fleet})" in block
         ), name
         assert "](https://knuckles-team.github.io/)" in block, name
-        scaffold_readme.check_front_door(files["README.md"], fleet)
-
-
-# spec: SCION-CONNECTOR-BUILDER-R022
-@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R022")
-def test_the_header_names_the_regeneration_command_only_where_a_brief_exists(tmp_path):
-    rest = _rest_tree(tmp_path)["README.md"]
-    recipe = _recipe_tree()["README.md"]
-    assert "scion-connector regenerate ." in rest
-    header = scaffold_readme.front_door_header("demo-connector", brief=True)
-    assert header.splitlines()[0].count("](") == 3
-    assert "scion-connector regenerate" not in recipe
-    assert "scion-connector check ." in recipe
+        assert "/.github/" not in readme, name
+        scaffold_readme.check_front_door(readme, fleet)
 
 
 # spec: SCION-CONNECTOR-BUILDER-R022
@@ -159,9 +154,9 @@ def test_a_readme_without_the_header_is_refused_missing(tmp_path):
 @pytest.mark.spec("SCION-CONNECTOR-BUILDER-R022")
 def test_a_header_that_lost_a_pointer_is_refused_incomplete_and_names_it(tmp_path):
     text = _rest_tree(tmp_path)["README.md"]
-    fleet = text.splitlines()[0].removeprefix("# ")
+    fleet = _fleet(text)
     broken = text.replace(
-        f"[Canopy](https://knuckles-team.github.io/.github/architecture/#repo={fleet})",
+        f"[Canopy](https://knuckles-team.github.io/architecture/#repo={fleet})",
         "Canopy",
     )
     with pytest.raises(SurfaceError) as refusal:
@@ -173,16 +168,79 @@ def test_a_header_that_lost_a_pointer_is_refused_incomplete_and_names_it(tmp_pat
     assert found and "README_HEADER_INCOMPLETE" in found[0]
 
 
-# spec: SCION-CONNECTOR-BUILDER-R022
-@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R022")
-def test_a_generated_readme_calls_a_tool_with_the_current_door_shape(tmp_path):
-    section = scaffold_readme.door_section("demo-connector", "`demo_get`")
-    assert 'op="fleet.call"' in section and '"tool": "demo_get"' in section
+APPROVED_HEADINGS = [
+    "What you can ask",
+    "Use it through Arbora",
+    "Example",
+    "Tools by purpose",
+    "Settings",
+    "Development",
+    "License",
+]
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_every_generated_readme_has_exactly_the_approved_structure(tmp_path):
     for name, files in _trees(tmp_path).items():
         readme = files["README.md"]
-        assert 'op="fleet.call"' in readme, name
-        assert "action=" not in readme, name
-        assert "find(action=" not in readme, name
+        assert [
+            line[3:] for line in readme.splitlines() if line.startswith("## ")
+        ] == APPROVED_HEADINGS, name
+        assert readme.splitlines()[0].startswith("# "), name
+        assert len([x for x in readme.splitlines() if x.startswith("[![")]) == 1, name
+        assert readme.count("img.shields.io") <= 3 + 0, name
+        assert 'op="fleet.call"' in readme and "action=" not in readme, name
+        assert "and 2" not in readme and " more" not in readme, name
+        for harness in ("claude-code", "opencode", "codex", "grok"):
+            assert f"`{harness}`" in readme, (name, harness)
+        assert "not enabled in your Arbora yet" in readme, name
+        for setting in re.findall(r"^\| `([A-Z0-9_]+)` \| yes \|", readme, re.M):
+            assert f"{setting}=" in readme.split("## Example")[0], (name, setting)
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_the_tools_table_lists_every_changing_tool_and_names_none_otherwise(tmp_path):
+    rest = _rest_tree(tmp_path)["README.md"]
+    table = rest.split("## Tools by purpose")[1].split("## Settings")[0]
+    assert "| Purpose | What you can do | Tools that change or remove data |" in table
+    assert "`ncei_delete_event`" in table
+    assert "`ndbc_get_station`" not in table.split("|---|---|---|")[1]
+    cli = _cli_tree(tmp_path)["README.md"]
+    assert "| none |" in cli.split("## Tools by purpose")[1]
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_a_served_tool_with_no_declared_effect_refuses_the_readme(tmp_path):
+    from scion_sdk.connector_builder.readme_render import ToolRecord, render_readme
+    from scion_sdk.manifest.connector_profile import (
+        ConnectorProfile,
+        ProfileExample,
+        ProfilePurpose,
+    )
+
+    profile = ConnectorProfile(
+        sentence="Demo.",
+        asks=("a?", "b?", "c?"),
+        example=ProfileExample(tool="demo_get", text="Show it."),
+        purposes=(
+            ProfilePurpose(purpose="All", can_do="Everything.", tools=("demo_*",)),
+        ),
+    )
+    tools = [ToolRecord("demo_get", "Get", "read"), ToolRecord("demo_run", "Run", None)]
+    with pytest.raises(SurfaceError) as refusal:
+        render_readme(title="Demo", dist="demo-connector", profile=profile, tools=tools)
+    assert refusal.value.code == "README_EFFECT_UNDECLARED"
+    assert "demo_run" in str(refusal.value)
+    unplaced = [*tools[:1], ToolRecord("other_run", "Run", "write")]
+    with pytest.raises(SurfaceError) as stray:
+        render_readme(
+            title="Demo", dist="demo-connector", profile=profile, tools=unplaced
+        )
+    assert stray.value.code == "README_PROFILE_CONTRADICTS_TOOLS"
+    assert "other_run" in str(stray.value)
 
 
 # spec: SCION-CONNECTOR-BUILDER-R046
@@ -240,3 +298,184 @@ def test_a_declared_source_reads_its_typed_tool_by_arguments(tmp_path):
         sources = files[f"{_package(files)}/connector_sources.py"]
         if "source_meta(" in sources:
             assert '"params_style": "args"' in sources, name
+
+
+def _demo_profile(**changes):
+    from scion_sdk.manifest.connector_profile import (
+        ConnectorProfile,
+        ProfileExample,
+        ProfilePurpose,
+        ProfileSetting,
+    )
+
+    fields = {
+        "sentence": "Demo.",
+        "asks": ("a?", "b?", "c?"),
+        "example": ProfileExample(
+            tool="demo_get", arguments={"item_id": "1"}, text="Show it."
+        ),
+        "purposes": (
+            ProfilePurpose(purpose="Items", can_do="Read.", tools=("demo_get",)),
+        ),
+        "settings": (
+            ProfileSetting(
+                name="DEMO_TOKEN", required=True, meaning="x", example="..."
+            ),
+        ),
+    }
+    return ConnectorProfile(**{**fields, **changes})
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_the_profile_refuses_what_a_reader_could_not_follow():
+    from pydantic import ValidationError
+
+    from scion_sdk.manifest.connector_profile import ProfileSetting, profile_problems
+
+    with pytest.raises(ValidationError):
+        _demo_profile(asks=("only one?",))
+    with pytest.raises(ValidationError):
+        ProfileSetting(name="DEMO_TOKEN", required=True, meaning="x")
+    profile = _demo_profile()
+    assert profile_problems(profile, {"demo_get": ("item_id",)}) == ()
+    problems = " ".join(profile_problems(profile, {"demo_get": ("item_id", "other")}))
+    assert "other" in problems
+    problems = " ".join(profile_problems(profile, {"demo_list": ()}))
+    assert "demo_get" in problems and "demo_list" in problems
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_the_declared_profile_is_served_and_read_back():
+    from scion_sdk.manifest.connector_declaration import ConnectorDeclaration
+
+    profile = _demo_profile()
+    declaration = ConnectorDeclaration.provides_nothing(title="Demo", profile=profile)
+    assert declaration.profile == profile
+    assert declaration.served_fields()["profile"]["sentence"] == "Demo."
+
+
+def _written_rest_tree(tmp_path, monkeypatch):
+    files = _rest_tree(tmp_path)
+    root = _write(tmp_path / "repo", files)
+    package = _package(files)
+    monkeypatch.syspath_prepend(str(root))
+    for name in [m for m in sys.modules if m.split(".")[0] == package]:
+        monkeypatch.delitem(sys.modules, name)
+    return root, package
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_the_committed_readme_equals_the_render_from_the_served_tools(
+    tmp_path, monkeypatch
+):
+    from scion_sdk.connector_builder.readme_check import check_readme, rendered_readme
+
+    root, package = _written_rest_tree(tmp_path, monkeypatch)
+    try:
+        assert rendered_readme(root, package) == (root / "README.md").read_text(
+            encoding="utf-8"
+        )
+        check_readme(root, package)
+        (root / "README.md").write_text("# Edited by hand\n", encoding="utf-8")
+        with pytest.raises(SurfaceError) as drift:
+            check_readme(root, package)
+        assert drift.value.code == "README_DRIFT"
+        declaration = root / package / "connector_declaration.py"
+        declaration.write_text(
+            re.sub(
+                r"PROFILE = ConnectorProfile\(.*?\n\)\n",
+                "",
+                declaration.read_text(encoding="utf-8"),
+                flags=re.S,
+            ).replace("profile=PROFILE,", ""),
+            encoding="utf-8",
+        )
+        for name in [m for m in sys.modules if m.split(".")[0] == package]:
+            sys.modules.pop(name)
+        with pytest.raises(SurfaceError) as missing:
+            check_readme(root, package)
+        assert missing.value.code == "README_PROFILE_MISSING"
+    finally:
+        for name in [m for m in sys.modules if m.split(".")[0] == package]:
+            sys.modules.pop(name)
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_the_readme_command_prints_and_writes_the_render(tmp_path, monkeypatch, capsys):
+    from scion_sdk.connector_builder import cli
+
+    root, package = _written_rest_tree(tmp_path, monkeypatch)
+    committed = (root / "README.md").read_text(encoding="utf-8")
+    try:
+        assert cli.main(["readme", str(root)]) == 0
+        assert capsys.readouterr().out == committed
+        (root / "README.md").write_text("old\n", encoding="utf-8")
+        assert cli.main(["readme", str(root), "--write"]) == 0
+        assert (root / "README.md").read_text(encoding="utf-8") == committed
+    finally:
+        for name in [m for m in sys.modules if m.split(".")[0] == package]:
+            sys.modules.pop(name)
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_the_static_tools_equal_the_served_tools_and_the_profile_round_trips(
+    tmp_path, monkeypatch
+):
+    from scion_sdk.connector_builder import readme_profile, readme_render, readme_tools
+
+    files = _recipe_tree()
+    root = _write(tmp_path / "recipe", files)
+    package = _package(files)
+    monkeypatch.syspath_prepend(str(root))
+    try:
+        prefix = package
+        static = {
+            tool.name: tool.effect
+            for tool in readme_tools.static_api_tools(
+                (root / package / "api_client.py").read_text(encoding="utf-8"), prefix
+            )
+        }
+        live = {tool.name: tool.effect for tool in readme_tools.live_tools(package)}
+        assert static == live and set(live.values()) == {"read", "write", "destructive"}
+        names = scaffold_connector._names("demo-recipe-connector")
+        names["short_snake"] = names["short"].replace("-", "_")
+        readme, declaration = scaffold_readme.front_page(
+            names,
+            files,
+            wrap=False,
+            proxy=False,
+        )
+        assert readme == files["README.md"]
+        assert declaration == files[f"{package}/connector_declaration.py"]
+        assert (
+            readme_tools.static_operation_tool(
+                "remove", "DELETE", "Remove it", declared_destructive=True
+            ).effect
+            == "destructive"
+        )
+        assert scaffold_readme.CANOPY_PAGE in readme
+        assert scaffold_readme.ORG_PAGE in readme
+        profile = readme_profile.default_profile(
+            title="Demo",
+            summary="Demo.",
+            short=prefix,
+            tools=readme_tools.live_tools(package),
+            settings=readme_profile.profile_settings(
+                [("DEMO_TOKEN", "Credential (server-side only)", "The token.")]
+            ),
+        )
+        module = readme_profile.declaration_module("CONN-DEMO-R010", "Demo", profile)
+        namespace: dict[str, object] = {}
+        exec(compile(module, "connector_declaration.py", "exec"), namespace)
+        assert namespace["PROFILE"] == profile
+        assert {"claude-code", "opencode", "codex", "grok"} == set(
+            readme_render.HARNESSES
+        )
+    finally:
+        for name in [m for m in sys.modules if m.split(".")[0] == package]:
+            sys.modules.pop(name)

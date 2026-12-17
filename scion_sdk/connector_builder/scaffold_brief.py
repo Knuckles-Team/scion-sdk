@@ -83,10 +83,10 @@ from .scaffold_connector import (
 from .scaffold_overlap import require_free
 from .scaffold_standard import (
     BOOTSTRAP,
-    DECLARATION_MODULE,
     DECLARATION_TEST,
     GITIGNORE,
     PYTEST_INI,
+    README_TEST,
     TEST_EXTRA,
     connector_workflow,
     license_text,
@@ -403,6 +403,7 @@ _VECTOR = {
         "report": _REPORT,
         "name": {"type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"},
         "summary": {"type": "string"},
+        "effect": {"enum": ["read", "write"]},
         "arguments": {
             "type": "array",
             "items": {"type": "string", "pattern": "^" + _PREFIX_RE.pattern + "$"},
@@ -643,6 +644,7 @@ class _Vector:
     record: _Record
     binary: str | None = None
     report: tuple[str, ...] | None = None
+    effect: str = "read"
 
 
 @dataclass(frozen=True)
@@ -1017,6 +1019,14 @@ def _model(
                 record=record,
                 binary=binary,
                 report=report,
+                effect=str(
+                    raw.get("effect")
+                    or (
+                        "read"
+                        if vector_name.split("_", 1)[0] in READ_TOKENS
+                        else "write"
+                    )
+                ),
             )
         )
         model["records"].append(record)
@@ -2180,16 +2190,27 @@ def _contracts(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
     roles += ["    ),", ")"]
     aggregator += roles
     files[f"{pkg}/contracts/__init__.py"] = "\n".join(aggregator) + "\n"
+    effects = "".join(
+        f"    {json.dumps(tool_name(n['short_snake'], vector.name))}: {json.dumps(vector.effect)},\n"
+        for vector in model["vectors"]
+    )
     files[f"{pkg}/connector_contracts.py"] = (
         f'"""What the {n["Display"]} surface declares: tool use, links, data locations and roles.\n\n'
         'The SDK serves these as the `ontology://` contracts resource and answers "how\n'
         'do I do task X" from them. Every tool is called by a step and named by a link.\n'
         "The declarations live one module per resource in the `contracts` package;\n"
-        "this module re-exports the four served tuples.\n"
-        '"""\n\n'
+        "this module re-exports the four served tuples"
+        + (" and states the effect of each command tool.\n" if effects else ".\n")
+        + '"""\n\n'
         "from .contracts import CONTRACTS, LINKS, LOCATIONS, ROLES\n"
         "\n"
-        '__all__ = ("CONTRACTS", "LINKS", "LOCATIONS", "ROLES")\n'
+        + (
+            '__all__ = ("CONTRACTS", "EFFECTS", "LINKS", "LOCATIONS", "ROLES")\n\n'
+            "#: The effect of each tool whose call is a command, not an HTTP verb.\n"
+            f"EFFECTS = {{\n{effects}}}\n"
+            if effects
+            else '__all__ = ("CONTRACTS", "LINKS", "LOCATIONS", "ROLES")\n'
+        )
     )
     return files
 
@@ -2903,7 +2924,7 @@ def _prompt_docs(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
     approval += [
         f"{tool_name(n['short_snake'], vector.name)}"
         for vector in model["vectors"]
-        if vector.name.split("_", 1)[0] not in READ_TOKENS
+        if vector.effect != "read"
     ]
     reads = [source_id for source_id, _tool, _cls, _instance in model["located"]]
     serves = model["records"][0].cls
@@ -2959,19 +2980,44 @@ def _prompt_docs(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
     return {path: text + "\n" for path, text in docs.items()}
 
 
-def _readme(n: dict[str, Any], model: dict[str, Any]) -> str:
-    """The README in the fleet structure: the tools and the settings the tree really serves."""
-    from . import scaffold_readme
+def _front_page(
+    n: dict[str, Any], model: dict[str, Any], brief: dict[str, Any]
+) -> tuple[str, str]:
+    """The README and `connector_declaration.py`: the profile is the one source of both.
 
-    rows = [
-        (f"`{tool_name(upstream.prefix, operation.name)}`", _clean(operation.summary))
+    The tools and their effects are read from the operations and vectors the tree serves,
+    through the same SDK rules the live server uses (SCION-CONNECTOR-BUILDER-R047).
+    """
+    from dataclasses import replace
+
+    from . import readme_profile, readme_render, readme_tools
+
+    tools = [
+        replace(
+            readme_tools.static_operation_tool(
+                operation.name,
+                operation.method,
+                _clean(operation.summary),
+                declared_destructive=operation.risk == "destructive",
+                required=[(p.name, p.type) for p in operation.params if p.required],
+            ),
+            name=tool_name(upstream.prefix, operation.name),
+        )
         for upstream in model["upstreams"]
         for operation in upstream.operations
     ]
-    rows += [
-        (f"`{tool_name(n['short_snake'], vector.name)}`", _clean(vector.summary))
+    tools += [
+        readme_render.ToolRecord(
+            tool_name(n["short_snake"], vector.name),
+            _clean(vector.summary),
+            vector.effect,
+            tuple(vector.arguments),
+            tuple((arg, "example") for arg in vector.arguments),
+        )
         for vector in model["vectors"]
     ]
+    from . import scaffold_readme
+
     config: list[tuple[str, str, str]] = []
     for upstream in model["upstreams"]:
         config.append(
@@ -3030,72 +3076,24 @@ def _readme(n: dict[str, Any], model: dict[str, Any]) -> str:
                 "The bound of one run; expired runs are killed with a typed refusal.",
             )
         )
-    overview = (
-        f"The connector serves the {n['Display']} API over MCP, one tool per operation, one prefix per upstream. "
-        "The SDK serves everything over MCP: tools, prompts, skills, ontology resources and the "
-        "data-source declaration (`connector://resources`)."
-        if model["upstreams"]
-        else f"The connector serves the {n['Display']} CLI vectors over MCP: every run is bounded, "
-        "sandboxed and collects its artifacts. The SDK serves everything over MCP: tools, prompts, "
-        "skills, ontology resources and the data-source declaration (`connector://resources`)."
+    profile = readme_profile.default_profile(
+        title=n["Display"],
+        summary=str(brief.get("summary") or f"MCP connector for {n['Display']}."),
+        short=n["short_snake"],
+        tools=tools,
+        settings=readme_profile.profile_settings(config),
     )
-    declared = scaffold_readme.sources(n["_sources"])
-    if declared:
-        data = (
-            f"Declared in `{n['pkg']}/connector_sources.py` and served as `connector://resources`.\n\n"
-            + scaffold_readme._table(
-                ("Source", "Tool", "Record type"),
-                [
-                    (f"`{sid}`", f"`{tool}`", f"`{record}`")
-                    for sid, tool, record in declared
-                ],
-            )
-        )
-    else:
-        data = f"This connector declares no ingest stream; map a read in `{n['pkg']}/connector_sources.py` to declare one."
-    tools_intro = (
-        "The SDK serves one tool per operation, named `<prefix>_<method>`, one prefix per upstream. "
-        "The HTTP verb sets the risk class: GET reads, PUT and POST write, DELETE asks for confirmation."
-        if model["upstreams"]
-        else f"The SDK serves one tool per vector, named `{n['short_snake']}_<vector>`."
+    readme = readme_render.render_readme(
+        title=n["Display"],
+        dist=n["fleet"],
+        profile=profile,
+        tools=tools,
+        regenerate=True,
     )
-    text = (
-        f"# {n['fleet']}\n\n"
-        f"{scaffold_readme.front_door_header(n['fleet'], brief=True)}\n\n"
-        f"![PyPI - Version](https://img.shields.io/pypi/v/{n['fleet']})\n"
-        f"![PyPI - License](https://img.shields.io/pypi/l/{n['fleet']})\n"
-        f"![GitHub last commit](https://img.shields.io/github/last-commit/Knuckles-Team/{n['fleet']})\n\n"
-        f"> MCP connector for {n['Display']}.\n\n"
-        f"## Overview\n\n{overview}\n\n"
-        f"## Tools\n\n{tools_intro}\n\n"
-        + scaffold_readme._table(("Tool", "What it does"), rows)
-        + "\n\n"
-        + scaffold_readme.door_section(n["fleet"], rows[0][0])
-        + f"## Data sources\n\n{data}\n\n"
-        "## Installation\n\n"
-        "```bash\n"
-        f"pip install {n['fleet']}\n"
-        f"{n['fleet']} --transport stdio\n"
-        "```\n\n"
-        f"For HTTP, `{n['fleet']} --transport streamable-http --host 0.0.0.0 --port 8000`. "
-        "The connector is also published as a container image by the shared release pipeline.\n\n"
-        "## Configuration\n\n"
-        + scaffold_readme._table(("Variable", "Kind", "Meaning"), config)
-        + "\n\nTransport, auth, TLS profile, retries and credential rotation are SDK components; "
-        "see the scion-sdk documentation for the inherited `SCION_*` and `MCP_*` variables.\n\n"
-        "## Specifications\n\n"
-        f"Every behavior is a row in `specs/{n['fleet']}/` with a bound test (`specs/README.md` indexes the specs). "
-        "Status is computed, never written. `specs/{fleet}/research.md` ends with a `Reviewer:` line that reads "
-        "`pending` until a different agent has run the `spec-red-team` skill.\n".replace(
-            "{fleet}", n["fleet"]
-        )
-        + "\n## Development\n\n"
-        "```bash\nuv sync --all-extras\nuv run pytest\nuvx pre-commit run --all-files\n```\n\n"
-        "`AGENTS.md` holds the contributor guidance, the spec-driven flow and the release steps (bump first, tag last).\n\n"
-        "## License\n\nMIT. See `LICENSE`.\n"
+    scaffold_readme.check_front_door(readme, n["fleet"])
+    return readme, readme_profile.declaration_module(
+        n["spec_id"], n["Display"], profile
     )
-    scaffold_readme.check_front_door(text, n["fleet"])
-    return text
 
 
 # --- The tree and the write path -------------------------------------------------------
@@ -3295,12 +3293,10 @@ def tree(
     out["LICENSE"] = license_text()
     out["pytest.ini"] = PYTEST_INI
     out["scripts/bootstrap.sh"] = BOOTSTRAP
-    out[f"{pkg}/connector_declaration.py"] = DECLARATION_MODULE.format(
-        Display=n["Display"], spec_id=n["spec_id"]
-    )
     out["tests/test_connector_declaration.py"] = DECLARATION_TEST.format(
         spec_id=n["spec_id"], pkg=pkg
     )
+    out["tests/test_readme.py"] = README_TEST.format(spec_id=n["spec_id"], pkg=pkg)
     out.update(_prompt_docs(n, model))
     from . import scaffold_complete
 
@@ -3350,7 +3346,9 @@ def tree(
         n, out, "brief", rows, notes, cli=cli
     ).items():
         out[f"specs/{fleet}/{name}"] = text
-    out["README.md"] = _readme(n, model)
+    out["README.md"], out[f"{pkg}/connector_declaration.py"] = _front_page(
+        n, model, brief
+    )
     out[BRIEF_PATH] = _brief_text(brief)
     out[f"specs/{fleet}/data-model.md"] = _data_model(n, model)
     check_ontologies(out, declared)

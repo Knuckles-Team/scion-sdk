@@ -22,6 +22,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from scion_sdk.manifest.connector_profile import ConnectorProfile
+
 __all__ = [
     "CapabilityClaim",
     "Compatibility",
@@ -130,6 +132,7 @@ class ConnectorDeclaration(_Strict):
     dashboard: DashboardCard | None = None
     enforces: tuple[str, ...] = ()
     provides_none: bool = False
+    profile: ConnectorProfile | None = None
 
     @model_validator(mode="after")
     def _deliberate(self) -> ConnectorDeclaration:
@@ -147,10 +150,16 @@ class ConnectorDeclaration(_Strict):
 
     @classmethod
     def provides_nothing(
-        cls, *, title: str, dashboard: DashboardCard | None = None
+        cls,
+        *,
+        title: str,
+        dashboard: DashboardCard | None = None,
+        profile: ConnectorProfile | None = None,
     ) -> ConnectorDeclaration:
         """The explicit statement that nothing the core asks for is provided."""
-        return cls(title=title, dashboard=dashboard, provides_none=True)
+        return cls(
+            title=title, dashboard=dashboard, provides_none=True, profile=profile
+        )
 
     def served_fields(self) -> dict[str, Any]:
         """The keys added to the ``connector://resources`` body."""
@@ -166,6 +175,8 @@ class ConnectorDeclaration(_Strict):
         }
         if self.dashboard is not None:
             body["dashboard"] = self.dashboard.model_dump(mode="json")
+        if self.profile is not None:
+            body["profile"] = self.profile.model_dump(mode="json")
         return body
 
 
@@ -224,6 +235,7 @@ def _claim_problems(
 _READ_FIELDS: dict[str, type[BaseModel]] = {
     "dashboard": DashboardCard,
     "compatibility": Compatibility,
+    "profile": ConnectorProfile,
 }
 
 

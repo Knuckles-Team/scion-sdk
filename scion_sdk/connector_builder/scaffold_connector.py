@@ -938,14 +938,13 @@ def tree(
     out[f"{pkg}/prompts/{n['short']}-steward.json"] = render_prompt(ROLE_PROMPT) + "\n"
     out[".gitignore"] = scaffold_standard.GITIGNORE
     out["scripts/bootstrap.sh"] = scaffold_standard.BOOTSTRAP
-    out[f"{pkg}/connector_declaration.py"] = (
-        scaffold_standard.DECLARATION_MODULE.format(
-            Display=n["Display"], spec_id=n["spec_id"]
-        )
-    )
     out["tests/test_connector_declaration.py"] = (
         scaffold_standard.DECLARATION_TEST.format(spec_id=n["spec_id"], pkg=pkg)
     )
+    if not wrap_mcp:
+        out["tests/test_readme.py"] = scaffold_standard.README_TEST.format(
+            spec_id=n["spec_id"], pkg=pkg
+        )
     notes: list[tuple[str, str]] = []
     guard = True
     if geospatial:
@@ -1040,8 +1039,8 @@ def tree(
         n, out, "wrap" if wrap_mcp else "api", rows, notes, upstream_proxy, geospatial
     ).items():
         out[f"{spec}/{name}"] = text
-    out["README.md"] = scaffold_readme.render(
-        n, out, wrap=bool(wrap_mcp), proxy=upstream_proxy
+    out["README.md"], out[f"{pkg}/connector_declaration.py"] = (
+        scaffold_readme.front_page(n, out, wrap=bool(wrap_mcp), proxy=upstream_proxy)
     )
     scaffold_catalog.check_ontologies(out, declared)
     return dict(sorted(out.items()))

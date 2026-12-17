@@ -58,13 +58,13 @@ re-check them when you replace the sample operations.
 """
 
 
-def declaration_row(n: dict[str, str]) -> Row:
+def declaration_row(n: dict[str, str], readme: bool = True) -> Row:
     """The row every generated connector carries: it declares what it provides to the core."""
     pkg = n["pkg"]
     return Row(
         "R010",
         "The connector declares what it provides",
-        f"The connector must ship `{pkg}/connector_declaration.py` holding one typed `DECLARATION`: the capabilities it claims, its dashboard card and the controls it enforces, or the explicit statement that it provides nothing. A tool or parameter a claim names that the connector does not serve fails certification.",
+        f"The connector must ship `{pkg}/connector_declaration.py` holding one typed `DECLARATION`: the capabilities it claims, its dashboard card and the controls it enforces, or the explicit statement that it provides nothing, and the profile its README is rendered from. A tool or parameter a claim names that the connector does not serve fails certification.",
         f"the SDK loads `{pkg}/connector_declaration.py` at startup and serves it in `connector://resources`; certification reads it back.",
         f"one `ConnectorDeclaration` value in `{pkg}/connector_declaration.py`; the compatibility is filled by the SDK, never authored.",
         "When the SDK serves the connector or a certification run reads its declaration.",
@@ -587,7 +587,7 @@ def wrap_rows(n: dict[str, str]) -> list[Row]:
                 "n/a: the record holds no stored data beyond the log line",
             ),
         ),
-        declaration_row(n),
+        declaration_row(n, readme=False),
     ]
 
 

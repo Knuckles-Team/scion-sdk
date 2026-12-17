@@ -153,12 +153,22 @@ def _brief_of(brief_path: Path | None, repo: Path) -> dict[str, Any]:
     return scaffold_brief.load(path)
 
 
+def _authored(rel: str, path: Path) -> bool:
+    """The README and the declaration are the author's once generated: the profile in the
+    declaration is what a person edits, and `README_DRIFT` keeps the README equal to it."""
+    return path.is_file() and (
+        rel == "README.md" or rel.endswith("/connector_declaration.py")
+    )
+
+
 def check_regenerate(repo: Path, catalog: Path | None = None) -> None:
     """Refuse a repository whose tree is not what its committed brief renders (SCION-CONNECTOR-BUILDER-R023)."""
     brief = _brief_of(None, repo)
     drifted = []
     for rel, text in scaffold_brief.tree(brief, catalog, None, regenerate=True).items():
         path = repo / rel
+        if _authored(rel, path):
+            continue
         held = path.read_text(encoding="utf-8") if path.is_file() else None
         wanted = (
             merge_rows(held, text)
@@ -246,6 +256,8 @@ def regenerate(
     )
     for rel, text in files.items():
         path = repo / rel
+        if _authored(rel, path):
+            continue  # the profile and the README the author owns are never rewritten
         if rel in held:
             continue  # a data model filed by hand before the generator wrote one stays as filed
         if rel.startswith("specs/") and path.is_file():

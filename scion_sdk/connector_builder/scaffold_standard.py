@@ -99,20 +99,6 @@ uvx pre-commit install --hook-type pre-commit --hook-type pre-push
 """
 
 
-#: The typed declaration of what the connector provides to the core. A generated connector
-#: claims no capability until its author names one; the statement is explicit, never empty.
-DECLARATION_MODULE = """\"\"\"What {Display} provides to the core, declared in typed code ({spec_id}-R010).
-
-Claim a capability only when a tool of this connector does what the core asks for;
-a sensitive capability needs the operator's explicit choice. Until then the
-connector says plainly that it provides nothing.
-\"\"\"
-
-from scion_sdk.manifest.connector_declaration import ConnectorDeclaration
-
-DECLARATION = ConnectorDeclaration.provides_nothing(title="{Display}")
-"""
-
 #: The generated test: the served connector passes the SDK's declaration certification.
 DECLARATION_TEST = """\"\"\"The declaration the connector serves passes certification ({spec_id}-R010).\"\"\"
 
@@ -138,4 +124,21 @@ def test_the_served_declaration_has_no_defect():
         )
     )
     assert report.declaration_defects == ()
+"""
+
+#: The generated test of the README: it is the one the declared profile and the served tools render.
+README_TEST = """\"\"\"The README is the one the declared profile and the served tools render ({spec_id}-R010).\"\"\"
+
+from pathlib import Path
+
+import pytest
+from scion_sdk.connector_builder.readme_check import check_readme
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+# spec: {spec_id}-R010
+@pytest.mark.spec("{spec_id}-R010")
+def test_the_readme_is_the_one_the_profile_renders():
+    check_readme(ROOT, "{pkg}")
 """

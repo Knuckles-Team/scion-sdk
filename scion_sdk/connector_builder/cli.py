@@ -34,6 +34,7 @@ from . import (
     github_publish,
     openapi_converter,
     proposed_surfaces,
+    readme_check,
     scaffold_brief,
     scaffold_connector,
     scaffold_regenerate,
@@ -105,7 +106,32 @@ def _check(args: argparse.Namespace) -> int:
         )
     scaffold_brief.check_lock(repo)
     print("lock: uv.lock is present and current")
-    return 1 if violations else 0
+    if violations:
+        print("readme: not checked, the contract failed and the package may not load")
+        return 1
+    _importable(repo)
+    readme_check.check_readme(repo, package)
+    print("readme: it is the one the declared profile and the served tools render")
+    return 0
+
+
+def _importable(repo: Path) -> None:
+    """Make the repository's package importable, or refuse with the cure."""
+    sys.path.insert(0, str(repo))
+
+
+def _readme(args: argparse.Namespace) -> int:
+    repo: Path = args.repo
+    package = args.package or _package_of(repo)
+    _importable(repo)
+    text = readme_check.rendered_readme(repo, package)
+    path = repo / "README.md"
+    if args.write:
+        path.write_text(text, encoding="utf-8")
+        print(f"readme: wrote {path}")
+    else:
+        sys.stdout.write(text)
+    return 0
 
 
 def _brief(args: argparse.Namespace) -> int:
@@ -158,6 +184,16 @@ def _parser() -> argparse.ArgumentParser:
     )
     check.add_argument("--catalog", type=Path)
     check.set_defaults(run=_check)
+    readme = commands.add_parser(
+        "readme",
+        help="render the README from the declared profile and the served tools",
+    )
+    readme.add_argument("repo", type=Path, nargs="?", default=Path.cwd())
+    readme.add_argument("--package")
+    readme.add_argument(
+        "--write", action="store_true", help="write README.md instead of printing"
+    )
+    readme.set_defaults(run=_readme)
     brief = commands.add_parser(
         "brief", help="draft a brief from an OpenAPI 3 document"
     )

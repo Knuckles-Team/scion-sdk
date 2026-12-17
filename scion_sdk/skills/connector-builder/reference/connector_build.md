@@ -12,7 +12,7 @@ table and the delivery rules live in `connector_contracts.md` and
       pyproject.toml                 name, version (only here), one SDK dependency, the `test` extra, one entry point
       pytest.ini                     60-second timeout, testpaths, the `spec(row_id)` marker
       LICENSE                        MIT
-      README.md                      title, badges, Overview, Tools table, Data sources, Installation, Configuration table, Specifications, Development, License
+      README.md                      rendered from the PROFILE in connector_declaration.py: pointers, what you can ask, Arbora use, example, tools by purpose, settings, development, license
       AGENTS.md                      connector section + Release section (bump first, tag last)
       .pre-commit-config.yaml        the pipelines reference config (connector-standard, secrets, spec, dependency-readiness)
       .github/spec-dashboard.json    connector-owned source selection for the shared dashboard

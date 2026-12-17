@@ -21,6 +21,7 @@ from scion_sdk.manifest.connector_declaration import (
     DashboardCard,
     read_declared_fields,
 )
+from scion_sdk.manifest.connector_profile import ConnectorProfile
 from scion_sdk.manifest.edge_path import check_path
 from scion_sdk.manifest.for_each import ForEach, check_for_each
 from scion_sdk.manifest.link_vocabulary import (
@@ -192,6 +193,7 @@ class IngestSourceDeclaration(_Strict):
     dashboard: DashboardCard | None = None
     enforces: tuple[str, ...] = ()
     compatibility: Compatibility | None = None
+    profile: ConnectorProfile | None = None
 
     @classmethod
     def read(cls, body: str | bytes | Mapping[str, Any]) -> IngestSourceDeclaration:

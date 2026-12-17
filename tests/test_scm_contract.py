@@ -286,7 +286,7 @@ async def test_merge_tools_need_the_flag_and_refuse_without_approval_ref() -> No
         mcp_flagged, MergeApi, lambda: MergeApi(), prefix="demo", manifest=manifest
     )
     tool = registered_tools(mcp_flagged)["demo_merge_pull_request"]
-    assert tool.meta == {"owner_approval_required": True}
+    assert tool.meta == {"effect": "destructive", "owner_approval_required": True}
 
     # Without approval_ref the call is refused; the client is never called.
     refused = await tool.fn(number=7, ctx=None)

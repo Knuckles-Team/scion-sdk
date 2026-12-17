@@ -10,6 +10,7 @@ catalog comes from `tests/connector_builder_catalog.json`.
 from __future__ import annotations
 
 import ast
+import fnmatch
 import getpass
 import importlib
 import json
@@ -55,6 +56,7 @@ EXPECTED = {
     "scripts/bootstrap.sh",
     "uv.lock",
     "tests/test_connector_declaration.py",
+    "tests/test_readme.py",
     "demo_mcp/connector_declaration.py",
     "demo_mcp/__init__.py",
     "demo_mcp/__main__.py",
@@ -1378,13 +1380,11 @@ def test_geospatial_recipe_names_the_class_across_the_surface():
 
 TEST_EXTRA = ["pytest>=9.1.1", "pytest-asyncio>=1.4.0", "pytest-timeout>=2.4.0"]
 README_SECTIONS = [
-    "Overview",
-    "Tools",
-    "Calling it through arbora",
-    "Data sources",
-    "Installation",
-    "Configuration",
-    "Specifications",
+    "What you can ask",
+    "Use it through Arbora",
+    "Example",
+    "Tools by purpose",
+    "Settings",
     "Development",
     "License",
 ]
@@ -1497,13 +1497,9 @@ def test_readme_has_the_standard_sections_in_order(variant):
     _, root = variant
     text = (root / "README.md").read_text(encoding="utf-8")
     lines = text.splitlines()
-    assert lines[0] == f"# {root.name}"
-    assert [line for line in lines if line.startswith("![")] == [
-        f"![PyPI - Version](https://img.shields.io/pypi/v/{root.name})",
-        f"![PyPI - License](https://img.shields.io/pypi/l/{root.name})",
-        f"![GitHub last commit](https://img.shields.io/github/last-commit/Knuckles-Team/{root.name})",
-    ]
-    assert any(line.startswith("> MCP connector for ") for line in lines)
+    assert lines[0].startswith("# ") and lines[0] != f"# {root.name}"
+    badges = [line for line in lines if line.startswith("[![")]
+    assert len(badges) == 1 and badges[0].count("img.shields.io") <= 3
     assert _headings(text) == README_SECTIONS
 
 
@@ -1513,8 +1509,9 @@ def test_readme_tables_follow_the_generated_tree(variant):
     fleet, _, serves_api = VARIANTS[name]
     pkg = fleet.replace("-", "_")
     text = (root / "README.md").read_text(encoding="utf-8")
-    tools = {row[0].strip("`") for row in _table(text, "Tools")}
-    settings = {row[0].strip("`") for row in _table(text, "Configuration")}
+    declared = (root / pkg / "connector_declaration.py").read_text(encoding="utf-8")
+    declared_names = re.findall(r'"([A-Za-z0-9_<>*]+)"', declared)
+    settings = {row[0].strip("`") for row in _table(text, "Settings")}
     if serves_api:
         api = ast.parse((root / pkg / "api_client.py").read_text(encoding="utf-8"))
         methods = {
@@ -1525,9 +1522,13 @@ def test_readme_tables_follow_the_generated_tree(variant):
             if isinstance(f, ast.FunctionDef) and not f.name.startswith("_")
         }
         prefix = fleet.removesuffix("-mcp").replace("-", "_")
-        assert {f"{prefix}_{m}" for m in methods} <= tools
+        for method in methods:
+            assert any(
+                fnmatch.fnmatchcase(f"{prefix}_{method}", name)
+                for name in declared_names
+            ), method
     else:
-        assert {"connector_refusal_codes", "registry_status"} <= tools
+        assert "`registry_activate`" in text and "`registry_deactivate`" in text
     upper = fleet.removesuffix("-mcp").upper()
     code = "\n".join(p.read_text(encoding="utf-8") for p in (root / pkg).glob("*.py"))
     read = set(re.findall(rf"\b({upper}_[A-Z_]+)\b", code))
@@ -1535,7 +1536,7 @@ def test_readme_tables_follow_the_generated_tree(variant):
     assert read <= settings
     if name == "proxy":
         assert f"{upper}_UPSTREAM_PROXY" in settings
-    for row in _table(text, "Configuration"):
+    for row in _table(text, "Settings"):
         assert len(row) == 3 and all(row), row
 
 
