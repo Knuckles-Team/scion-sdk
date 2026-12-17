@@ -28,12 +28,13 @@ Owner: `session_transition` in `scion_sdk/channel/session.py` (SCION-CONNECTOR-C
 | Open | IdleTimeout | Closed |
 | Open | CloseRequested | Closed |
 | Detached | Resumed | Open |
+| Detached | IdleTimeout | Closed |
 | Detached | ReplayExpired | Closed |
 | Detached | CloseRequested | Closed |
 
 Initial: Opening
 Terminal: Closed
 Refusal: CHANNEL_STATE_ILLEGAL
-Illegal pairs: Opening+ConnectionLost, Opening+Resumed, Opening+IdleTimeout, Opening+CloseRequested, Open+Attached, Open+Resumed, Open+ReplayExpired, Detached+Attached, Detached+IdleTimeout, Detached+ConnectionLost, Closed+any event
+Illegal pairs: Opening+ConnectionLost, Opening+Resumed, Opening+IdleTimeout, Opening+CloseRequested, Open+Attached, Open+Resumed, Open+ReplayExpired, Detached+Attached, Detached+ConnectionLost, Closed+any event
 
 A `Resumed` event from a sequence number outside the ring is a `ReplayExpired` event and refuses `CHANNEL_RESUME_EXPIRED` to the client.
