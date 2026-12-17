@@ -33,6 +33,9 @@ class ServedSurface:
     skills: set[str]
     resources: set[str]
     prompt_documents: dict[str, dict[str, Any]]
+    destructive: set[str]
+    read_only: set[str]
+    effect_declared: set[str]
 
 
 def _prompt_document(meta: dict[str, Any] | None) -> dict[str, Any]:
@@ -42,6 +45,13 @@ def _prompt_document(meta: dict[str, Any] | None) -> dict[str, Any]:
         "identity": {"role": entry.get("role"), "goal": entry.get("goal")},
         "agent": entry.get("agent"),
     }
+
+
+def _hint(tool: Any, key: str) -> bool:
+    """Whether a listed tool's annotations set ``key`` (camel or snake case)."""
+    annotations = getattr(tool, "annotations", None)
+    snake = "".join(f"_{c.lower()}" if c.isupper() else c for c in key)
+    return getattr(annotations, snake, None) is True
 
 
 def served_surface(mcp: Any) -> ServedSurface:
@@ -67,6 +77,16 @@ def served_surface(mcp: Any) -> ServedSurface:
             skills=skills,
             resources=resources,
             prompt_documents=documents,
+            destructive={t.name for t in tools if _hint(t, "destructiveHint")},
+            read_only={t.name for t in tools if _hint(t, "readOnlyHint")},
+            effect_declared={
+                t.name
+                for t in tools
+                if (getattr(t, "meta", None) or {}).get("effect")
+                in {"read", "write", "destructive", "dispatch"}
+                or getattr(getattr(t, "annotations", None), "destructive_hint", None)
+                is not None
+            },
         )
 
     return asyncio.run(read())
@@ -84,6 +104,9 @@ def surface_check(package: str) -> list[str]:
         resources=surface.resources,
         tool_schemas=surface.tool_schemas,
         prompt_documents=surface.prompt_documents,
+        destructive_tools=surface.destructive,
+        read_only_tools=surface.read_only,
+        effect_declared_tools=surface.effect_declared,
     )
 
 

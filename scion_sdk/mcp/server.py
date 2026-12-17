@@ -190,6 +190,11 @@ def create_mcp_server(
         register_enterprise_tools(mcp, enterprise_dispatcher)
     if content is not None:
         register_connector_content(mcp, content)
+    from scion_sdk.mcp.declared_effects import DeclareToolEffects, calling_package
+
+    package = content.package_root.name if content is not None else calling_package()
+    if package:
+        mcp.add_transform(DeclareToolEffects(package=package))
     middlewares = build_middleware(no_auth=no_auth, connector_id=name)
     if args.fixture_mode:
         middlewares.append(_fixture_middleware(mcp, content))

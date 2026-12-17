@@ -644,8 +644,22 @@ def surface_findings(
     resources: set[str],
     tool_schemas: Mapping[str, Mapping[str, Any]] | None = None,
     prompt_documents: Mapping[str, Mapping[str, Any]] | None = None,
+    destructive_tools: set[str] | None = None,
+    read_only_tools: set[str] | None = None,
+    effect_declared_tools: set[str] | None = None,
 ) -> list[str]:
     """List, sorted, what the served surface and its declaration lack.
+
+    ``effect_declared_tools`` are the served tools that state an effect
+    (read-only, destructive, or an explicit ``effect`` in their metadata);
+    when given, every served tool that is not provably read-only and states
+    none is a finding (SCION-CONNECTOR-CONTROL-R943).
+
+    ``destructive_tools`` and ``read_only_tools`` are the served tools that carry
+    each annotation (SCION-CONNECTOR-CONTROL-R941); when ``destructive_tools``
+    is given, a tool named for a sending, publishing, paying or code-running
+    effect must be declared destructive, and a prompt that names a destructive
+    tool must list it for approval and say approval is needed.
 
     The SDK's own :data:`PLATFORM_PROMPTS` are ignored. ``prompt_documents``
     maps each served prompt to its document (``identity`` and ``agent``); when
@@ -678,11 +692,32 @@ def surface_findings(
         found += _contract_gaps(declaration, tools)
         found += _link_gaps(declaration, tools, prompts, skills)
         found += _location_gaps(declaration, tools)
+    declared_destructive: set[str] | None = None
+    if destructive_tools is not None:
+        from scion_sdk.surface_contracts._agents import effect_gaps
+
+        declared_destructive = set(destructive_tools) | {
+            t.name
+            for t in (declaration.upstream_tools if declaration else ())
+            if t.destructive
+        }
+        found += effect_gaps(tools, declared_destructive, set(read_only_tools or ()))
+    if effect_declared_tools is not None:
+        stated = (
+            set(effect_declared_tools)
+            | set(read_only_tools or ())
+            | set(destructive_tools or ())
+        )
+        found += [
+            f"tool {t} is not provably read-only and states no effect: declare it "
+            "read-only, destructive, or state its write effect"
+            for t in sorted(local - stated)
+        ]
     if prompt_documents is not None:
         from scion_sdk.surface_contracts._agents import agent_gaps
 
         documents = {n: d for n, d in prompt_documents.items() if n in prompts}
-        found += agent_gaps(declaration, documents, tools, skills)
+        found += agent_gaps(declaration, documents, tools, skills, declared_destructive)
     return sorted(set(found))
 
 
@@ -692,8 +727,14 @@ def prompt_agent_findings(
     served_tools: set[str],
     skills: set[str],
     name: str = "prompt",
+    destructive: set[str] | None = None,
 ) -> list[str]:
-    """List what one prompt document lacks as a complete agent definition."""
+    """List what one prompt document lacks as a complete agent definition.
+
+    ``destructive`` holds the destructive tools; a prompt that names one lists it
+    in ``guardrails.approval_required`` and says approval is needed
+    (SCION-CONNECTOR-CONTROL-R941).
+    """
     from scion_sdk.surface_contracts._agents import prompt_gaps
 
-    return prompt_gaps(name, document, declaration, served_tools, skills)
+    return prompt_gaps(name, document, declaration, served_tools, skills, destructive)

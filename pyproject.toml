@@ -388,6 +388,8 @@ exclude_dirs = ["tests", "scripts"]
 # The documented public surface. scripts/check_wiring.py orphans treats these and
 # every entry-point target as roots; every other module must be imported by one.
 public_modules = [
+    "scion_sdk.mcp.dispatch_effect",
+    "scion_sdk.mcp.declared_effects",
     "scion_sdk.fixtures.coverage",
     "scion_sdk.skills",
     "scion_sdk.connector_builder.cli",
