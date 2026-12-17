@@ -85,7 +85,7 @@ the `phase-direction` gate.
 | `scion_sdk/testing/` | reusable connector conformance suites |
 | `tests/` | unit, integration, contract, and gate tests |
 | `docs/` | public GitHub Pages sources and generated shared-theme assets |
-| `.config/mkdocs-overrides/` | shared MkDocs Material template overrides |
+| `.pipeline-theme/` (build-time) | the shared MkDocs theme, vended by the pipelines Pages workflow; no override is kept here |
 
 The public Python surface is declared in
 `pyproject.toml` under `[tool.scion_sdk.wiring]`. Every module must be
