@@ -82,9 +82,16 @@ def register_demo_tools(mcp):
 
 
 def _findings(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tools: str, client: str = CLIENT
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tools: str,
+    client: str = CLIENT,
+    extra: dict[str, str] | None = None,
 ):
-    build(tmp_path, extra_files={"client.py": client, "tools.py": tools})
+    build(
+        tmp_path,
+        extra_files={"client.py": client, "tools.py": tools, **(extra or {})},
+    )
     monkeypatch.syspath_prepend(str(tmp_path))
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         monkeypatch.delitem(sys.modules, name)
@@ -177,3 +184,80 @@ def test_the_shared_conformance_run_names_the_dead_call(tmp_path, monkeypatch) -
         run_check("dispatch_reach", resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)
+
+
+UNLOADED_TOOLS = TOOLS.replace(
+    "from democonn.client import Api, get_client\n",
+    "import a_dependency_that_is_not_installed\n\nfrom democonn.client import Api, get_client\n",
+)
+
+
+def test_a_tool_module_that_does_not_import_is_a_finding(tmp_path, monkeypatch) -> None:
+    reach, _ = _findings(
+        tmp_path, monkeypatch, TOOLS, extra={"more_tools.py": UNLOADED_TOOLS}
+    )
+    assert [f.where for f in reach.findings] == ["democonn.more_tools"]
+    assert "does not load: ModuleNotFoundError" in reach.findings[0].reason
+    assert "2 tool(s)" in reach.findings[0].reason
+    assert reach.skipped == []
+
+
+def test_a_tool_module_that_cannot_be_parsed_is_a_finding(
+    tmp_path, monkeypatch
+) -> None:
+    broken = "def register(mcp):\n    @mcp.tool()\n    def t(:\n"
+    reach, _ = _findings(tmp_path, monkeypatch, TOOLS, extra={"broken.py": broken})
+    assert [f.where for f in reach.findings] == ["democonn.broken"]
+    assert "tools it may define" in reach.findings[0].reason
+
+
+def test_a_module_without_tools_that_does_not_import_is_named_not_failed(
+    tmp_path, monkeypatch
+) -> None:
+    optional = "import a_dependency_that_is_not_installed\n"
+    reach, _ = _findings(tmp_path, monkeypatch, TOOLS, extra={"optional.py": optional})
+    assert reach.findings == []
+    assert len(reach.skipped) == 1
+    assert reach.skipped[0].startswith("democonn.optional: ModuleNotFoundError")
+
+
+SUBOBJECTS = CLIENT.replace(
+    "class Api:",
+    """class Stats:
+    def count(self, kind: str) -> int:
+        return len(kind)
+
+
+class Api:
+    stats: Stats""",
+).replace(
+    "        self.base_url = base_url\n",
+    "        self.base_url = base_url\n        self.stats = Stats()\n",
+)
+
+SUB_TOOLS = """from democonn.client import get_client
+
+
+def register_demo_tools(mcp):
+    @mcp.tool()
+    async def demo_stats(kind: str):
+        client = get_client()
+        return client.stats.count(kind), client.stats.average(kind)
+"""
+
+
+def test_attributes_of_a_typed_clients_sub_object_are_checked(
+    tmp_path, monkeypatch
+) -> None:
+    assert _reasons(tmp_path, monkeypatch, SUB_TOOLS, SUBOBJECTS) == [
+        "client.stats.average: no class defines it (Stats)"
+    ]
+
+
+def test_a_sub_object_set_in_the_constructor_is_found_without_an_annotation(
+    tmp_path, monkeypatch
+) -> None:
+    client = SUBOBJECTS.replace("    stats: Stats", "    pass")
+    assert _reasons(tmp_path, monkeypatch, SUB_TOOLS, client) == [
+        "client.stats.average: no class defines it (Stats)"
+    ]
