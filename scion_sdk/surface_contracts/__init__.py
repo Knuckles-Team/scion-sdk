@@ -650,7 +650,7 @@ def surface_findings(
     """List, sorted, what the served surface and its declaration lack.
 
     ``destructive_tools`` and ``read_only_tools`` are the served tools that carry
-    each annotation (SCION-CONNECTOR-CONTROL-R916.10); when ``destructive_tools``
+    each annotation (SCION-CONNECTOR-CONTROL-R941); when ``destructive_tools``
     is given, a tool named for a sending, publishing, paying or code-running
     effect must be declared destructive, and a prompt that names a destructive
     tool must list it for approval and say approval is needed.
@@ -716,7 +716,7 @@ def prompt_agent_findings(
 
     ``destructive`` holds the destructive tools; a prompt that names one lists it
     in ``guardrails.approval_required`` and says approval is needed
-    (SCION-CONNECTOR-CONTROL-R916.10).
+    (SCION-CONNECTOR-CONTROL-R941).
     """
     from scion_sdk.surface_contracts._agents import prompt_gaps
 

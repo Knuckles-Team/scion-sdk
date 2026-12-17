@@ -155,6 +155,14 @@ def check_surface_complete(resolved: ResolvedConnector) -> None:
     _require(not findings, "surface incomplete: " + "; ".join(findings))
 
 
+def check_dispatch_reach(resolved: ResolvedConnector) -> None:
+    """Every call a served tool makes reaches a method that exists and takes its arguments."""
+    from scion_sdk.testing.dispatch_reach import dead_calls
+
+    findings = dead_calls(resolved).findings
+    _require(not findings, "dead tool calls: " + "; ".join(map(str, findings)))
+
+
 def check_kg_ingest(resolved: ResolvedConnector) -> None:
     """The ingest module imports and binds under the fleet name."""
     if importlib.util.find_spec(f"{resolved.package}.kg_ingest") is None:
@@ -184,6 +192,7 @@ CHECKS: tuple[Check, ...] = (
         check_error_redaction,
     ),
     Check("surface_complete", "SCION-CONNECTOR-CONTROL-R916.5", check_surface_complete),
+    Check("dispatch_reach", "SCION-CONNECTOR-CONTROL-R916.10", check_dispatch_reach),
     Check(
         "repository_hydration",
         "SCION-REPOSITORY-TRANSPORT-R002",

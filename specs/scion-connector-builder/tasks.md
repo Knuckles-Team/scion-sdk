@@ -1,0 +1,98 @@
+# SCION-CONNECTOR-BUILDER — Implementation tasks
+
+Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requirements.md](requirements.md).
+
+- [ ] T001 SCION-CONNECTOR-BUILDER-R011 Connector scaffold on SDK components.
+- [ ] T002 SCION-CONNECTOR-BUILDER-R011.1 Minimal tree.
+- [ ] T003 SCION-CONNECTOR-BUILDER-R011.2 Deterministic output.
+- [ ] T004 SCION-CONNECTOR-BUILDER-R011.3 Identity and version in pyproject only.
+- [ ] T005 SCION-CONNECTOR-BUILDER-R011.4 Shared workflows for release and PR.
+- [ ] T006 SCION-CONNECTOR-BUILDER-R011.5 One tool per operation with risk classes.
+- [ ] T007 SCION-CONNECTOR-BUILDER-R011.6 Sources declared as data.
+- [ ] T008 SCION-CONNECTOR-BUILDER-R011.7 Content served over MCP.
+- [ ] T009 SCION-CONNECTOR-BUILDER-R011.8 Ontology rolls up to a core class.
+- [ ] T010 SCION-CONNECTOR-BUILDER-R011.9 Pipelines connector gates pass.
+- [ ] T011 SCION-CONNECTOR-BUILDER-R011.10 Ontology graph check passes.
+- [ ] T012 SCION-CONNECTOR-BUILDER-R011.11 SDK conformance plugin passes.
+- [ ] T013 SCION-CONNECTOR-BUILDER-R011.12 Client from one SDK auth declaration.
+- [ ] T014 SCION-CONNECTOR-BUILDER-R011.13 Dependencies through SDK extras.
+- [ ] T015 SCION-CONNECTOR-BUILDER-R011.14 The connector inherits the organization constitution.
+- [ ] T016 SCION-CONNECTOR-BUILDER-R012 Wrap an existing MCP server.
+- [ ] T017 SCION-CONNECTOR-BUILDER-R012.1 Deterministic whole project.
+- [ ] T018 SCION-CONNECTOR-BUILDER-R012.2 Namespaced upstream with governance.
+- [ ] T019 SCION-CONNECTOR-BUILDER-R012.3 The generated repository passes its own gates.
+- [ ] T020 SCION-CONNECTOR-BUILDER-R013 Deployment bundle from the same command.
+- [ ] T021 SCION-CONNECTOR-BUILDER-R013.1 Bundle layout.
+- [ ] T022 SCION-CONNECTOR-BUILDER-R013.2 No secret value and release-only image.
+- [ ] T023 SCION-CONNECTOR-BUILDER-R013.3 Site values from a deploy profile.
+- [ ] T024 SCION-CONNECTOR-BUILDER-R011.15 The scaffold declares tool-use contracts, surface links and data locations.
+- [ ] T025 SCION-CONNECTOR-BUILDER-R011.16 The generated connector passes the surface gate and the SDK surface self-check.
+- [ ] T026 SCION-CONNECTOR-BUILDER-R011.17 Complete an existing connector.
+- [ ] T027 SCION-CONNECTOR-BUILDER-R011.18 Generated prompts are complete agent definitions.
+- [ ] T028 SCION-CONNECTOR-BUILDER-R011.19 The connector gate refuses what the engine refuses at onboarding.
+- [ ] T029 SCION-CONNECTOR-BUILDER-R014 Planned connectors are generated from a recorded operation surface (rollup).
+- [ ] T030 SCION-CONNECTOR-BUILDER-R014.1 Payments connector.
+- [ ] T031 SCION-CONNECTOR-BUILDER-R014.2 Cloud-hosting connector.
+- [ ] T032 SCION-CONNECTOR-BUILDER-R014.3 Shipping-label connector for a multi-carrier label API.
+- [ ] T033 SCION-CONNECTOR-BUILDER-R014.4 Proposal rows drive a generator proof.
+- [ ] T034 SCION-CONNECTOR-BUILDER-R015 Connector tools are generated from an API description (rollup).
+- [ ] T035 SCION-CONNECTOR-BUILDER-R015.1 Extract one operation per path and method.
+- [ ] T036 SCION-CONNECTOR-BUILDER-R015.2 The verb and the name set the risk class, and bad input refuses.
+- [ ] T037 SCION-CONNECTOR-BUILDER-R015.3 The generated Api class is one method per operation.
+- [ ] T038 SCION-CONNECTOR-BUILDER-R015.4 The whole connector follows the operation list.
+- [ ] T039 SCION-CONNECTOR-BUILDER-R015.5 The provider MCP server is an optional upstream, off by default.
+- [ ] T040 SCION-CONNECTOR-BUILDER-R016 The geospatial connector recipe.
+- [ ] T041 SCION-CONNECTOR-BUILDER-R016.1 The recipe refuses a class the vocabulary does not declare.
+- [ ] T042 SCION-CONNECTOR-BUILDER-R016.2 The stream rolls up through its hint and the ontology holds bookkeeping only.
+- [ ] T043 SCION-CONNECTOR-BUILDER-R016.3 The surface names the geospatial class.
+- [ ] T044 SCION-CONNECTOR-BUILDER-R016.4 The default mode is unchanged.
+- [ ] T045 SCION-CONNECTOR-BUILDER-R017 The generated connector starts at the fleet standard (rollup).
+- [ ] T046 SCION-CONNECTOR-BUILDER-R017.1 The test extra, the pytest configuration and the newest SDK range.
+- [ ] T047 SCION-CONNECTOR-BUILDER-R017.2 A licence file.
+- [ ] T048 SCION-CONNECTOR-BUILDER-R017.3 The standard README.
+- [ ] T049 SCION-CONNECTOR-BUILDER-R017.4 Specs are ready out of the box.
+- [ ] T050 SCION-CONNECTOR-BUILDER-R017.5 The id guard refuses with the declared code.
+- [ ] T051 SCION-CONNECTOR-BUILDER-R017.6 Follow-up: the guard switches to RefusalError with the SDK release.
+- [ ] T052 SCION-CONNECTOR-BUILDER-R017.7 Every variant starts at the standard.
+- [ ] T053 SCION-CONNECTOR-BUILDER-R018 Pages publication configures Pages for the connector pipeline.
+- [x] T054 SCION-CONNECTOR-BUILDER-R019 The generated documentation layout matches the connector workflow defaults.
+- [ ] T055 SCION-CONNECTOR-BUILDER-R020 One-shot generation from a connector brief (rollup).
+- [ ] T056 SCION-CONNECTOR-BUILDER-R020.1 The brief is one schema-validated document.
+- [ ] T057 SCION-CONNECTOR-BUILDER-R020.2 The fleet name follows the creative-name rule and the lookup refuses when it cannot complete.
+- [ ] T058 SCION-CONNECTOR-BUILDER-R020.3 The REST recipe generates one SDK client per upstream.
+- [ ] T059 SCION-CONNECTOR-BUILDER-R020.4 The CLI recipe generates bounded, sandboxed vectors with artifacts.
+- [ ] T060 SCION-CONNECTOR-BUILDER-R020.5 The brief names its record classes and their catalog parents.
+- [ ] T061 SCION-CONNECTOR-BUILDER-R020.6 The generated spec states the fleet joins.
+- [ ] T062 SCION-CONNECTOR-BUILDER-R020.7 The contracts module is the aggregator, from the start, inside the KISS cap.
+- [ ] T063 SCION-CONNECTOR-BUILDER-R020.8 The generated repository is hook-clean and needs no hand edit.
+- [ ] T064 SCION-CONNECTOR-BUILDER-R021 The skill document is short and the rationale lives in the reference.
+- [ ] T065 SCION-CONNECTOR-BUILDER-R020.9 The brief step refuses a connector the fleet already covers.
+- [ ] T066 SCION-CONNECTOR-BUILDER-R022 The generated README opens with the front-door header: the three pointers as badges or links after the title, the fleet regeneration command, and the gate refusal when a generated README loses the header.
+- [ ] T067 SCION-CONNECTOR-BUILDER-R020.10 The generated tree is hook-clean at any brief width, and its ignore list keeps build artifacts out.
+- [ ] T068 SCION-CONNECTOR-BUILDER-R020.14 The one-shot flow ships `uv.lock`, and validation refuses an absent or stale lock.
+- [ ] T069 SCION-CONNECTOR-BUILDER-R020.15 The package description comes from the brief.
+- [ ] T070 SCION-CONNECTOR-BUILDER-R020.16 The brief declares typed record sources.
+- [ ] T071 SCION-CONNECTOR-BUILDER-R020.17 A source repeats once per declared instance.
+- [ ] T072 SCION-CONNECTOR-BUILDER-R020.18 Regenerate mode renders a brief into a repository the organization holds.
+- [ ] T073 SCION-CONNECTOR-BUILDER-R020.19 Regeneration keeps every hand-filed spec row.
+- [ ] T074 SCION-CONNECTOR-BUILDER-R023 The generated repository commits its brief, and regeneration reads it from there.
+- [ ] T075 SCION-CONNECTOR-BUILDER-R024 A constant on a body-less verb rides the query string.
+- [ ] T076 SCION-CONNECTOR-BUILDER-R025 Generated string constants are format-clean as emitted.
+- [ ] T077 SCION-CONNECTOR-BUILDER-R026 The contract tool name is derived the way the SDK serves it.
+- [ ] T078 SCION-CONNECTOR-BUILDER-R027 The brief declares argument guards that refuse before any request.
+- [ ] T079 SCION-CONNECTOR-BUILDER-R028 An operation decodes the response media type it documents.
+- [ ] T080 SCION-CONNECTOR-BUILDER-R029 A CLI brief runs several named binaries and reads structured reports.
+- [ ] T081 SCION-CONNECTOR-BUILDER-R030 One connector may reach both an HTTP service and a local toolchain.
+- [ ] T082 SCION-CONNECTOR-BUILDER-R031 The generated fake writes the report of every CLI vector that declares one.
+- [ ] T083 SCION-CONNECTOR-BUILDER-R032 Every generated file is ruff-format clean as emitted, including long literals.
+- [ ] T084 SCION-CONNECTOR-BUILDER-R033 A CSV reply locates its header by a skip count or a pattern.
+- [ ] T085 SCION-CONNECTOR-BUILDER-R034 A generated spec row promises exactly the refusal codes the code declares.
+- [ ] T086 SCION-CONNECTOR-BUILDER-R035 A source emits its id field as the response path.
+- [ ] T087 SCION-CONNECTOR-BUILDER-R036 Regeneration removes the generated files it no longer renders.
+- [ ] T088 SCION-CONNECTOR-BUILDER-R037 The generator emits `data-model.md`.
+- [ ] T089 SCION-CONNECTOR-BUILDER-R040 One command generates, regenerates, checks and drafts.
+- [ ] T090 SCION-CONNECTOR-BUILDER-R041 The overlap search needs no manifest argument.
+- [ ] T091 SCION-CONNECTOR-BUILDER-R042 A brief is drafted from an OpenAPI 3 document.
+- [ ] T092 SCION-CONNECTOR-BUILDER-R043 The generated SDK range comes from the installed SDK.
+- [ ] T093 SCION-CONNECTOR-BUILDER-R044 The builder adds nothing to the base install or to a running connector.
+- [ ] T094 SCION-CONNECTOR-BUILDER-R045 The skill is shipped and found by the door.

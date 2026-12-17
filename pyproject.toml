@@ -182,6 +182,12 @@ media = [
 observability = [
     "langfuse>=5.3.0",
 ]
+# The connector builder (scion_sdk.connector_builder, the `scion-connector` command):
+# nothing at connector run time imports it. It reads the brief against its schema,
+# renders the generated tests and serves the generated connector to check it.
+builder = [
+    "scion-sdk[mcp,validation]",
+]
 # Test runner and its plugins.
 testing = [
     "pytest>=9.2.0",
@@ -210,7 +216,6 @@ lint = [
 release = [
     "build>=1.6.1",
     "setuptools>=84.2.1",
-    "bump2version>=1.0.1",
     "keepachangelog>=2.0.0",
     "packaging>=26.4",
 ]
@@ -239,6 +244,7 @@ Homepage = "https://github.com/Knuckles-Team/scion-sdk"
 Documentation = "https://knuckles-team.github.io/scion-sdk/"
 
 [project.scripts]
+scion-connector = "scion_sdk.connector_builder.cli:main"
 connector-sync = "scion_sdk.runner.cli:main"
 connector-certify = "scion_sdk.certify.cli:main"
 connector-release-digest = "scion_sdk.certify.release_cli:main"
@@ -259,8 +265,10 @@ ci_cd = "scion_sdk.adapters.event_feed_bindings:ci_cd_source_adapter"
 # medulla and agent-webui use. This is metadata only: consumers
 # discover the entry point when a skill-provider host is installed, without
 # imposing it as an scion-sdk runtime dependency.
-[project.entry-points."scion_sdk.skill_providers"]
-scion-sdk = "scion_sdk.skills"
+# The SDK is a content-only connector (SCION-CONNECTOR-CONTROL-R071.1): its skills are
+# found by convention under scion_sdk/skills/*/SKILL.md, which is how the arbora door serves them.
+[project.entry-points."scion_sdk.connector"]
+scion-sdk = "scion_sdk"
 
 [project.entry-points."scion_sdk.artifact_kinds"]
 tools = "scion_sdk.artifacts.tools:ToolArtifactKind"
@@ -279,12 +287,22 @@ where = ["."]
 include = ["scion_sdk*"]
 
 [tool.setuptools.package-data]
-scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "ontology/core_catalog.json", "fixtures/fleet/**/*.json"]
+scion_sdk = [
+    "py.typed",
+    "skills/**/*",
+    "ontology/*.ttl",
+    "ontology/core_catalog.json",
+    "fixtures/fleet/**/*.json",
+    "connector_builder/*.json",
+    "connector_builder/*.tsv",
+    "connector_builder/templates/*",
+]
 
 [dependency-groups]
 test = [
-    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp,testing,release,dataframes]",
+    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp,testing,release,dataframes,builder]",
     "moto[s3]>=5.2.6",
+    "codespell>=2.4.1",
 ]
 docs = [
     "scion-sdk[docs]",
@@ -292,6 +310,7 @@ docs = [
 typecheck = [
     "scion-sdk[mcp,feeds,dataprep,integrity,graphql,requests,lint]",
     "types-defusedxml>=0.7.0.20260504",
+    "types-jsonschema>=4.26.0",
 ]
 [tool.uv]
 default-groups = ["test"]
@@ -370,6 +389,8 @@ exclude_dirs = ["tests", "scripts"]
 # every entry-point target as roots; every other module must be imported by one.
 public_modules = [
     "scion_sdk.fixtures.coverage",
+    "scion_sdk.skills",
+    "scion_sdk.connector_builder.cli",
     "scion_sdk.fixtures.fleet",
     "scion_sdk.fixtures.fleet.__main__",
     "scion_sdk.machine",
@@ -884,7 +905,7 @@ units = [
 
 [[tool.pipelines_hooks.coupling.layers]]
 name = "composition"
-units = ["__init__", "cli", "fixtures", "runner", "testing"]
+units = ["__init__", "cli", "connector_builder", "fixtures", "runner", "testing"]
 
 [tool.pipelines_hooks.env_sprawl]
 allow_files = ["scion_sdk/config.py"]

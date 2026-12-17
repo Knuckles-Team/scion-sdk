@@ -136,7 +136,7 @@ def effect_gaps(
 def approval_gaps(
     name: str, document: Mapping[str, Any], destructive: set[str]
 ) -> list[str]:
-    """What a prompt lacks for the destructive tools it names (R916.10).
+    """What a prompt lacks for the destructive tools it names (R941).
 
     A prompt that names a destructive tool in its tools or its text lists it in
     ``guardrails.approval_required`` and, where the document carries its

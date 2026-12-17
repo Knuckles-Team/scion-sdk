@@ -1,4 +1,4 @@
-"""SCION-CONNECTOR-CONTROL-R916.10: approval and the destructive declaration are certified."""
+"""SCION-CONNECTOR-CONTROL-R941: approval and the destructive declaration are certified."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from scion_sdk.surface_contracts._agents import (
     has_effect_name,
 )
 
-pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.10")
+pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R941")
 
 
 def _document(directive: str, approval: list[str]) -> dict:
