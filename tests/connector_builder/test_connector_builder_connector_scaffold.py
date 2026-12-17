@@ -53,6 +53,7 @@ EXPECTED = {
     "CLAUDE.md",
     "README.md",
     "scripts/bootstrap.sh",
+    "uv.lock",
     "tests/test_connector_declaration.py",
     "demo_mcp/connector_declaration.py",
     "demo_mcp/__init__.py",

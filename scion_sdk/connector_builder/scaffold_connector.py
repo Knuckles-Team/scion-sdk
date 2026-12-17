@@ -1328,6 +1328,11 @@ def main(argv: list[str] | None = None) -> int:
                 args.geospatial,
                 args.catalog,
             )
+            from . import scaffold_brief
+
+            # One rule for both entry points: a generated tree is always locked.
+            scaffold_brief.lock(args.output_dir / fleet)
+            written.append(args.output_dir / fleet / "uv.lock")
     except (SurfaceError, CatalogError, OverlapError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2
