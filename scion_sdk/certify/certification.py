@@ -26,7 +26,7 @@ from scion_sdk.certify.verdicts import ToolStatus, ToolVerdict, tool_verdicts
 from scion_sdk.links.conformance import LinkEdgeVerdict, check_link_edges
 from scion_sdk.manifest.declaration import ContractError
 from scion_sdk.manifest.fingerprints import tool_name
-from scion_sdk.manifest.sources import IngestSourceSpec
+from scion_sdk.manifest.sources import IngestSourceDeclaration, IngestSourceSpec
 from scion_sdk.manifest.tool_schema import (
     ToolSchemaContractError,
     canonical_input_schema,
@@ -67,6 +67,7 @@ class CertificationReport:
     transports: tuple[dict[str, Any], ...] = ()
     transport_defects: tuple[str, ...] = ()
     link_edges: tuple[LinkEdgeVerdict, ...] = ()
+    declaration_defects: tuple[str, ...] = ()
 
     @property
     def passed(self) -> bool:
@@ -74,6 +75,7 @@ class CertificationReport:
         return (
             self.listed
             and not self.transport_defects
+            and not self.declaration_defects
             and self.exact_name_check is not False
             and all(edge.certified for edge in self.link_edges)
             and bool(self.verdicts)
@@ -108,6 +110,7 @@ class CertificationReport:
             ],
             "transports": [dict(row) for row in self.transports],
             "transport_defects": list(self.transport_defects),
+            "declaration_defects": list(self.declaration_defects),
             "link_edges": [edge.document() for edge in self.link_edges],
             "upstreams": [
                 {
@@ -165,6 +168,7 @@ async def certify_connector(
         exact_name_reason=exact[1],
         upstreams=upstreams,
         link_edges=link_edges,
+        declaration_defects=_declaration_defects(listing),
     )
 
 
@@ -189,6 +193,46 @@ def _link_edges(resources: str) -> tuple[LinkEdgeVerdict, ...]:
     except ValueError as exc:  # JSON and pydantic validation errors
         raise ContractError(f"the declared link edges do not validate: {exc}") from exc
     return check_link_edges(declared)
+
+
+def _declaration_defects(listing: ToolListing) -> tuple[str, ...]:
+    """What the connector's own declaration gets wrong about what it serves.
+
+    Every connector declares what it provides (SCION-CONNECTOR-CONTROL-R075.11):
+    an absent declaration, or a capability naming a tool, parameter or resource
+    the connector does not serve, is a defect.
+    """
+    from scion_sdk.manifest.connector_declaration import (
+        ConnectorDeclaration,
+        declaration_problems,
+    )
+
+    try:
+        body = json.loads(listing.resources)
+        read = IngestSourceDeclaration.read(body)
+    except ValueError as exc:
+        return (f"the served declaration cannot be read: {exc}",)
+    if read.title is None or (
+        not read.capabilities and not read.enforces and "capabilities" not in body
+    ):
+        return ("the connector ships no connector_declaration.DECLARATION",)
+    served = {
+        tool_name(tool): sorted(
+            (canonical_input_schema(tool).get("properties") or {}).keys()
+        )
+        for tool in listing.tools
+    }
+    declaration = ConnectorDeclaration(
+        title=read.title,
+        capabilities=read.capabilities,
+        dashboard=read.dashboard,
+        enforces=read.enforces,
+        provides_none=not read.capabilities and not read.enforces,
+    )
+    return tuple(
+        f"{p.capability}: {p.problem}"
+        for p in declaration_problems(declaration, served)
+    )
 
 
 def _declared_transports(

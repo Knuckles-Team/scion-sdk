@@ -92,6 +92,29 @@ def _expanded_sources(
     return tuple(out)
 
 
+def load_connector_declaration(package_root: Path | str | None) -> Any | None:
+    """The package's ``connector_declaration.DECLARATION``, or ``None`` when it ships none."""
+    if package_root is None:
+        return None
+    module = Path(package_root).name
+    name = f"{module}.connector_declaration"
+    try:
+        loaded = importlib.import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name in (module, name):
+            return None
+        raise
+    return getattr(loaded, "DECLARATION", None)
+
+
+def declared_module(package_root: Path | str | None) -> Mapping[str, Any]:
+    """The sources module attributes plus the typed ``DECLARATION``, when present."""
+    return {
+        **(load_sources_module(package_root) or {}),
+        "DECLARATION": load_connector_declaration(package_root),
+    }
+
+
 def load_sources_module(package_root: Path | str | None) -> Mapping[str, Any] | None:
     """The package's ``connector_sources`` module attributes, or ``None``.
 
@@ -279,13 +302,18 @@ def build_declaration(
     mappings = _by_record_type(sources, own)
     for key, mapping in declared.get("SCHEMA_MAPPINGS", {}).items():
         mappings.setdefault(key, SchemaMapping.model_validate(mapping))
-    return IngestSourceDeclaration(
-        connector=connector,
-        sources=tuple(sources.values()),
-        schema_mappings=mappings,
-        source_mappings=own,
-        resources=tuple(
-            ResourceSpec.model_validate(r) for r in declared.get("RESOURCES", ())
-        ),
-        descriptors=tuple(descriptors),
+    claim = declared.get("DECLARATION")
+    provided = claim.served_fields() if claim is not None else {}
+    return IngestSourceDeclaration.model_validate(
+        {
+            "connector": connector,
+            "sources": tuple(sources.values()),
+            "schema_mappings": mappings,
+            "source_mappings": own,
+            "resources": tuple(
+                ResourceSpec.model_validate(r) for r in declared.get("RESOURCES", ())
+            ),
+            "descriptors": tuple(descriptors),
+            **provided,
+        }
     )

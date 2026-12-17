@@ -14,6 +14,7 @@ from scion_sdk.access_contract import (
     parse_access_contracts,
 )
 from scion_sdk.contract_fields import AUTH_MODELS, STREAM_MODES
+from tests.declared_nothing import NOTHING
 
 
 def _contract(kind: str, pushdown: str = '"time_range"') -> str:
@@ -122,7 +123,7 @@ def _served_server(descriptors, contracts_ttl: str = ""):  # type: ignore[no-unt
     def read_items(cursor: str = ""):
         return {"items": [], "cursor": cursor}
 
-    register_live_declaration(server, "demo-mcp", lambda: descriptors)
+    register_live_declaration(server, "demo-mcp", lambda: descriptors, declared=NOTHING)
     if contracts_ttl:
         uri = "ontology://demo-mcp/contracts.ttl"
         server.add_resource(

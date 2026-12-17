@@ -35,11 +35,11 @@ def _register_declared_sources(mcp: Any, prefix: str, root: Path | None) -> None
     """
     if root is None:
         return
-    from scion_sdk.ingest.live_declaration import load_sources_module
+    from scion_sdk.ingest.live_declaration import declared_module
     from scion_sdk.mcp.declaration_resource import register_live_declaration
 
     register_live_declaration(
         mcp,
         _declared_connector(root, prefix),
-        declared=load_sources_module(root),
+        declared=declared_module(root),
     )

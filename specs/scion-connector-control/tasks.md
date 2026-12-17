@@ -338,6 +338,9 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T334 [US1] SCION-CONNECTOR-CONTROL-R932 A bundled fixture fleet serves one profile per city role.
 - [ ] T339 [US1] SCION-CONNECTOR-CONTROL-R932.1 Every fixture-fleet profile serves the release evidence of the scion-sdk wheel it ships in.
 - [ ] T335 [US1] SCION-CONNECTOR-CONTROL-R075.8 A source declares its incident mapping.
+- [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R075.9 A connector declares what it provides, in typed code.
+- [ ] T354 [US1] SCION-CONNECTOR-CONTROL-R075.10 Reading a declaration ignores keys the reader does not know.
+- [ ] T355 [US1] SCION-CONNECTOR-CONTROL-R075.11 Certification requires the declaration and every name it uses.
 - [ ] T336 [US1] SCION-CONNECTOR-CONTROL-R933 Person redaction is decided by the semantic type of the owning record, never by a bare field name.
 - [ ] T337 [US1] SCION-CONNECTOR-CONTROL-R934 An organizational or infrastructure URL is not a personal location.
 - [ ] T338 [US1] SCION-CONNECTOR-CONTROL-R935 A dry-run preview of a destructive tool needs no owner approval.
