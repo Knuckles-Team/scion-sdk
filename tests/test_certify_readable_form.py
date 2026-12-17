@@ -17,6 +17,7 @@ from scion_sdk.manifest.live_contract import validate_live_tool_contract
 from scion_sdk.mcp.declaration_resource import register_live_declaration
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
+from tests.declared_nothing import NOTHING
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R048.4")
@@ -52,7 +53,7 @@ async def test_unscored_form_is_refused(
         def analysis():
             return {"terms": []}
 
-    register_live_declaration(server, "demo-mcp")
+    register_live_declaration(server, "demo-mcp", declared=NOTHING)
     report = await certify_connector(
         McpTransport(), TransportEndpoint(in_process=server), timeout_seconds=10
     )
@@ -87,7 +88,7 @@ def _graded_server(answers: list[bool] | None) -> FastMCP:
     def read_items() -> dict:
         return {"items": []}
 
-    register_live_declaration(server, "demo")
+    register_live_declaration(server, "demo", declared=NOTHING)
     return server
 
 

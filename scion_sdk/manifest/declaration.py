@@ -118,7 +118,7 @@ def contract_from_declaration(
 def contract_from_document(text: str) -> SyncContract | None:
     """The runner contract of a ``connector://resources`` body."""
     try:
-        declaration = IngestSourceDeclaration.model_validate_json(text)
+        declaration = IngestSourceDeclaration.read(text)
     except ValueError as exc:
         raise ContractError(f"connector://resources is invalid: {exc}") from exc
     return contract_from_declaration(declaration)

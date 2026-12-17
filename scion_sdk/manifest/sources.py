@@ -9,10 +9,18 @@ declaration as the resource ``connector://resources``.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from scion_sdk.manifest.connector_declaration import (
+    CapabilityClaim,
+    Compatibility,
+    DashboardCard,
+    read_declared_fields,
+)
 from scion_sdk.manifest.edge_path import check_path
 from scion_sdk.manifest.for_each import ForEach, check_for_each
 from scion_sdk.manifest.link_vocabulary import (
@@ -179,6 +187,26 @@ class IngestSourceDeclaration(_Strict):
     resources: tuple[ResourceSpec, ...] = ()
     descriptors: tuple[dict[str, Any], ...] = ()
     surfaces: dict[str, SurfaceDigest] = Field(default_factory=dict)
+    title: str | None = None
+    capabilities: tuple[CapabilityClaim, ...] = ()
+    dashboard: DashboardCard | None = None
+    enforces: tuple[str, ...] = ()
+    compatibility: Compatibility | None = None
+
+    @classmethod
+    def read(cls, body: str | bytes | Mapping[str, Any]) -> IngestSourceDeclaration:
+        """Read a served body, ignoring keys this SDK does not know (SCION-CONNECTOR-CONTROL-R075.10).
+
+        Authoring stays strict (``extra="forbid"``): a connector cannot write a
+        misspelt key. Reading must not break on a field a newer SDK added, so a
+        runner older than the connector still reads it.
+        """
+        data = json.loads(body) if isinstance(body, str | bytes) else dict(body)
+        if not isinstance(data, dict):
+            raise ValueError("connector://resources must be a JSON object")
+        known = {k: v for k, v in data.items() if k in cls.model_fields}
+        known.update(read_declared_fields(data))
+        return cls.model_validate(known)
 
     @model_validator(mode="after")
     def _unique(self) -> IngestSourceDeclaration:

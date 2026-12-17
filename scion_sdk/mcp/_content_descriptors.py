@@ -118,13 +118,13 @@ def resource_descriptor_source(
     """
     from scion_sdk.ingest.live_declaration import (
         build_declaration,
-        load_sources_module,
+        declared_module,
     )
     from scion_sdk.mcp.declaration_resource import register_live_declaration
     from scion_sdk.mcp.tool_surface import registered_tools
 
-    declared = load_sources_module(content.package_root)
-    if not _ontology_texts(content) and not declared:
+    declared = declared_module(content.package_root)
+    if not _ontology_texts(content) and not any(declared.values()):
         return None
 
     def descriptors() -> list[dict[str, Any]]:
