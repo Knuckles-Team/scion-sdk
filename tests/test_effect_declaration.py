@@ -27,7 +27,6 @@ def test_a_declared_destructive_get_is_not_read_only() -> None:
     [
         "cancel_job",
         "disable_zone",
-        "create_post",
         "publish_app",
         "restart_connect",
         "sign_key",

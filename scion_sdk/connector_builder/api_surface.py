@@ -45,7 +45,6 @@ DESTRUCTIVE_TOKENS = frozenset(
         "exec",
         "invite",
         "kill",
-        "post",
         "publish",
         "prune",
         "purge",
