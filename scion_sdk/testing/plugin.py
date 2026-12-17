@@ -5,7 +5,8 @@ repository under test declares an ``scion_sdk.connector`` entry point
 in its ``pyproject.toml``, the plugin adds one test per
 :data:`~scion_sdk.testing.conformance.CHECKS` item, so the repository
 copies none of them (SCION-QUALITY-RELEASE-R005.1). A repository without the
-declaration, and a run that names explicit test node ids, get nothing added.
+declaration, the SDK's own content-only declaration, and a run that names explicit
+test node ids, get nothing added.
 Disable with ``-p no:scion_sdk``.
 """
 
@@ -23,6 +24,10 @@ from scion_sdk.testing.conformance import CHECKS, Check
 
 __all__ = ["ConformanceItem", "declared_package"]
 
+#: The SDK declares itself a content-only connector so the arbora door serves the
+#: skills it ships; it serves no tools, so its own run adds no conformance tests.
+_SDK_PACKAGE = "scion_sdk"
+
 
 def declared_package(root: Path) -> str | None:
     """The package ``root/pyproject.toml`` declares as the connector, or ``None``."""
@@ -38,7 +43,8 @@ def declared_package(root: Path) -> str | None:
     if len(group) != 1:
         return None
     value = str(next(iter(group.values())))
-    return value.split(":", 1)[0].strip().split(".", 1)[0]
+    package = value.split(":", 1)[0].strip().split(".", 1)[0]
+    return None if package == _SDK_PACKAGE else package
 
 
 class ConformanceItem(pytest.Item):

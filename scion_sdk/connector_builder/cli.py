@@ -1,0 +1,245 @@
+"""The `scion-connector` command: generate, regenerate, check and draft a connector (SCION-CONNECTOR-BUILDER-R040).
+
+    scion-connector new brief.yml                        generate the whole connector repository
+    scion-connector brief --openapi <url or file>        draft the brief from an OpenAPI 3 document
+    scion-connector regenerate [repo]                    render the committed brief into the checkout
+    scion-connector check [repo]                         the contract, drift and lock validations
+    scion-connector name <creative-name>-connector       is the fleet name free
+    scion-connector scaffold <fleet> [recipe flags]      the recipe modes (wrap an MCP server, an API listing, geospatial)
+    scion-connector complete <repo>                      add what an existing connector lacks
+    scion-connector tool <name> [arguments]              a maintenance tool: readiness, readiness-tck, openapi-parity,
+                                                         tool-parity, source-drift, codemod, publish, openapi, proposed-surfaces, skill-budget
+
+One run without installing anything: `uvx --from "scion-sdk[builder]" scion-connector new brief.yml`.
+Every refusal prints `refused: <CODE>: <detail>` and exits 2; a failed check exits 1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import tomllib
+from collections.abc import Callable
+from pathlib import Path
+
+from . import (
+    agent_readiness,
+    agent_readiness_tck,
+    brief_draft,
+    check_connector_contract,
+    check_openapi_parity,
+    check_tool_parity,
+    check_workspace_source_drift,
+    connector_codemod,
+    github_publish,
+    openapi_converter,
+    proposed_surfaces,
+    scaffold_brief,
+    scaffold_connector,
+    scaffold_regenerate,
+    skill_budget_codemod,
+)
+from .api_surface import SurfaceError
+from .scaffold_catalog import CatalogError
+from .scaffold_overlap import OverlapError
+
+_REFUSALS = (SurfaceError, CatalogError, OverlapError)
+
+
+def _package_of(repo: Path) -> str:
+    """The package of the connector at `repo`, read from its `scion_sdk.connector` entry point."""
+    try:
+        project = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))[
+            "project"
+        ]
+        target = next(iter(project["entry-points"]["scion_sdk.connector"].values()))
+    except (OSError, KeyError, StopIteration, tomllib.TOMLDecodeError):
+        raise SurfaceError(
+            "CHECK_NO_CONNECTOR",
+            f"{repo}: no scion_sdk.connector entry point in pyproject.toml",
+        ) from None
+    return str(target).split(":", 1)[0]
+
+
+def _new(args: argparse.Namespace) -> int:
+    argv = ["--brief", str(args.brief), "--output-dir", str(args.output_dir)]
+    if args.workspace:
+        argv += ["--workspace", str(args.workspace)]
+    if args.catalog:
+        argv += ["--catalog", str(args.catalog)]
+    return scaffold_connector.main(argv)
+
+
+def _regenerate(args: argparse.Namespace) -> int:
+    argv = ["--regenerate", str(args.repo)]
+    if args.brief:
+        argv += ["--brief", str(args.brief)]
+    if args.catalog:
+        argv += ["--catalog", str(args.catalog)]
+    return scaffold_connector.main(argv)
+
+
+def _check(args: argparse.Namespace) -> int:
+    """Validate a connector repository.
+
+    A repository that commits its brief is checked for regeneration drift: the
+    brief must render the committed tree unchanged. A hand-written repository
+    is checked against the SDK connector contract. Both are checked for a
+    current lock.
+    """
+    repo: Path = args.repo
+    failures = 0
+    if (repo / scaffold_brief.BRIEF_PATH).is_file():
+        scaffold_regenerate.check_regenerate(repo, args.catalog)
+        print("regeneration: the committed brief renders the tree unchanged")
+    else:
+        package = args.package or _package_of(repo)
+        violations = check_connector_contract.check_project(
+            repo, package
+        ) or check_connector_contract.check_sdk_rules(repo, package)
+        print(f"contract: {'passed' if not violations else 'FAILED'}")
+        for violation in violations:
+            print(f"  {violation}")
+        failures += bool(violations)
+    scaffold_brief.check_lock(repo)
+    print("lock: uv.lock is present and current")
+    return 1 if failures else 0
+
+
+def _brief(args: argparse.Namespace) -> int:
+    text = brief_draft.draft(args.openapi, args.name, args.workspace, args.catalog)
+    if args.output:
+        args.output.write_text(text, encoding="utf-8")
+        print(f"brief: wrote {args.output}")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="scion-connector", description=__doc__.splitlines()[0]
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    new = commands.add_parser(
+        "new", help="generate the connector repository from a brief"
+    )
+    new.add_argument("brief", type=Path)
+    new.add_argument("--output-dir", type=Path, default=Path.cwd())
+    new.add_argument(
+        "--workspace",
+        type=Path,
+        help="a workspace manifest for the overlap search (default: the published fleet manifest)",
+    )
+    new.add_argument(
+        "--catalog",
+        type=Path,
+        help="a core catalog document instead of the installed SDK's",
+    )
+    new.set_defaults(run=_new)
+    regenerate = commands.add_parser(
+        "regenerate",
+        help="render the committed brief into an existing connector checkout",
+    )
+    regenerate.add_argument("repo", type=Path, nargs="?", default=Path.cwd())
+    regenerate.add_argument(
+        "--brief",
+        type=Path,
+        help="render this brief instead of the one the checkout commits",
+    )
+    regenerate.add_argument("--catalog", type=Path)
+    regenerate.set_defaults(run=_regenerate)
+    check = commands.add_parser("check", help="validate a connector repository")
+    check.add_argument("repo", type=Path, nargs="?", default=Path.cwd())
+    check.add_argument(
+        "--package", help="the package directory (default: from the entry point)"
+    )
+    check.add_argument("--catalog", type=Path)
+    check.set_defaults(run=_check)
+    brief = commands.add_parser(
+        "brief", help="draft a brief from an OpenAPI 3 document"
+    )
+    brief.add_argument("--openapi", required=True, metavar="URL_OR_FILE")
+    brief.add_argument(
+        "--name", help="the creative name (default: from the document title)"
+    )
+    brief.add_argument("--output", "-o", type=Path)
+    brief.add_argument(
+        "--workspace",
+        type=Path,
+        help="a workspace manifest to pick join partners from (default: the published fleet manifest)",
+    )
+    brief.add_argument("--catalog", type=Path)
+    brief.set_defaults(run=_brief)
+    for command, text in (
+        (
+            "scaffold",
+            "recipe modes: <fleet> with --wrap-mcp, --openapi, --spec-surface or --geospatial",
+        ),
+        ("complete", "add what an existing connector repository lacks"),
+        ("name", "check that a <creative-name>-connector fleet name is free"),
+        ("tool", "run a maintenance tool: " + ", ".join(sorted(_TOOLS))),
+    ):
+        commands.add_parser(command, help=text, add_help=False).add_argument(
+            "rest", nargs=argparse.REMAINDER
+        )
+    return parser
+
+
+#: The maintenance tools, each the `main` of its module; they read their own arguments.
+_TOOLS: dict[str, Callable[[], object]] = {
+    "readiness": agent_readiness.main,
+    "readiness-tck": agent_readiness_tck.main,
+    "openapi-parity": check_openapi_parity.main,
+    "tool-parity": check_tool_parity.main,
+    "source-drift": check_workspace_source_drift.main,
+    "codemod": connector_codemod.main,
+    "publish": github_publish.main,
+    "openapi": openapi_converter.main,
+    "proposed-surfaces": proposed_surfaces.main,
+    "skill-budget": skill_budget_codemod.main,
+}
+
+
+def _tool(rest: list[str]) -> int:
+    if not rest or rest[0] not in _TOOLS:
+        print(
+            f"usage: scion-connector tool {{{'|'.join(sorted(_TOOLS))}}} [arguments]",
+            file=sys.stderr,
+        )
+        return 2
+    sys.argv = [f"scion-connector tool {rest[0]}", *rest[1:]]
+    result = _TOOLS[rest[0]]()
+    return result if isinstance(result, int) else 0
+
+
+def _name(rest: list[str]) -> int:
+    if len(rest) != 1:
+        print("usage: scion-connector name <creative-name>-connector", file=sys.stderr)
+        return 2
+    return scaffold_brief.check_name(rest[0])
+
+
+#: The commands that hand their remaining arguments to the generator unchanged.
+_PASSTHROUGH: dict[str, Callable[[list[str]], int]] = {
+    "scaffold": scaffold_connector.main,
+    "complete": lambda rest: scaffold_connector.main(["complete", *rest]),
+    "name": _name,
+    "tool": _tool,
+}
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        if argv[:1] and argv[0] in _PASSTHROUGH:
+            return int(_PASSTHROUGH[argv[0]](argv[1:]))
+        args = _parser().parse_args(argv)
+        return int(args.run(args))
+    except (*_REFUSALS, scaffold_brief.BriefError) as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

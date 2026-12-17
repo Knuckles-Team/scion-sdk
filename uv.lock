@@ -866,6 +866,15 @@ wheels = [
 ]
 
 [[package]]
+name = "codespell"
+version = "2.4.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/19/45e941380f69c042b43423513d201e6592346f992394347f5e7174c31407/codespell-2.4.3.tar.gz", hash = "sha256:cbe085e331227b37bb86ef8bddd08dc768c704ee9a07ca869852c093fa2793e2", size = 352773, upload-time = "2026-07-15T11:51:54.159Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8b/bf/bdb951d34eb169140b546f44be9ec4525d1acefb9eb5572071f5492b19fc/codespell-2.4.3-py3-none-any.whl", hash = "sha256:af2505b335e8573dbd2d384d1c4ef498f4006f4ba2d6fceca01e55b91f52628a", size = 340736, upload-time = "2026-07-15T11:51:52.925Z" },
+]
+
+[[package]]
 name = "coincurve"
 version = "21.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -5953,6 +5962,14 @@ auth = [
 browser = [
     { name = "playwright" },
 ]
+builder = [
+    { name = "fastmcp" },
+    { name = "jsonschema" },
+    { name = "mcp" },
+    { name = "regex" },
+    { name = "rfc3339-validator" },
+    { name = "rfc3986-validator" },
+]
 dataframes = [
     { name = "numpy" },
     { name = "pandas" },
@@ -6105,12 +6122,14 @@ docs = [
     { name = "scion-sdk", extra = ["docs"] },
 ]
 test = [
+    { name = "codespell" },
     { name = "moto", extra = ["s3"] },
-    { name = "scion-sdk", extra = ["a2a", "acp", "dataframes", "dataprep", "feeds", "graphql", "integrity", "mcp", "release", "requests", "storage-s3", "testing", "workspace"] },
+    { name = "scion-sdk", extra = ["a2a", "acp", "builder", "dataframes", "dataprep", "feeds", "graphql", "integrity", "mcp", "release", "requests", "storage-s3", "testing", "workspace"] },
 ]
 typecheck = [
     { name = "scion-sdk", extra = ["dataprep", "feeds", "graphql", "integrity", "lint", "mcp", "requests"] },
     { name = "types-defusedxml" },
+    { name = "types-jsonschema" },
 ]
 
 [package.metadata]
@@ -6201,6 +6220,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'lint'", specifier = ">=0.17.6" },
     { name = "scion-sdk", extras = ["agents"], marker = "extra == 'acp'" },
     { name = "scion-sdk", extras = ["dataframes"], marker = "extra == 'market'" },
+    { name = "scion-sdk", extras = ["mcp", "validation"], marker = "extra == 'builder'" },
     { name = "scion-sdk", extras = ["server"], marker = "extra == 'a2a'" },
     { name = "scion-sdk", extras = ["testing"], marker = "extra == 'testing-randomized'" },
     { name = "setuptools", marker = "extra == 'release'", specifier = ">=84.2.1" },
@@ -6213,17 +6233,19 @@ requires-dist = [
     { name = "yfinance", marker = "extra == 'market'", specifier = ">=0.2.50" },
     { name = "yt-dlp", marker = "extra == 'media'", specifier = ">=2026.11.23" },
 ]
-provides-extras = ["fuse", "requests", "integrity", "mcp", "server", "auth", "kerberos", "a2a", "agents", "acp", "feeds", "dataprep", "dataframes", "db", "mssql", "graphql", "market", "stream", "vector", "vector-chroma", "workspace", "validation", "system", "terminal", "graph", "browser", "media", "observability", "testing", "testing-randomized", "lint", "release", "docs", "storage-s3", "storage-gcs", "storage-azure"]
+provides-extras = ["fuse", "requests", "integrity", "mcp", "server", "auth", "kerberos", "a2a", "agents", "acp", "feeds", "dataprep", "dataframes", "db", "mssql", "graphql", "market", "stream", "vector", "vector-chroma", "workspace", "validation", "system", "terminal", "graph", "browser", "media", "observability", "builder", "testing", "testing-randomized", "lint", "release", "docs", "storage-s3", "storage-gcs", "storage-azure"]
 
 [package.metadata.requires-dev]
 docs = [{ name = "scion-sdk", extras = ["docs"] }]
 test = [
+    { name = "codespell", specifier = ">=2.4.1" },
     { name = "moto", extras = ["s3"], specifier = ">=5.2.6" },
-    { name = "scion-sdk", extras = ["mcp", "feeds", "dataprep", "integrity", "graphql", "a2a", "requests", "workspace", "storage-s3", "acp", "testing", "release", "dataframes"] },
+    { name = "scion-sdk", extras = ["mcp", "feeds", "dataprep", "integrity", "graphql", "a2a", "requests", "workspace", "storage-s3", "acp", "testing", "release", "dataframes", "builder"] },
 ]
 typecheck = [
     { name = "scion-sdk", extras = ["mcp", "feeds", "dataprep", "integrity", "graphql", "requests", "lint"] },
     { name = "types-defusedxml", specifier = ">=0.7.0.20260504" },
+    { name = "types-jsonschema", specifier = ">=4.26.0" },
 ]
 
 [[package]]
@@ -6602,6 +6624,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/da/d2/4553c8fa9cdebfe1e84b950cf790a4d2376a97fa016e43f7c65323fa6c7d/types_defusedxml-0.7.0.20260504.tar.gz", hash = "sha256:2ab2828a3f97111ba1c16cee273ad4124a831fc9198c41bf8368ff6ea48ad300", size = 10729, upload-time = "2026-05-04T05:22:50.192Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bf/2d/8a4b5ba1d732b8bc691f0efbb1c6f77cb5f6f473b2afe181d83d910773c5/types_defusedxml-0.7.0.20260504-py3-none-any.whl", hash = "sha256:a959e3a0a43b93e464bd625d91ec9193a2703ddc10443bdd627792485fae0b10", size = 13467, upload-time = "2026-05-04T05:22:49.319Z" },
+]
+
+[[package]]
+name = "types-jsonschema"
+version = "4.26.0.20261006"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "referencing" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/29/d2/1f742605f5a6d39f993134885b8de41c98af606871d3ebddaf3e776bd1eb/types_jsonschema-4.26.0.20261006.tar.gz", hash = "sha256:3eb7db61b6819d40addfdaac7173e749071a7d4a9a4394f0c844598ec84b2500", size = 16843, upload-time = "2026-10-06T08:16:07.318Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8b/a0/4f2e3c0dc3d5cad958006f2e0307065cc8fe4fbf0393ff0b69d55ee9bbe5/types_jsonschema-4.26.0.20261006-py3-none-any.whl", hash = "sha256:29301f4e65e3928540cdf5e23ad716e38bb0c0b416a48dada213edd3d70206ec", size = 16113, upload-time = "2026-10-06T08:16:06.355Z" },
 ]
 
 [[package]]
