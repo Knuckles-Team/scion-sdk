@@ -10,6 +10,7 @@ served tool that states nothing (SCION-CONNECTOR-CONTROL-R943).
 from __future__ import annotations
 
 import importlib
+import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -17,10 +18,22 @@ from fastmcp.server.transforms import Transform
 from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 
-__all__ = ["EFFECT_VALUES", "DeclareToolEffects", "declared_effects"]
+__all__ = ["EFFECT_VALUES", "DeclareToolEffects", "calling_package", "declared_effects"]
 
 #: The effects a connector may declare for a tool.
 EFFECT_VALUES = frozenset({"read", "write", "destructive"})
+
+
+def calling_package() -> str | None:
+    """The top-level package of the first caller outside the SDK, else ``None``."""
+    frame: Any = sys._getframe(1)
+    while frame is not None:
+        module = str(frame.f_globals.get("__name__", ""))
+        root = module.partition(".")[0]
+        if root not in {"scion_sdk", "__main__", "builtins", ""}:
+            return root
+        frame = frame.f_back
+    return None
 
 
 def declared_effects(package: str) -> dict[str, str]:

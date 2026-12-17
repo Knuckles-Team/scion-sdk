@@ -121,3 +121,9 @@ def test_the_effect_values_are_read_write_and_destructive() -> None:
     from scion_sdk.mcp.declared_effects import EFFECT_VALUES
 
     assert {"read", "write", "destructive"} == EFFECT_VALUES
+
+
+def test_the_calling_package_is_the_first_one_outside_the_sdk() -> None:
+    from scion_sdk.mcp.declared_effects import calling_package
+
+    assert calling_package() == __name__.partition(".")[0]
