@@ -1,4 +1,4 @@
-# Build the operator's first connector
+# Build your first connector
 
 This tutorial creates one MCP server in one Python file, runs it safely on
 loopback, and checks an observable SDK health response. It uses the same

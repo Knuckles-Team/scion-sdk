@@ -92,7 +92,7 @@ durable graph records, checkpoints, content identity, and receipts.
 
 ## Documentation
 
-Start with [Build the operator's first connector](https://knuckles-team.github.io/scion-sdk/tutorial/),
+Start with [Build your first connector](https://knuckles-team.github.io/scion-sdk/tutorial/),
 then choose the reference that matches the work:
 
 - [Documentation home](https://knuckles-team.github.io/scion-sdk/)
@@ -111,9 +111,9 @@ is the one door for admission, auth, served operations, and MCP and A2A serving.
 
 ## Architecture
 
-[![Runtime architecture: people and clients enter through Arbora. Source systems flow through Scion SDK into Medulla.](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/.github/architecture/#sdk)
+[![Runtime architecture: people and clients enter through Arbora. Source systems flow through Scion SDK into Medulla.](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#sdk)
 
-[Explore the live architecture](https://knuckles-team.github.io/.github/architecture/#sdk)
+[Explore the live architecture](https://knuckles-team.github.io/architecture/#sdk)
 
 | Boundary | Owned here | Owned elsewhere |
 |---|---|---|

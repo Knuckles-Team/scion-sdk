@@ -6,7 +6,7 @@
     It defines source synchronization and governed write-back contracts.
   </p>
   <div class="site-hero__actions">
-    <a class="md-button md-button--primary" href="tutorial/">Build the operator's first connector</a>
+    <a class="md-button md-button--primary" href="tutorial/">Build your first connector</a>
     <a class="md-button" href="architecture/">Explore the architecture</a>
   </div>
 </section>
@@ -42,9 +42,9 @@ are the sole graph boundary. Connector packages keep vendor logic local.
 Durable identity, mapping, checkpoints, provenance, and receipts stay
 authoritative in Medulla.
 
-[![Agent ecosystem runtime architecture](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/.github/architecture/#sdk)
+[![Agent ecosystem runtime architecture](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#sdk)
 
-[Explore the live architecture](https://knuckles-team.github.io/.github/architecture/#sdk)
+[Explore the live architecture](https://knuckles-team.github.io/architecture/#sdk)
 
 <div class="site-ownership">
   <div class="site-ownership__grid">
@@ -90,7 +90,7 @@ authoritative in Medulla.
 
 ## Choose a path
 
-- **New connector:** follow [Build the operator's first connector](tutorial.md).
+- **New connector:** follow [Build your first connector](tutorial.md).
 - **Runtime owner:** read [Architecture](architecture.md) and
   [Connector sync](connector-sync.md).
 - **Repository operator:** use [Repository ingestion](repository-ingestion.md)
