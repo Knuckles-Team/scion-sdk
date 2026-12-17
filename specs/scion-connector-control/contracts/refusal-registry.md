@@ -36,8 +36,8 @@ The registry holds one code of its own, `CONFIGURATION_MISSING`: a required sett
 
 ## Authoritative types
 
-- `scion_sdk/refusals/registry.json` and `scion_sdk/refusals/__init__.py` (`lookup(code)`) (planned).
-- `scion_sdk/refusals/conformance.py` (planned).
+- `scion_sdk/refusals/registry.json` and `scion_sdk/refusals/__init__.py` (`lookup(code)`, `load_registry()`).
+- `scion_sdk/refusals/conformance.py` (`check(specs_dirs)`, `main`). The repository of a row comes from its ID prefix (`ARBORA-` arbora, `AXIL-` axil, `IDE-` arbora-ide, `MEDULLA-` medulla, `OVERSTORY-` overstory, `RM-` repository-manager, `SCION-` scion-sdk, `UNDERSTORY-` understory and the others of the ecosystem boundaries table), never from a directory name. It reads every `*.md` under each specs dir and takes the codes after `Refuses:` up to the end of that sentence.
 
 ## Test vectors
 
