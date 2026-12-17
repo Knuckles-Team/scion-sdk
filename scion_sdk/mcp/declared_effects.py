@@ -78,10 +78,10 @@ class DeclareToolEffects(Transform):
         title = getattr(tool.annotations, "title", None)
         annotations = ToolAnnotations(
             title=title,
-            readOnlyHint=effect == "read",
-            destructiveHint=effect == "destructive",
-            idempotentHint=True if effect == "read" else None,
-            openWorldHint=getattr(tool.annotations, "openWorldHint", True),
+            read_only_hint=effect == "read",
+            destructive_hint=effect == "destructive",
+            idempotent_hint=True if effect == "read" else None,
+            open_world_hint=getattr(tool.annotations, "open_world_hint", True),
         )
         meta = {**(tool.meta or {}), "effect": effect}
         return tool.model_copy(update={"annotations": annotations, "meta": meta})
