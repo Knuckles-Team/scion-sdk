@@ -335,6 +335,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T330 [US1] SCION-CONNECTOR-CONTROL-R916.9 Declared upstream tools: a proxy connector declares the tools its upstream serves.
 - [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R916.10 Wiring: every served tool reaches a client operation that exists.
 - [ ] T357 [US1] SCION-CONNECTOR-CONTROL-R941 A prompt waits for approval on every destructive tool it names, and a tool with a sending, paying or code-running effect is declared destructive.
+- [ ] T359 [US1] SCION-CONNECTOR-CONTROL-R943 An explicit effect declaration beats the HTTP verb, and certification fails a served tool that is not provably read-only and states no effect.
+- [ ] T358 [US1] SCION-CONNECTOR-CONTROL-R942 A dispatch call has the effect of the operations inside it, resolved before it runs.
 - [x] T331 [US1] SCION-CONNECTOR-CONTROL-R931 Explicit fixture serving mode for any connector. It serves the declared surface from shipped fixtures with no credentials and no network, refuses unrecorded calls with `fixture_not_found`, and is never implicit.
 - [ ] T333 [US1] SCION-CONNECTOR-CONTROL-R931.1 A fixture connector serves its timed events in order.
 - [ ] T334 [US1] SCION-CONNECTOR-CONTROL-R932 A bundled fixture fleet serves one profile per city role.

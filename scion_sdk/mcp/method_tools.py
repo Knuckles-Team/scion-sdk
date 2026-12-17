@@ -62,6 +62,7 @@ __all__ = [
     "UNTYPED_TOOLS_ATTRIBUTE",
     "jsonable_result",
     "operation_annotations",
+    "operation_effect",
     "operation_tool_names",
     "operation_verb",
     "register_method_tools",
@@ -92,7 +93,9 @@ def operation_annotations(
     """MCP tool annotations for one operation, from its HTTP verb or name tokens.
 
     An owner-approved tool is annotated destructive even without a
-    destructive verb or name tokens (SCION-SCM-R003.3).
+    destructive verb or name tokens (SCION-SCM-R003.3). An explicit
+    declaration beats the verb: a GET declared destructive is not read-only
+    and not idempotent (verb is not effect).
     """
     destructive = (
         declared_destructive
@@ -104,8 +107,9 @@ def operation_annotations(
         read_only = name.split("_", 1)[0] in _READ_TOKENS and not destructive
         idempotent = True if read_only else None
     else:
-        read_only = verb in ("GET", "HEAD")
-        idempotent = verb in ("GET", "HEAD", "PUT", "DELETE")
+        declared = declared_destructive or approval_required
+        read_only = verb in ("GET", "HEAD") and not declared
+        idempotent = verb in ("GET", "HEAD", "PUT", "DELETE") and not declared
     return ToolAnnotations(
         title=title or name.replace("_", " ").capitalize(),
         read_only_hint=read_only,
@@ -113,6 +117,23 @@ def operation_annotations(
         idempotent_hint=idempotent,
         open_world_hint=True,
     )
+
+
+def operation_effect(annotations: ToolAnnotations, verb: str | None) -> str | None:
+    """The explicit effect a served operation tool declares, when exact.
+
+    ``read`` and ``destructive`` follow the annotations; ``write`` is stated
+    only for a POST, PUT or PATCH operation whose name carries no effect token.
+    A hand-written tool with no verb and no read or destructive annotation
+    states nothing, so the certification flags it.
+    """
+    if annotations.read_only_hint:
+        return "read"
+    if annotations.destructive_hint:
+        return "destructive"
+    if verb in ("POST", "PUT", "PATCH"):
+        return "write"
+    return None
 
 
 def _needs_owner_approval(name: str, verb: str | None) -> bool:
@@ -234,8 +255,10 @@ def _register_operation(
             approval_required=approval_required,
         ),
     }
+    annotations = options["annotations"]
+    options["meta"] = {"effect": operation_effect(annotations, verb)}
     if approval_required:
-        options["meta"] = {"owner_approval_required": True}
+        options["meta"]["owner_approval_required"] = True
     tools = _build_tool(
         method_name=method_name,
         method=method,

@@ -646,8 +646,14 @@ def surface_findings(
     prompt_documents: Mapping[str, Mapping[str, Any]] | None = None,
     destructive_tools: set[str] | None = None,
     read_only_tools: set[str] | None = None,
+    effect_declared_tools: set[str] | None = None,
 ) -> list[str]:
     """List, sorted, what the served surface and its declaration lack.
+
+    ``effect_declared_tools`` are the served tools that state an effect
+    (read-only, destructive, or an explicit ``effect`` in their metadata);
+    when given, every served tool that is not provably read-only and states
+    none is a finding (SCION-CONNECTOR-CONTROL-R943).
 
     ``destructive_tools`` and ``read_only_tools`` are the served tools that carry
     each annotation (SCION-CONNECTOR-CONTROL-R941); when ``destructive_tools``
@@ -696,6 +702,17 @@ def surface_findings(
             if t.destructive
         }
         found += effect_gaps(tools, declared_destructive, set(read_only_tools or ()))
+    if effect_declared_tools is not None:
+        stated = (
+            set(effect_declared_tools)
+            | set(read_only_tools or ())
+            | set(destructive_tools or ())
+        )
+        found += [
+            f"tool {t} is not provably read-only and states no effect: declare it "
+            "read-only, destructive, or state its write effect"
+            for t in sorted(local - stated)
+        ]
     if prompt_documents is not None:
         from scion_sdk.surface_contracts._agents import agent_gaps
 

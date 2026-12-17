@@ -35,6 +35,7 @@ class ServedSurface:
     prompt_documents: dict[str, dict[str, Any]]
     destructive: set[str]
     read_only: set[str]
+    effect_declared: set[str]
 
 
 def _prompt_document(meta: dict[str, Any] | None) -> dict[str, Any]:
@@ -78,6 +79,12 @@ def served_surface(mcp: Any) -> ServedSurface:
             prompt_documents=documents,
             destructive={t.name for t in tools if _hint(t, "destructiveHint")},
             read_only={t.name for t in tools if _hint(t, "readOnlyHint")},
+            effect_declared={
+                t.name
+                for t in tools
+                if (getattr(t, "meta", None) or {}).get("effect")
+                in {"read", "write", "destructive", "dispatch"}
+            },
         )
 
     return asyncio.run(read())
@@ -97,6 +104,7 @@ def surface_check(package: str) -> list[str]:
         prompt_documents=surface.prompt_documents,
         destructive_tools=surface.destructive,
         read_only_tools=surface.read_only,
+        effect_declared_tools=surface.effect_declared,
     )
 
 
