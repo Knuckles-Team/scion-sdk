@@ -65,3 +65,59 @@ def test_an_undeclared_writing_tool_is_a_finding() -> None:
         "read-only, destructive, or state its write effect"
     ]
     assert not [f for f in surface_findings(None, **kwargs) if "states no effect" in f]
+
+
+def test_a_declared_effects_table_is_served_as_annotations_and_metadata() -> None:
+    import asyncio
+
+    from fastmcp import FastMCP
+
+    from scion_sdk.mcp.declared_effects import DeclareToolEffects
+
+    mcp = FastMCP("demo")
+
+    @mcp.tool
+    def demo_list() -> str:
+        """List."""
+        return "x"
+
+    @mcp.tool
+    def demo_frob() -> str:
+        """Frob."""
+        return "x"
+
+    mcp.add_transform(
+        DeclareToolEffects({"demo_list": "read", "demo_frob": "destructive"})
+    )
+    tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
+    assert tools["demo_list"].annotations.readOnlyHint is True
+    assert tools["demo_list"].meta["effect"] == "read"
+    assert tools["demo_frob"].annotations.destructiveHint is True
+    assert tools["demo_frob"].meta["effect"] == "destructive"
+
+
+def test_an_effects_table_with_an_unknown_value_is_refused(
+    tmp_path, monkeypatch
+) -> None:
+    import sys
+
+    from scion_sdk.mcp.declared_effects import declared_effects
+
+    package = tmp_path / "demo_pkg"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "connector_contracts.py").write_text(
+        'EFFECTS = {"demo_x": "sometimes"}\n'
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    sys.modules.pop("demo_pkg", None)
+    sys.modules.pop("demo_pkg.connector_contracts", None)
+    with pytest.raises(ValueError):
+        declared_effects("demo_pkg")
+    assert declared_effects("no_such_pkg_here") == {}
+
+
+def test_the_effect_values_are_read_write_and_destructive() -> None:
+    from scion_sdk.mcp.declared_effects import EFFECT_VALUES
+
+    assert {"read", "write", "destructive"} == EFFECT_VALUES

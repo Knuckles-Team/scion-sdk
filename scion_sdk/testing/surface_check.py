@@ -84,6 +84,8 @@ def served_surface(mcp: Any) -> ServedSurface:
                 for t in tools
                 if (getattr(t, "meta", None) or {}).get("effect")
                 in {"read", "write", "destructive", "dispatch"}
+                or getattr(getattr(t, "annotations", None), "destructive_hint", None)
+                is not None
             },
         )
 

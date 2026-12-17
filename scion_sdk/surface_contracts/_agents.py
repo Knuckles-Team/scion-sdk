@@ -107,7 +107,21 @@ def _contract_gaps(name: str, agent: Mapping[str, Any]) -> list[str]:
 
 #: Name tokens of a tool that sends, publishes, pays or runs a script.
 _EFFECT_TOKENS = frozenset(
-    {"send", "publish", "pay", "purchase", "submit", "broadcast", "script", "shell"}
+    {
+        "send",
+        "publish",
+        "pay",
+        "purchase",
+        "submit",
+        "broadcast",
+        "script",
+        "shell",
+        "cancel",
+        "disable",
+        "restart",
+        "rollback",
+        "invite",
+    }
 )
 #: ``execute`` or ``run`` joined with one of these names a tool that runs code.
 _CODE_TOKENS = frozenset({"code", "script", "python", "shell", "sql"})
