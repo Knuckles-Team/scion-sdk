@@ -93,7 +93,7 @@ def live_tools(package: str) -> list[ToolRecord]:
     """
     from fastmcp import Client
 
-    from scion_sdk.connector._serve import build_server
+    from scion_sdk.connector import build_server
 
     _, server = build_server(package, command_args=[])
 

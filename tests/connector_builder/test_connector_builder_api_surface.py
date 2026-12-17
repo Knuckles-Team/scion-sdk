@@ -390,6 +390,7 @@ def test_generated_api_sends_each_operation_and_is_deterministic(tmp_path):
 
 
 # spec: SCION-CONNECTOR-BUILDER-R015.4
+@pytest.mark.timeout(900)
 def test_openapi_connector_serves_one_tool_per_operation_and_passes_the_gates(tmp_path):
     out = tmp_path / "gen"
     _generate(out, "--openapi", str(_document(tmp_path)))

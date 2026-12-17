@@ -106,7 +106,7 @@ import asyncio
 
 import pytest
 from scion_sdk.certify.certification import certify_connector
-from scion_sdk.connector._serve import build_server
+from scion_sdk.connector import build_server
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
 
