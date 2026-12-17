@@ -24,6 +24,7 @@ from mcp.shared.exceptions import MCPError
 from scion_sdk.identity import ActorType, current_actor
 from scion_sdk.mcp.actor_binding import ActorBindingMiddleware
 from scion_sdk.mcp.call_context import ToolContextMiddleware
+from scion_sdk.refusals import lookup
 
 __all__ = [
     "ActorRateLimitingMiddleware",
@@ -50,7 +51,8 @@ class TypedRefusalErrorHandlingMiddleware(ErrorHandlingMiddleware):
     * a ``PermissionError`` subclass (an authorization or identity refusal) is
       ``-32000`` with its message;
     * an exception that names its own integer ``code`` and string ``reason`` is
-      that code, ``"<reason>: <message>"`` and ``{"reason": <reason>}``.
+      that code, ``"<reason>: <message>"`` and ``{"reason": <reason>}``; a code
+      the refusal registry holds adds its ``class`` to the data (R025.10).
 
     Any other exception, including an unexpected failure FastMCP wrapped in a
     ``ToolError``, still becomes an internal error.
@@ -72,7 +74,11 @@ class TypedRefusalErrorHandlingMiddleware(ErrorHandlingMiddleware):
             and not isinstance(code, bool)
             and isinstance(reason, str)
         ):
-            return MCPError(code, f"{reason}: {origin}", {"reason": reason})
+            data: dict[str, str] = {"reason": reason}
+            entry = lookup(reason)
+            if entry is not None:
+                data["class"] = entry.refusal_class
+            return MCPError(code, f"{reason}: {origin}", data)
         if isinstance(origin, PermissionError):
             return MCPError(REFUSAL_CODE, f"Permission denied: {origin}")
         return super()._transform_error(error, context)

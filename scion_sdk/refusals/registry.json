@@ -1,0 +1,716 @@
+{
+  "schema_version": 1,
+  "rows": [
+    "IDE-",
+    "RM-WORKSPACE-",
+    "ARBORA-OPS-R996",
+    "SCION-CONNECTOR-CONTROL-R945",
+    "RM-GOVERNANCE-R040",
+    "UNDERSTORY-SURFACES-R020",
+    "AXIL-CLIENT-R030",
+    "OVERSTORY-IDE-"
+  ],
+  "codes": [
+    {
+      "code": "CAPABILITY_ABSENT",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "repository-manager"
+      ],
+      "meaning": "The host or source does not offer this capability.",
+      "class": "unavailable"
+    },
+    {
+      "code": "CHANGESET_INVALID",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla"
+      ],
+      "meaning": "The changeset failed its shape or digest check.",
+      "class": "invalid"
+    },
+    {
+      "code": "CHANNEL_BACKPRESSURE",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "scion-sdk"
+      ],
+      "meaning": "The channel queue is full.",
+      "class": "limit"
+    },
+    {
+      "code": "CHANNEL_KIND_UNKNOWN",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory",
+        "repository-manager",
+        "scion-sdk"
+      ],
+      "meaning": "The connector did not declare the channel kind.",
+      "class": "invalid"
+    },
+    {
+      "code": "CHANNEL_LIMIT",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The principal or workspace holds the most channels allowed.",
+      "class": "limit"
+    },
+    {
+      "code": "CHANNEL_MESSAGE_TOO_LARGE",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager",
+        "scion-sdk"
+      ],
+      "meaning": "A message exceeds the channel's maximum size.",
+      "class": "limit"
+    },
+    {
+      "code": "CHANNEL_RESUME_EXPIRED",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager",
+        "scion-sdk"
+      ],
+      "meaning": "The resume window or replay ring no longer holds the sequence.",
+      "class": "unavailable"
+    },
+    {
+      "code": "CHANNEL_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory",
+        "scion-sdk"
+      ],
+      "meaning": "The channel state does not allow this event.",
+      "class": "state"
+    },
+    {
+      "code": "CHECK_RESULT_INVALID",
+      "owner": "repository-manager",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "A check result failed its shape check.",
+      "class": "invalid"
+    },
+    {
+      "code": "CLIENT_UNAVAILABLE",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "axil",
+        "repository-manager",
+        "scion-sdk"
+      ],
+      "meaning": "The client or connector did not answer.",
+      "class": "unavailable"
+    },
+    {
+      "code": "CONFIGURATION_MISSING",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora"
+      ],
+      "meaning": "A required setting is unset, and the refusal detail names the setting.",
+      "class": "unavailable"
+    },
+    {
+      "code": "CONFIRMATION_REQUIRED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "overstory"
+      ],
+      "meaning": "The operation needs a confirmed plan before it runs.",
+      "class": "denied"
+    },
+    {
+      "code": "CONTEXT_TOO_LARGE",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory"
+      ],
+      "meaning": "The context exceeds its size limit.",
+      "class": "limit"
+    },
+    {
+      "code": "CONTEXT_WITHHELD",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory"
+      ],
+      "meaning": "Policy withholds part of the context.",
+      "class": "denied"
+    },
+    {
+      "code": "DRAFT_NOT_FOUND",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "medulla"
+      ],
+      "meaning": "The draft changeset does not exist for this principal.",
+      "class": "not_found"
+    },
+    {
+      "code": "DRAFT_STATE_ILLEGAL",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "medulla"
+      ],
+      "meaning": "The draft state does not allow this event.",
+      "class": "state"
+    },
+    {
+      "code": "ENVIRONMENT_UNRESOLVED",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The declared environment could not be resolved.",
+      "class": "invalid"
+    },
+    {
+      "code": "FILE_CONFLICT",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory",
+        "repository-manager"
+      ],
+      "meaning": "The file changed since the caller's revision.",
+      "class": "conflict"
+    },
+    {
+      "code": "FILE_NOT_FOUND",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The file does not exist.",
+      "class": "not_found"
+    },
+    {
+      "code": "FILE_TOO_LARGE",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The file exceeds the size limit.",
+      "class": "limit"
+    },
+    {
+      "code": "HOST_CONTRACT_UNSUPPORTED",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory"
+      ],
+      "meaning": "The host expects another major version of the host contract.",
+      "class": "invalid"
+    },
+    {
+      "code": "HOST_ORIGIN_REFUSED",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide",
+        "understory"
+      ],
+      "meaning": "The embed page loaded from an origin the host did not declare.",
+      "class": "denied"
+    },
+    {
+      "code": "HUNK_STALE",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "medulla",
+        "repository-manager"
+      ],
+      "meaning": "The hunk no longer applies to the current file.",
+      "class": "conflict"
+    },
+    {
+      "code": "INVALID_ARGUMENT",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla",
+        "scion-sdk"
+      ],
+      "meaning": "A parameter is missing or malformed.",
+      "class": "invalid"
+    },
+    {
+      "code": "LANE_QUOTA_EXCEEDED",
+      "owner": "repository-manager",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "The checkout lane quota is used up.",
+      "class": "limit"
+    },
+    {
+      "code": "NOT_FOUND",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla"
+      ],
+      "meaning": "A legacy file operation found no target.",
+      "class": "not_found"
+    },
+    {
+      "code": "NO_CREDENTIAL",
+      "owner": "understory",
+      "emitters": [
+        "understory"
+      ],
+      "meaning": "The device holds no credential for this call.",
+      "class": "denied"
+    },
+    {
+      "code": "OFFLINE_CONFLICT",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide",
+        "understory"
+      ],
+      "meaning": "An offline edit conflicts with the server revision.",
+      "class": "conflict"
+    },
+    {
+      "code": "OP_NOT_ALLOWED",
+      "owner": "arbora-ide",
+      "emitters": [
+        "overstory"
+      ],
+      "meaning": "The host allow list does not list the operation.",
+      "class": "denied"
+    },
+    {
+      "code": "PACK_DIGEST_MISMATCH",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla"
+      ],
+      "meaning": "The tool pack digest differs from the admitted digest.",
+      "class": "invalid"
+    },
+    {
+      "code": "PACK_NOT_ADMITTED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "repository-manager"
+      ],
+      "meaning": "The tool pack is not admitted.",
+      "class": "denied"
+    },
+    {
+      "code": "PATH_ESCAPE",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The path leaves the workspace root.",
+      "class": "denied"
+    },
+    {
+      "code": "PATH_NOT_REVIEWED",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "repository-manager"
+      ],
+      "meaning": "The change touches a path that no accepted hunk covers.",
+      "class": "conflict"
+    },
+    {
+      "code": "PATH_READ_DENIED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla",
+        "repository-manager"
+      ],
+      "meaning": "Policy forbids reading this path.",
+      "class": "denied"
+    },
+    {
+      "code": "PATH_WRITE_DENIED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "medulla",
+        "repository-manager"
+      ],
+      "meaning": "Policy forbids writing this path.",
+      "class": "denied"
+    },
+    {
+      "code": "PAYLOAD_TOO_LARGE",
+      "owner": "arbora",
+      "emitters": [
+        "arbora"
+      ],
+      "meaning": "A legacy file operation received a body above its limit.",
+      "class": "limit"
+    },
+    {
+      "code": "PORT_LIMIT",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "repository-manager"
+      ],
+      "meaning": "The workspace holds the most forwarded ports allowed.",
+      "class": "limit"
+    },
+    {
+      "code": "PORT_NOT_FORWARDED",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The port is not forwarded for this workspace.",
+      "class": "not_found"
+    },
+    {
+      "code": "PREVIEW_ORIGIN_REFUSED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide"
+      ],
+      "meaning": "The preview origin is not allowed.",
+      "class": "denied"
+    },
+    {
+      "code": "RECORD_INVALID",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora",
+        "arbora-ide"
+      ],
+      "meaning": "A response failed its closed record schema.",
+      "class": "invalid"
+    },
+    {
+      "code": "REVISION_NOT_ON_CHAIN",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla",
+        "repository-manager"
+      ],
+      "meaning": "The revision is not on the recorded chain.",
+      "class": "invalid"
+    },
+    {
+      "code": "SCOPE_REQUIRED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "overstory"
+      ],
+      "meaning": "The call needs a scope the principal lacks.",
+      "class": "denied"
+    },
+    {
+      "code": "SEARCH_LIMIT",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The search exceeded its result or time limit.",
+      "class": "limit"
+    },
+    {
+      "code": "SECRET_REFERENCE_UNRESOLVED",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "repository-manager"
+      ],
+      "meaning": "A secret reference did not resolve.",
+      "class": "invalid"
+    },
+    {
+      "code": "SHELL_CAPABILITY_ABSENT",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide",
+        "understory"
+      ],
+      "meaning": "The host shell did not declare this native capability.",
+      "class": "unavailable"
+    },
+    {
+      "code": "SOURCE_CONFLICT",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla",
+        "repository-manager"
+      ],
+      "meaning": "The source revision no longer matches the caller's revision.",
+      "class": "conflict"
+    },
+    {
+      "code": "SURFACE_ORIGIN_REFUSED",
+      "owner": "understory",
+      "emitters": [
+        "understory"
+      ],
+      "meaning": "The web surface origin is not allowed.",
+      "class": "denied"
+    },
+    {
+      "code": "TASK_LIMIT",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "repository-manager"
+      ],
+      "meaning": "The workspace holds the most tasks allowed.",
+      "class": "limit"
+    },
+    {
+      "code": "TERMINAL_ELEVATION_REQUIRED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory"
+      ],
+      "meaning": "The terminal needs an approved elevation first.",
+      "class": "denied"
+    },
+    {
+      "code": "TERMINAL_FRAME_INVALID",
+      "owner": "repository-manager",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "A terminal frame failed its shape check.",
+      "class": "invalid"
+    },
+    {
+      "code": "TERMINAL_LIMIT",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The workspace holds the most terminals allowed.",
+      "class": "limit"
+    },
+    {
+      "code": "TOOL_NOT_ADMITTED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The tool pack entry is not admitted for this workspace.",
+      "class": "denied"
+    },
+    {
+      "code": "UNAVAILABLE_OFFLINE",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The feature needs a durable store or a network.",
+      "class": "unavailable"
+    },
+    {
+      "code": "UPSTREAM_LICENCE_REFUSED",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "A part's licence is not on the allowed list.",
+      "class": "denied"
+    },
+    {
+      "code": "UPSTREAM_NOTICE_MISSING",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "A shipped part has no licence notice.",
+      "class": "invalid"
+    },
+    {
+      "code": "UPSTREAM_TIER_VIOLATION",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "A part sits in the wrong tier for how it is used.",
+      "class": "invalid"
+    },
+    {
+      "code": "UPSTREAM_TYPE_LEAKED",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "A part's type appears in an exported signature.",
+      "class": "invalid"
+    },
+    {
+      "code": "UPSTREAM_UNREGISTERED",
+      "owner": "arbora-ide",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "A shipped part has no registry entry.",
+      "class": "invalid"
+    },
+    {
+      "code": "VCS_GATES_FAILED",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora",
+        "repository-manager"
+      ],
+      "meaning": "The version control gates failed on the change.",
+      "class": "conflict"
+    },
+    {
+      "code": "WATCH_OVERFLOW",
+      "owner": "repository-manager",
+      "emitters": [
+        "arbora-ide",
+        "repository-manager"
+      ],
+      "meaning": "The change feed lost events and the caller must list again.",
+      "class": "limit"
+    },
+    {
+      "code": "WORKSPACE_ANONYMOUS_REFUSED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory"
+      ],
+      "meaning": "An anonymous caller asked for a workspace operation.",
+      "class": "denied"
+    },
+    {
+      "code": "WORKSPACE_FORBIDDEN",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory",
+        "repository-manager"
+      ],
+      "meaning": "The principal lacks the role or scope for this workspace.",
+      "class": "denied"
+    },
+    {
+      "code": "WORKSPACE_LOCATION_UNREACHABLE",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "axil",
+        "overstory",
+        "repository-manager"
+      ],
+      "meaning": "The host of the workspace location did not answer.",
+      "class": "unavailable"
+    },
+    {
+      "code": "WORKSPACE_NOT_FOUND",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "medulla",
+        "overstory",
+        "repository-manager"
+      ],
+      "meaning": "The workspace does not exist or belongs to another tenant.",
+      "class": "not_found"
+    },
+    {
+      "code": "WORKSPACE_STATE_ILLEGAL",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "medulla",
+        "repository-manager"
+      ],
+      "meaning": "The workspace lifecycle does not allow this event now.",
+      "class": "state"
+    },
+    {
+      "code": "WORKSPACE_TRUST_REQUIRED",
+      "owner": "arbora",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "overstory",
+        "repository-manager"
+      ],
+      "meaning": "The workspace is not yet trusted for this action.",
+      "class": "denied"
+    },
+    {
+      "code": "WRITE_CONFLICT",
+      "owner": "arbora",
+      "emitters": [
+        "medulla"
+      ],
+      "meaning": "A legacy file write met a newer revision.",
+      "class": "conflict"
+    }
+  ]
+}

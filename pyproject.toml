@@ -279,7 +279,7 @@ where = ["."]
 include = ["scion_sdk*"]
 
 [tool.setuptools.package-data]
-scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "ontology/core_catalog.json", "fixtures/fleet/**/*.json"]
+scion_sdk = ["py.typed", "skills/**/*", "ontology/*.ttl", "ontology/core_catalog.json", "fixtures/fleet/**/*.json", "refusals/registry.json"]
 
 [dependency-groups]
 test = [
@@ -369,6 +369,9 @@ exclude_dirs = ["tests", "scripts"]
 # The documented public surface. scripts/check_wiring.py orphans treats these and
 # every entry-point target as roots; every other module must be imported by one.
 public_modules = [
+    "scion_sdk.refusals.conformance",
+    "scion_sdk.testing.channel_fake",
+    "scion_sdk.testing.channel_vectors",
     "scion_sdk.fixtures.coverage",
     "scion_sdk.fixtures.fleet",
     "scion_sdk.fixtures.fleet.__main__",
