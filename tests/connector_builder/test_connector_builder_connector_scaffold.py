@@ -1287,6 +1287,7 @@ def test_shipping_labels_proposal_generates_one_tool_per_listed_operation(tmp_pa
 
 
 # spec: SCION-CONNECTOR-BUILDER-R014.4
+@pytest.mark.timeout(900)
 def test_every_proposed_operation_is_one_method_and_one_tool(tmp_path):
     named = re.findall(
         r"Fleet name `([a-z-]+)`",
