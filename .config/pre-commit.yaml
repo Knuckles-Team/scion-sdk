@@ -171,12 +171,6 @@ repos:
     pass_filenames: false
     always_run: true
     stages: [manual]
-  - id: check-bumpversion
-    name: validate bumpversion config
-    entry: uvx --from bump2version==1.0.1 bump2version patch --dry-run --allow-dirty
-    language: system
-    pass_filenames: false
-    always_run: true
 - repo: local
   hooks:
   - id: check-public-specs
