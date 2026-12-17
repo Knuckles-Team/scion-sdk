@@ -111,9 +111,9 @@ is the one door for admission, auth, served operations, and MCP and A2A serving.
 
 ## Architecture
 
-[![Runtime architecture: people and clients enter through Arbora. Source systems flow through Scion SDK into Medulla.](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#sdk)
+[![Runtime architecture: people and clients enter through Arbora. Source systems flow through Scion SDK into Medulla.](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#node=sdk)
 
-[Explore the live architecture](https://knuckles-team.github.io/architecture/#sdk)
+[Explore the live architecture](https://knuckles-team.github.io/architecture/#node=sdk)
 
 | Boundary | Owned here | Owned elsewhere |
 |---|---|---|

@@ -4,9 +4,9 @@ The Scion SDK is the connector transport and lifecycle layer between
 MCP clients, vendor systems, Arbora, and Medulla. It keeps vendor `I/O`
 replaceable while Medulla owns durable identity and state.
 
-[![Agent ecosystem runtime architecture](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#sdk)
+[![Agent ecosystem runtime architecture](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#node=sdk)
 
-[Explore the live architecture](https://knuckles-team.github.io/architecture/#sdk)
+[Explore the live architecture](https://knuckles-team.github.io/architecture/#node=sdk)
 
 ## Responsibility boundary
 

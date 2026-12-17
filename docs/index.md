@@ -42,9 +42,9 @@ are the sole graph boundary. Connector packages keep vendor logic local.
 Durable identity, mapping, checkpoints, provenance, and receipts stay
 authoritative in Medulla.
 
-[![Agent ecosystem runtime architecture](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#sdk)
+[![Agent ecosystem runtime architecture](https://raw.githubusercontent.com/Knuckles-Team/medulla/main/docs/assets/runtime-architecture.svg)](https://knuckles-team.github.io/architecture/#node=sdk)
 
-[Explore the live architecture](https://knuckles-team.github.io/architecture/#sdk)
+[Explore the live architecture](https://knuckles-team.github.io/architecture/#node=sdk)
 
 <div class="site-ownership">
   <div class="site-ownership__grid">
