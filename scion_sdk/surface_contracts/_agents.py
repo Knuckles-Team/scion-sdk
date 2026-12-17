@@ -105,12 +105,77 @@ def _contract_gaps(name: str, agent: Mapping[str, Any]) -> list[str]:
     return found
 
 
+#: Name tokens of a tool that sends, publishes, pays or runs a script.
+_EFFECT_TOKENS = frozenset(
+    {"send", "publish", "pay", "purchase", "submit", "broadcast", "script", "shell"}
+)
+#: ``execute`` or ``run`` joined with one of these names a tool that runs code.
+_CODE_TOKENS = frozenset({"code", "script", "python", "shell", "sql"})
+
+
+def has_effect_name(name: str) -> bool:
+    """Whether a tool name says it sends, publishes, pays or runs code."""
+    tokens = set(name.lower().replace("-", "_").split("_"))
+    if tokens & _EFFECT_TOKENS:
+        return True
+    return bool(tokens & {"execute", "exec", "run", "eval"} and tokens & _CODE_TOKENS)
+
+
+def effect_gaps(
+    tools: set[str], destructive: set[str], read_only: set[str]
+) -> list[str]:
+    """Tools named for a sending, paying or code-running effect that are not declared."""
+    return [
+        f"tool {t} is named for a sending, publishing, paying or code-running effect "
+        "but is not declared destructive"
+        for t in sorted(tools)
+        if has_effect_name(t) and t not in destructive and t not in read_only
+    ]
+
+
+def approval_gaps(
+    name: str, document: Mapping[str, Any], destructive: set[str]
+) -> list[str]:
+    """What a prompt lacks for the destructive tools it names (R916.10).
+
+    A prompt that names a destructive tool in its tools or its text lists it in
+    ``guardrails.approval_required`` and, where the document carries its
+    directive, says in it that approval is needed, so a sentence in a prompt never
+    stands in for the declaration.
+    """
+    agent = _mapping(document.get("agent"))
+    text = str(document)
+    named = {t for t in destructive if t in text}
+    listed = {
+        entry.removeprefix("call ")
+        for entry in _names(_mapping(agent.get("guardrails")).get("approval_required"))
+    }
+    found = [
+        f"prompt {name} names destructive tool {t} that approval_required lacks"
+        for t in sorted(named - listed)
+    ]
+    instructions = _mapping(document.get("instructions"))
+    directive = str(instructions.get("core_directive") or "")
+    # A served prompt carries its agent definition in ``_meta`` and no directive
+    # text; the directive is read only where the document has one.
+    if (
+        named
+        and "core_directive" in instructions
+        and "approval" not in directive.lower()
+    ):
+        found.append(
+            f"prompt {name} names destructive tools but does not say approval is needed"
+        )
+    return found
+
+
 def prompt_gaps(
     name: str,
     document: Mapping[str, Any],
     declaration: SurfaceDeclaration | None,
     served_tools: set[str],
     skills: set[str],
+    destructive: set[str] | None = None,
 ) -> list[str]:
     """What one prompt document lacks as a complete agent definition."""
     found = _identity_gaps(name, document)
@@ -122,6 +187,8 @@ def prompt_gaps(
     found += _skill_gaps(name, agent, skills)
     found += _data_gaps(name, agent, declaration)
     found += _contract_gaps(name, agent)
+    if destructive is not None:
+        found += approval_gaps(name, document, destructive)
     return found
 
 
@@ -150,11 +217,14 @@ def agent_gaps(
     documents: Mapping[str, Mapping[str, Any]],
     served_tools: set[str],
     skills: set[str],
+    destructive: set[str] | None = None,
 ) -> list[str]:
     """Agent-definition gaps of every prompt plus the connector-level role rules."""
     documents = {n: d for n, d in documents.items() if n not in PLATFORM_PROMPTS}
     found: list[str] = []
     for name in sorted(documents):
-        found += prompt_gaps(name, documents[name], declaration, served_tools, skills)
+        found += prompt_gaps(
+            name, documents[name], declaration, served_tools, skills, destructive
+        )
     agents = [_mapping(d.get("agent")) for d in documents.values()]
     return found + _role_gaps(declaration, agents)
