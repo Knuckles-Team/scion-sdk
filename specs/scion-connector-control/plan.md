@@ -1007,6 +1007,18 @@ Both rows are filed spec-only: the envelope, the key table and the refusal
 codes are the contract, and the bound tests land in the commits that
 implement them.
 
+### Connector channels (SCION-CONNECTOR-CONTROL-R945)
+
+Pre-untangled design for the rollup `SCION-CONNECTOR-CONTROL-R945`.
+
+- Owner. The SDK owns the channel declaration, the server runtime and the client adapter. Connectors own their handlers. Arbora owns admission and relay.
+- Cohesion. The package `scion_sdk/channel/` holds the spec, the session, the replay ring and the client. The handshake builder stays in `scion_sdk/mcp/declaration_resource.py`.
+- Dependency direction. The channel package imports the scope registry of `SCION-CONNECTOR-CONTROL-R045.12`. It imports no connector and no arbora module.
+- Interface depth. A connector calls `declare_channel` and writes one handler. The runtime owns numbering, replay, limits and heartbeats.
+- Special cases. None. Every kind uses the same framing, resume and limits.
+- State. The session machine is `channel-session` in `data-model.md`. The SDK stores nothing durable.
+- Environment. Limits are fields of the `ChannelSpec`, not settings.
+
 ## Phase 2: Task approach
 
 The rows `SCION-CONNECTOR-CONTROL-R936`, `SCION-CONNECTOR-CONTROL-R936.1`, `SCION-CONNECTOR-CONTROL-R936.7` and `SCION-CONNECTOR-CONTROL-R937` are part of the current release train: the current medulla release depends on them.

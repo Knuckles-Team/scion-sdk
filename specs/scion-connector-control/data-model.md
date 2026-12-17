@@ -13,3 +13,27 @@ This spec adds no new persisted type. Its rows describe the following in-memory 
 - Upstream tool (SCION-CONNECTOR-CONTROL-R916.9): `UpstreamTool(upstream, tool, description, input_schema, destructive)`, served as `<upstream>_<tool>`; bound in the `UPSTREAM_TOOLS` tuple of `connector_contracts.py`.
 - Connector lifecycle (`scion_sdk/connector_lifecycle.py`, SCION-CONNECTOR-CONTROL-R917.1): `LifecycleState` (`Unconfigured`, `CredentialsPending`, `Warming`, `Ready`, `Degraded`, `Backoff`, `Stopped`), `LifecycleEvent` and the edge table. `ConnectorHealth.lifecycle_state` in `scion_sdk/runner/health_state.py` is the one stored field; `ready` is derived from it and `consecutive_failures` is a data counter. The SDK persists nothing. `LifecycleTransitionRefused{machine, from_state, event, reason}` carries the code `LIFECYCLE_TRANSITION_REFUSED`.
 - Circuit breaker (`scion_sdk/resilience.py`, SCION-CONNECTOR-CONTROL-R918.1): `CircuitBreaker` with the one field `state: BreakerState` (`Closed`, `Open`, `HalfOpen`), in memory. `BreakerTransitionRefused{machine, from_state, event}` carries the code `BREAKER_TRANSITION_REFUSED`.
+- Channel declaration (`scion_sdk/channel/spec.py`, SCION-CONNECTOR-CONTROL-R945.1): frozen `ChannelSpec` listed under `channels` in `connector://resources`. It is built from server code at read time and stored nowhere.
+- Channel session (`scion_sdk/channel/session.py`, SCION-CONNECTOR-CONTROL-R945.2): in-memory `ChannelSession` with a replay ring and a queue of 256 frames. A restart ends every session.
+
+## State machine: channel-session
+
+Owner: `session_transition` in `scion_sdk/channel/session.py` (SCION-CONNECTOR-CONTROL-R945.2). Stored field: the in-memory `ChannelSession.state`.
+
+| From | Event | To |
+|---|---|---|
+| Opening | Attached | Open |
+| Opening | AdmitFailed | Closed |
+| Open | ConnectionLost | Detached |
+| Open | IdleTimeout | Closed |
+| Open | CloseRequested | Closed |
+| Detached | Resumed | Open |
+| Detached | ReplayExpired | Closed |
+| Detached | CloseRequested | Closed |
+
+Initial: Opening
+Terminal: Closed
+Refusal: CHANNEL_STATE_ILLEGAL
+Illegal pairs: Opening+ConnectionLost, Opening+Resumed, Opening+IdleTimeout, Opening+CloseRequested, Open+Attached, Open+Resumed, Open+ReplayExpired, Detached+Attached, Detached+IdleTimeout, Detached+ConnectionLost, Closed+any event
+
+A `Resumed` event from a sequence number outside the ring is a `ReplayExpired` event and refuses `CHANNEL_RESUME_EXPIRED` to the client.

@@ -83,6 +83,7 @@ None.
 - Upstream registry: `scion_sdk/mcp/upstreams/stdio.py:65` (`build_stdio_command`) and `scion_sdk/mcp/upstreams/health.py:223` (`has_fatal`) back `SCION-CONNECTOR-CONTROL-R914`.
 - Import boundary: `scion_sdk/testing/_fleet_scan.py:66` (`scan_for_meristem_imports`) backs `SCION-CONNECTOR-CONTROL-R067`.
 - Boundary rows: `SCION-CONNECTOR-CONTROL-R037` to `R044` record the cross-repo prerequisites in `plan.md`.
+- Channel rows `SCION-CONNECTOR-CONTROL-R945` to `R945.4`: handshake resource `scion_sdk/mcp/declaration_resource.py` and descriptors `scion_sdk/mcp/descriptors.py` (`SCION-CONNECTOR-CONTROL-R045.12`); connector client `client_factory` (`SCION-CONNECTOR-CONTROL-R940`); lifecycle pattern `scion_sdk/connector_lifecycle.py` (`SCION-CONNECTOR-CONTROL-R917.1`); contract `contracts/connector-channels.md`. Cross-repository rows: `CONN-WORKSPACE-CONNECTOR-PROCESSES-R006.1` and `ARBORA-OPS-R995.2`.
 
 ## Assumptions
 
@@ -90,6 +91,9 @@ None.
 - A-2: A row marked planned may already have code. Status: decided D-2. Decision: a planned marker is removed where its test or code exists, because status is computed, and a remaining difference is listed under Contradictions.
 - A-3: Seam contracts under `contracts/` already name the cross-repo rows the clauses cite. Status: resolved-by-fact `plan.md:1061`. Decision: cite the contract rows from the matrix and the seams list.
 - A-4: The failure-mode matrix lives in `test-spec.md`. Status: resolved-by-fact `test-spec.md:676`. Decision: keep one matrix in `test-spec.md`.
+- A-5: A browser-facing door cannot hold a connector connection per message. Status: decided D-6. Decision: one SDK channel per admitted client channel, with numbered messages and a replay ring on the connector side.
+- A-6: A resumed client may ask for a sequence number that left the ring. Status: decided D-7. Decision: the session closes and the client sees `CHANNEL_RESUME_EXPIRED`.
+- A-7: The 1 MiB default and 8 MiB ceiling suit the workspace kinds. Status: decided D-8. Decision: the limits are fields of `ChannelSpec`, so a kind may set a lower bound.
 
 ## Gap sweep
 
@@ -102,6 +106,7 @@ None.
 - performance: SCION-CONNECTOR-CONTROL-R050.9
 - deploy: SCION-CONNECTOR-CONTROL-R650.1.2
 - non-goals: SCION-CONNECTOR-CONTROL-R067
+- Rows `SCION-CONNECTOR-CONTROL-R945` to `R945.4`: crud SCION-CONNECTOR-CONTROL-R945.2; consumers SCION-CONNECTOR-CONTROL-R945.3; config SCION-CONNECTOR-CONTROL-R945.1; observability SCION-CONNECTOR-CONTROL-R945.2; security-privacy SCION-CONNECTOR-CONTROL-R945.1; performance SCION-CONNECTOR-CONTROL-R945.2; deploy n/a: the rows add a library package and no service; non-goals n/a: the SDK serves no listener and holds no connector logic.
 
 ## Upstream status refusals (R940)
 
@@ -129,7 +134,7 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 
 ## Contradictions
 
-- same-repo: C-1, C-2, C-3, C-4, C-5, C-6, C-7, C-8, C-9, C-10
+- same-repo: C-1, C-2, C-3, C-4, C-5, C-6, C-7, C-8, C-9, C-10, C-11
 - cross-repo-index: none found; every cited row of another repository is in the index and the seam contracts name it
 - constitution: none found against the SDK articles
 - ecosystem-boundaries: none found; the SDK owns connector contracts and transports and no row serves an engine or UI
@@ -143,6 +148,7 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - C-8: `SCION-CONNECTOR-CONTROL-R020.4` names a `TOOL_LOST` code, and the release check names each lost tool in plain problem text. Resolution: decided D-3.
 - C-9: `SCION-CONNECTOR-CONTROL-R017.1` asks that evidence log the CA bundle SHA-256, and `scion_sdk/tls/` records no digest. Resolution: decided D-2.
 - C-10: `SCION-CONNECTOR-CONTROL-R014.10` and `R014.5` require the second outbound-client copies to fold into the governed client, and `scion_sdk/httpsupport/` and `scion_sdk/source_connectors/http_safety.py` still exist. Resolution: decided D-2.
+- C-11: `SCION-CONNECTOR-CONTROL-R045.12` declares scopes and descriptors in the handshake and no stream. `SCION-CONNECTOR-CONTROL-R945.1` adds `channels` beside `scopes` and reuses the scope registry for `required_scope`. Resolution: resolved SCION-CONNECTOR-CONTROL-R945.1
 
 ## Decisions
 
@@ -151,12 +157,18 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - D-3: A `Refuses:` code that no code path raises is written as `none`, and the reason is named in the Outcome or the body. This covers `R020.4`, `R048.5`, `R048.6`, `R068.4` and `R932.1`.
 - D-4: The `Planned` and `Landed` labels in the acceptance tables of `test-spec.md` are owner-written and stay as they are. A named file that does not exist stays marked planned in its row.
 - D-5: Grounding and row cites are verified line by line against the source during review; a cite that lands on a blank or wrong line, or on a symbol another repository never held, is corrected in place without changing the row's requirement.
+- D-6: One SDK channel per admitted client channel, relayed by the door.
+- D-7: A resume outside the ring closes the session with `CHANNEL_RESUME_EXPIRED`.
+- D-8: Message limits are `ChannelSpec` fields with a 1 MiB default and an 8 MiB ceiling.
 
 ## Alternatives
 
 - Rewrite every disagreeing row to match the code, including requirements the code does not meet. Rejected: status is computed from tests, so a rewrite would hide the gap. Stale facts are corrected and unmet requirements stay as C-n.
 - Invent upper-snake codes for the lowercase reasons. Rejected: a code that the code does not raise would be a false claim.
 - Split the directory into smaller specs. Rejected: the rows share one SDK surface and a split would break their `Depends:` links.
+- A per-connector stream protocol. Rejected: each connector would repeat numbering, replay and limits. One runtime holds them once.
+- Let arbora hold the replay ring. Rejected: the ring belongs beside the producer, so a lost door connection needs no replay at the door.
+- A second listener per connector. Rejected: it would need a second admission path. The channel rides the existing connector transport.
 
 ## Review
 
