@@ -39,4 +39,3 @@ Run the served proof of the rows below from a fresh checkout after `uv sync`. Ea
 - SCION-CONNECTOR-CONTROL-R916.9: `PYTHONNOUSERSITE=1 uv run pytest tests/test_surface_contracts.py -k upstream -q`
 - SCION-CONNECTOR-CONTROL-R931.1: `PYTHONNOUSERSITE=1 uv run pytest tests/test_fixture_mode.py -k events -q`
 - SCION-CONNECTOR-CONTROL-R932: `PYTHONNOUSERSITE=1 uv run pytest tests/test_fixture_fleet.py -q`
-- SCION-CONNECTOR-CONTROL-R941: `PYTHONNOUSERSITE=1 uv run pytest tests/contract/test_pack_link_key_declaration.py::test_a_pack_declares_its_join_keys -q` (planned test; the pack manifest carries the declared join keys and certification checks them)
