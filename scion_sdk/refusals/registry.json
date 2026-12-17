@@ -16,6 +16,8 @@
       "owner": "scion-sdk",
       "emitters": [
         "arbora",
+        "arbora-ide",
+        "overstory",
         "repository-manager"
       ],
       "meaning": "The host or source does not offer this capability.",

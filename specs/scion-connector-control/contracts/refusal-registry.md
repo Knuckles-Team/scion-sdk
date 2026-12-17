@@ -45,7 +45,7 @@ The seed entries below are the vectors. The test fails when the registry lacks o
 
 | Code | Owner | Emitters | Class | Meaning |
 |---|---|---|---|---|
-| `CAPABILITY_ABSENT` | scion-sdk | arbora, repository-manager | unavailable | The host or source does not offer this capability. |
+| `CAPABILITY_ABSENT` | scion-sdk | arbora, arbora-ide, overstory, repository-manager | unavailable | The host or source does not offer this capability. |
 | `CHANGESET_INVALID` | arbora | arbora, medulla | invalid | The changeset failed its shape or digest check. |
 | `CHANNEL_BACKPRESSURE` | scion-sdk | arbora, arbora-ide, scion-sdk | limit | The channel queue is full. |
 | `CHANNEL_KIND_UNKNOWN` | scion-sdk | arbora, arbora-ide, overstory, repository-manager, scion-sdk | invalid | The connector did not declare the channel kind. |
