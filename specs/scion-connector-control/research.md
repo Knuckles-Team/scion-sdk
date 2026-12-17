@@ -83,7 +83,7 @@ None.
 - Upstream registry: `scion_sdk/mcp/upstreams/stdio.py:65` (`build_stdio_command`) and `scion_sdk/mcp/upstreams/health.py:223` (`has_fatal`) back `SCION-CONNECTOR-CONTROL-R914`.
 - Import boundary: `scion_sdk/testing/_fleet_scan.py:66` (`scan_for_meristem_imports`) backs `SCION-CONNECTOR-CONTROL-R067`.
 - Boundary rows: `SCION-CONNECTOR-CONTROL-R037` to `R044` record the cross-repo prerequisites in `plan.md`.
-- Channel rows `SCION-CONNECTOR-CONTROL-R945` to `R945.4` use these anchors. Handshake resource `scion_sdk/mcp/declaration_resource.py` and descriptors `scion_sdk/mcp/descriptors.py` (`SCION-CONNECTOR-CONTROL-R045.12`); connector client `client_factory` (`SCION-CONNECTOR-CONTROL-R940`); lifecycle pattern `scion_sdk/connector_lifecycle.py` (`SCION-CONNECTOR-CONTROL-R917.1`); contract `contracts/connector-channels.md`. Cross-repository rows: `CONN-WORKSPACE-CONNECTOR-PROCESSES-R006.1` and `ARBORA-OPS-R996.2`.
+- Channel rows `SCION-CONNECTOR-CONTROL-R945` to `R945.4` use these anchors. Handshake resource `scion_sdk/mcp/declaration_resource.py` and descriptors `scion_sdk/mcp/descriptors.py` (`SCION-CONNECTOR-CONTROL-R045.12`); connector client `client_factory` (`SCION-CONNECTOR-CONTROL-R940`); lifecycle pattern `scion_sdk/connector_lifecycle.py` (`SCION-CONNECTOR-CONTROL-R917.1`); contract `contracts/connector-channels.md`. Cross-repository rows: `RM-WORKSPACE-PROCESSES-R006.1` and `ARBORA-OPS-R996.2`.
 
 ## Assumptions
 
