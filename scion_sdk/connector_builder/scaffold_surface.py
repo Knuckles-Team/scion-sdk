@@ -333,7 +333,7 @@ def sources(
         entries.append(
             f'    source_meta(\n        tool="{tool}",\n        source_id="{source_id}",\n'
             f'        record_type="{n["Class"]}Item",\n        id_field="id",\n'
-            f'        ontology_class="{n["Class"]}Item",\n        fields={{"id": "id"}},\n    ),'
+            f'        ontology_class="{n["Class"]}Item",\n        fields={{"id": "id"}},\n        preset={{"params_style": "args"}},\n    ),'
         )
     body = "\n".join(entries)
     text = (

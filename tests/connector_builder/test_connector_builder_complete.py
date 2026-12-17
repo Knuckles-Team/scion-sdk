@@ -230,3 +230,13 @@ def test_a_generated_pyproject_declares_the_integrity_extra_and_pins_nothing_els
     project = tomllib.loads(_rest_tree(tmp_path)["pyproject.toml"])["project"]
     assert len(project["dependencies"]) == 1
     assert project["dependencies"][0].startswith("scion-sdk[mcp,integrity]>=")
+
+
+# spec: SCION-CONNECTOR-BUILDER-R046
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R046")
+def test_a_declared_source_reads_its_typed_tool_by_arguments(tmp_path):
+    """Certification pins `params_json` on a source unless the preset says `args`; the typed tools take none."""
+    for name, files in _trees(tmp_path).items():
+        sources = files[f"{_package(files)}/connector_sources.py"]
+        if "source_meta(" in sources:
+            assert '"params_style": "args"' in sources, name

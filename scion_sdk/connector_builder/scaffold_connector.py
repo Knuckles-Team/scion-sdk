@@ -242,6 +242,7 @@ SOURCES = (
         id_field="id",
         ontology_class="{domain_class}",
         fields={{"name": "name"}},
+        preset={{"params_style": "args"}},
     ),
 )
 """

@@ -1949,7 +1949,10 @@ def _sources(n: dict[str, str], model: dict[str, Any]) -> str:
             f'        record_type="{cls}",\n'
             f"        id_field={json.dumps(fields[id_field])},\n"
             f'        ontology_class="{cls}",\n'
-            f"        fields={_fields_literal(fields)},\n" + options + "    ),"
+            f"        fields={_fields_literal(fields)},\n"
+            + options
+            + '        preset={"params_style": "args"},\n'
+            + "    ),"
         )
     return (
         '"""Declared data sources: typed data the SDK reads with `load_declaration`."""\n\n'
