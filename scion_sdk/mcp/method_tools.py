@@ -244,7 +244,7 @@ def _register_operation(
             "arm-merge methods must set owner_approval_required on their "
             "manifest entry"
         )
-    options = {
+    options: dict[str, Any] = {
         "name": tool_name,
         "description": _description(method, operation),
         "tags": {domain, OPERATION_TAG, GRANULAR_TAG, GATED_TAG},

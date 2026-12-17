@@ -510,7 +510,11 @@ class _Walker:
                 if node is None:
                     continue
                 for assign in ast.walk(node):
-                    if _sets_attribute(assign, name):
+                    if _sets_attribute(assign, name) and isinstance(
+                        assign, ast.Assign | ast.AnnAssign | ast.AugAssign
+                    ):
+                        if assign.value is None:
+                            continue
                         scope = _Scope(self, module, node, base)
                         known = scope.type_of(assign.value)
                         found += list(known.classes) if known else []
