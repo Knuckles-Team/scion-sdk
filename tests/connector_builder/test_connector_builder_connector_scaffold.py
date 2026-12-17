@@ -902,7 +902,13 @@ def wrapped(tmp_path_factory) -> Path:
 # spec: SCION-CONNECTOR-BUILDER-R012.1
 def test_wrap_project_is_deterministic(wrapped, tmp_path):
     again = _project(tmp_path, "--wrap-mcp", WRAP_URL, "--scope-arg", "zone_id")
-    assert _files(again) == _files(wrapped)
+    # `uv.lock` records the package index at the minute it was resolved, so a release that lands
+    # between two runs changes it; every file the generator writes itself must be byte-identical.
+    first, second = _files(wrapped), _files(again)
+    assert first.keys() == second.keys() and "demo-mcp/uv.lock" in first
+    assert {p: b for p, b in first.items() if not p.endswith("uv.lock")} == {
+        p: b for p, b in second.items() if not p.endswith("uv.lock")
+    }
     # The repository and the deployment bundle hold no date, user name, host name or home path.
     ambient = [
         t
