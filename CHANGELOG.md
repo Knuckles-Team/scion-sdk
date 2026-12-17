@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.18.0
+
+### Added
+
+- The connector builder moves into the SDK: the `scion-connector` command (`new`, `scaffold`, `regenerate`, `check`,
+  `readme`, `brief`, `tool`, `name`) behind the optional `builder` extra, and the `connector-builder` skill shipped
+  with the package (SCION-CONNECTOR-BUILDER).
+- A connector states what its front page says in typed code: `PROFILE = ConnectorProfile(...)` in
+  `<package>/connector_declaration.py` holds the sentence, three questions, one example call, the purposes and the
+  settings. The README is rendered from it and the served tools, names every tool that changes or removes data, and
+  `check` and the generated suite refuse a README that drifts (SCION-CONNECTOR-BUILDER-R047).
+- A connector declares the effect of each hand-written tool (`EFFECTS` in `connector_contracts.py`); a dispatch call
+  takes the effect of what is inside it, a declaration beats the verb, and a served tool with no declared effect fails
+  certification (SCION-CONNECTOR-CONTROL-R941, R942, R943).
+- Every generated connector declares what it provides (`DECLARATION`), ships a certification test and a lock file, and
+  passes every contract validator on every repository `check` runs against.
+
+### Changed
+
+- A generated source reads its typed tool by arguments (`params_style` args).
+- The FastMCP skills provider is imported from `fastmcp.skills.provider`.
+- A tool is named by a prompt only as a whole word.
+
 ## 0.17.1
 
 ### Fixed
