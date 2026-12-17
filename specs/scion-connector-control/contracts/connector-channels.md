@@ -1,12 +1,12 @@
 # Connector channels
 
-Seam between the connector SDK, the workspace connector and arbora. Owner rows: `SCION-CONNECTOR-CONTROL-R945.1`, `.2` and `.3` in this repository, `CONN-WORKSPACE-CONNECTOR-PROCESSES-R006.1` in the connector repository and `ARBORA-OPS-R995.2` in arbora.
+Seam between the connector SDK, the workspace connector and arbora. Owner rows: `SCION-CONNECTOR-CONTROL-R945.1`, `.2` and `.3` in this repository, `CONN-WORKSPACE-CONNECTOR-PROCESSES-R006.1` in the connector repository and `ARBORA-OPS-R996.2` in arbora.
 
 Provider: scion-sdk SCION-CONNECTOR-CONTROL-R945.1
 Provider: scion-sdk SCION-CONNECTOR-CONTROL-R945.2
 Provider: scion-sdk SCION-CONNECTOR-CONTROL-R945.3
 Consumer: workspace-connector CONN-WORKSPACE-CONNECTOR-PROCESSES-R006.1
-Consumer: arbora ARBORA-OPS-R995.2
+Consumer: arbora ARBORA-OPS-R996.2
 
 ## Wire shape
 
