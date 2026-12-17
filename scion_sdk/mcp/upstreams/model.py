@@ -253,12 +253,10 @@ class UpstreamDecl(BaseModel):
             foreign = {"url", "credential", "tls_profile"}
             if kind == "stdio" and self.bridge is not None:
                 foreign.add("bridge")
-        elif kind == "http":
+        else:  # kind == "http": the Literal holds no other kind
             if self.url is None:
                 raise _refuse(UPSTREAM_KIND_FIELDS, f"{self.name}: http requires url")
             foreign = {"command", "args", "env", "sandbox", "bridge", "exchange"}
-        else:  # pragma: no cover - Literal exhausts
-            foreign = set()
         for field in foreign:
             value = getattr(self, field)
             if value not in (None, "", (), {}):
