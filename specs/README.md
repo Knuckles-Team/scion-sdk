@@ -56,6 +56,7 @@ bootstrap skill, together with the [SDD full lifecycle](https://github.com/Knuck
 ## Local specifications
 
 - [`SCION-CENTRALIZED-CAPABILITIES`](centralized-capabilities/spec.md) — index of every capability connectors take from the SDK.
+- [`SCION-CONNECTOR-BUILDER`](scion-connector-builder/spec.md) — the connector builder, its CLI and its skill.
 - [`SCION-CONNECTOR-CONTROL`](scion-connector-control/spec.md) — connector control and certification.
 - [`SCION-FINANCE-SOURCES`](scion-finance-sources/spec.md) — finance source contracts.
 - [`SCION-GOVERNED-WRITEBACK`](scion-governed-writeback/spec.md) — governed effects and write-back.

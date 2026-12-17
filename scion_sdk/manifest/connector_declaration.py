@@ -218,7 +218,8 @@ def _claim_problems(
         if resource_uris is None or claim.uri in resource_uris:
             return []  # a server's resource list is not part of the tool listing
         return [problem(f"resource {claim.uri!r} is not served")]
-    assert claim.tool is not None
+    if claim.tool is None:
+        return [problem("the claim names no tool and no resource")]
     if claim.tool not in served:
         return [problem(f"tool {claim.tool!r} is not served")]
     parameters = set(served[claim.tool])

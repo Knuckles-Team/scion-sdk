@@ -1,6 +1,6 @@
 # SCION-CONNECTOR-BUILDER — The connector builder builds connectors on SDK components
 
-Part: sdk.connector-builder — Connector builder
+Part: sdk.builder — Connector builder
 
 Owner: scion-sdk. Cross-repo IDs: `SCION-CONNECTOR-CONTROL-R019.1`, `SCION-CONNECTOR-CONTROL-R028.4`, `SCION-QUALITY-RELEASE-R005.1`, `SCION-SOURCE-INGEST-R004.29`, `SCION-CONNECTOR-CONTROL-R916.2`, `SCION-CONNECTOR-CONTROL-R916.5`, `SCION-CONNECTOR-CONTROL-R916.7`, `SCION-CONNECTOR-CONTROL-R916.8`, `PIPE-GATES-R014`.
 
