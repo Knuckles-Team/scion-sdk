@@ -131,3 +131,16 @@ def test_the_gap_functions_name_each_finding_once() -> None:
         "prompt p names destructive tool demo_send_message that approval_required lacks",
         "prompt p names destructive tools but does not say approval is needed",
     ]
+
+
+def test_a_tool_whose_name_is_a_prefix_of_a_listed_tool_is_not_named() -> None:
+    document = {
+        "instructions": {
+            "core_directive": "Approval is needed. Call demo_delete_issue_link."
+        },
+        "agent": {"guardrails": {"approval_required": ["demo_delete_issue_link"]}},
+    }
+    assert (
+        approval_gaps("p", document, {"demo_delete_issue", "demo_delete_issue_link"})
+        == []
+    )

@@ -13,6 +13,7 @@ A packaged prompt document keeps ``title``, ``identity.role``,
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -159,7 +160,11 @@ def approval_gaps(
     """
     agent = _mapping(document.get("agent"))
     text = str(document)
-    named = {t for t in destructive if t in text}
+    named = {
+        t
+        for t in destructive
+        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(t)}(?![A-Za-z0-9_])", text)
+    }
     listed = {
         entry.removeprefix("call ")
         for entry in _names(_mapping(agent.get("guardrails")).get("approval_required"))
