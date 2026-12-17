@@ -19,12 +19,11 @@ docs = "public GitHub Pages sources and generated shared-theme assets"
 "CHANGELOG.md" = "release notes, one section per published version"
 "CLAUDE.md" = "Claude Code instructions (imports AGENTS.md)"
 "LICENSE" = "license text"
-"README.md" = "project readme; carries the version marker bump2version updates"
+"README.md" = "project readme"
 "mkdocs.yml" = "Pages site configuration and shared-theme inheritance"
 "pyproject.toml" = "package metadata, tool configuration, shared-hook configuration, public module list"
 "uv.lock" = "uv lockfile"
 
 [dotfiles]
-".bumpversion.cfg" = "bump2version release configuration"
 ".gitignore" = "git exclusion patterns (carries the fleet-shared REQUIRED set)"
 ".python-version" = "the environment interpreter (3.14) that uv, bootstrap and CI use"
