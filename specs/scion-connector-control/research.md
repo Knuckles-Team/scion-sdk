@@ -83,7 +83,7 @@ None.
 - Upstream registry: `scion_sdk/mcp/upstreams/stdio.py:65` (`build_stdio_command`) and `scion_sdk/mcp/upstreams/health.py:223` (`has_fatal`) back `SCION-CONNECTOR-CONTROL-R914`.
 - Import boundary: `scion_sdk/testing/_fleet_scan.py:66` (`scan_for_meristem_imports`) backs `SCION-CONNECTOR-CONTROL-R067`.
 - Boundary rows: `SCION-CONNECTOR-CONTROL-R037` to `R044` record the cross-repo prerequisites in `plan.md`.
-- Channel rows `SCION-CONNECTOR-CONTROL-R945` to `R945.4` use these anchors. Handshake resource `scion_sdk/mcp/declaration_resource.py` and descriptors `scion_sdk/mcp/descriptors.py` (`SCION-CONNECTOR-CONTROL-R045.12`); connector client `client_factory` (`SCION-CONNECTOR-CONTROL-R940`); lifecycle pattern `scion_sdk/connector_lifecycle.py` (`SCION-CONNECTOR-CONTROL-R917.1`); contract `contracts/connector-channels.md`. Cross-repository rows: `CONN-WORKSPACE-CONNECTOR-PROCESSES-R006.1` and `ARBORA-OPS-R995.2`.
+- Channel rows `SCION-CONNECTOR-CONTROL-R945` to `R945.4` use these anchors. Handshake resource `scion_sdk/mcp/declaration_resource.py` and descriptors `scion_sdk/mcp/descriptors.py` (`SCION-CONNECTOR-CONTROL-R045.12`); connector client `client_factory` (`SCION-CONNECTOR-CONTROL-R940`); lifecycle pattern `scion_sdk/connector_lifecycle.py` (`SCION-CONNECTOR-CONTROL-R917.1`); contract `contracts/connector-channels.md`. Cross-repository rows: `CONN-WORKSPACE-CONNECTOR-PROCESSES-R006.1` and `ARBORA-OPS-R996.2`.
 
 ## Assumptions
 
@@ -238,3 +238,4 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - R-56: The refusal codes of the workspace and IDE work lived in prose lists in each repository. Two repositories could name one code differently (`PATH_ESCAPES_ROOT` and `PATH_ESCAPE`), and no owner existed. Closed by: SCION-CONNECTOR-CONTROL-R025.10 (one registry with code, owner, meaning and class, and a conformance command).
 - R-57: `R025.8` and `R025.9` fixed the refusal data to `{reason}` only, so a caller could not branch on a typed class. Closed by: SCION-CONNECTOR-CONTROL-R025.10 (additive `class` for a registered code; both rows now say so).
 - R-58: A conformance test that reads only this repository's `specs/` cannot see the codes of the other repositories. Closed by: SCION-CONNECTOR-CONTROL-R025.10 (the command takes spec directories, and each owner repository runs it over its own `specs/`).
+- R-59: A code emitted by several repositories had one arbitrary owner, and a code could have no listed emitter. Closed by: SCION-CONNECTOR-CONTROL-R025.10 (each entry lists its emitters, `CAPABILITY_ABSENT` is owned by the SDK, and the command checks the owner and the emitter list). The same row adds `CONFIGURATION_MISSING`.
