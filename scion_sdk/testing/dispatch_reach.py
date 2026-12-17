@@ -24,14 +24,16 @@ A receiver the code leaves unnamed is counted and left unchecked, never guessed.
 from __future__ import annotations
 
 import ast
+import contextlib
 import importlib
+import importlib.util
 import inspect
 import pkgutil
 import re
 import sys
 import textwrap
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from scion_sdk.connector import ResolvedConnector, resolve_connector
@@ -91,19 +93,42 @@ class Reach:
     checked: int
     unchecked: int
     unchecked_sites: list[str]
+    skipped: list[str] = field(default_factory=list)
 
 
-def _import_package(package: str) -> list[types.ModuleType]:
+@dataclass(frozen=True)
+class _Unloaded:
+    """A module of the package that did not import."""
+
+    name: str
+    path: str | None
+    reason: str
+
+
+def _import_package(
+    package: str,
+) -> tuple[list[types.ModuleType], list[_Unloaded]]:
+    """Import every module of the package; name each one that does not import."""
     root = importlib.import_module(package)
     modules = [root]
-    for info in pkgutil.walk_packages(root.__path__, f"{package}."):
+    unloaded: list[_Unloaded] = []
+
+    def failed(name: str) -> None:
+        exc = sys.exc_info()[1]
+        spec = None
+        with contextlib.suppress(ImportError, ValueError):
+            spec = importlib.util.find_spec(name)
+        path = spec.origin if spec is not None else None
+        unloaded.append(_Unloaded(name, path, f"{type(exc).__name__}: {exc}"))
+
+    for info in pkgutil.walk_packages(root.__path__, f"{package}.", onerror=failed):
         if ".tests" in info.name or info.name.endswith(".__main__"):
             continue
         try:
             modules.append(importlib.import_module(info.name))
-        except ImportError:
-            continue
-    return modules
+        except Exception:
+            failed(info.name)
+    return modules, unloaded
 
 
 def _is_tool_decorator(node: ast.expr) -> bool:
@@ -115,11 +140,9 @@ def _is_tool_decorator(node: ast.expr) -> bool:
 
 
 def _tool_nodes(path: str) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
-    try:
-        with open(path, encoding="utf-8") as handle:
-            tree = ast.parse(handle.read())
-    except (OSError, SyntaxError):
-        return []
+    """The tool functions of a source file; raises when it cannot be read or parsed."""
+    with open(path, encoding="utf-8") as handle:
+        tree = ast.parse(handle.read())
     return [
         n
         for n in ast.walk(tree)
@@ -330,6 +353,7 @@ class _Walker:
         self.unchecked_sites: list[str] = []
         self._seen: set[tuple[str, str, int, type | None]] = set()
         self._tool = ""
+        self._attribute_busy: set[tuple[type, str]] = set()
 
     def owns(self, obj: Any) -> bool:
         return str(getattr(obj, "__module__", "")).split(".")[0] == self.package
@@ -429,18 +453,68 @@ class _Walker:
         return None
 
     def attribute_type(self, owner: Known | None, name: str) -> Known | None:
+        """The classes an attribute holds, from annotations, properties or ``self.x =``."""
         if owner is OPAQUE:
             return OPAQUE
-        if owner is None or not owner.strict:
+        if owner is None:
             return None
+        found: list[type] = []
         for cls in owner.classes:
-            hint = getattr(cls, "__annotations__", {}).get(name)
-            module = importlib.import_module(cls.__module__)
+            found += self._declared_attribute(cls, name)
+        classes = tuple(dict.fromkeys(found))
+        return Known(classes, True) if classes else None
+
+    def _declared_attribute(self, cls: type, name: str) -> list[type]:
+        key = (cls, name)
+        if key in self._attribute_busy:
+            return []
+        self._attribute_busy.add(key)
+        try:
+            found = self._annotated_attribute(cls, name)
+            found += self._property_attribute(cls, name)
+            found += self._assigned_attribute(cls, name)
+        finally:
+            self._attribute_busy.discard(key)
+        return found
+
+    def _annotated_attribute(self, cls: type, name: str) -> list[type]:
+        for base in cls.__mro__:
+            hint = vars(base).get("__annotations__", {}).get(name)
             if isinstance(hint, str):
-                return self.annotation(ast.Constant(hint), module)
+                module = importlib.import_module(base.__module__)
+                known = self.annotation(ast.Constant(hint), module)
+                return list(known.classes) if known else []
             if inspect.isclass(hint):
-                return self.class_instance(hint)
-        return None
+                return [hint] if hint in self.pool else []
+        return []
+
+    def _property_attribute(self, cls: type, name: str) -> list[type]:
+        prop = inspect.getattr_static(cls, name, None)
+        if not isinstance(prop, property) or prop.fget is None:
+            return []
+        known = self.function_returns(prop.fget)
+        return list(known.classes) if known else []
+
+    def _assigned_attribute(self, cls: type, name: str) -> list[type]:
+        found: list[type] = []
+        for base in cls.__mro__:
+            if not self.owns(base):
+                continue
+            module = importlib.import_module(base.__module__)
+            for method in vars(base).values():
+                node = (
+                    _function_node(inspect.unwrap(method))
+                    if inspect.isfunction(method)
+                    else None
+                )
+                if node is None:
+                    continue
+                for assign in ast.walk(node):
+                    if _sets_attribute(assign, name):
+                        scope = _Scope(self, module, node, base)
+                        known = scope.type_of(assign.value)
+                        found += list(known.classes) if known else []
+        return found
 
     # -- the walk ---------------------------------------------------------
 
@@ -583,26 +657,66 @@ class _Walker:
             self._report(scope, call, text, f"module {base.__name__} has no such name")
 
 
+def _sets_attribute(node: ast.AST, name: str) -> bool:
+    """The node is ``self.<name> = value``."""
+    return isinstance(node, ast.Assign) and any(
+        isinstance(t, ast.Attribute)
+        and t.attr == name
+        and isinstance(t.value, ast.Name)
+        and t.value.id == "self"
+        for t in node.targets
+    )
+
+
 def _plain(cls: type, name: str) -> bool:
     return isinstance(inspect.getattr_static(cls, name, None), types.FunctionType)
 
 
+def _unloaded_findings(unloaded: list[_Unloaded]) -> tuple[list[DeadCall], list[str]]:
+    """A module that defines tools and does not import is a finding; others are named."""
+    findings: list[DeadCall] = []
+    skipped: list[str] = []
+    for item in unloaded:
+        tools: int | None = 0
+        if item.path and item.path.endswith(".py"):
+            try:
+                tools = len(_tool_nodes(item.path))
+            except (OSError, SyntaxError):
+                tools = None
+        if tools is None or tools > 0:
+            what = "tools it may define" if tools is None else f"{tools} tool(s)"
+            reason = f"module that defines {what} does not load: {item.reason}"
+            findings.append(DeadCall(item.name, item.name, 0, "import", reason))
+        else:
+            skipped.append(f"{item.name}: {item.reason}")
+    return findings, skipped
+
+
 def dead_calls(resolved: ResolvedConnector) -> Reach:
     """Every call of a served tool that cannot run, and what the check covered."""
-    modules = _import_package(resolved.package)
+    modules, unloaded = _import_package(resolved.package)
+    findings, skipped = _unloaded_findings(unloaded)
     roots: list[tuple[types.ModuleType, ast.FunctionDef | ast.AsyncFunctionDef]] = []
     for module in modules:
         path = getattr(module, "__file__", None)
-        if path:
+        if not path:
+            continue
+        try:
             roots += [(module, node) for node in _tool_nodes(path)]
+        except (OSError, SyntaxError) as exc:
+            reason = f"module cannot be parsed: {type(exc).__name__}: {exc}"
+            findings.append(
+                DeadCall(module.__name__, module.__name__, 0, "parse", reason)
+            )
     walker = _Walker(resolved, modules)
     walker.run(roots)
     return Reach(
-        walker.findings,
+        findings + walker.findings,
         len(roots),
         walker.checked,
         walker.unchecked,
         walker.unchecked_sites,
+        skipped,
     )
 
 
@@ -614,8 +728,11 @@ def main(argv: list[str] | None = None) -> int:
         reach = dead_calls(resolve_connector(package))
         print(
             f"{package}: tools={reach.tools} checked={reach.checked} "
-            f"unchecked={reach.unchecked} dead={len(reach.findings)}"
+            f"unchecked={reach.unchecked} dead={len(reach.findings)} "
+            f"skipped={len(reach.skipped)}"
         )
+        for name in reach.skipped:
+            print(f"  skipped {name}")
         for finding in reach.findings:
             print(f"  {finding}")
             status = 1
