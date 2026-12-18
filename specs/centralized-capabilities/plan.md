@@ -126,6 +126,7 @@ Search method: `grep -rn` over `specs/` for the module name and the capability t
 | `SCION-CENTRALIZED-CAPABILITIES-R054` | Entity reconciliation client | `SCION-CENTRALIZED-CAPABILITIES-R054` | `transports/reconciliation.py` | Unit and loopback tests `tests/test_reconciliation_client.py`. No connector scan. |
 | `SCION-CENTRALIZED-CAPABILITIES-R055` | Linked Data resource client | `SCION-CENTRALIZED-CAPABILITIES-R055` | `transports/linked_data.py` | Unit and loopback tests `tests/test_linked_data_client.py`. No connector scan. |
 | `SCION-CENTRALIZED-CAPABILITIES-R056` | Host service and log provider interface | `SCION-CENTRALIZED-CAPABILITIES-R056` | `transports/host_services.py` | Unit tests `tests/test_host_services.py`. No connector scan. |
+| `SCION-CENTRALIZED-CAPABILITIES-R062` | Tensor inference endpoint client | `SCION-CENTRALIZED-CAPABILITIES-R062` | `transports/tensor.py` | Unit and loopback tests `tests/test_tensor_client.py`. No connector scan. |
 
 ### Architecture
 
@@ -412,3 +413,4 @@ Reuse inventory. The clients reuse `GovernedTransport`, the typed-problem redact
 Decisions. Failures carry a category and a status class and never server text, as the GraphQL client does. The reconciliation client returns candidates only. The engine accepts a link through `MEDULLA-UNIFIED-DATA-PLANE-R030.1`.
 - `SCION-CENTRALIZED-CAPABILITIES-R057.1` consumes the key anchor function of `MEDULLA-MACHINE-R007`. Contract: `contracts/machine-key-anchor.md`.
 - `SCION-CENTRALIZED-CAPABILITIES-R057.1` consumes the key anchor class of `MEDULLA-MACHINE-R004.3`. Contract: `contracts/machine-key-class.md`.
+- Tensor inference endpoint client (R062): `scion_sdk/transports/tensor.py`. Provider of the seam `MEDULLA-MODEL-SERVING-R007` consumes; the registry entry is `ARBORA-CAPACITY-R757`; see [contracts/tensor-inference-endpoint.md](contracts/tensor-inference-endpoint.md). The client reuses `build_http_client`, the credential provider and the TLS profile; it adds no HTTP stack, retry loop or SSL context.
