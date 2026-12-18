@@ -65,7 +65,7 @@ exists only under pytest and no setting selects it; production hosts supply thei
 `set_approval_verifier`, and `approval_gated_tools(server)` lists the tools that need one.
 
 A connector that serves its real entry point as a subprocess runs it as `python -m
-scion_sdk.testing.approval_launch package.module:function [args]` with `SCION_TEST_APPROVAL_KEY` set to the hex key the
-test gives `installed_approval_verifier(key)`, so proofs the test issues verify in the child. `issue(..., approver=...)`
+scion_sdk.testing.approval_launch HEXKEY package.module:function [args]`, where `HEXKEY` is the key the
+test gives `installed_approval_verifier(bytes.fromhex(key))`, so proofs the test issues verify in the child. `issue(..., approver=...)`
 names the approving principal (default `test-approver`); an approver equal to the caller is refused
 `approval_self_approved`.
