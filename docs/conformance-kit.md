@@ -43,3 +43,29 @@ until reconciliation proves either the original effect or no effect. The
 
 `assert_conformant(results)` raises `ConformanceFailure` naming every failed
 check.
+
+## Approval-required tools in a connector's tests
+
+A tool whose effect is destructive, or that an owner must approve, runs only on an approval proof bound to
+that exact call (tool, argument digest, caller and expiry), checked and spent once by the verifier the host
+supplies. A connector's own tests use the SDK's test verifier, not a made-up string and not a bypass:
+
+```python
+async def test_the_merge_runs_once(approval_verifier):
+    reference = approval_verifier.issue("demo_merge_pull_request", {"number": 7})
+    result = await client.call_tool(
+        "demo_merge_pull_request", {"number": 7, "approval_ref": reference}
+    )
+```
+
+The `approval_verifier` fixture comes with the SDK's pytest plugin and installs the test verifier for the
+test. `issue` signs a proof for the call it is given, so changing the arguments, the tool or the caller makes
+the same reference refuse `approval_unbound`, and a second use refuses `approval_spent`. The test verifier
+exists only under pytest and no setting selects it; production hosts supply their own through
+`set_approval_verifier`, and `approval_gated_tools(server)` lists the tools that need one.
+
+A connector that serves its real entry point as a subprocess runs it as `python -m
+scion_sdk.testing.approval_launch package.module:function [args]` with `SCION_TEST_APPROVAL_KEY` set to the hex key the
+test gives `installed_approval_verifier(key)`, so proofs the test issues verify in the child. `issue(..., approver=...)`
+names the approving principal (default `test-approver`); an approver equal to the caller is refused
+`approval_self_approved`.
