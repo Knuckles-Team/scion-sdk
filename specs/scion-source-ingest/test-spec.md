@@ -259,7 +259,7 @@ Current dictation routes are single-shot. These tests require a registered meeti
 ## Ingest under an accepted contract (R017)
 
 - `SCION-SOURCE-INGEST-R017`: Rollup closes when every child `.1` to `.6` passes its proving test.
-- `SCION-SOURCE-INGEST-R017.1`: `tests/test_ingest_contract_binding.py::test_binding_carries_contract_iri`.
+- `SCION-SOURCE-INGEST-R017.1`: `tests/test_ingest_contract_binding.py::test_binding_carries_contract_iri` and `tests/test_ingest_contract_binding.py::test_evidence_accepts_the_pack_scheme_and_refuses_the_contract_scheme`.
 - `SCION-SOURCE-INGEST-R017.2`: `tests/test_ingest_contract_binding.py::test_nested_values_become_relationships`.
 - `SCION-SOURCE-INGEST-R017.3`: `tests/test_ingest_contract_binding.py::test_submit_checks_accepted_contract`.
 - `SCION-SOURCE-INGEST-R017.4`: `tests/test_ingest_contract_binding.py::test_refusals_keep_checkpoint`.

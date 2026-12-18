@@ -108,7 +108,8 @@ class IngestBinding:
             every other location field, is still redacted.
         contract_iri: Required. The ingest contract the engine accepted, of
             the form ``contract:<connector>``. Ingest runs only under it:
-            records reference ``<contract_iri>#<object>`` and a submit is
+            records reference ``connector:<connector>#mappings/<record type>``
+            (the imported pack's mapping) and a submit is
             refused with ``contract_not_accepted`` unless the engine's accepted
             digest equals ``contract_digest``.
         contract_digest: Required. Digest of the local declaration, compared
@@ -168,7 +169,7 @@ class IngestBinding:
 
     def mapping_reference(self, node_type: str) -> str:
         """The mapping reference a record of ``node_type`` carries."""
-        return f"{self.contract_iri}#{node_type}"
+        return f"connector:{self.connector}#mappings/{node_type}"
 
     @property
     def server_name(self) -> str:

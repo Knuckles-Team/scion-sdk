@@ -139,8 +139,8 @@ def uninstalled() -> Iterator[None]:
 def test_change_set_maps_to_exact_declared_references() -> None:
     request = build_request(BINDING, _changes(), previous=None)
     assert [r.mapping_reference for r in request.records] == [
-        "contract:demo-mcp#Query",
-        "contract:demo-mcp#Document",
+        "connector:demo-mcp#mappings/Query",
+        "connector:demo-mcp#mappings/Document",
     ]
     assert request.records[0].payload == {"text": "q"}
     document = request.records[1].payload
@@ -253,7 +253,7 @@ async def test_media_bytes_go_to_blob_storage_first() -> None:
     assert transport.blobs == {digest: b"\x89PNG"}
     (record,) = transport.requests[0].records
     assert record.record_id == f"blob:{digest}"
-    assert record.mapping_reference.endswith("#MediaAsset")
+    assert record.mapping_reference.endswith("#mappings/MediaAsset")
     assert record.payload == dict(media_entity(BINDING, asset, digest).properties)
     with pytest.raises(IngestError, match="no bytes"):
         await KnowledgeIngest(transport).submit(
