@@ -365,7 +365,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Limits: params fields 1 to 256 bytes each; `pending_ttl_s` 604800; `execute_deadline_s` 60; at most one `begin` per action.
   - Observability: log line `governed.effect` with `action_id`, `kind`, `state` and `outcome` (no params, no payload); counter `scion_governed_effect_total{outcome}`.
   - Security: scope `connector:approve-effect` is held by the approver, never by the proposer or the executor process; every call carries the verified tenant, and a foreign tenant's action reads as absent (`GOVERNED_ACTION_NOT_FOUND`).
-  - Out of scope: the engine's record, machine and kind registry (`MEDULLA-ORCH-VOCAB-R821`), the served approval surface (`ARBORA-OPS-R997`), the executor protocol (`SCION-CONNECTOR-CONTROL-R948`) and the source call itself.
+  - Out of scope: the engine's record, machine and kind registry (`MEDULLA-ORCH-VOCAB-R821`), the served approval surface (`ARBORA-OPS-R945`), the executor protocol (`SCION-CONNECTOR-CONTROL-R948`) and the source call itself.
   - Accept: `uv run --frozen python -m pytest -q tests/governed/test_connector_effect_kind.py tests/test_writeback.py`.
   - Docs: `specs/scion-connector-control/plan.md` (governed actions section and the seam line), `specs/scion-governed-writeback/requirements.md` (R004.1 and R004.7 code names, in the implementing change).
 - [ ] T354 [US1] SCION-CONNECTOR-CONTROL-R946 A destructive tool call is a governed action of kind connector.destructive.

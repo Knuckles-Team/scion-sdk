@@ -1,12 +1,12 @@
 # Seam: governed robot actuation
 
-Provider: arbora ARBORA-OPS-R994
+Provider: arbora ARBORA-OPS-R942
 Provider: scion-sdk SCION-GOVERNED-WRITEBACK-R009
 Consumer: medulla MEDULLA-ROBOTICS-MODALITIES-R022
 
 ## Wire shape
 
-The engine records the action proposal and never executes it. The served door (`ARBORA-OPS-R994`) binds an approval to the proposal digest, checks the envelope, simulates the sequence and hands the approved sequence to the actuator port (`SCION-GOVERNED-WRITEBACK-R009`), which applies it once and returns a receipt. The request holds the proposal id, the action digest (SHA-256 over the canonical bytes of the sequence and the envelope), the action blob reference, the envelope, the approval identity and the decision digest. The receipt holds the proposal id, the action digest, the approval identity and decision digest, an effect status (`applied`, `partial`, `refused`, `uncertain` or `aborted`), the interval applied, the observed steps by reference and the list of envelope breaches. An `uncertain` status is never reported as `applied` and stops automatic retries.
+The engine records the action proposal and never executes it. The served door (`ARBORA-OPS-R942`) binds an approval to the proposal digest, checks the envelope, simulates the sequence and hands the approved sequence to the actuator port (`SCION-GOVERNED-WRITEBACK-R009`), which applies it once and returns a receipt. The request holds the proposal id, the action digest (SHA-256 over the canonical bytes of the sequence and the envelope), the action blob reference, the envelope, the approval identity and the decision digest. The receipt holds the proposal id, the action digest, the approval identity and decision digest, an effect status (`applied`, `partial`, `refused`, `uncertain` or `aborted`), the interval applied, the observed steps by reference and the list of envelope breaches. An `uncertain` status is never reported as `applied` and stops automatic retries.
 
 ## Refusal codes
 

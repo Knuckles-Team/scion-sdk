@@ -52,6 +52,6 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Limits: at most 4096 steps and 64 axes per sequence (the engine's proposal bounds); `actions_blob_ref` at most 512 bytes; the transport call deadline is the envelope's maximum duration plus 1000 ms.
   - Observability: log line `actuation.apply` with `proposal_id`, `effect_status` and `elapsed_ms` (no tensors); counter `scion_actuation_total{effect_status}`.
   - Security: the port acts only for the tenant of the verified request and the ledger key carries it; the door's delivery identity is the verified tenant's service principal; the port holds no approval rule and never approves.
-  - Out of scope: approval, the envelope check, the simulation and the emergency stop (the door, `ARBORA-OPS-R994`), recording the proposal (`MEDULLA-ROBOTICS-MODALITIES-R022`) and the robot vendor transport.
+  - Out of scope: approval, the envelope check, the simulation and the emergency stop (the door, `ARBORA-OPS-R942`), recording the proposal (`MEDULLA-ROBOTICS-MODALITIES-R022`) and the robot vendor transport.
   - Accept: `uv run --frozen python -m pytest -q tests/test_actuation_port.py`.
   - Docs: `specs/scion-governed-writeback/plan.md` (actuation section and the seam line).

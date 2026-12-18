@@ -134,6 +134,6 @@ Generated from the active rows of [requirements.md](requirements.md); one line p
   - Limits: deadline 1 to 600000 ms; `max_payload_bytes` default 268435456 (256 MiB), range 1024 to 1073741824; at most 64 inputs and 64 outputs; at most 8 dimensions per tensor; client overhead at most 2 ms over the endpoint round trip.
   - Observability: log line `tensor.infer` with `digest_prefix` (first 12 hex digits), `latency_class`, `outcome` and `elapsed_ms` and never a tensor, a credential or a header; counter `scion_tensor_infer_total{outcome}`.
   - Security: the credential is a reference resolved at call time and appears in no log, error or model; the client holds no tenant state, so tenant isolation is the caller's: one client per registry entry, and the registry entry names one tenant's endpoint; verification of the server certificate cannot be turned off.
-  - Out of scope: the registry entry kind and capacity bounds (`ARBORA-CAPACITY-R757`), the engine's digest comparison and signature checks (`MEDULLA-MODEL-SERVING-R007`), the endpoint service itself, and the served operation (`ARBORA-OPS-R995`).
+  - Out of scope: the registry entry kind and capacity bounds (`ARBORA-CAPACITY-R757`), the engine's digest comparison and signature checks (`MEDULLA-MODEL-SERVING-R007`), the endpoint service itself, and the served operation (`ARBORA-OPS-R943`).
   - Accept: `uv run --frozen python -m pytest -q tests/test_tensor_client.py`.
   - Docs: `specs/centralized-capabilities/plan.md` (index table row and the seam line).
