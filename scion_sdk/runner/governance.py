@@ -15,13 +15,14 @@ from itertools import islice
 from typing import Any
 
 from medulla.generated.source_ingestion import (
+    SourceBatchExtension,
     SourceBatchKind,
     SourceCheckpoint,
     SourceEntityRef,
     SourceIngestionMode,
     SourceIngestionRequest,
 )
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from scion_sdk.config import setting
 from scion_sdk.contracts import ExternalAccess
@@ -124,7 +125,7 @@ async def _send(
     *,
     run_id: str,
     seq: int,
-    extension: dict[str, list[Any]] | None,
+    extension: dict[str, Any] | None,
     mode: SourceIngestionMode = SourceIngestionMode.DELTA,
     live: list[str] | None = None,
 ) -> None:
@@ -136,7 +137,11 @@ async def _send(
         mode=mode,
         strict_schema=False,
         records=[],
-        extension=extension,
+        extension=(
+            TypeAdapter(SourceBatchExtension).validate_python(extension)
+            if extension is not None
+            else None
+        ),
         authoritative_live_ids=(
             [SourceEntityRef(record_id=i, stream=stream) for i in live]
             if live is not None
@@ -150,38 +155,56 @@ async def _send(
     await sink.submit(request)
 
 
-def _digest(ids: list[str]) -> str:
-    return hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()
+def _ref_digest(stream: str, record_id: str) -> bytes:
+    """The engine's digest of one identifier: stream, a zero byte, the record id."""
+    return hashlib.sha256(stream.encode() + b"\x00" + record_id.encode()).digest()
+
+
+def _digest(stream: str, ids: list[str]) -> str:
+    """The engine's digest of a whole run: the sorted identifier digests, domain-framed."""
+    ordered = sorted({_ref_digest(stream, record_id) for record_id in ids})
+    framed = hashlib.sha256(b"eg/source-enumeration-ids/v1")
+    for item in ordered:
+        framed.update(item)
+    return framed.hexdigest()
 
 
 async def run_enumeration(
     sink: Sink, connector: str, ids: Iterable[str], *, run_id: str
 ) -> EnumerationOutcome:
-    """Stream ``ids`` in ``reconcile`` batches, then close the enumeration.
+    """Stream ``ids`` as identifier-only enumeration pages; the last page closes the run.
 
-    An iterator that raises closes with ``complete: false`` and the digest of
-    the ids so far; an incomplete enumeration never removes anything.
+    Pages are numbered from zero. The page flagged ``last_page`` carries the
+    digest of the whole run. An iterator that raises closes with
+    ``complete: false`` and the digest of the ids so far; an incomplete
+    enumeration never removes anything.
     """
+    stream = f"governance/{SourceBatchKind.ENUMERATION.value}"
     seen: list[str] = []
     pending: list[str] = []
     complete = True
-    seq = 0
+    page = 0
 
-    async def flush() -> None:
-        nonlocal seq, pending
-        if not pending:
-            return
+    async def send_page(*, last: bool) -> None:
+        nonlocal page, pending
+        body: dict[str, Any] = {
+            "run_id": run_id,
+            "page": page,
+            "last_page": last,
+            "complete": complete,
+            "ids": [{"record_id": i, "stream": stream} for i in pending],
+        }
+        if last:
+            body["ids_digest"] = _digest(stream, seen)
         await _send(
             sink,
             connector,
-            SourceBatchKind.RECORDS,
+            SourceBatchKind.ENUMERATION,
             run_id=run_id,
-            seq=seq,
-            extension=None,
-            mode=SourceIngestionMode.RECONCILE,
-            live=pending,
+            seq=page,
+            extension={"enumeration": body},
         )
-        seq += 1
+        page += 1
         pending = []
 
     iterator = iter(ids)
@@ -196,18 +219,9 @@ async def run_enumeration(
         seen.append(item)
         pending.append(item)
         if len(pending) >= ENUMERATION_BATCH:
-            await flush()
-    await flush()
-    digest = _digest(seen)
-    await _send(
-        sink,
-        connector,
-        SourceBatchKind.ENUMERATION,
-        run_id=run_id,
-        seq=seq,
-        extension={"enumeration": [{"complete": complete, "ids_digest": digest}]},
-    )
-    return EnumerationOutcome(complete, digest, len(seen))
+            await send_page(last=False)
+    await send_page(last=True)
+    return EnumerationOutcome(complete, _digest(stream, seen), len(seen))
 
 
 class GovernanceSchedule:

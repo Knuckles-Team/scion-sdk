@@ -1,6 +1,5 @@
 """Import fixture source mappings into the real graph for integration tests."""
 
-import hashlib
 import json
 
 from live_engine import PRINCIPAL, TENANT
@@ -26,8 +25,7 @@ async def import_source_mapping(client, connector, mappings, *, ontology=None):
                         update={"idempotency_key": key}
                     ).model_dump(mode="json"),
                     "connector": connector,
-                    "importer": "principal:sha256:"
-                    + hashlib.sha256(PRINCIPAL.encode()).hexdigest(),
+                    "importer": PRINCIPAL,
                 },
             }
         },

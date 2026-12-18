@@ -59,7 +59,7 @@ async def _exercise(url, root):
             {
                 "Event": {
                     "fields": {"abstract": "xsd:string"},
-                    "ontology_class": "Document",
+                    "ontology_class": "Artifact",
                 }
             },
         )

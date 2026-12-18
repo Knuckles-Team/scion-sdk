@@ -273,7 +273,7 @@ def _resolutions(
     out: list[FileResolution] = []
     for path, outcome in zip(receipt.paths, engine, strict=True):
         language = _language(path)
-        status = getattr(outcome.status, "value", outcome.status)
+        status = getattr(outcome.verdict, "value", outcome.verdict)
         if language is not None:
             languages[language] = languages.get(language, 0) + 1
         if status == "success":

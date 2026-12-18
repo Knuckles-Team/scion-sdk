@@ -69,7 +69,7 @@ def _result(paths: tuple[str, ...], files: tuple[RepositoryFile, ...], bad: str 
     outcomes = [
         SimpleNamespace(
             file_path=f.path,
-            status=SimpleNamespace(value="error" if f.path == bad else "success"),
+            verdict=SimpleNamespace(value="error" if f.path == bad else "success"),
             diagnostics=[SimpleNamespace(code="PARSE")] if f.path == bad else [],
         )
         for f in files

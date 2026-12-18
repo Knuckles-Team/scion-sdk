@@ -82,7 +82,7 @@ def contract_evidence(
     prefix = f"{binding.contract_iri}#"
     digests = []
     for mapping in receipt.mappings:
-        if mapping.connector_pack_digest != binding.contract_digest:
+        if mapping.connector_pack_content_digest != binding.contract_digest:
             raise IngestError("receipt mapping names a different contract digest")
         if not mapping.mapping_reference.startswith(prefix):
             raise IngestError("receipt mapping is outside the bound contract")

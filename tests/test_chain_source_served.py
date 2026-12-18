@@ -94,7 +94,7 @@ async def _exercise(url):
             {
                 "Trade": {
                     "fields": {"label": "xsd:string"},
-                    "ontology_class": "Document",
+                    "ontology_class": "Artifact",
                 }
             },
         )

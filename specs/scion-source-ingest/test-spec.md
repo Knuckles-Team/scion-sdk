@@ -919,7 +919,7 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-SOURCE-INGEST-R004.44`: `tests/test_ingest.py::test_cursor_conflict_refuses_without_replaying_old_page`.
 - `SCION-SOURCE-INGEST-R004.45`: `tests/test_ingest.py::test_chunk_failure_retains_previous_accepted_source_cursor`.
 - `SCION-SOURCE-INGEST-R004.46`: `tests/test_ingest_stream.py::test_sync_refuses_split_document_pages_before_any_submission`.
-- `SCION-SOURCE-INGEST-R004.47`: `tests/test_ingest.py::test_generated_status_rejects_checkpoint_for_another_stream`.
+- `SCION-SOURCE-INGEST-R004.47`: `tests/test_ingest.py::test_generated_status_rejects_checkpoint_for_another_stream`, `tests/test_ingest.py::test_a_quarantined_batch_raises_and_returns_no_receipt`.
 - `SCION-SOURCE-INGEST-R004.48`: `tests/test_ingest.py::test_terminal_source_page_conflict_does_not_retry`.
 - `SCION-SOURCE-INGEST-R004.49`: `tests/test_ingest_stream.py::test_best_effort_sync_does_not_skip_a_refused_page`.
 - `SCION-SOURCE-INGEST-R004.52`: `tests/test_ingest.py::test_non_page_write_preserves_existing_source_cursor`.

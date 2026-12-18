@@ -127,7 +127,7 @@ async def test_report_matches_engine_receipt() -> None:
     catalog = _catalog()
     mapping = SourceMappingReceipt(
         catalog=catalog,
-        connector_pack_digest=DIGEST,
+        connector_pack_content_digest=DIGEST,
         kind=SourceMappingKind.ENTITY,
         mapping_digest="c" * 64,
         mapping_reference=f"{IRI}#Item",
@@ -136,7 +136,7 @@ async def test_report_matches_engine_receipt() -> None:
     evidence = contract_evidence(_binding(), bound)
     assert (evidence.iri, evidence.revision, evidence.digest) == (IRI, "3", DIGEST)
     assert evidence.mapping_digests == ("c" * 64,)
-    wrong = mapping.model_copy(update={"connector_pack_digest": "d" * 64})
+    wrong = mapping.model_copy(update={"connector_pack_content_digest": "d" * 64})
     with pytest.raises(IngestError):
         contract_evidence(_binding(), receipt.model_copy(update={"mappings": [wrong]}))
 

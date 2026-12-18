@@ -33,6 +33,7 @@ def _approval(change, now):
         "justification": "approved fixture effect",
         "proposer": change.actor,
         "proposer_parties": ["proposer"],
+        "proposer_tenant": change.tenant_id,
         "approver": "principal:human",
         "status": "approved",
         "proposed_at_ms": now - 100,
@@ -70,6 +71,7 @@ async def test_graph_recorded_approval_permits_exact_effect(tmp_path):
         ("approved_until_ms", 0),
         ("approver", None),
         ("proposer", "other"),
+        ("proposer_tenant", "another-tenant"),
     ],
 )
 @pytest.mark.spec("SCION-GOVERNED-WRITEBACK-R004.1")
