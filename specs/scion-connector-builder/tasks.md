@@ -98,3 +98,4 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T094 SCION-CONNECTOR-BUILDER-R045 The skill is shipped and found by the door.
 - [ ] T095 SCION-CONNECTOR-BUILDER-R046 A generated connector declares what it provides.
 - [ ] T096 SCION-CONNECTOR-BUILDER-R047 The README is rendered from a typed profile and the served tools: the profile model, the render, the `readme` command, the drift check and the generated README test.
+- [ ] T097 SCION-CONNECTOR-BUILDER-R040.1 A previous-release tool is covered only by a declared successor, never by a name prefix.
