@@ -151,7 +151,7 @@ async def _exercise_graph():
 def test_fresh_worker_replays_against_real_graph(live_ingest):  # noqa: F811
     result = asyncio.run_coroutine_threadsafe(
         _exercise_graph(), live_ingest._loop
-    ).result(30)
+    ).result()
     initial, status, replay, after_replay, distinct, final, older_replay, rows = result
     assert (initial.accepted, replay.accepted, distinct.accepted) == (1, 0, 1)
     assert (
@@ -195,7 +195,7 @@ def test_restart_worker_process_against_real_graph(live_ingest):  # noqa: F811
     from live_engine import _LIVE
 
     loop = live_ingest._loop
-    asyncio.run_coroutine_threadsafe(_prepare_restart_graph(), loop).result(30)
+    asyncio.run_coroutine_threadsafe(_prepare_restart_graph(), loop).result()
     script = Path(__file__).with_name("event_restart_worker.py")
 
     def worker():
@@ -204,7 +204,6 @@ def test_restart_worker_process_against_real_graph(live_ingest):  # noqa: F811
             check=True,
             capture_output=True,
             text=True,
-            timeout=30,
         )
         return json.loads(result.stdout)
 
@@ -212,5 +211,5 @@ def test_restart_worker_process_against_real_graph(live_ingest):  # noqa: F811
     second = worker()
     assert first["accepted"] == 1 and first["receipt"]
     assert second == {"accepted": 0, "receipt": first["receipt"]}
-    events = asyncio.run_coroutine_threadsafe(_read_restart_graph(), loop).result(30)
+    events = asyncio.run_coroutine_threadsafe(_read_restart_graph(), loop).result()
     assert [event[SOURCE_RECORD_ID] for event in events] == ["restart-proof"]

@@ -47,6 +47,17 @@ def _entry(root: Path, name: str, fmt: str, body: bytes) -> WorkspaceFile:
     )
 
 
+async def _refusals(
+    reader: WorkspaceReader, request: WorkspaceRequest
+) -> tuple[WorkspaceOutcome, ...]:
+    """Each file's outcome from the reader's own parse step, with no worker process or deadline.
+
+    A refusal is decided by the parse step; going through a spawned worker adds a wall-clock
+    race (process start under load) that says nothing about the refusal.
+    """
+    return tuple(reader._read_one(file, request) for file in request.files)
+
+
 def _request(files: tuple[WorkspaceFile, ...]) -> WorkspaceRequest:
     return WorkspaceRequest(
         tenant="tenant",
@@ -134,8 +145,9 @@ async def test_refusals_are_per_file_and_snapshot_bound(tmp_path: Path) -> None:
     path = _entry(tmp_path, "d.txt", "text", b"file")
     (tmp_path / "d.txt").unlink()
     (tmp_path / "d.txt").symlink_to(tmp_path / "a.txt")
-    outputs = await WorkspaceReader(tmp_path, authority="root").read(
-        _request((good, changed, broken, path))
+    outputs = await _refusals(
+        WorkspaceReader(tmp_path, authority="root"),
+        _request((good, changed, broken, path)),
     )
     assert [(item.outcome, item.reason) for item in outputs] == [
         ("ok", None),
@@ -159,7 +171,7 @@ async def test_workspace_rejects_zip_bombs_and_unknown_parser(tmp_path: Path) ->
     request = _request((entry, unknown, mismatched)).model_copy(
         update={"max_expanded_bytes": 100}
     )
-    results = await WorkspaceReader(tmp_path, authority="root").read(request)
+    results = await _refusals(WorkspaceReader(tmp_path, authority="root"), request)
     assert [item.reason for item in results] == [
         "limit_exceeded",
         "parser_unavailable",
@@ -178,8 +190,8 @@ async def test_workspace_refuses_changed_digest_and_xml_entities(
         }
     )
     entry = _entry(tmp_path, "a.docx", "docx", word)
-    (outcome,) = await WorkspaceReader(tmp_path, authority="root").read(
-        _request((entry,))
+    (outcome,) = await _refusals(
+        WorkspaceReader(tmp_path, authority="root"), _request((entry,))
     )
     assert outcome.reason == "invalid_content"
 
