@@ -36,6 +36,14 @@ The SDK reads the engine graph contract from the published package and keeps doc
 
 **Plan check:** Does the change read the engine contract only from the published package?
 
+### R-IV. The SDK release is a contract release
+
+Releases follow article XXXV of the [organization constitution](https://github.com/Knuckles-Team/pipelines/blob/main/.specify/memory/constitution.md) and the [release process](https://github.com/Knuckles-Team/pipelines/blob/main/reference/release-process.md). This article records only what differs here. A change that renames or removes anything a connector imports ships in a bundle with the connectors' changes. The SDK tags only after each consumer passes against its release candidate.
+
+**Enforced by:** The organization article; `release-standard` in pipelines.
+
+**Plan check:** Does the release differ from the organization process only in the way this article states?
+
 ## Repository limits
 
 This repository uses the organization KISS limits unchanged (`.config/kiss.toml`).

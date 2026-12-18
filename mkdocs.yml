@@ -16,6 +16,7 @@ nav:
   - Build your first connector: tutorial.md
   - Capabilities: capabilities.md
   - Status: status.md
+  - Release: release.md
   - Architecture:
       - Overview: architecture.md
       - Connectors & ingestion: architecture/connectors-and-ingestion.md
