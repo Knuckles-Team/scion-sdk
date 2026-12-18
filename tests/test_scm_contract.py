@@ -297,11 +297,12 @@ async def test_merge_tools_need_the_flag_and_refuse_without_approval_ref() -> No
     assert refused["code"] == "approval_required"
     assert calls == []
 
-    # With approval_ref the client is called.
+    # A proof does not run the tool without the serving gate: there is no second path.
     with verifier_installed():
         reference = issue("merge_pull_request", {"number": 7}, current_actor().actor_id)
-        assert await tool.fn(number=7, approval_ref=reference, ctx=None) == "merged 7"
-    assert calls == [("merge_pull_request", 7)]
+        ungated = await tool.fn(number=7, approval_ref=reference, ctx=None)
+    assert ungated["code"] == "approval_gate_required"
+    assert calls == []
 
 
 def _context(server: FastMCP) -> RegistrationContext:

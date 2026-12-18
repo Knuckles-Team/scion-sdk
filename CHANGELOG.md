@@ -23,6 +23,8 @@
   expiry), checked and spent once by the verifier port the host supplies. Any non-empty string used to pass; it is now
   refused `approval_unbound`, and with no verifier configured the call refuses `approval_verifier_unconfigured`
   (SCION-CONNECTOR-CONTROL-R944).
+- An anonymous caller never redeems an approval (`approval_caller_anonymous`), and a tool reached without the serving gate
+  refuses `approval_gate_required` instead of redeeming for itself, so a proof binds the served tool name on the one path.
 - The verifier port returns the approver principal; an approval the caller gave themselves is refused `approval_self_approved`.
   The `approval_verifier` pytest fixture (`scion_sdk.testing.approval`) issues bound proofs for a connector's own tests.
 - The browser sign-in ceremony is an explicit machine: a code is exchanged at most once and never after its deadline

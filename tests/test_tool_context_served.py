@@ -264,6 +264,7 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
 
     mcp: FastMCP[Any] = FastMCP("opdry")
     mcp.add_middleware(_As(ALICE))
+    mcp.add_middleware(ToolContextMiddleware("opdry"))
     register_tool_surface(
         mcp,
         service="opdry",
@@ -282,17 +283,18 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
             preview = await client.call_tool(
                 "opdry_merge_pull_request", {"number": 3, "dry_run": True}
             )
-            refused = await client.call_tool("opdry_merge_pull_request", {"number": 3})
+            with pytest.raises(MCPError, match="approval_required"):
+                await client.call_tool("opdry_merge_pull_request", {"number": 3})
             merged = await client.call_tool(
                 "opdry_merge_pull_request",
                 {
                     "number": 3,
-                    # No gate middleware here: the tool redeems, bound to its method name.
-                    "approval_ref": issue("merge_pull_request", {"number": 3}, "alice"),
+                    "approval_ref": issue(
+                        "opdry_merge_pull_request", {"number": 3}, "alice"
+                    ),
                 },
             )
     assert "preview" in str(preview.content)
-    assert (refused.structured_content or {}).get("code") == "approval_required"
     assert "merged" in str(merged.content)
     assert calls == [(3, True), (3, False)]
 

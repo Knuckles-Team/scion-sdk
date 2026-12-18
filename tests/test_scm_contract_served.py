@@ -21,7 +21,6 @@ from typing import Any, Literal
 
 import pytest
 from fastmcp import Client, FastMCP
-from mcp.types import TextContent
 
 from scion_sdk.connector_hooks import RegistrationContext
 from scion_sdk.identity import current_actor
@@ -212,15 +211,14 @@ async def _exercise(
     }
     assert merge_calls == []
 
-    # With approval_ref the merge runs through the client.
+    # A proof does not run the merge without the serving gate (it redeems there).
     with verifier_installed():
-        # No gate middleware here, so the tool itself redeems, bound to its method name.
         reference = issue("merge_pull_request", {"number": 7}, current_actor().actor_id)
-        merged = await caller.call_tool(merge, {"number": 7, "approval_ref": reference})
-    merged_first = merged.content[0]
-    assert isinstance(merged_first, TextContent)
-    assert merged_first.text == "merged 7"
-    assert merge_calls == [(7, "merge")]
+        ungated = await caller.call_tool(
+            merge, {"number": 7, "approval_ref": reference}
+        )
+    assert (ungated.structured_content or {})["code"] == "approval_gate_required"
+    assert merge_calls == []
 
 
 @pytest.mark.spec("SCION-SCM-R003.5")

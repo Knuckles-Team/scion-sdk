@@ -33,6 +33,8 @@ from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from scion_sdk.identity import ANONYMOUS_ACTOR
+
 __all__ = [
     "APPROVAL_CODES",
     "DIGEST_EXCLUDED",
@@ -64,6 +66,8 @@ APPROVAL_CODES = frozenset(
         "approval_verifier_unconfigured",
         "approval_transition_refused",
         "approval_self_approved",
+        "approval_caller_anonymous",
+        "approval_gate_required",
     }
 )
 
@@ -284,6 +288,8 @@ async def redeem(
     state = ApprovalState.REQUESTED
     if not isinstance(reference, str) or not reference:
         raise ApprovalRefused("approval_required", state)
+    if caller == ANONYMOUS_ACTOR.actor_id:
+        raise ApprovalRefused("approval_caller_anonymous", transition(state, "reject"))
     verifier = _verifier
     if verifier is None:
         raise ApprovalRefused(

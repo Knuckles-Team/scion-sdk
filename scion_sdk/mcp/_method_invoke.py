@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable
-from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastmcp import Context
@@ -13,10 +12,9 @@ from pydantic import Field
 from pydantic_core import to_jsonable_python
 
 from scion_sdk.entitlements import require_entitled
-from scion_sdk.identity import current_actor
 from scion_sdk.mcp._method_params import _ParamShape
 from scion_sdk.mcp.action_dispatch import parse_json_object
-from scion_sdk.mcp.approval import ApprovalRefused, gate_admitted, redeem
+from scion_sdk.mcp.approval import gate_admitted
 from scion_sdk.mcp.concurrency import invoke_client_method
 from scion_sdk.mcp.context import confirmation_refusal, ctx_confirm_destructive
 from scion_sdk.mcp.destructive import is_dry_run
@@ -56,7 +54,7 @@ def _fallback(value: Any) -> Any:
 def _approval_refusal(
     method_name: str, code: str = "approval_required"
 ) -> dict[str, Any]:
-    """Refusal for an owner-approved call whose ``approval_ref`` is absent or does not redeem.
+    """Refusal for an owner-approved call whose ``approval_ref`` is absent or not redeemed by the serving gate.
 
     The flagged tool makes no client call (SCION-SCM-R003.3); the payload
     carries the typed code (``approval_required`` when none was given) so the
@@ -123,17 +121,9 @@ async def _invoke(
         if not preview and (not isinstance(approval_ref, str) or not approval_ref):
             return _approval_refusal(method_name)
         if not preview and not gate_admitted():
-            # Not served through the gate: redeem here, so no path runs on a bare string.
-            try:
-                await redeem(
-                    approval_ref,
-                    tool=method_name,
-                    arguments=kwargs,
-                    caller=current_actor().actor_id,
-                    now=datetime.now(UTC),
-                )
-            except ApprovalRefused as refused:
-                return _approval_refusal(method_name, refused.code)
+            # The serving gate redeems the approval for the served tool name; a
+            # tool reached any other way has no approval to honour, so it refuses.
+            return _approval_refusal(method_name, "approval_gate_required")
     if destructive and not preview:
         confirmation = await ctx_confirm_destructive(
             ctx,

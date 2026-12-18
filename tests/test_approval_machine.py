@@ -35,6 +35,7 @@ from scion_sdk.mcp.call_context import (
     REFUSAL_CODES,
     ToolContextMiddleware,
 )
+from scion_sdk.mcp.tool_surface import register_tool_surface
 from scion_sdk.testing.approval import (
     DEFAULT_APPROVER,
     ApprovalTestVerifier,
@@ -434,3 +435,63 @@ def test_the_child_process_launcher_installs_the_test_verifier_from_the_shared_k
         assert isinstance(seen[0], ApprovalTestVerifier)
     finally:
         set_approval_verifier(None)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+async def test_an_anonymous_caller_never_redeems_and_the_verifier_is_not_asked() -> (
+    None
+):
+    with verifier_installed() as verifier:
+        reference = issue("wipe", {}, "anonymous", now=NOW, approval_id="n1")
+        refused = await _refusal(reference, caller="anonymous")
+        assert (refused.code, refused.state) == (
+            "approval_caller_anonymous",
+            ApprovalState.REFUSED,
+        )
+        assert verifier.verified == [] and verifier.spent == set()
+        named = issue("wipe", {}, "system", now=NOW, approval_id="n2")
+        assert await _redeem(named, caller="system") is ApprovalState.SPENT
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+async def test_a_proof_for_one_served_tool_never_redeems_on_another_that_shares_its_method() -> (
+    None
+):
+    calls: list[str] = []
+
+    class Backend_:
+        def wipe(self) -> str:
+            """Wipe.
+
+            DELETE /wipe
+            """
+            calls.append("wipe")
+            return "wiped"
+
+    mcp: FastMCP[Any] = FastMCP("share")
+    mcp.add_middleware(_As())
+    mcp.add_middleware(ToolContextMiddleware("share"))
+    for service in ("first", "second"):
+        register_tool_surface(
+            mcp,
+            service=service,
+            client_cls=Backend_,
+            get_client=Backend_,
+            manifest=[
+                {
+                    "method": "wipe",
+                    "http": "DELETE /wipe",
+                    "owner_approval_required": True,
+                }
+            ],
+        )
+    with verifier_installed():
+        async with Client(mcp) as client:
+            proof = issue("first_wipe", {}, "alice")
+            with pytest.raises(MCPError, match="approval_unbound"):
+                await client.call_tool("second_wipe", {"approval_ref": proof})
+            assert calls == []
+            await client.call_tool(
+                "first_wipe", {"approval_ref": proof, "confirm": True}
+            )
+            assert calls == ["wipe"]
