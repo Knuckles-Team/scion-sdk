@@ -22,7 +22,7 @@ __all__ = [
 ENGINE_CAPABILITIES: Mapping[str, tuple[str, str]] = {
     "InstanceProfile": ("medulla.generated.source_ingestion", "InstanceProfile"),
     "ProfileSubmission": ("medulla.generated.source_ingestion", "ProfileSubmission"),
-    "DescribeContract": ("medulla.generated.models", "DescribeContractPage"),
+    "DescribeContract": ("medulla.client", "MedullaClient.describe_contract"),
     "WalletKeyTrustGet": ("medulla.generated.compute", "send_wallet_key_trust_get"),
     "SchemaDriftQuarantinedError.drift": ("medulla", "SchemaDriftQuarantinedError"),
     "IndexHarnessSessionBatch": (
@@ -30,12 +30,12 @@ ENGINE_CAPABILITIES: Mapping[str, tuple[str, str]] = {
         "GraphOperationsClient.index_harness_session_batch",
     ),
     "MeetingTranscriptRevision": (
-        "medulla.client",
-        "MedullaClient.meeting_transcript_revision",
+        "medulla.generated.ingestion",
+        "send_meeting_transcript_revision",
     ),
     "VerifySourceQueryApproval": (
         "medulla.client",
-        "MedullaClient.verify_source_query_approval",
+        "ControlLeaseClient.verify_source_query_approval",
     ),
 }
 

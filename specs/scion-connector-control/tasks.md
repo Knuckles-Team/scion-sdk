@@ -85,6 +85,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T078 [US1] SCION-CONNECTOR-CONTROL-R045.10 Refuse an unproven self-declared read_only.
 - [x] T079 [US1] SCION-CONNECTOR-CONTROL-R045.11 Certify checks the live declared tools and writes no file.
 - [ ] T080 [US1] SCION-CONNECTOR-CONTROL-R045.12 Operation descriptors travel in the handshake.
+- [ ] T367 [US1] SCION-CONNECTOR-CONTROL-R045.13 The engine capability check names what the installed client exports.
 - [ ] T081 [US1] SCION-CONNECTOR-CONTROL-R046.1 Model.
 - [ ] T082 [US1] SCION-CONNECTOR-CONTROL-R046.2 Behavior.
 - [ ] T083 [US1] SCION-CONNECTOR-CONTROL-R046.3 Wiring.

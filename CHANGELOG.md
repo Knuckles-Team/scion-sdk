@@ -45,6 +45,8 @@
 
 ### Fixed
 
+- The engine capability check names what the medulla 3.3.6 client exports, so it no longer refuses `DescribeContract`,
+  `VerifySourceQueryApproval` and `MeetingTranscriptRevision`, which the engine serves (SCION-CONNECTOR-CONTROL-R045.13).
 - A `SKILL.md` nested under a skill's folder (a scaffold template in its assets) is no longer captured as a skill of its own, so a
   pack of such a skill builds.
 - The shipped core catalog is regenerated for the medulla 3.3.6 engine (1583 classes, 904 properties) and records the medulla commit it
