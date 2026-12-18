@@ -1,7 +1,7 @@
 # Contract — the case verifier port
 
 Provider: medulla MEDULLA-DECISION-ENGINE-R911.8
-Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R950
+Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R951
 
 ## Wire shape
 
@@ -16,7 +16,7 @@ Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R950
 
 ## Authoritative types
 
-The case record and its machine: medulla `MEDULLA-DECISION-ENGINE-R911.1` and `MEDULLA-DECISION-ENGINE-R911.6`. The port type and `CaseVerdict`: `SCION-CONNECTOR-CONTROL-R950`.
+The case record and its machine: medulla `MEDULLA-DECISION-ENGINE-R911.1` and `MEDULLA-DECISION-ENGINE-R911.6`. The port type and `CaseVerdict`: `SCION-CONNECTOR-CONTROL-R951`.
 
 ## Test vectors
 
