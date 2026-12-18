@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- `scripts/release_build.sh <commit> <out-dir>` builds the wheel and sdist from `git archive <commit>` and
+  `scripts/check_distribution_files.py` fails a distribution that holds an untracked file such as bytecode
+  (SCION-QUALITY-RELEASE-R008).
 - The routed test site takes a `clock`, and `check_web_source` takes `arrival_times`, so a connector checks request spacing
   on the virtual clock its rate limiter uses (SCION-SOURCE-INGEST-R005.40.2).
 - `EngineCompute.select_algorithms` reads the engine's typed SPARQL result (variables and typed terms) instead of an
