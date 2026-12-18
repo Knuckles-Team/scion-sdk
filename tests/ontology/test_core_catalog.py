@@ -51,12 +51,9 @@ def _pinned_floor() -> str:
 def test_the_shipped_catalog_is_the_pinned_release_and_holds_the_stable_parents() -> (
     None
 ):
-    # The catalog is for an engine release no older than the floor the SDK pins, and
-    # records the medulla commit it was read from so the release tag can regenerate it.
-    def release(version: str) -> tuple[int, ...]:
-        return tuple(int(part) for part in version.split("."))
-
-    assert release(catalog_medulla_version()) >= release(_pinned_floor())
+    # The catalog is for the engine release the SDK requires, and records the medulla
+    # commit it was read from so the release tag can regenerate it and diff to zero.
+    assert catalog_medulla_version() == _pinned_floor()
     commit = catalog_source_commit()
     assert commit is not None and len(commit) == 40
     classes = declared_classes()

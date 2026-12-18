@@ -31,8 +31,14 @@
   (SCION-CONNECTOR-CONTROL-R945). A source checkpoint has typed states and its cursor moves only with a committed batch
   (SCION-SOURCE-INGEST-R929).
 
+### Changed
+
+- The medulla floor is 3.3.6, the engine release the shipped core catalog is for.
+
 ### Fixed
 
+- A `SKILL.md` nested under a skill's folder (a scaffold template in its assets) is no longer captured as a skill of its own, so a
+  pack of such a skill builds.
 - The shipped core catalog is regenerated for the medulla 3.3.6 engine (1583 classes, 904 properties) and records the medulla commit it
   was read from, so connectors are validated against the ontology the engine loads. `scripts/gen_core_catalog.py` follows the moved
   schema-sources crate and takes `--rev` and `--release`.
