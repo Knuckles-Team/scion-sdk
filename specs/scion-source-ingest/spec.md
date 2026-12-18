@@ -143,6 +143,8 @@ A connector author or host integrator relies on the SDK for this capability: One
 
 1. **Given** a connector or host that uses the SDK capability named in SCION-SOURCE-INGEST-R001, **When** it exercises "Runner runs independent stages concurrently and resumes each from its receipt (rollup)", **Then** the test bound to that row passes and the refusals the row names are typed.
 2. **Given** any active row of this spec, **When** the pre-push hooks run, **Then** its caller chain, shape and test are named in requirements.md and the row has a task line.
+3. **Given** a unit whose text uses pronouns and aliases, **When** the worker extracts facts with a resolver, **Then** each fact carries its mention context and its evidence span still re-extracts the original text (SCION-SOURCE-INGEST-R931).
+4. **Given** a caller with no model, **When** it asks a verifier helper, **Then** it receives the fallback marked unverified in at most 1 millisecond (SCION-SOURCE-INGEST-R932).
 
 ### Edge Cases
 
@@ -187,10 +189,14 @@ A connector author or host integrator relies on the SDK for this capability: One
 - **FR-030**: Sync scheduler submits ingest jobs through the engine queue. Rows: SCION-SOURCE-INGEST-R907.
 - **FR-031**: Runner provides an OCR extractor for scanned images. Rows: SCION-SOURCE-INGEST-R908.
 - **FR-032**: External graph and GraphQL discovery probe. Rows: SCION-SOURCE-INGEST-R909.
+- **FR-033**: Coreference before extraction: mentions resolve inside a 2,000-token window and each fact carries its mention context while its evidence span still points at the original bytes. Rows: SCION-SOURCE-INGEST-R931.
+- **FR-034**: Verifier callbacks: the SDK carries the contradiction and entity-match questions to the caller's model with a fallback and holds no catalog or threshold. Rows: SCION-SOURCE-INGEST-R932.
 
 ## Success Criteria
 
 - **SC-001**: Every active row is proven by its bound test and the pre-push gates pass. Rows: SCION-SOURCE-INGEST-R001.
+- **SC-002**: On the `coref_300` fixture resolved-mention accuracy is at least 0.90 with a stub resolver and at least 0.85 with the rule resolver, and 100 percent of evidence spans re-extract the original text. Rows: SCION-SOURCE-INGEST-R931.
+- **SC-003**: With no model bound a verifier helper returns the fallback in at most 1 ms and a model timeout returns the fallback with the reason verifier_timeout. Rows: SCION-SOURCE-INGEST-R932.
 
 ## Assumptions
 

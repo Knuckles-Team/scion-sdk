@@ -73,6 +73,14 @@ A work-bound test counts scan steps with no clock.
 
 None.
 
+## Competitive techniques for first-run experience
+
+A specialist agent framework gets a new user to a working agent in one sitting, and its quick-start pages are exercised by its own build, so a stale step fails a merge. Our connector builder was a skill plus a hand-written server file, and the tutorial was prose that no job ran, so the time to a first connector was unmeasured and the tutorial could drift without a signal.
+
+The rows go further in three ways. One command generates a connector that carries its own contract tests and passes the surface conformance check, so the first connector is complete and not a skeleton. The ten-minute claim is a CI receipt per release, so it cannot silently regress. The coverage report shows every connector's class, completeness and last release on the catalog page, which no specialist framework publishes for its integration set.
+
+Target derivation, stated as starting defaults. The 600-second budget is about twice the expected sum of a clean install of 60 to 120 seconds, a generation of under 5 seconds, a check of about 30 seconds, a server start of under 10 seconds and a call of under 2 seconds. The limit of 6 commands is the 5 commands of the scripted run plus one spare. The 900-second tutorial budget is 1.5 times the scripted run because the tutorial has more blocks. The 60-second report budget is 250 roots over 4 workers at about 0.9 second per root. A measurement on this platform replaces each number.
+
 ## Grounding
 
 - Pack sink: `scion_sdk/sinks/medulla.py:127` (`_import_pack`) submits the pack through the generated facade and retries one head conflict (`SCION-CONNECTOR-CONTROL-R001`).
@@ -83,6 +91,11 @@ None.
 - Upstream registry: `scion_sdk/mcp/upstreams/stdio.py:65` (`build_stdio_command`) and `scion_sdk/mcp/upstreams/health.py:223` (`has_fatal`) back `SCION-CONNECTOR-CONTROL-R914`.
 - Import boundary: `scion_sdk/testing/_fleet_scan.py:66` (`scan_for_meristem_imports`) backs `SCION-CONNECTOR-CONTROL-R067`.
 - Boundary rows: `SCION-CONNECTOR-CONTROL-R037` to `R044` record the cross-repo prerequisites in `plan.md`.
+- Entry point: `scion_sdk/connector/__init__.py:1` holds the `Connector` declaration and `run` that the generated package imports (SCION-CONNECTOR-CONTROL-R071).
+- Caller: `scion_sdk/testing/conformance.py:150` `check_surface_complete` grades a connector's surface and the coverage report reuses it (SCION-CONNECTOR-CONTROL-R916.5).
+- Entry point: `scion_sdk/testing/fleet_migration.py:311` `fleet_census_receipt` enumerates connector roots, reused by the report (SCION-CONNECTOR-CONTROL-R014.27).
+- Documentation: `docs/tutorial.md:1` is the prose tutorial that the runner executes (SCION-CONNECTOR-CONTROL-R953).
+- Entry point: `pyproject.toml:241` lists the console scripts where `scion-connector` is added (SCION-CONNECTOR-CONTROL-R952).
 
 ## Assumptions
 
@@ -90,16 +103,18 @@ None.
 - A-2: A row marked planned may already have code. Status: decided D-2. Decision: a planned marker is removed where its test or code exists, because status is computed, and a remaining difference is listed under Contradictions.
 - A-3: Seam contracts under `contracts/` already name the cross-repo rows the clauses cite. Status: resolved-by-fact `plan.md:1061`. Decision: cite the contract rows from the matrix and the seams list.
 - A-4: The failure-mode matrix lives in `test-spec.md`. Status: resolved-by-fact `test-spec.md:676`. Decision: keep one matrix in `test-spec.md`.
+- A-5: The `scion-connector` command does not exist yet, so R952 creates it in the SDK. Status: decided D-6. Decision: the command lives in `scion_sdk/connector/` and ships in the base wheel.
+- A-6: A timing target depends on the machine and the package index. Status: decided D-7. Decision: each target is a starting default, the CI receipt records the hardware class, and a measurement on this platform replaces the number.
 
 ## Gap sweep
 
 - crud: SCION-CONNECTOR-CONTROL-R001
-- consumers: SCION-CONNECTOR-CONTROL-R914
+- consumers: SCION-CONNECTOR-CONTROL-R914, SCION-CONNECTOR-CONTROL-R954
 - config: SCION-CONNECTOR-CONTROL-R016
-- docs: SCION-CONNECTOR-CONTROL-R018
+- docs: SCION-CONNECTOR-CONTROL-R018, SCION-CONNECTOR-CONTROL-R953
 - observability: SCION-CONNECTOR-CONTROL-R065.1
 - security-privacy: SCION-CONNECTOR-CONTROL-R035.2
-- performance: SCION-CONNECTOR-CONTROL-R050.9
+- performance: SCION-CONNECTOR-CONTROL-R050.9, SCION-CONNECTOR-CONTROL-R952
 - deploy: SCION-CONNECTOR-CONTROL-R650.1.2
 - non-goals: SCION-CONNECTOR-CONTROL-R067
 
@@ -151,12 +166,16 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - D-3: A `Refuses:` code that no code path raises is written as `none`, and the reason is named in the Outcome or the body. This covers `R020.4`, `R048.5`, `R048.6`, `R068.4` and `R932.1`.
 - D-4: The `Planned` and `Landed` labels in the acceptance tables of `test-spec.md` are owner-written and stay as they are. A named file that does not exist stays marked planned in its row.
 - D-5: Grounding and row cites are verified line by line against the source during review; a cite that lands on a blank or wrong line, or on a symbol another repository never held, is corrected in place without changing the row's requirement.
+- D-6: The command is the SDK's own and the connector builder skill of the skill repository becomes a client of it, so the scaffold has one owner.
+- D-7: Latency and wall-clock targets are starting defaults with a recorded receipt, never a gate that blocks without its receipt.
 
 ## Alternatives
 
 - Rewrite every disagreeing row to match the code, including requirements the code does not meet. Rejected: status is computed from tests, so a rewrite would hide the gap. Stale facts are corrected and unmet requirements stay as C-n.
 - Invent upper-snake codes for the lowercase reasons. Rejected: a code that the code does not raise would be a false claim.
 - Split the directory into smaller specs. Rejected: the rows share one SDK surface and a split would break their `Depends:` links.
+- Generate only a skeleton and leave the operations to the author. Rejected: the ten-minute target needs a package that serves a tool with zero hand edits.
+- Run the tutorial from a notebook runner. Rejected: it adds a heavy dependency for what three marker comments and a short parser do.
 
 ## Review
 

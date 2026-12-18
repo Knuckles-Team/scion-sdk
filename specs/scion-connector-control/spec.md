@@ -231,6 +231,8 @@ A connector author or host integrator relies on the SDK for this capability: A c
 
 1. **Given** a connector or host that uses the SDK capability named in SCION-CONNECTOR-CONTROL-R001, **When** it exercises "Pack retries reuse one key", **Then** the test bound to that row passes and the refusals the row names are typed.
 2. **Given** any active row of this spec, **When** the pre-push hooks run, **Then** its caller chain, shape and test are named in requirements.md and the row has a task line.
+3. **Given** a clean machine with only the package index, **When** a person installs the SDK and runs the five commands of the first-connector script, **Then** a generated connector answers a live call within 600 seconds with no hand edit (SCION-CONNECTOR-CONTROL-R952).
+4. **Given** the SDK tutorial, **When** the tutorial job runs, **Then** every command block executes in order and a broken block fails the build (SCION-CONNECTOR-CONTROL-R953).
 
 ### Edge Cases
 
@@ -350,11 +352,16 @@ A connector author or host integrator relies on the SDK for this capability: A c
 - **FR-104A**: Declared upstream tools: a proxy connector declares the tools its upstream serves. Rows: SCION-CONNECTOR-CONTROL-R916.9.
 - **FR-105**: Signing-key rotation: an envelope carries its key identifier and epoch, and the key table bounds the rotation window. Rows: SCION-CONNECTOR-CONTROL-R901.7.
 - **FR-106**: Post-quantum migration: a FIPS 204-class second signature serves the transition, and verification accepts either scheme per the key-epoch table. Rows: SCION-CONNECTOR-CONTROL-R901.8.
+- **FR-107**: First connector in ten minutes: one command turns an OpenAPI document or a declaration into a connector that passes its own checks and serves a tool. Rows: SCION-CONNECTOR-CONTROL-R952.
+- **FR-108**: The SDK tutorial is executable: every command block runs in CI against a stub service and a broken block fails the build. Rows: SCION-CONNECTOR-CONTROL-R953.
+- **FR-109**: Connector coverage report: connectors counted by class with completeness and last release, generated and never committed. Rows: SCION-CONNECTOR-CONTROL-R954.
 
 ## Success Criteria
 
 - **SC-001**: Every active row is proven by its bound test and the pre-push gates pass. Rows: SCION-CONNECTOR-CONTROL-R001.
 - **SC-002**: The planned tests of R901.7 and R901.8 show a retiring key verifying inside the rotation window and refusing outside it, and either signature scheme verifying from the key-epoch table. Rows: SCION-CONNECTOR-CONTROL-R901.7, SCION-CONNECTOR-CONTROL-R901.8.
+- **SC-003**: A scripted run from install to a served call takes at most 600 seconds, 6 commands and 0 manual edits, and the tutorial run takes at most 900 seconds with every block executed. Rows: SCION-CONNECTOR-CONTROL-R952, SCION-CONNECTOR-CONTROL-R953.
+- **SC-004**: The coverage report over 250 connector roots completes in at most 60 seconds and lists every connector once. Rows: SCION-CONNECTOR-CONTROL-R954.
 
 ## Assumptions
 

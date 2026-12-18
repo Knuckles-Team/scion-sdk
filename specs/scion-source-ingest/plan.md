@@ -1079,6 +1079,20 @@ The status read does not move a checkpoint or authorize an identity transition.
 The migration owner must fence concurrent legacy writes before relying on the
 observation. It must account for existing source records and checkpoints.
 
+### Coreference and verifier helpers (SCION-SOURCE-INGEST-R931 and R932)
+
+Pre-untangled design, one line per answer.
+
+- Owner. This repository: unit `runner` for coreference and unit `decide` for the verifier helpers. The engine owns admission, candidate generation, the uncertain band and the question catalog.
+- Cohesion. `coreference.py` sits beside `ontology_extraction.py` because the prompt builder is its only caller; `verify.py` sits beside `consumers.py` with the other call-site helpers.
+- Dependency direction. `extract_facts` imports `coreference` downward; `verify.py` imports the decide types downward; nothing imports back up.
+- Interface depth. `resolve_unit` hides windowing, carry and digests; each verifier helper hides the timeout, the shape check and the fallback.
+- Special cases. None. A model resolver and the rule resolver meet in the one `MentionResolver` protocol.
+- State. None across calls; one unit's resolved mentions live for the extraction call.
+- Environment. No network of its own; the model call is an injected callable and the engine capability gate reads the pinned client.
+
+Choices made in the rows. The resolved mention is shown to the model as a gloss list after each atom, so the atom text and every evidence span stay byte-identical. Rewriting the text with the resolved forms is rejected: the engine's grounding contract needs spans into the original bytes. Resolving across a whole document in one call is rejected: a 2,000-token window with 64 carried mentions bounds the cost and the failure. Holding thresholds or candidate rules in the SDK is rejected by the consumers-of-a-decision rule.
+
 ## Phase 2: Task approach
 
 The rows `SCION-SOURCE-INGEST-R921`, `SCION-SOURCE-INGEST-R921.1`, `SCION-SOURCE-INGEST-R921.3`, `SCION-SOURCE-INGEST-R921.6`, `SCION-SOURCE-INGEST-R922`, `SCION-SOURCE-INGEST-R922.2`, `SCION-SOURCE-INGEST-R923`, `SCION-SOURCE-INGEST-R923.1` are part of the current release train: the current medulla release depends on them.
@@ -1093,11 +1107,17 @@ none
 
 Gates: the repository pre-commit hooks (`pre-commit run --all-files -c .config/pre-commit.yaml`) and the bound tests named per row. No scanner gaming and no duplicate implementation.
 
+Rows R931 and R932 add pytest files only. The accuracy and latency targets are starting defaults with recorded receipts, and a measurement on this platform replaces them in the same change.
+
 ## Production caller chain
 
 Each row names its caller chain from the entry point to the owner and the effect boundary; obsolete paths are deleted in the same change.
+
+Coreference is reached from `ConnectorWorker._sync` through `extract_facts`; the verifier helpers are reached from the call sites that hold a model callable; each row names its own chain.
 
 ## Cross-repo seams
 
 - Ontology-guided extraction and derived text, consumers `SCION-SOURCE-INGEST-R921.1`, `R921.3`, `R922.2` and `R923.1`; see [contracts/scion-ontology-extraction.md](contracts/scion-ontology-extraction.md).
 - Recorded worker batches, provider `SCION-SOURCE-INGEST-R921.6`; see [contracts/scion-recorded-batches.md](contracts/scion-recorded-batches.md).
+- Mention context on extracted facts: `SCION-SOURCE-INGEST-R931`, consumer `MEDULLA-INGEST-WORKER-R921.1`; see [contracts/mention-context.md](contracts/mention-context.md).
+- Verifier answers for the two published questions: `SCION-SOURCE-INGEST-R932`, consumers `MEDULLA-DECISION-ENGINE-R700.9` and `MEDULLA-UNIFIED-DATA-PLANE-R030.13`; see [contracts/verifier-answer.md](contracts/verifier-answer.md).
