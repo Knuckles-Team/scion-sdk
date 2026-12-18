@@ -670,3 +670,4 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R936.4` | `tests/test_seed_catalog_served.py::test_a_schema_member_with_an_individual_fails_the_build_naming_subject_and_class` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R936.5` | `tests/test_conformance_plugin.py::test_a_package_ontology_with_an_individual_fails_schema_vocabulary_only` (L2). |
 | Planned | `SCION-CONNECTOR-CONTROL-R936.6` | `tests/test_seed_catalog_served.py::test_contracts_and_catalog_files_ship_as_seed_catalog_and_the_pack_ontology_holds_vocabulary_only` (L3). |
+| Planned | `SCION-CONNECTOR-CONTROL-R936.7` | `tests/test_seed_catalog_served.py::test_split_part_is_deterministic_and_stable_by_subject` (L1), `::test_catalog_over_eight_mib_round_trips_in_numbered_sub_parts` and `::test_seed_total_over_the_knob_is_refused` (L3). |

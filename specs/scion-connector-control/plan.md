@@ -992,6 +992,8 @@ The engine bounds the composed schema at 2 MiB and refuses a schema member that 
 
 Decision, one rule in two places: the rule and its engine declaration list are those of `MEDULLA-TYPED-PACKS-R821.1`, copied as data (a test compares the lists), because the SDK must not depend on engine sources. The pack's own catalog vocabulary is admitted by the `seed:admittedPart` annotation (`MEDULLA-TYPED-PACKS-R821.2`) and checked at build as `seed_domain_predicate`.
 
+Scale: a part larger than 8 MiB or 50,000 triples is cut into numbered sub-parts bucketed by the SHA-256 of the subject IRI over a power-of-two bucket count (R936.7), so an unchanged subject keeps its sub-part and a re-import replaces only the sub-parts whose digest changed; the whole seed is bounded by one knob, `SCION_SEED_MAX_TOTAL_BYTES`, not by a fixed per-import cap. The schema size check measures with pyoxigraph so it equals the engine's count. No transitional engine-kind fallback exists: the `medulla` floor moves to the release that has `SEED_PART`.
+
 Rollout: the SDK release carries R936; each connector then moves any hand-authored individuals to `seed/catalog/` in its own repository; the engine check merges last (`MEDULLA-TYPED-PACKS-R821`, plan section R821).
 ## Phase 2: Task approach
 

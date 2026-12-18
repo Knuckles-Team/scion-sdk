@@ -21,14 +21,24 @@ from scion_sdk.artifacts.pack_sources import (
     _validate_resource_descriptors,
 )
 from scion_sdk.artifacts.schema_individuals import schema_member_findings
+from scion_sdk.artifacts.schema_size import (
+    MAX_SCHEMA_DOCUMENT_BYTES,
+    composed_schema_bytes,
+    oversized_member,
+)
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.pack_declaration import ConnectorPackDeclaration
 from scion_sdk.manifest.resource_descriptor import (
     RESOURCES_URI,
 )
+from scion_sdk.manifest.seed_graph import SEED_MAX_TOTAL_BYTES_ENV, seed_max_total_bytes
 from scion_sdk.manifest.sources import IngestSourceDeclaration
 from scion_sdk.ports.artifact_kind import ArtifactKind
-from scion_sdk.ports.errors import MalformedArtifactError, SchemaInstanceDataError
+from scion_sdk.ports.errors import (
+    MalformedArtifactError,
+    SchemaInstanceDataError,
+    SchemaTooLargeError,
+)
 from scion_sdk.ports.session import McpSession, TransportEndpoint
 from scion_sdk.ports.sink import CapturedConnectorPack
 
@@ -38,31 +48,55 @@ if TYPE_CHECKING:
 __all__ = ["build_content_pack"]
 
 
-def _seed_part_kind() -> PackEntryKind:
-    """The engine's seed-part entry kind, or the generic resource kind on an engine wheel without it (R936.3)."""
-    return getattr(PackEntryKind, "SEED_PART", PackEntryKind.RESOURCE)
-
-
-_SEED_PART_PATH = re.compile(r"^seed://[^/]+/(identity|catalog|references)\.ttl$")
+_SEED_PART_PATH = re.compile(
+    r"^seed://[^/]+/(?P<part>identity|catalog|references)(?:/(?P<n>0|[1-9][0-9]*))?\.ttl$"
+)
 
 
 def _pack_uri(entry: CapturedArtifact) -> str:
     """The pack URI of an entry: a served seed part is ``seed://<part>`` (R936.3)."""
     match = _SEED_PART_PATH.match(entry.uri)
-    return f"seed://{match.group(1)}" if match else entry.uri
+    if match is None:
+        return entry.uri
+    number = match.group("n")
+    return f"seed://{match.group('part')}" + (f"/{number}" if number else "")
 
 
 def _check_schema_members(entries: Sequence[CapturedArtifact]) -> None:
-    """Refuse a pack whose ontology or shapes member holds an individual (R936.4)."""
-    members = [
-        (entry.uri, entry.body)
-        for entry in entries
-        if entry.kind == "resource"
-        and entry.uri.partition("://")[0] in {"ontology", "shapes"}
-    ]
-    findings = schema_member_findings(members)
+    """Refuse a pack whose ontology or shapes member holds an individual or whose composed schema is too large (R936.4)."""
+    by_scheme: dict[str, list[tuple[str, str]]] = {"ontology": [], "shapes": []}
+    for entry in entries:
+        scheme = entry.uri.partition("://")[0]
+        if entry.kind == "resource" and scheme in by_scheme:
+            by_scheme[scheme].append((entry.uri, entry.body))
+    findings = schema_member_findings([m for ms in by_scheme.values() for m in ms])
     if findings:
         raise SchemaInstanceDataError(findings[0])
+    for scheme, members in by_scheme.items():
+        member = oversized_member(members)
+        if member is not None:
+            raise SchemaTooLargeError(
+                f"ATTACH_PACK_SCHEMA_TOO_LARGE: {scheme} member '{member}' exceeds "
+                f"{MAX_SCHEMA_DOCUMENT_BYTES} bytes"
+            )
+        if composed_schema_bytes(members) > MAX_SCHEMA_DOCUMENT_BYTES:
+            raise SchemaTooLargeError(
+                f"ATTACH_PACK_SCHEMA_TOO_LARGE: composed {scheme} projection exceeds "
+                f"{MAX_SCHEMA_DOCUMENT_BYTES} bytes"
+            )
+
+
+def _check_seed_total(entries: Sequence[CapturedArtifact]) -> None:
+    """Refuse a pack whose seed parts together exceed the total knob (R936.7)."""
+    total = sum(
+        len(entry.body.encode())
+        for entry in entries
+        if entry.kind == "resource" and entry.uri.startswith("seed://")
+    )
+    if total > seed_max_total_bytes():
+        raise MalformedArtifactError(
+            f"SEED_TOO_LARGE: the seed parts total {total} bytes, over {SEED_MAX_TOTAL_BYTES_ENV}"
+        )
 
 
 _RESOURCE_KINDS = {
@@ -74,7 +108,7 @@ _RESOURCE_KINDS = {
     "model-profile": PackEntryKind.MODEL_PROFILE,
     "a2a-card": PackEntryKind.A2A_CARD,
     "data": PackEntryKind.RESOURCE,
-    "seed": _seed_part_kind(),
+    "seed": PackEntryKind.SEED_PART,
 }
 _KINDS = {
     "tool": PackEntryKind.TOOL,
@@ -197,8 +231,9 @@ async def build_content_pack(
     entries = await _capture_entries(session, kinds, server)
     _require_unique_uris(entries)
     _validate_resource_descriptors(entries)
-    _check_schema_members(entries)
     entries = _scope_imports(entries)
+    _check_schema_members(entries)
+    _check_seed_total(entries)
     contract_entries = _source_contract_entries(entries, connector, declaration)
     if declaration is None:
         _check_contract_transports(contract_entries)

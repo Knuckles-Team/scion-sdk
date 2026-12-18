@@ -61,6 +61,7 @@ __all__ = [
     "PROMPT_META_KEY",
     "RELEASE_URI",
     "SEED_PART_URI",
+    "SEED_SUB_PART_URI",
     "ConnectorContent",
     "ContentError",
     "ContentRegistration",
@@ -80,6 +81,8 @@ RELEASE_URI = "connector://release"
 
 #: One seed part resource of a connector (R068.1, R936.1): ``identity``, ``catalog`` or ``references``.
 SEED_PART_URI = "seed://{connector}/{part}.ttl"
+#: Sub-part ``n`` of a part held in several bodies (R936.7).
+SEED_SUB_PART_URI = "seed://{connector}/{part}/{n}.ttl"
 
 
 @dataclass(frozen=True)
@@ -258,6 +261,7 @@ def register_connector_content(
 DIGEST_META_KEY = "scion/digest"
 _SEED_NS = "urn:scion:seed:"
 _SEED_DIGESTS: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
+_SEED_URIS: WeakKeyDictionary[Any, frozenset[str]] = WeakKeyDictionary()
 _SEED_SOURCES: WeakKeyDictionary[
     Any, tuple[ConnectorContent, Callable[[], list[dict[str, Any]]]]
 ] = WeakKeyDictionary()
@@ -334,19 +338,27 @@ def _seed_resources(
     emitted = emit_seed_turtle(seed_declaration(content, descriptors))
     resources = []
     for part in SEED_PARTS:
-        body = emitted.parts[part]
-        if not body:
-            continue
-        uri = SEED_PART_URI.format(connector=content.connector, part=part)
-        resources.append(
-            TextResource(
-                uri=AnyUrl(uri),
-                name=uri,
-                text=body,
-                mime_type="text/turtle",
-                meta={DIGEST_META_KEY: emitted.digests[part]},
+        bodies = emitted.sub_parts[part]
+        digests = emitted.sub_digests[part]
+        for number, body in enumerate(bodies):
+            if len(bodies) == 1 and not body:
+                continue
+            uri = (
+                SEED_PART_URI.format(connector=content.connector, part=part)
+                if len(bodies) == 1
+                else SEED_SUB_PART_URI.format(
+                    connector=content.connector, part=part, n=number
+                )
             )
-        )
+            resources.append(
+                TextResource(
+                    uri=AnyUrl(uri),
+                    name=uri,
+                    text=body,
+                    mime_type="text/turtle",
+                    meta={DIGEST_META_KEY: digests[number]},
+                )
+            )
     return resources, emitted.digest
 
 
@@ -371,10 +383,19 @@ def _install_seed(mcp: Any) -> bool:
     except ValueError:  # a declared tool is not registered yet
         return False
     resources, digest = _seed_resources(content, descriptors)
-    for resource in resources:
-        mcp.add_resource(resource)
+    _serve_seed(mcp, resources)
     _SEED_DIGESTS[mcp] = digest
     return True
+
+
+def _serve_seed(mcp: Any, resources: list[TextResource]) -> None:
+    """Serve the resources and withdraw a seed resource the new emission no longer has."""
+    served = frozenset(str(resource.uri) for resource in resources)
+    for stale in _SEED_URIS.get(mcp, frozenset()) - served:
+        mcp.local_provider.remove_resource(stale)
+    for resource in resources:
+        mcp.add_resource(resource)
+    _SEED_URIS[mcp] = served
 
 
 def install_pending_seed(mcp: Any) -> bool:
@@ -399,8 +420,7 @@ async def refresh_seed_resource(mcp: Any) -> bool:
     resources, digest = _seed_resources(content, source())
     if _SEED_DIGESTS.get(mcp) == digest:
         return False
-    for resource in resources:
-        mcp.add_resource(resource)
+    _serve_seed(mcp, resources)
     _SEED_DIGESTS[mcp] = digest
     await announce_resources_changed(mcp)
     return True

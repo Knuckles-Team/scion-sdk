@@ -346,3 +346,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T343 [US1] SCION-CONNECTOR-CONTROL-R936.4 Refusal: a schema member with an individual fails the pack build.
 - [ ] T344 [US1] SCION-CONNECTOR-CONTROL-R936.5 Evidence: every connector's test run checks its schema members.
 - [ ] T345 [US1] SCION-CONNECTOR-CONTROL-R936.6 Hot-path proof: a served connector's pack holds vocabulary in its schema and instance data in the catalog.
+- [ ] T346 [US1] SCION-CONNECTOR-CONTROL-R936.7 A part larger than one body is split into numbered sub-parts
