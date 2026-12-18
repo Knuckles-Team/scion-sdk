@@ -2,17 +2,15 @@
 
 For a connector test that serves the real server as a subprocess (stdio or HTTP) and
 calls approval-required tools. The test starts ``python -m
-scion_sdk.testing.approval_launch package.module:function [args...]`` with
-``SCION_TEST_APPROVAL_KEY`` set to the hex key it also gives
-``approval_verifier`` (``ApprovalTestVerifier(bytes.fromhex(key))``), so proofs the
-test issues verify in the child. Test-only: it needs pytest importable, no
+scion_sdk.testing.approval_launch HEXKEY package.module:function [args...]``, where
+``HEXKEY`` is the key the test also gives ``installed_approval_verifier(bytes.fromhex(key))``,
+so proofs the test issues verify in the child. Test-only: it needs pytest importable, no
 production entry point names it, and a host's own configuration cannot select it.
 """
 
 from __future__ import annotations
 
 import importlib
-import os
 import sys
 
 import pytest  # noqa: F401  (the test verifier refuses to exist outside a pytest run)
@@ -22,21 +20,24 @@ from scion_sdk.testing.approval import ApprovalTestVerifier
 
 __all__ = ["main"]
 
-KEY_ENV = "SCION_TEST_APPROVAL_KEY"
+USAGE = "usage: approval_launch HEXKEY package.module:function [args...]"
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Install the verifier from the key in the environment, then run the entry point."""
+    """Install the verifier from the key on the command line, then run the entry point."""
     args = list(sys.argv[1:] if argv is None else argv)
-    if not args or ":" not in args[0]:
-        raise SystemExit("usage: approval_launch package.module:function [args...]")
-    key = os.environ.get(KEY_ENV, "")
+    if len(args) < 2 or ":" not in args[1]:
+        raise SystemExit(USAGE)
+    try:
+        key = bytes.fromhex(args[0])
+    except ValueError:
+        raise SystemExit(USAGE) from None
     if not key:
-        raise SystemExit(f"{KEY_ENV} is not set")
-    set_approval_verifier(ApprovalTestVerifier(bytes.fromhex(key)))
-    module, _, name = args[0].partition(":")
+        raise SystemExit(USAGE)
+    set_approval_verifier(ApprovalTestVerifier(key))
+    module, _, name = args[1].partition(":")
     entry = getattr(importlib.import_module(module), name)
-    sys.argv = [name, *args[1:]]
+    sys.argv = [name, *args[2:]]
     entry()
 
 
