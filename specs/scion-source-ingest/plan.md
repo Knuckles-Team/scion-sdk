@@ -1101,3 +1101,6 @@ Each row names its caller chain from the entry point to the owner and the effect
 
 - Ontology-guided extraction and derived text, consumers `SCION-SOURCE-INGEST-R921.1`, `R921.3`, `R922.2` and `R923.1`; see [contracts/scion-ontology-extraction.md](contracts/scion-ontology-extraction.md).
 - Recorded worker batches, provider `SCION-SOURCE-INGEST-R921.6`; see [contracts/scion-recorded-batches.md](contracts/scion-recorded-batches.md).
+- Link census (R926.22): `scion_sdk/links/contracts.py`. Provider of the authority list that `MEDULLA-CQ-XSRC-R028` carries in its census test; see [contracts/link-contract-key-nodes.md](contracts/link-contract-key-nodes.md).
+- Shopping item link (R926.23): the `shopping-item-link` contract in `scion_sdk/links/entries.py`. Provider of the shared key node that `MEDULLA-CQ-XSRC-R031` (property `listsItem`) and `MEDULLA-CQ-XSRC-R005.7` (planner) consume; see [contracts/link-contract-key-nodes.md](contracts/link-contract-key-nodes.md). The registry census is 17 contracts.
+- Panoramic episode source (R930): `scion_sdk/ingest/episode.py`. Provider of the gateway side of the seam that `MEDULLA-ROBOTICS-MODALITIES-R018` consumes; see [contracts/panoramic-episode-source.md](contracts/panoramic-episode-source.md); it builds on the edge device ingest provider `SCION-SOURCE-INGEST-R001`.
