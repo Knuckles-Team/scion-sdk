@@ -19,6 +19,7 @@ import logging
 import uuid
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,7 @@ from mcp.shared.exceptions import MCPError
 
 from scion_sdk.config import setting
 from scion_sdk.identity import ActorType, current_actor
+from scion_sdk.mcp.approval import APPROVAL_CODES, ApprovalRefused, gate_scope, redeem
 from scion_sdk.mcp.context import (
     ToolExecutionContext,
     ToolExecutionResult,
@@ -56,7 +58,7 @@ REFUSAL_CODES = frozenset(
     {
         "invalid_context",
         "invalid_progress",
-        "approval_required",
+        *APPROVAL_CODES,
         "deadline_exceeded",
         "cancelled",
         "delivery_failed",
@@ -143,11 +145,25 @@ class ToolContextMiddleware(Middleware):
         meta = _message_meta(fast_ctx)
         try:
             execution = self._execution(fast_ctx, tool, meta)
-            await self._admit(
+            redeemed = await self._admit(
                 fast_ctx, tool, execution, meta, context.message.arguments
             )
         except ToolRefusal as refusal:
             raise refusal.to_error() from None
+        with gate_scope() if redeemed else nullcontext():
+            return await self._serve(
+                fast_ctx, tool, execution, meta, context, call_next
+            )
+
+    async def _serve(
+        self,
+        fast_ctx: Any,
+        tool: str,
+        execution: ToolExecutionContext,
+        meta: dict[str, Any],
+        context: MiddlewareContext[Any],
+        call_next: Any,
+    ) -> Any:
         state = self._state_for(execution, fast_ctx)
         token = _state.set(state)
         reason, outcome = "succeeded", "succeeded"
@@ -204,13 +220,24 @@ class ToolContextMiddleware(Middleware):
         execution: ToolExecutionContext,
         meta: dict[str, Any],
         arguments: dict[str, Any] | None = None,
-    ) -> None:
+    ) -> bool:
+        """Admit the call; ``True`` when an approval was redeemed for it (SCION-CONNECTOR-CONTROL-R944)."""
         if _ledger_key(execution) in self._ledger:
             raise ToolRefusal("recovery_unavailable")
-        if meta.get(APPROVAL_META_KEY) or is_dry_run(arguments):
-            return
-        if await _is_destructive(fast_ctx, tool):
-            raise ToolRefusal("approval_required")
+        if is_dry_run(arguments) or not await _is_destructive(fast_ctx, tool):
+            return False
+        reference = meta.get(APPROVAL_META_KEY) or (arguments or {}).get("approval_ref")
+        try:
+            await redeem(
+                reference,
+                tool=tool,
+                arguments=arguments,
+                caller=execution.actor_id,
+                now=self._clock(),
+            )
+        except ApprovalRefused as refused:
+            raise ToolRefusal(refused.code) from None
+        return True
 
     def _state_for(self, execution: ToolExecutionContext, fast_ctx: Any) -> _CallState:
         counters = {"cache_hits": 0, "notification_loss": 0}

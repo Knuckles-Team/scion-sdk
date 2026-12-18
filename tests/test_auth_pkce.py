@@ -134,6 +134,7 @@ async def test_refusal_codes_are_complete() -> None:
         "cancelled",
         "expired",
         "revoked",
+        "ceremony_transition_refused",
     }
     assert expected_codes == REFUSAL_CODES
 
