@@ -380,6 +380,7 @@ timeout = 120
 addopts = "-p no:cacheprovider -rfE"
 markers = [
     "spec: binds a test to a spec requirement ID",
+    "heavy: runs a whole generated project as a child process; run it alone (-n 0), never beside parallel workers",
 ]
 
 [tool.bandit]

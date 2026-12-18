@@ -560,6 +560,7 @@ def test_ontology_graph_check_passes_against_the_core_ontology(connector, tmp_pa
 
 
 # spec: SCION-CONNECTOR-BUILDER-R011.11
+@pytest.mark.heavy
 def test_generated_package_passes_the_sdk_conformance_plugin(installed, connector):
     run = subprocess.run(
         [str(installed), "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rA"],
@@ -951,6 +952,7 @@ def test_wrap_mounts_the_upstream_with_governance_and_no_rest_client(wrapped):
 
 
 # spec: SCION-CONNECTOR-BUILDER-R012.3
+@pytest.mark.heavy
 def test_wrapped_repo_passes_its_own_gates(wrapped, tmp_path):
     pytest.importorskip("pipelines_hooks")
     repo = _git_repo(wrapped / FLEET, tmp_path)

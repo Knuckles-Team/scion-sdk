@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The whole suite in two steps. The heavy tests each run a whole generated project as a child
+# process and are CPU-bound, so they run alone after everything else, never beside parallel
+# workers. SCION_TEST_WORKERS sets the workers of the first step (default 0: serial, which is
+# what CI runs). Extra arguments go to both steps.
+set -euo pipefail
+workers="${SCION_TEST_WORKERS:-0}"
+parallel=()
+if [ "$workers" -gt 0 ]; then parallel=(-n "$workers"); fi
+run=(uv run --frozen --no-sync python -m pytest -q)
+"${run[@]}" -m "not heavy" "${parallel[@]}" "$@"
+"${run[@]}" -m heavy "$@"
