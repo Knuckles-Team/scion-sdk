@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastmcp import Context
@@ -12,8 +13,10 @@ from pydantic import Field
 from pydantic_core import to_jsonable_python
 
 from scion_sdk.entitlements import require_entitled
+from scion_sdk.identity import current_actor
 from scion_sdk.mcp._method_params import _ParamShape
 from scion_sdk.mcp.action_dispatch import parse_json_object
+from scion_sdk.mcp.approval import ApprovalRefused, gate_admitted, redeem
 from scion_sdk.mcp.concurrency import invoke_client_method
 from scion_sdk.mcp.context import confirmation_refusal, ctx_confirm_destructive
 from scion_sdk.mcp.destructive import is_dry_run
@@ -50,19 +53,23 @@ def _fallback(value: Any) -> Any:
     return str(value)
 
 
-def _approval_refusal(method_name: str) -> dict[str, Any]:
-    """Refusal for an owner-approved call made without ``approval_ref``.
+def _approval_refusal(
+    method_name: str, code: str = "approval_required"
+) -> dict[str, Any]:
+    """Refusal for an owner-approved call whose ``approval_ref`` is absent or does not redeem.
 
     The flagged tool makes no client call (SCION-SCM-R003.3); the payload
-    carries the code ``approval_required`` so the caller can retry with the
-    owner approval receipt.
+    carries the typed code (``approval_required`` when none was given) so the
+    caller can retry with an owner approval receipt bound to this call.
     """
     return {
         "cancelled": True,
         "operation": method_name,
-        "code": "approval_required",
+        "code": code,
         "reason": (
             "owner approval required: repeat the call with the approval_ref argument"
+            if code == "approval_required"
+            else f"the approval was refused: {code}"
         ),
     }
 
@@ -115,6 +122,18 @@ async def _invoke(
             approval_ref = kwargs.pop(_APPROVAL_PARAMETER, None)
         if not preview and (not isinstance(approval_ref, str) or not approval_ref):
             return _approval_refusal(method_name)
+        if not preview and not gate_admitted():
+            # Not served through the gate: redeem here, so no path runs on a bare string.
+            try:
+                await redeem(
+                    approval_ref,
+                    tool=method_name,
+                    arguments=kwargs,
+                    caller=current_actor().actor_id,
+                    now=datetime.now(UTC),
+                )
+            except ApprovalRefused as refused:
+                return _approval_refusal(method_name, refused.code)
     if destructive and not preview:
         confirmation = await ctx_confirm_destructive(
             ctx,

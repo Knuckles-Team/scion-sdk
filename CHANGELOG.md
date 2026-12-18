@@ -17,6 +17,16 @@
 - Every generated connector declares what it provides (`DECLARATION`), ships a certification test and a lock file, and
   passes every contract validator on every repository `check` runs against.
 
+### Security
+
+- An approval for an effect-gated call is a structured proof bound to that exact call (tool, argument digest, caller and
+  expiry), checked and spent once by the verifier port the host supplies. Any non-empty string used to pass; it is now
+  refused `approval_unbound`, and with no verifier configured the call refuses `approval_verifier_unconfigured`
+  (SCION-CONNECTOR-CONTROL-R944).
+- The browser sign-in ceremony is an explicit machine: a code is exchanged at most once and never after its deadline
+  (SCION-CONNECTOR-CONTROL-R945). A source checkpoint has typed states and its cursor moves only with a committed batch
+  (SCION-SOURCE-INGEST-R929).
+
 ### Changed
 
 - A generated source reads its typed tool by arguments (`params_style` args).

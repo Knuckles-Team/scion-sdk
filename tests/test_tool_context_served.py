@@ -25,6 +25,7 @@ from scion_sdk.mcp.call_context import (
 )
 from scion_sdk.mcp.destructive import is_dry_run
 from scion_sdk.mcp.tool_surface import register_tool_surface
+from tests.approval_support import issue, verifier_installed
 
 ALICE = ActorContext("alice", ActorType.HUMAN, tenant_id="t1", authenticated=True)
 BOB = ActorContext("bob", ActorType.HUMAN, tenant_id="t2", authenticated=True)
@@ -96,12 +97,15 @@ async def test_served_context_progress_and_approval() -> None:
         no_token = (again.meta or {})["scion/receipt"]
     async with Client(_server(backend, BOB)) as other:
         await other.call_tool("work", {})
-    async with Client(_server(backend)) as client:
-        approved = await client.call_tool(
-            "wipe", {}, meta={APPROVAL_META_KEY: "approval:1"}
-        )
-        with pytest.raises(MCPError):
-            await client.call_tool("wipe", {})
+    with verifier_installed():
+        async with Client(_server(backend)) as client:
+            approved = await client.call_tool(
+                "wipe",
+                {},
+                meta={APPROVAL_META_KEY: issue("wipe", {}, "alice")},
+            )
+            with pytest.raises(MCPError):
+                await client.call_tool("wipe", {})
     assert seen == [(1.0, 3.0), (2.0, 3.0)]  # ordered, before the terminal result
     receipt = meta[RECEIPT_META_KEY]
     assert receipt["last_sequence"] == 2 and receipt["state"] == "succeeded"
@@ -230,18 +234,19 @@ async def test_a_dry_run_preview_of_a_destructive_tool_needs_no_approval() -> No
             backend.effects += 1
         return "preview" if dry_run else "pruned"
 
-    async with Client(mcp) as client:
-        preview = await client.call_tool("prune", {"dry_run": True})
-        assert preview.data == "preview" and backend.effects == 0
-        for arguments in ({}, {"dry_run": False}, {"dry_run": "true"}):
-            with pytest.raises(MCPError) as caught:
-                await client.call_tool("prune", arguments)
-            assert "approval_required" in str(caught.value)
-        assert backend.effects == 0
-        real = await client.call_tool(
-            "prune", {}, meta={APPROVAL_META_KEY: "approval:1"}
-        )
-        assert real.data == "pruned" and backend.effects == 1
+    with verifier_installed():
+        async with Client(mcp) as client:
+            preview = await client.call_tool("prune", {"dry_run": True})
+            assert preview.data == "preview" and backend.effects == 0
+            for arguments in ({}, {"dry_run": False}, {"dry_run": "true"}):
+                with pytest.raises(MCPError) as caught:
+                    await client.call_tool("prune", arguments)
+                assert "approval_required" in str(caught.value)
+            assert backend.effects == 0
+            real = await client.call_tool(
+                "prune", {}, meta={APPROVAL_META_KEY: issue("prune", {}, "alice")}
+            )
+            assert real.data == "pruned" and backend.effects == 1
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R935")
@@ -258,6 +263,7 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
             return "preview" if dry_run else "merged"
 
     mcp: FastMCP[Any] = FastMCP("opdry")
+    mcp.add_middleware(_As(ALICE))
     register_tool_surface(
         mcp,
         service="opdry",
@@ -271,14 +277,20 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
             }
         ],
     )
-    async with Client(mcp) as client:
-        preview = await client.call_tool(
-            "opdry_merge_pull_request", {"number": 3, "dry_run": True}
-        )
-        refused = await client.call_tool("opdry_merge_pull_request", {"number": 3})
-        merged = await client.call_tool(
-            "opdry_merge_pull_request", {"number": 3, "approval_ref": "approval-1"}
-        )
+    with verifier_installed():
+        async with Client(mcp) as client:
+            preview = await client.call_tool(
+                "opdry_merge_pull_request", {"number": 3, "dry_run": True}
+            )
+            refused = await client.call_tool("opdry_merge_pull_request", {"number": 3})
+            merged = await client.call_tool(
+                "opdry_merge_pull_request",
+                {
+                    "number": 3,
+                    # No gate middleware here: the tool redeems, bound to its method name.
+                    "approval_ref": issue("merge_pull_request", {"number": 3}, "alice"),
+                },
+            )
     assert "preview" in str(preview.content)
     assert (refused.structured_content or {}).get("code") == "approval_required"
     assert "merged" in str(merged.content)
