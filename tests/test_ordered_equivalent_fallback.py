@@ -58,6 +58,14 @@ class RecordingTransport:
         raise AssertionError("sync bridge is not used")
 
 
+@pytest.fixture(autouse=True)
+def _ranking_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The ranking question has a latency budget (250 ms by default) after which the declared
+    order stands. These tests are about what the ranked order does, not about that budget
+    (`test_order_timeout_is_clamped` covers it), so a loaded host must not decide the order."""
+    monkeypatch.setenv("CONNECTOR_PATH_ORDER_TIMEOUT_MS", "5000")
+
+
 class BrokenLog(RecordingTransport):
     async def log(self, op: Any) -> Any:
         raise RuntimeError("engine log unavailable")

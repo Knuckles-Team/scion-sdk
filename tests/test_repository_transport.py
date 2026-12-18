@@ -346,3 +346,26 @@ async def test_failed_parse_remains_visible_and_is_resubmitted_on_replay(
     assert retried.batches[1].result is graph.results[3]
     assert retried.batches[1].result is not failed_result
     assert failed_result.file_outcomes[0].verdict == initial_status
+
+
+@pytest.mark.spec("SCION-REPOSITORY-TRANSPORT-R004")
+def test_the_engines_own_outcome_model_passes_outcome_validation() -> None:
+    from types import SimpleNamespace
+
+    from medulla.generated.index_repository import IndexFileOutcome
+
+    from scion_sdk.repository.indexing import _validate_outcomes
+
+    digest = "sha256:" + "a" * 64
+    # The wire keeps the field name `status`; the generated model reads it as `verdict`.
+    real = IndexFileOutcome.model_validate(
+        {
+            "content_digest": digest,
+            "diagnostics": [],
+            "file_path": "a.py",
+            "parser_capability_digest": "sha256:" + "c" * 64,
+            "status": "success",
+        }
+    )
+    files = (SimpleNamespace(path="a.py", blob_digest=digest),)
+    _validate_outcomes(SimpleNamespace(file_outcomes=[real]), files)  # type: ignore[arg-type]

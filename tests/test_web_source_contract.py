@@ -374,3 +374,26 @@ async def test_contract_defaults_protocol_and_kit_surface() -> None:
         "tool": "web_fetch",
         "request": {},
     }
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R005.40.2")
+def test_a_request_is_stamped_when_its_connection_arrives_not_when_its_handler_runs() -> (
+    None
+):
+    import socket
+    import time
+
+    from scion_sdk.testing._routed_http_server import RoutedHttpServer
+    from scion_sdk.testing.http_server import ScriptedResponse
+
+    with RoutedHttpServer({"/a": ScriptedResponse(status=200, body=b"x")}) as server:
+        port = int(server.base_url.rsplit(":", 1)[1])
+        with socket.create_connection(("127.0.0.1", port)) as connection:
+            arrived = time.monotonic()
+            time.sleep(
+                0.3
+            )  # a handler that ran this late would stamp 0.3 s after arrival
+            connection.sendall(b"GET /a HTTP/1.0\r\nHost: x\r\n\r\n")
+            connection.recv(4096)
+        (request,) = server.served("/a")
+    assert request.at - arrived < 0.2

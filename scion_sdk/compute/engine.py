@@ -16,6 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from medulla.generated.models import SparqlResult
+
 from scion_sdk.compute._selection import _iri, _is_not_served, _selection_query
 from scion_sdk.credentials.resolution import resolve_secret_reference
 from scion_sdk.credentials.resolver import CredentialResolver
@@ -165,14 +167,14 @@ class EngineCompute:
         if not vocabulary.endswith(("#", "/")):
             raise ValueError("vocabulary must end with '#' or '/'")
         _iri(vocabulary, "vocabulary")
-        rows = self.call("rdf.sparql", query=_selection_query(analysis, vocabulary))
+        result = self.call("rdf.sparql", query=_selection_query(analysis, vocabulary))
         bindings = [
             AlgorithmBinding(
-                algorithm=str(row["algorithm"]),
-                method=str(row["method"]),
-                op=str(row.get("op") or ""),
+                algorithm=row["algorithm"],
+                method=row["method"],
+                op=row.get("op", ""),
             )
-            for row in rows or []
+            for row in _solution_rows(result)
             if row.get("algorithm") and row.get("method")
         ]
         if not bindings:
@@ -190,6 +192,21 @@ class EngineCompute:
         return self.run(
             self.select_algorithms(analysis, vocabulary=vocabulary)[0], **params
         )
+
+
+def _solution_rows(result: SparqlResult) -> list[dict[str, str]]:
+    """The engine's typed SPARQL result as one ``{variable: lexical value}`` per solution.
+
+    An unbound variable is absent from its row.
+    """
+    return [
+        {
+            name: term.value
+            for name, term in zip(result.vars, row, strict=True)
+            if term is not None
+        }
+        for row in result.rows
+    ]
 
 
 def _connect_client(

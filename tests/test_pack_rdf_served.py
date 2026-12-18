@@ -26,14 +26,15 @@ async def _certify(client, declaration, root) -> str:
     await preflight_pack_turtle(client.rdf, turtle)
     check_mapping_view(root, declaration)
     await client.rdf.add_triples(ntriples=turtle)
-    rows = await client.rdf.sparql(
+    result = await client.rdf.sparql(
         "SELECT ?digest WHERE { ?c a <https://knuckles-team.github.io/ontology/"
         "connector-pack#IngestContract> ; <https://knuckles-team.github.io/ontology/"
         "connector-pack#contractDigest> ?digest }"
     )
-    (row,) = rows
-    write_certification_record(root, declaration, str(row["digest"]))
-    return str(row["digest"])
+    ((cell,),) = result.rows
+    assert cell is not None
+    write_certification_record(root, declaration, cell.value)
+    return cell.value
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R067")

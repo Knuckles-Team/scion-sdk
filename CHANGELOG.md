@@ -2,6 +2,13 @@
 
 ## 0.18.0
 
+### Fixed
+
+- `EngineCompute.select_algorithms` reads the engine's typed SPARQL result (variables and typed terms) instead of an
+  untyped list of dicts, so ontology-driven algorithm selection works against the 3.3.6 client (SCION-CONNECTOR-CONTROL-R014.23).
+- The routed test server stamps a request when its connection arrives, so the web-source conformance spacing check does
+  not depend on handler thread scheduling (SCION-SOURCE-INGEST-R005.40.2).
+
 ### Added
 
 - The SDK's own ontology classes ship SHACL shapes generated from the ontology files (`python -m scion_sdk.ontology.shapes`),

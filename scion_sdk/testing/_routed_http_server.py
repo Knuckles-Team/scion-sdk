@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 import threading
 import time
 from collections.abc import Mapping
@@ -29,7 +30,7 @@ class _RoutedHandler(BaseHTTPRequestHandler):
         owner.requests.append(
             RoutedRequest(
                 path=path,
-                at=time.monotonic(),
+                at=self.server.accepted.pop(self.request, time.monotonic()),
                 user_agent=self.headers.get("user-agent", ""),
             )
         )
@@ -44,6 +45,21 @@ class _RoutedHandler(BaseHTTPRequestHandler):
 
 class _RoutedServer(ThreadingHTTPServer):
     owner: RoutedHttpServer
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        # connection -> the moment the accept loop took it
+        self.accepted: dict[object, float] = {}
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+
+    def get_request(self) -> tuple[socket.socket, object]:
+        """Stamp the connection when the accept loop takes it.
+
+        The handler thread starts later on a loaded host, so stamping there would bunch
+        requests that a client spaced apart.
+        """
+        connection, address = super().get_request()
+        self.accepted[connection] = time.monotonic()
+        return connection, address
 
 
 class RoutedHttpServer:
