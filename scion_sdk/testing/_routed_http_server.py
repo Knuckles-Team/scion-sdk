@@ -5,7 +5,7 @@ from __future__ import annotations
 import socket
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -30,7 +30,7 @@ class _RoutedHandler(BaseHTTPRequestHandler):
         owner.requests.append(
             RoutedRequest(
                 path=path,
-                at=self.server.accepted.pop(self.request, time.monotonic()),
+                at=self.server.accepted.pop(self.request, owner.clock()),
                 user_agent=self.headers.get("user-agent", ""),
             )
         )
@@ -58,7 +58,7 @@ class _RoutedServer(ThreadingHTTPServer):
         requests that a client spaced apart.
         """
         connection, address = super().get_request()
-        self.accepted[connection] = time.monotonic()
+        self.accepted[connection] = self.owner.clock()
         return connection, address
 
 
@@ -69,7 +69,15 @@ class RoutedHttpServer:
     test can check what a client fetched and how far apart.
     """
 
-    def __init__(self, routes: Mapping[str, ScriptedResponse]) -> None:
+    def __init__(
+        self,
+        routes: Mapping[str, ScriptedResponse],
+        *,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """``clock`` stamps each arrival; pass the virtual clock a connector's rate
+        limiter runs on so a spacing check never depends on host load."""
+        self.clock = clock
         self.routes = dict(routes)
         self.requests: list[RoutedRequest] = []
         self._server = _RoutedServer(("127.0.0.1", 0), _RoutedHandler)

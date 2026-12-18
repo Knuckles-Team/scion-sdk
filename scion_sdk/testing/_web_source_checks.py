@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 
 from scion_sdk.ports.web_source import (
@@ -87,13 +87,22 @@ async def _content_digest_problem(
 
 
 async def _rate_limit_problem(
-    call: Caller, site: RoutedHttpServer, base: str, *, min_interval_s: float
+    call: Caller,
+    site: RoutedHttpServer,
+    base: str,
+    *,
+    min_interval_s: float,
+    arrival_times: Callable[[], Iterable[float]] | None = None,
 ) -> str | None:
     await call("web_extract", {"request": {"url": f"{base}/article-two"}})
     times = sorted(
-        request.at
-        for request in site.requests
-        if request.path in {"/article", "/article-two"}
+        arrival_times()
+        if arrival_times
+        else (
+            request.at
+            for request in site.requests
+            if request.path in {"/article", "/article-two"}
+        )
     )
     spaced = len(times) >= 2 and all(
         later - earlier >= min_interval_s * 0.9

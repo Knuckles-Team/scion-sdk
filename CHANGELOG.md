@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The routed test site takes a `clock`, and `check_web_source` takes `arrival_times`, so a connector checks request spacing
+  on the virtual clock its rate limiter uses (SCION-SOURCE-INGEST-R005.40.2).
 - `EngineCompute.select_algorithms` reads the engine's typed SPARQL result (variables and typed terms) instead of an
   untyped list of dicts, so ontology-driven algorithm selection works against the 3.3.6 client (SCION-CONNECTOR-CONTROL-R014.23).
 - The routed test server stamps a request when its connection arrives, so the web-source conformance spacing check does
