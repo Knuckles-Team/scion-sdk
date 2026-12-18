@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import sys
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,6 +21,7 @@ from scion_sdk.mcp.approval import (
     ApprovalRefused,
     ApprovalState,
     ApprovalVerifier,
+    Redemption,
     approval_verifier,
     call_digest,
     gate_admitted,
@@ -32,6 +34,11 @@ from scion_sdk.mcp.call_context import (
     APPROVAL_META_KEY,
     REFUSAL_CODES,
     ToolContextMiddleware,
+)
+from scion_sdk.testing.approval import (
+    DEFAULT_APPROVER,
+    ApprovalTestVerifier,
+    issue_approval,
 )
 from tests.approval_support import TestVerifier, issue, verifier_installed
 
@@ -111,9 +118,12 @@ async def _redeem(
     caller: str = "alice",
     now: datetime = NOW,
 ) -> ApprovalState:
-    return await redeem(
+    redemption = await redeem(
         reference, tool=tool, arguments=arguments or {}, caller=caller, now=now
     )
+    assert isinstance(redemption, Redemption)
+    assert redemption.approver == DEFAULT_APPROVER
+    return redemption.state
 
 
 async def _refusal(reference: Any, **call: Any) -> ApprovalRefused:
@@ -124,10 +134,10 @@ async def _refusal(reference: Any, **call: Any) -> ApprovalRefused:
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
 async def test_a_proof_bound_to_this_call_redeems_once_and_is_spent() -> None:
-    reference = issue("wipe", {"path": "/a"}, "alice", now=NOW)
     with verifier_installed() as verifier:
+        reference = issue("wipe", {"path": "/a"}, "alice", now=NOW, approval_id="a1")
         state = await _redeem(reference, arguments={"path": "/a"})
-        assert state is ApprovalState.SPENT and verifier.spent == {"approval-1"}
+        assert state is ApprovalState.SPENT and verifier.spent == {"a1"}
         again = await _refusal(reference, arguments={"path": "/a"})
         assert (again.code, again.state) == ("approval_spent", ApprovalState.REFUSED)
 
@@ -155,8 +165,8 @@ async def test_the_reference_flag_and_preview_arguments_are_not_bound() -> None:
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
 async def test_a_proof_for_another_call_or_caller_is_refused_approval_unbound() -> None:
-    reference = issue("wipe", {"path": "/a"}, "alice", now=NOW)
     with verifier_installed() as verifier:
+        reference = issue("wipe", {"path": "/a"}, "alice", now=NOW)
         for call in (
             {"arguments": {"path": "/b"}},
             {"arguments": {"path": "/a", "extra": 1}},
@@ -189,8 +199,8 @@ async def test_a_missing_reference_is_refused_approval_required() -> None:
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
 async def test_an_expired_proof_is_refused_and_never_reaches_the_verifier() -> None:
-    reference = issue("wipe", {}, "alice", now=NOW, lifetime=timedelta(minutes=1))
     with verifier_installed() as verifier:
+        reference = issue("wipe", {}, "alice", now=NOW, lifetime=timedelta(minutes=1))
         refused = await _refusal(reference, now=NOW + timedelta(minutes=1, seconds=1))
         assert (refused.code, refused.state) == (
             "approval_expired",
@@ -201,25 +211,26 @@ async def test_an_expired_proof_is_refused_and_never_reaches_the_verifier() -> N
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
 async def test_evidence_the_verifier_rejects_is_refused_and_not_spent() -> None:
-    reference = issue("wipe", {}, "alice", now=NOW).replace(
-        '"evidence": "', '"evidence": "0'
-    )
     with verifier_installed() as verifier:
+        reference = issue("wipe", {}, "alice", now=NOW, approval_id="a1").replace(
+            '"evidence": "', '"evidence": "0'
+        )
         refused = await _refusal(reference)
         assert (refused.code, refused.state) == (
             "approval_unbound",
             ApprovalState.REFUSED,
         )
-        assert verifier.verified == ["approval-1"] and verifier.spent == set()
+        assert verifier.verified == ["a1"] and verifier.spent == set()
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
 async def test_with_no_verifier_every_call_is_refused_approval_verifier_unconfigured() -> (
     None
 ):
+    with verifier_installed():
+        reference = issue("wipe", {}, "alice", now=NOW)
     set_approval_verifier(None)
     assert approval_verifier() is None
-    reference = issue("wipe", {}, "alice", now=NOW)
     refused = await _refusal(reference)
     assert (refused.code, refused.state) == (
         "approval_verifier_unconfigured",
@@ -239,7 +250,7 @@ def test_every_approval_code_is_a_served_refusal_code_and_the_gate_scope_resets(
 ):
     assert APPROVAL_CODES <= REFUSAL_CODES
     assert not gate_admitted()
-    with gate_scope():
+    with gate_scope("carol"):
         assert gate_admitted()
     assert not gate_admitted()
 
@@ -277,8 +288,8 @@ async def _call(client: Client, arguments: dict[str, Any], reference: str) -> st
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
 async def test_a_served_destructive_tool_runs_only_on_a_bound_unspent_proof() -> None:
     mcp, effects = _served()
-    good = issue("wipe", {"path": "/a"}, "alice")
     with verifier_installed():
+        good = issue("wipe", {"path": "/a"}, "alice")
         async with Client(mcp) as client:
             # The old gap: any non-empty string used to pass.
             assert "approval_unbound" in await _call(client, {"path": "/a"}, "yes")
@@ -299,8 +310,127 @@ async def test_a_served_destructive_tool_refuses_when_no_verifier_is_configured(
     None
 ):
     mcp, effects = _served()
+    with verifier_installed():
+        reference = issue("wipe", {}, "alice")
     set_approval_verifier(None)
     async with Client(mcp) as client:
-        reference = issue("wipe", {}, "alice")
         assert "approval_verifier_unconfigured" in await _call(client, {}, reference)
     assert effects == []
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+async def test_the_approval_verifier_fixture_issues_proofs_the_production_port_redeems(
+    approval_verifier: ApprovalTestVerifier,
+) -> None:
+    from scion_sdk.mcp.approval import approval_verifier as installed
+
+    assert installed() is approval_verifier
+    reference = approval_verifier.issue("wipe", {"path": "/a"}, caller="alice")
+    state = await _redeem(reference, arguments={"path": "/a"})
+    assert state is ApprovalState.SPENT
+    assert (
+        await _refusal(reference, arguments={"path": "/a"})
+    ).code == "approval_spent"
+    assert issue_approval("wipe", {}, caller="alice")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+def test_the_test_verifier_is_for_tests_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    set_approval_verifier(None)
+    with pytest.raises(RuntimeError, match="install the test verifier first"):
+        issue_approval("wipe", {})
+    monkeypatch.delitem(sys.modules, "pytest")
+    with pytest.raises(RuntimeError, match="for tests only"):
+        ApprovalTestVerifier()
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+async def test_a_host_can_ask_which_served_tools_need_an_approval() -> None:
+    from scion_sdk.mcp.approval import approval_gated_tools
+
+    mcp, _ = _served()
+
+    @mcp.tool
+    async def peek() -> str:
+        return "ok"
+
+    assert await approval_gated_tools(mcp) == ["wipe"]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+async def test_a_call_that_stopped_for_input_continues_once_on_the_same_proof() -> None:
+    from scion_sdk.mcp.approval import hold_continuation, take_continuation
+
+    with verifier_installed():
+        reference = issue("wipe", {"path": "/a"}, "alice", now=NOW, approval_id="c1")
+        await _redeem(reference, arguments={"path": "/a"})
+        hold_continuation(reference, DEFAULT_APPROVER)
+        other = issue("wipe", {"path": "/b"}, "alice", now=NOW, approval_id="c1")
+        late = NOW + timedelta(minutes=6)
+        base = {"tool": "wipe", "caller": "alice", "now": NOW}
+        # a proof for another call, another caller or past its expiry never continues it
+        assert take_continuation(other, arguments={"path": "/b"}, **base) is None
+        bob = {**base, "caller": "bob"}
+        assert take_continuation(reference, arguments={"path": "/a"}, **bob) is None
+        past = {**base, "now": late}
+        assert take_continuation(reference, arguments={"path": "/a"}, **past) is None
+        # held once: the first matching continuation runs, the second is refused
+        hold_continuation(reference, DEFAULT_APPROVER)
+        taken = take_continuation(reference, arguments={"path": "/a"}, **base)
+        assert taken == DEFAULT_APPROVER
+        assert take_continuation(reference, arguments={"path": "/a"}, **base) is None
+        assert take_continuation("yes", arguments=None, **base) is None
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+async def test_an_approval_the_caller_gave_themselves_is_refused_and_not_spent() -> (
+    None
+):
+    with verifier_installed() as verifier:
+        reference = issue(
+            "wipe", {}, "alice", now=NOW, approval_id="s1", approver="alice"
+        )
+        refused = await _refusal(reference)
+        assert (refused.code, refused.state) == (
+            "approval_self_approved",
+            ApprovalState.REFUSED,
+        )
+        assert verifier.spent == set()
+        assert "approval_self_approved" in APPROVAL_CODES
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+async def test_the_approver_is_visible_to_the_tool_it_admitted() -> None:
+    from scion_sdk.mcp.approval import current_approver, gate_scope
+
+    assert current_approver() is None
+    with gate_scope("carol"):
+        assert current_approver() == "carol"
+    assert current_approver() is None
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944")
+def test_the_child_process_launcher_installs_the_test_verifier_from_the_shared_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scion_sdk.mcp.approval import approval_verifier as installed_now
+    from scion_sdk.testing import approval_launch
+
+    seen: list[object] = []
+    monkeypatch.setattr(
+        "scion_sdk.testing.approval_launch.importlib.import_module",
+        lambda name: type(
+            "M", (), {"serve": staticmethod(lambda: seen.append(installed_now()))}
+        ),
+    )
+    monkeypatch.delenv(approval_launch.KEY_ENV, raising=False)
+    with pytest.raises(SystemExit, match="is not set"):
+        approval_launch.main(["pkg.mod:serve"])
+    with pytest.raises(SystemExit, match="usage"):
+        approval_launch.main([])
+    monkeypatch.setenv(approval_launch.KEY_ENV, "11" * 32)
+    try:
+        approval_launch.main(["pkg.mod:serve"])
+        assert isinstance(seen[0], ApprovalTestVerifier)
+    finally:
+        set_approval_verifier(None)
