@@ -95,6 +95,7 @@ async def test_declared_channels_appear_in_the_handshake_beside_the_scope_regist
         "idle_timeout_s": 60,
         "secret_bearing": False,
         "required_scope": "workspace.read",
+        "open_params": [],
     }
     assert body["channels"][0]["idle_timeout_s"] == 300
 
@@ -143,3 +144,24 @@ def test_an_unregistered_scope_or_a_missing_registry_stops_the_build() -> None:
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R945.1")
 async def test_a_connector_without_channels_serves_no_channels_key() -> None:
     assert "channels" not in await _body(_server())
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R945.1")
+def test_the_open_params_schema_is_closed_and_bounded_at_build() -> None:
+    from scion_sdk.channel.spec import OpenParam
+
+    ok = _spec(open_params=[OpenParam(name="room", type="string", max_length=8)])
+    assert ok.model_dump(mode="json")["open_params"][0]["name"] == "room"
+    for bad in (
+        {"name": "Bad-Name", "type": "string"},
+        {"name": "a", "type": "string", "maximum": 3},
+        {"name": "a", "type": "integer", "max_length": 3},
+        {"name": "a", "type": "boolean", "minimum": 0},
+        {"name": "a", "type": "string", "max_length": 5000},
+        {"name": "a", "type": "float"},
+    ):
+        with pytest.raises(ValidationError):
+            OpenParam(**bad)
+    twice = OpenParam(name="a", type="boolean")
+    with pytest.raises(ValidationError):
+        _spec(open_params=[twice, twice])

@@ -9,7 +9,7 @@ A connector's suite supplies a harness around its own channel route and runs
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -40,6 +40,12 @@ class ChannelHarness(Protocol):
     secret_kind: str
     context: ChannelCallContext
     other_context: ChannelCallContext
+    #: A declared kind with an ``open_params`` schema, or ``None`` when no kind has one.
+    params_kind: str | None
+    #: Open parameters that pass the schema of ``params_kind``.
+    valid_params: Mapping[str, Any]
+    #: Open parameters that fail it (a bound broken or a field undeclared).
+    invalid_params: Mapping[str, Any]
 
     @property
     def transport(self) -> ChannelTransport: ...
@@ -216,6 +222,31 @@ async def payload_free_log(h: ChannelHarness) -> None:
     assert _SECRET not in h.logs(), "a secret bearing channel logged a payload"
 
 
+async def open_params(h: ChannelHarness) -> None:
+    kind = h.params_kind
+    if kind is None:
+        return
+    await _expect(
+        "CHANNEL_OPEN_PARAMS_INVALID",
+        open_channel(h.transport, kind, h.context, h.invalid_params),
+    )
+    await _expect(
+        "CHANNEL_OPEN_PARAMS_INVALID",
+        open_channel(h.transport, kind, h.context, {"undeclared_field": 1}),
+    )
+    client = await open_channel(h.transport, kind, h.context, h.valid_params)
+    h.drop_connection()
+    h.server_send("after-loss")
+    assert (await client.receive()).seq == 1  # the resume carried the same parameters
+    # a resume with other parameters is refused and leaves the session alone
+    h.drop_connection()
+    await _expect(
+        "CHANNEL_OPEN_PARAMS_INVALID",
+        h.transport.resume(client.session_id, 0, h.context, {"undeclared_field": 1}),
+    )
+    await client.resume(client.session_id, 1)
+
+
 async def idle_session_closes(h: ChannelHarness) -> None:
     client = await _open(h)
     h.advance(client.spec.idle_timeout_s + 1)
@@ -240,6 +271,7 @@ VECTORS: tuple[Vector, ...] = (
     Vector("illegal_state", "CHANNEL_STATE_ILLEGAL", illegal_state_event),
     Vector("unknown_kind", "CHANNEL_KIND_UNKNOWN", unknown_kind),
     Vector("payload_free_log", None, payload_free_log),
+    Vector("open_params", "CHANNEL_OPEN_PARAMS_INVALID", open_params),
     Vector("idle_close", "CHANNEL_RESUME_EXPIRED", idle_session_closes),
 )
 

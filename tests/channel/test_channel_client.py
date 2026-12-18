@@ -90,3 +90,20 @@ async def test_an_unreachable_handshake_refuses_client_unavailable() -> None:
         "CLIENT_UNAVAILABLE",
         open_channel(Down(), "collab", ChannelCallContext("p", "t")),  # type: ignore[arg-type]
     )
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R945.3")
+async def test_open_params_travel_with_open_and_every_resume() -> None:
+    fake = FakeChannelConnector()
+    try:
+        await _refused(
+            "CHANNEL_OPEN_PARAMS_INVALID",
+            open_channel(fake, "collab", fake.context, fake.invalid_params),
+        )
+        client = await open_channel(fake, "collab", fake.context, fake.valid_params)
+        assert dict(fake.server.sessions()[0].params) == fake.valid_params
+        fake.drop_connection()
+        fake.server_send("m")
+        assert (await client.receive()).seq == 1  # the resume repeated the parameters
+    finally:
+        fake.dispose()

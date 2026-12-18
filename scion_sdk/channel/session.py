@@ -21,9 +21,10 @@ from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Any, Protocol
 
-from scion_sdk.channel.spec import ChannelSpec
+from scion_sdk.channel.spec import ChannelSpec, OpenParam
 from scion_sdk.exceptions import RefusalError
 
 __all__ = [
@@ -39,12 +40,14 @@ __all__ = [
     "SessionState",
     "payload_size",
     "session_transition",
+    "validate_open_params",
 ]
 
 logger = logging.getLogger(__name__)
 
 HEARTBEAT_INTERVAL_S = 15.0
 QUEUE_FRAMES = 256
+DEFAULT_PARAM_LENGTH = 256
 
 
 class ChannelRefusal(RefusalError):
@@ -156,11 +159,61 @@ class ReplayRing:
         return [frame for frame, _ in self._frames if frame.seq > from_seq]
 
 
+def validate_open_params(
+    spec: ChannelSpec, params: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """The params against the closed ``open_params`` schema of ``spec``.
+
+    Refuses ``CHANNEL_OPEN_PARAMS_INVALID`` for an undeclared field, a missing
+    required field, a wrong type or a value past its bound. The refusal names the
+    field and never the value.
+    """
+    given = dict(params or {})
+    declared: dict[str, OpenParam] = {p.name: p for p in spec.open_params}
+    for name in given:
+        if name not in declared:
+            raise _refuse(
+                "CHANNEL_OPEN_PARAMS_INVALID", f"parameter {name!r} is not declared"
+            )
+    for name, param in declared.items():
+        if name not in given:
+            if param.required:
+                raise _refuse(
+                    "CHANNEL_OPEN_PARAMS_INVALID", f"parameter {name!r} is required"
+                )
+            continue
+        value = given[name]
+        problem = _param_problem(param, value)
+        if problem:
+            raise _refuse(
+                "CHANNEL_OPEN_PARAMS_INVALID", f"parameter {name!r} {problem}"
+            )
+    return given
+
+
+def _param_problem(param: OpenParam, value: Any) -> str:
+    if param.type == "boolean":
+        return "" if isinstance(value, bool) else "is not a boolean"
+    if param.type == "integer":
+        if isinstance(value, bool) or not isinstance(value, int):
+            return "is not an integer"
+        if param.minimum is not None and value < param.minimum:
+            return "is below its minimum"
+        if param.maximum is not None and value > param.maximum:
+            return "is above its maximum"
+        return ""
+    if not isinstance(value, str):
+        return "is not a string"
+    if len(value) > (param.max_length or DEFAULT_PARAM_LENGTH):
+        return "is too long"
+    return ""
+
+
 class ChannelHandler(Protocol):
     """The connector's side of one channel kind."""
 
-    def admit(self, session: ChannelSession) -> None:
-        """Refuse (raise) to stop a session from opening."""
+    def admit(self, session: ChannelSession, params: Mapping[str, Any]) -> None:
+        """Refuse (raise) to stop a session from opening; ``params`` are validated."""
 
     def on_message(self, session: ChannelSession, seq: int, payload: Any) -> None:
         """Take one client message, in order, once."""
@@ -179,8 +232,10 @@ class ChannelSession:
         tenant: str,
         clock: Callable[[], float],
         handler: ChannelHandler | None = None,
+        params: Mapping[str, Any] | None = None,
     ) -> None:
         self.spec = spec
+        self.params: Mapping[str, Any] = MappingProxyType(dict(params or {}))
         self.session_id = secrets.token_hex(16)  # 128 random bits
         self.principal = principal
         self.tenant = tenant
@@ -311,12 +366,26 @@ class ChannelSession:
             self._close(SessionEvent.IDLE_TIMEOUT)
         return []
 
-    def resume(self, principal: str, tenant: str, from_seq: int) -> list[ChannelFrame]:
-        """Reattach and return the messages after ``from_seq``."""
+    def resume(
+        self,
+        principal: str,
+        tenant: str,
+        from_seq: int,
+        params: Mapping[str, Any] | None = None,
+    ) -> list[ChannelFrame]:
+        """Reattach and return the messages after ``from_seq``.
+
+        ``params``, when given, must equal the open parameters of the session.
+        """
         if (principal, tenant) != (self.principal, self.tenant):
             raise _refuse("CHANNEL_RESUME_EXPIRED", "no such session")
         if self.state is SessionState.CLOSED:
             raise _refuse("CHANNEL_RESUME_EXPIRED", "the session closed")
+        if params is not None and dict(params) != dict(self.params):
+            raise _refuse(
+                "CHANNEL_OPEN_PARAMS_INVALID",
+                "the open parameters differ from the session's",
+            )
         if self.state is SessionState.OPEN:
             self.connection_lost()  # the new connection supersedes the old one
         if not self.spec.resumable:
@@ -348,18 +417,30 @@ class ChannelServer:
         self._clock = clock
         self._sessions: dict[str, ChannelSession] = {}
 
-    def open(self, kind: str, principal: str, tenant: str) -> ChannelSession:
-        """Open a declared channel for the verified principal and tenant."""
+    def open(
+        self,
+        kind: str,
+        principal: str,
+        tenant: str,
+        params: Mapping[str, Any] | None = None,
+    ) -> ChannelSession:
+        """Open a declared channel for the verified principal and tenant.
+
+        ``params`` are checked against the spec's closed ``open_params`` schema,
+        passed to ``handler.admit`` and kept on the session; none is the same as
+        an empty mapping.
+        """
         spec = self._specs.get(kind)
         if spec is None:
             raise _refuse(
                 "CHANNEL_KIND_UNKNOWN", f"channel kind {kind!r} is not declared"
             )
+        valid = validate_open_params(spec, params)
         handler = self._handlers.get(kind)
-        session = ChannelSession(spec, principal, tenant, self._clock, handler)
+        session = ChannelSession(spec, principal, tenant, self._clock, handler, valid)
         try:
             if handler is not None:
-                handler.admit(session)
+                handler.admit(session, session.params)
         except Exception:
             session._apply(SessionEvent.ADMIT_FAILED)
             raise
@@ -368,12 +449,17 @@ class ChannelServer:
         return session
 
     def resume(
-        self, session_id: str, principal: str, tenant: str, from_seq: int
+        self,
+        session_id: str,
+        principal: str,
+        tenant: str,
+        from_seq: int,
+        params: Mapping[str, Any] | None = None,
     ) -> tuple[ChannelSession, list[ChannelFrame]]:
         session = self._sessions.get(session_id)
         if session is None:
             raise _refuse("CHANNEL_RESUME_EXPIRED", "no such session")
-        return session, session.resume(principal, tenant, from_seq)
+        return session, session.resume(principal, tenant, from_seq, params)
 
     def tick(self) -> dict[str, list[ChannelFrame]]:
         """Apply time to every session; returns the heartbeats due by session id."""

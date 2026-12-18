@@ -24,6 +24,7 @@ __all__ = [
     "ChannelFraming",
     "ChannelKind",
     "ChannelSpec",
+    "OpenParam",
     "channels_body",
     "declare_channel",
     "declared_channels",
@@ -41,6 +42,41 @@ IDLE_TIMEOUT_DEFAULT_S = 60
 IDLE_TIMEOUT_CEILING_S = 3600
 #: Kinds that carry input or output a user may not want logged; they must say so.
 SECRET_BEARING_KINDS: frozenset[str] = frozenset({"terminal", "lsp", "dap", "task"})
+
+
+OpenParamType = Literal["string", "integer", "boolean"]
+MAX_PARAM_LENGTH_CEILING = 4096
+
+
+class OpenParam(BaseModel):
+    """One field of the closed open-parameter schema of a channel.
+
+    ``max_length`` bounds a string (default 256); ``minimum`` and ``maximum`` bound
+    an integer. A field that does not apply to the type is refused at build.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    type: OpenParamType
+    required: bool = True
+    max_length: int | None = Field(default=None, gt=0, le=MAX_PARAM_LENGTH_CEILING)
+    minimum: int | None = None
+    maximum: int | None = None
+
+    @model_validator(mode="after")
+    def _bounds_fit_the_type(self) -> OpenParam:
+        if self.type == "string" and (
+            self.minimum is not None or self.maximum is not None
+        ):
+            raise ValueError("a string parameter is bounded by max_length")
+        if self.type != "string" and self.max_length is not None:
+            raise ValueError("only a string parameter has max_length")
+        if self.type == "boolean" and (
+            self.minimum is not None or self.maximum is not None
+        ):
+            raise ValueError("a boolean parameter has no bounds")
+        return self
 
 
 class ChannelSpec(BaseModel):
@@ -63,6 +99,14 @@ class ChannelSpec(BaseModel):
     )
     secret_bearing: bool
     required_scope: str = Field(min_length=1)
+    open_params: tuple[OpenParam, ...] = ()
+
+    @model_validator(mode="after")
+    def _param_names_are_unique(self) -> ChannelSpec:
+        names = [param.name for param in self.open_params]
+        if len(set(names)) != len(names):
+            raise ValueError("open_params names must be unique")
+        return self
 
     @model_validator(mode="after")
     def _secret_kinds_say_so(self) -> ChannelSpec:

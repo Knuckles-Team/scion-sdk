@@ -12,6 +12,15 @@
   ],
   "codes": [
     {
+      "code": "BUFFER_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The editor buffer state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "CAPABILITY_ABSENT",
       "owner": "scion-sdk",
       "emitters": [
@@ -81,6 +90,18 @@
       "class": "limit"
     },
     {
+      "code": "CHANNEL_OPEN_PARAMS_INVALID",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora",
+        "arbora-ide",
+        "repository-manager",
+        "scion-sdk"
+      ],
+      "meaning": "The channel open parameters failed the declared schema.",
+      "class": "invalid"
+    },
+    {
       "code": "CHANNEL_RESUME_EXPIRED",
       "owner": "scion-sdk",
       "emitters": [
@@ -145,6 +166,24 @@
       "class": "denied"
     },
     {
+      "code": "CONFIRM_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The confirmation state does not allow this event.",
+      "class": "state"
+    },
+    {
+      "code": "CONTEXT_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The context state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "CONTEXT_TOO_LARGE",
       "owner": "arbora",
       "emitters": [
@@ -165,6 +204,15 @@
       ],
       "meaning": "Policy withholds part of the context.",
       "class": "denied"
+    },
+    {
+      "code": "DIRECTORY_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The directory listing state does not allow this event.",
+      "class": "state"
     },
     {
       "code": "DRAFT_NOT_FOUND",
@@ -234,6 +282,15 @@
       "class": "limit"
     },
     {
+      "code": "GIT_WRITE_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "The git write state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "HOST_CONTRACT_UNSUPPORTED",
       "owner": "arbora-ide",
       "emitters": [
@@ -267,6 +324,15 @@
       "class": "conflict"
     },
     {
+      "code": "HUNK_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The hunk review state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "INVALID_ARGUMENT",
       "owner": "arbora",
       "emitters": [
@@ -285,6 +351,15 @@
       ],
       "meaning": "The checkout lane quota is used up.",
       "class": "limit"
+    },
+    {
+      "code": "MOUNT_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The mount state does not allow this event.",
+      "class": "state"
     },
     {
       "code": "NOT_FOUND",
@@ -316,6 +391,15 @@
       "class": "conflict"
     },
     {
+      "code": "OFFLINE_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The offline queue state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "OP_NOT_ALLOWED",
       "owner": "arbora-ide",
       "emitters": [
@@ -343,6 +427,15 @@
       ],
       "meaning": "The tool pack is not admitted.",
       "class": "denied"
+    },
+    {
+      "code": "PAGE_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "overstory"
+      ],
+      "meaning": "The page state does not allow this event.",
+      "class": "state"
     },
     {
       "code": "PATH_ESCAPE",
@@ -439,6 +532,15 @@
       "class": "invalid"
     },
     {
+      "code": "RELAY_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "The relay process state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "REVISION_NOT_ON_CHAIN",
       "owner": "arbora",
       "emitters": [
@@ -521,6 +623,15 @@
       "class": "limit"
     },
     {
+      "code": "TASK_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "The task state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "TERMINAL_ELEVATION_REQUIRED",
       "owner": "arbora",
       "emitters": [
@@ -551,6 +662,24 @@
       "class": "limit"
     },
     {
+      "code": "TERMINAL_PANEL_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "arbora-ide"
+      ],
+      "meaning": "The terminal panel session state does not allow this event.",
+      "class": "state"
+    },
+    {
+      "code": "TERMINAL_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "The host terminal state does not allow this event.",
+      "class": "state"
+    },
+    {
       "code": "TOOL_NOT_ADMITTED",
       "owner": "arbora",
       "emitters": [
@@ -559,6 +688,15 @@
       ],
       "meaning": "The tool pack entry is not admitted for this workspace.",
       "class": "denied"
+    },
+    {
+      "code": "TRUST_FLOW_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "overstory"
+      ],
+      "meaning": "The trust flow state does not allow this event.",
+      "class": "state"
     },
     {
       "code": "UNAVAILABLE_OFFLINE",
@@ -684,7 +822,7 @@
     },
     {
       "code": "WORKSPACE_STATE_ILLEGAL",
-      "owner": "arbora",
+      "owner": "scion-sdk",
       "emitters": [
         "arbora",
         "medulla",
@@ -704,6 +842,15 @@
       ],
       "meaning": "The workspace is not yet trusted for this action.",
       "class": "denied"
+    },
+    {
+      "code": "WORKSPACE_TRUST_STATE_ILLEGAL",
+      "owner": "scion-sdk",
+      "emitters": [
+        "repository-manager"
+      ],
+      "meaning": "The workspace trust state does not allow this event.",
+      "class": "state"
     },
     {
       "code": "WRITE_CONFLICT",

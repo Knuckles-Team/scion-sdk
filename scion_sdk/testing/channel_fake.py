@@ -23,7 +23,7 @@ from scion_sdk.channel.session import (
     ChannelSession,
     SessionState,
 )
-from scion_sdk.channel.spec import ChannelSpec
+from scion_sdk.channel.spec import ChannelSpec, OpenParam
 
 __all__ = ["FakeChannelConnector", "FakeClock"]
 
@@ -50,6 +50,9 @@ SPECS = (
         idle_timeout_s=60,
         secret_bearing=False,
         required_scope="workspace.collab",
+        open_params=(
+            OpenParam(name="room", type="string", required=False, max_length=16),
+        ),
     ),
 )
 
@@ -65,7 +68,7 @@ class FakeClock:
 class _Echo:
     """The connector handler the fake replaces: it echoes every client message."""
 
-    def admit(self, session: ChannelSession) -> None:
+    def admit(self, session: ChannelSession, params: Mapping[str, Any]) -> None:
         return None
 
     def on_message(self, session: ChannelSession, seq: int, payload: Any) -> None:
@@ -127,6 +130,9 @@ class FakeChannelConnector:
     """Transport and harness in one object."""
 
     kind = "collab"
+    params_kind = "collab"
+    valid_params: Mapping[str, Any] = {"room": "r1"}
+    invalid_params: Mapping[str, Any] = {"room": "x" * 17}
     secret_kind = "terminal"
     context = CONTEXT
     other_context = OTHER_CONTEXT
@@ -157,21 +163,30 @@ class FakeChannelConnector:
     async def handshake(self) -> Mapping[str, Any]:
         return {"channels": [spec.model_dump(mode="json") for spec in SPECS]}
 
-    async def open(self, kind: str, context: ChannelCallContext) -> _Connection:
-        session = self.server.open(kind, context.principal, context.tenant)
+    async def open(
+        self,
+        kind: str,
+        context: ChannelCallContext,
+        params: Mapping[str, Any] | None = None,
+    ) -> _Connection:
+        session = self.server.open(kind, context.principal, context.tenant, params)
         connection = _Connection(session, [])
         self._connections[session.session_id] = connection
         return connection
 
     async def resume(
-        self, session_id: str, from_seq: int, context: ChannelCallContext
+        self,
+        session_id: str,
+        from_seq: int,
+        context: ChannelCallContext,
+        params: Mapping[str, Any] | None = None,
     ) -> _Connection:
         self.resumes += 1
         if self.fail_next_resume:
             self.fail_next_resume = False
             raise ConnectionError("the connector is unreachable")
         session, replay = self.server.resume(
-            session_id, context.principal, context.tenant, from_seq
+            session_id, context.principal, context.tenant, from_seq, params
         )
         old = self._connections.get(session_id)
         if old is not None:

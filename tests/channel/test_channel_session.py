@@ -15,6 +15,7 @@ from scion_sdk.channel.session import (
     SessionEvent,
     SessionState,
     session_transition,
+    validate_open_params,
 )
 from scion_sdk.channel.spec import ChannelSpec
 from scion_sdk.testing.channel_fake import FakeClock
@@ -149,7 +150,7 @@ def test_client_messages_arrive_in_order_once_and_a_failed_admit_closes() -> Non
     seen: list[tuple[int, Any]] = []
 
     class Handler:
-        def admit(self, session: Any) -> None:
+        def admit(self, session: Any, params: Any) -> None:
             if session.principal == "mallory":
                 raise PermissionError("no")
 
@@ -183,3 +184,59 @@ def test_the_ring_holds_the_newest_bytes_and_refuses_a_gap() -> None:
     assert ring.after(5) == []
     _refusal("CHANNEL_RESUME_EXPIRED", ring.after, 2)
     _refusal("CHANNEL_RESUME_EXPIRED", ring.after, 6)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R945.2")
+def test_open_params_are_validated_passed_to_admit_and_bound_to_resume() -> None:
+    from scion_sdk.channel.spec import OpenParam
+
+    admitted: list[Any] = []
+
+    class Handler:
+        def admit(self, session: Any, params: Any) -> None:
+            admitted.append(dict(params))
+
+        def on_message(self, session: Any, seq: int, payload: Any) -> None:
+            return None
+
+        def on_close(self, session: Any) -> None:
+            return None
+
+    spec = _spec(
+        open_params=(
+            OpenParam(name="workspace_id", type="string", max_length=8),
+            OpenParam(
+                name="rows", type="integer", required=False, minimum=1, maximum=500
+            ),
+            OpenParam(name="login", type="boolean", required=False),
+        )
+    )
+    server = ChannelServer([spec], {"terminal": Handler()}, FakeClock())
+    for bad in (
+        None,  # a required field is missing
+        {"workspace_id": "w" * 9},
+        {"workspace_id": "w", "extra": 1},
+        {"workspace_id": 7},
+        {"workspace_id": "w", "rows": 0},
+        {"workspace_id": "w", "rows": 501},
+        {"workspace_id": "w", "rows": True},
+        {"workspace_id": "w", "login": "yes"},
+    ):
+        _refusal("CHANNEL_OPEN_PARAMS_INVALID", server.open, "terminal", "a", "t", bad)
+    assert admitted == [] and server.sessions() == []
+    session = server.open("terminal", "a", "t", {"workspace_id": "w1", "rows": 24})
+    assert admitted == [{"workspace_id": "w1", "rows": 24}]
+    assert dict(session.params) == admitted[0]
+    session.connection_lost()
+    _refusal(
+        "CHANNEL_OPEN_PARAMS_INVALID",
+        server.resume, session.session_id, "a", "t", 0, {"workspace_id": "w2"},
+    )  # fmt: skip
+    assert session.state is SessionState.DETACHED
+    server.resume(session.session_id, "a", "t", 0, {"workspace_id": "w1", "rows": 24})
+    assert session.state is SessionState.OPEN
+    assert validate_open_params(spec, {"workspace_id": "w"}) == {"workspace_id": "w"}
+    # a channel that declares no schema takes no parameters and stays compatible
+    plain = ChannelServer([_spec()], clock=FakeClock())
+    assert dict(plain.open("terminal", "a", "t").params) == {}
+    _refusal("CHANNEL_OPEN_PARAMS_INVALID", plain.open, "terminal", "a", "t", {"x": 1})

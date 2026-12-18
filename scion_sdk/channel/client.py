@@ -75,13 +75,22 @@ class ChannelTransport(Protocol):
         ...
 
     async def open(
-        self, kind: str, context: ChannelCallContext
-    ) -> ChannelConnection: ...
+        self,
+        kind: str,
+        context: ChannelCallContext,
+        params: Mapping[str, Any] | None = None,
+    ) -> ChannelConnection:
+        """Open with the open parameters the spec declares (none when it declares none)."""
+        ...
 
     async def resume(
-        self, session_id: str, from_seq: int, context: ChannelCallContext
+        self,
+        session_id: str,
+        from_seq: int,
+        context: ChannelCallContext,
+        params: Mapping[str, Any] | None = None,
     ) -> ChannelConnection:
-        """Reattach; the replayed messages arrive through ``recv``."""
+        """Reattach with the same open parameters; replayed messages arrive through ``recv``."""
         ...
 
 
@@ -100,8 +109,10 @@ class ChannelClient:
         spec: ChannelSpec,
         context: ChannelCallContext,
         connection: ChannelConnection,
+        params: Mapping[str, Any] | None = None,
     ) -> None:
         self.spec = spec
+        self._params = dict(params or {})
         self.heartbeats = 0
         self._transport = transport
         self._context = context
@@ -187,7 +198,7 @@ class ChannelClient:
     async def _attempt(self, session_id: str) -> None:
         try:
             connection = await self._transport.resume(
-                session_id, self._last_seq, self._context
+                session_id, self._last_seq, self._context, self._params
             )
             self._connection = connection
             self._out_seq = max(self._out_seq, connection.acked_seq)
@@ -204,7 +215,10 @@ class ChannelClient:
 
 
 async def open_channel(
-    transport: ChannelTransport, kind: str, context: ChannelCallContext
+    transport: ChannelTransport,
+    kind: str,
+    context: ChannelCallContext,
+    params: Mapping[str, Any] | None = None,
 ) -> ChannelClient:
     """Open the channel ``kind`` the connector declared in its handshake."""
     try:
@@ -218,7 +232,7 @@ async def open_channel(
         )
     spec = ChannelSpec.model_validate(declared[kind])
     try:
-        connection = await transport.open(kind, context)
+        connection = await transport.open(kind, context, params)
     except _UNAVAILABLE as error:
         raise _unavailable(error) from error
-    return ChannelClient(transport, spec, context, connection)
+    return ChannelClient(transport, spec, context, connection, params)
