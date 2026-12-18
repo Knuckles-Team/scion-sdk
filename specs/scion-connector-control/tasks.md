@@ -353,3 +353,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T350 [US1] SCION-CONNECTOR-CONTROL-R939 Generate the core catalog data, serve it from the ontology package and bind its tests.
 - [ ] T351 [US1] SCION-CONNECTOR-CONTROL-R030.1.1 A mutation retries only with a caller idempotency key that the server honors; every attempt carries the same key.
 - [ ] T352 [US1] SCION-CONNECTOR-CONTROL-R940 The connector client raises a stable typed refusal for a final status of 400 or above, and the SDK-served client never returns a failed reply as data.
+- [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R950 A connector verifies a live alert case through one SDK port that reads the engine case lookup and fails closed.
