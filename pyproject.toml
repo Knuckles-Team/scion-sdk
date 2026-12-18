@@ -802,6 +802,7 @@ units = [
     "privacy_reference",
     "privacy_rules",
     "progress",
+    "refusals",
     "scm",
     "schema_contract",
     "schema_drift",
@@ -879,6 +880,7 @@ name = "serve"
 units = [
     "artifacts",
     "certify",
+    "channel",
     "connector",
     "mcp",
     "sinks",

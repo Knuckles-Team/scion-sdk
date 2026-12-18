@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from scion_sdk.mcp.descriptors import scopes_body
+from scion_sdk.mcp.descriptors import register_declaration_section, scopes_body
 
 __all__ = [
     "IDLE_TIMEOUT_CEILING_S",
@@ -139,6 +139,7 @@ def declare_channel(mcp: Any, spec: ChannelSpec) -> ChannelSpec:
     if spec.kind in declared:
         raise ValueError(f"channel kind {spec.kind} is already declared")
     declared[spec.kind] = spec
+    register_declaration_section(mcp, "channels", channels_body)
     return spec
 
 

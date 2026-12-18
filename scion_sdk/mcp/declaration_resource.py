@@ -11,12 +11,11 @@ import json
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from scion_sdk.channel.spec import channels_body
 from scion_sdk.ingest.live_declaration import build_declaration
 from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
 from scion_sdk.manifest.sources import IngestSourceDeclaration
 from scion_sdk.mcp._tool_surface_base import registered_tools
-from scion_sdk.mcp.descriptors import scopes_body
+from scion_sdk.mcp.descriptors import declaration_sections, scopes_body
 
 __all__ = ["register_live_declaration"]
 
@@ -60,9 +59,7 @@ def register_live_declaration(
         scopes = scopes_body(mcp)
         if scopes is not None:
             body["scopes"] = scopes
-        channels = channels_body(mcp)
-        if channels:
-            body["channels"] = channels
+        body.update(declaration_sections(mcp))
         return json.dumps(body, sort_keys=True)
 
     mcp.resource(

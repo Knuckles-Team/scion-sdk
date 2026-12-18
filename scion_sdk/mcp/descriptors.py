@@ -11,7 +11,7 @@ engine's ``DescribeContract`` read, guarded by :mod:`scion_sdk.engine_capability
 from __future__ import annotations
 
 import weakref
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,8 +23,10 @@ __all__ = [
     "OPERATION_META_KEY",
     "OperationDescriptor",
     "ScopeRegistryEntry",
+    "declaration_sections",
     "descriptor_from_engine_row",
     "fetch_engine_contract",
+    "register_declaration_section",
     "register_operation_descriptors",
     "scopes_body",
 ]
@@ -95,6 +97,28 @@ def register_operation_descriptors(
         tool = tools[name]
         tool.meta = {**(tool.meta or {}), OPERATION_META_KEY: descriptor.model_dump()}
     _SCOPES[mcp] = tuple(sorted(scopes, key=lambda entry: entry.scope))
+
+
+_SECTIONS: weakref.WeakKeyDictionary[Any, dict[str, Callable[[Any], Any]]] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def register_declaration_section(
+    mcp: Any, key: str, builder: Callable[[Any], Any]
+) -> None:
+    """Serve ``builder(mcp)`` under ``key`` in ``connector://resources`` when it is non-empty.
+
+    Another unit (such as the channel declaration) adds its section here, so this
+    module never imports it. The body is built each time the resource is read.
+    """
+    _SECTIONS.setdefault(mcp, {})[key] = builder
+
+
+def declaration_sections(mcp: Any) -> dict[str, Any]:
+    """The non-empty registered sections, built now."""
+    built = {key: builder(mcp) for key, builder in _SECTIONS.get(mcp, {}).items()}
+    return {key: value for key, value in built.items() if value}
 
 
 def scopes_body(mcp: Any) -> list[dict[str, Any]] | None:

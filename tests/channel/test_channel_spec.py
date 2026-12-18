@@ -165,3 +165,16 @@ def test_the_open_params_schema_is_closed_and_bounded_at_build() -> None:
     twice = OpenParam(name="a", type="boolean")
     with pytest.raises(ValidationError):
         _spec(open_params=[twice, twice])
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R945.1")
+def test_a_registered_section_is_served_only_when_non_empty() -> None:
+    from scion_sdk.mcp.descriptors import (
+        declaration_sections,
+        register_declaration_section,
+    )
+
+    mcp = _server()
+    register_declaration_section(mcp, "empty", lambda _mcp: [])
+    register_declaration_section(mcp, "full", lambda _mcp: ["x"])
+    assert declaration_sections(mcp) == {"full": ["x"]}
