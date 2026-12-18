@@ -366,5 +366,6 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T361 [US1] SCION-CONNECTOR-CONTROL-R944.1 An effect-gated tool never executes without a bound approval (formal).
 - [ ] T364 [US1] SCION-CONNECTOR-CONTROL-R946 A condensed tool declares its effect per action and the gate keys on the action.
 - [ ] T365 [US1] SCION-CONNECTOR-CONTROL-R947 A write that needs a human yes but is not destructive has its own effect class.
+- [ ] T368 [US1] SCION-CONNECTOR-CONTROL-R949 Validation workers start warm and are kept across the attempts of one request.
 - [ ] T362 [US1] SCION-CONNECTOR-CONTROL-R945 The browser sign-in ceremony is one explicit machine.
 - [ ] T363 [US1] SCION-CONNECTOR-CONTROL-R945.1 A sign-in code is exchanged at most once, before its deadline, and never recorded (formal).

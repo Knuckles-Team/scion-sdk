@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+import anyio
 import pytest
 from test_platform_fallback import request
 from test_platform_fallback_served import _EMPTY, _call, _served
@@ -232,3 +233,33 @@ async def test_ordered_policies_ranks_declared_backends() -> None:
     finally:
         decide.use_runner(None)
     assert [b.backend_id for b in ranked] == list(reversed(declared))
+
+
+class StalledTransport(RecordingTransport):
+    """A ranking service that never answers within the budget."""
+
+    async def decide(self, request: Any) -> Any:
+        self.decisions.append(request)
+        await anyio.sleep(60)  # cancelled by the budget; never reaches the return
+        raise AssertionError("the budget must cancel the question")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R904.1")
+async def test_a_ranking_that_overruns_the_budget_keeps_the_declared_order(
+    tmp_path, monkeypatch
+) -> None:
+    """The overrun is the failure, not the host's load: the budget is the 10 ms floor and the
+    service never answers, so the order is the declared one on every run."""
+    monkeypatch.setenv("CONNECTOR_PATH_ORDER_TIMEOUT_MS", "10")
+    transport = StalledTransport(["second", "first"])
+    decide.use_runner(_runner(transport))
+    try:
+        result, first_calls, second_calls = await _search(
+            tmp_path, monkeypatch, _EMPTY, _EMPTY
+        )
+    finally:
+        decide.use_runner(None)
+    assert len(transport.decisions) == 1  # the question was asked, then abandoned
+    assert result["selected_backend"] == "first"
+    assert _order(result) == ["first"]
+    assert (first_calls, second_calls) == (1, 0)
