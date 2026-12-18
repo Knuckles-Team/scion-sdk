@@ -366,3 +366,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T365 [US1] SCION-CONNECTOR-CONTROL-R947 A write that needs a human yes but is not destructive has its own effect class.
 - [ ] T362 [US1] SCION-CONNECTOR-CONTROL-R945 The browser sign-in ceremony is one explicit machine.
 - [ ] T363 [US1] SCION-CONNECTOR-CONTROL-R945.1 A sign-in code is exchanged at most once, before its deadline, and never recorded (formal).
+- [ ] T366 [US1] SCION-CONNECTOR-CONTROL-R948 The connector side of a governed action holds a proof and a port, never a machine (rollup).
+- [ ] T367 [US1] SCION-CONNECTOR-CONTROL-R948.1 The approval proof names a governed action and the SDK machine is deleted.
+- [ ] T368 [US1] SCION-CONNECTOR-CONTROL-R948.2 Pack manifest governed_kinds and work_kinds, and the effect class mapping.
+- [ ] T369 [US1] SCION-CONNECTOR-CONTROL-R948.3 Write-back approval and effect key come from the governed action.

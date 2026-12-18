@@ -83,6 +83,7 @@ None.
 - Upstream registry: `scion_sdk/mcp/upstreams/stdio.py:65` (`build_stdio_command`) and `scion_sdk/mcp/upstreams/health.py:223` (`has_fatal`) back `SCION-CONNECTOR-CONTROL-R914`.
 - Import boundary: `scion_sdk/testing/_fleet_scan.py:66` (`scan_for_meristem_imports`) backs `SCION-CONNECTOR-CONTROL-R067`.
 - Boundary rows: `SCION-CONNECTOR-CONTROL-R037` to `R044` record the cross-repo prerequisites in `plan.md`.
+- Governed action cutover: rows `SCION-CONNECTOR-CONTROL-R948` to `SCION-CONNECTOR-CONTROL-R948.3`. Approval machine and proof `scion_sdk/mcp/approval.py` (row `SCION-CONNECTOR-CONTROL-R944`), gate `ToolContextMiddleware` in `scion_sdk/mcp/call_context.py`, write-back rows `SCION-GOVERNED-WRITEBACK-R004.1` and `SCION-GOVERNED-WRITEBACK-R004.7`. Owner rows: `MEDULLA-ORCH-VOCAB-R821` and `ARBORA-OPS-R997`.
 
 ## Assumptions
 
@@ -151,12 +152,18 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - D-3: A `Refuses:` code that no code path raises is written as `none`, and the reason is named in the Outcome or the body. This covers `R020.4`, `R048.5`, `R048.6`, `R068.4` and `R932.1`.
 - D-4: The `Planned` and `Landed` labels in the acceptance tables of `test-spec.md` are owner-written and stay as they are. A named file that does not exist stays marked planned in its row.
 - D-5: Grounding and row cites are verified line by line against the source during review; a cite that lands on a blank or wrong line, or on a symbol another repository never held, is corrected in place without changing the row's requirement.
+- D-6: The SDK keeps no copy of the governed action machine (R948.1). A copy in each client library would drift, and the port already answers the state the library needs. A published vector file pins the answers.
+- D-7: R946 and R947 land in 0.18.1 as filed. Their effect classes become the effect class of the kind `connector.call` at 0.19.0, so no behaviour changes in between.
+- D-8: A connector declares its kinds in its manifest and the host's pack admission approves them (R948.2). A new kind needs no core pull request.
 
 ## Alternatives
 
 - Rewrite every disagreeing row to match the code, including requirements the code does not meet. Rejected: status is computed from tests, so a rewrite would hide the gap. Stale facts are corrected and unmet requirements stay as C-n.
 - Invent upper-snake codes for the lowercase reasons. Rejected: a code that the code does not raise would be a false claim.
 - Split the directory into smaller specs. Rejected: the rows share one SDK surface and a split would break their `Depends:` links.
+- Generate a Python copy of the machine from the engine's table. Rejected: the SDK only needs the answers of the port, and a copy is a second place to drift.
+- Keep the SDK machine and have the host mirror it. Rejected: it keeps two machines for one fact, with two sets of codes.
+- Let a connector register its work kinds by calling the engine at start. Rejected: it bypasses the approval; the manifest route is approved once at pack admission.
 
 ## Review
 

@@ -354,6 +354,7 @@ A connector author or host integrator relies on the SDK for this capability: A c
 - **FR-104D**: A dispatch call has the effect of the operations inside it, resolved before it runs. Rows: SCION-CONNECTOR-CONTROL-R942.
 - **FR-105**: Signing-key rotation: an envelope carries its key identifier and epoch, and the key table bounds the rotation window. Rows: SCION-CONNECTOR-CONTROL-R901.7.
 - **FR-106**: Post-quantum migration: a FIPS 204-class second signature serves the transition, and verification accepts either scheme per the key-epoch table. Rows: SCION-CONNECTOR-CONTROL-R901.8.
+- **FR-107**: A connector call to an effect-gated tool runs only for a governed action a distinct approver approved, and the SDK holds a proof and a port and no approval machine; a pack declares its governed kinds and work kinds in its manifest. Rows: `SCION-CONNECTOR-CONTROL-R948`, `SCION-CONNECTOR-CONTROL-R948.1`, `SCION-CONNECTOR-CONTROL-R948.2`, `SCION-CONNECTOR-CONTROL-R948.3`.
 
 ## Success Criteria
 
