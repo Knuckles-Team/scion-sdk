@@ -31,6 +31,7 @@ __all__ = [
     "StateTransitionRefused",
     "TransitionDecl",
     "next_state",
+    "render_state_machine_shapes",
     "render_state_machine_turtle",
 ]
 
@@ -233,3 +234,14 @@ def render_state_machine_turtle(descriptor: StateMachineDescriptor) -> str:
             parts.append(f"kg:guardedBy m:Guard_{edge.guard}")
         lines.append(" ;\n    ".join(parts) + " .")
     return "\n".join(lines) + "\n"
+
+
+def render_state_machine_shapes(descriptor: StateMachineDescriptor) -> str:
+    """The SHACL shapes of the ontology :func:`render_state_machine_turtle` writes.
+
+    Generated from that ontology, so a connector's generated machine ships with
+    the constraints on its transitions and cannot drift from them.
+    """
+    from scion_sdk.ontology.shapes import render_shapes
+
+    return render_shapes(render_state_machine_turtle(descriptor))

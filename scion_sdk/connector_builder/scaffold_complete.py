@@ -18,6 +18,10 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from rdflib.plugins.parsers.notation3 import BadSyntax
+
+from scion_sdk.ontology.shapes import render_shapes
+
 __all__ = ["complete"]
 
 CORE_IRI = "https://knuckles-team.github.io/ontology/core"
@@ -350,6 +354,14 @@ def complete(
     ttls = sorted(ontology_dir.glob("*.ttl"))
     if not ttls:
         write(Path(f"ontology/{short}.ttl"), templates["ontology"].format(**fields))
+    for ttl in sorted(ontology_dir.glob("*.ttl")):
+        shapes = Path(f"ontology/shapes/{ttl.stem}.shapes.ttl")
+        if (pkg_dir / shapes).exists():
+            continue
+        try:
+            write(shapes, render_shapes(ttl.read_text(encoding="utf-8")))
+        except (BadSyntax, LookupError, ValueError):
+            human.append(f"ontology: {package}/ontology/{ttl.name} does not parse")
     for ttl in ttls:
         for line_no, line in enumerate(ttl.read_text(encoding="utf-8").splitlines(), 1):
             if "owl:imports" in line and CORE_IRI in line:

@@ -291,6 +291,7 @@ scion_sdk = [
     "py.typed",
     "skills/**/*",
     "ontology/*.ttl",
+    "ontology/shapes/*.ttl",
     "ontology/core_catalog.json",
     "fixtures/fleet/**/*.json",
     "connector_builder/*.json",

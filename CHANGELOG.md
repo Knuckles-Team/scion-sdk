@@ -4,6 +4,8 @@
 
 ### Added
 
+- The SDK's own ontology classes ship SHACL shapes generated from the ontology files (`python -m scion_sdk.ontology.shapes`),
+  and `render_state_machine_shapes` and the scaffold give a generated machine ontology its shapes (SCION-CONNECTOR-CONTROL-R948).
 - The connector builder moves into the SDK: the `scion-connector` command (`new`, `scaffold`, `regenerate`, `check`,
   `readme`, `brief`, `tool`, `name`) behind the optional `builder` extra, and the `connector-builder` skill shipped
   with the package (SCION-CONNECTOR-BUILDER).
@@ -33,7 +35,13 @@
 
 ### Changed
 
-- The medulla floor is 3.3.6, the engine release the shipped core catalog is for.
+- The medulla floor is 3.3.6, the engine release the shipped core catalog is for, and every call site follows the 3.3.6 client: a
+  submission answers a tagged outcome, so a quarantined batch raises `SourceQuarantinedError` (reason, rule, replay disposition; the
+  evidence stays behind its reference) and never returns a receipt or moves a checkpoint; an identifier enumeration is sent as the
+  engine's typed pages with its digest; a governed approval must be proposed under the change's own tenant; a pack preflight reads
+  the typed validation report (SCION-SOURCE-INGEST-R004.47, R805.2).
+- A source batch extension is a typed model, an index file outcome reports its `verdict`, and a pack import receipt carries
+  the content digest.
 
 ### Fixed
 
