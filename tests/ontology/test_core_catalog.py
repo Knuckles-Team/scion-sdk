@@ -15,6 +15,7 @@ import pytest
 from scion_sdk.ontology.core_catalog import (
     CoreProperty,
     catalog_medulla_version,
+    catalog_source_commit,
     classes_by_namespace,
     declared_classes,
     declared_properties,
@@ -50,7 +51,14 @@ def _pinned_floor() -> str:
 def test_the_shipped_catalog_is_the_pinned_release_and_holds_the_stable_parents() -> (
     None
 ):
-    assert catalog_medulla_version() == _pinned_floor()
+    # The catalog is for an engine release no older than the floor the SDK pins, and
+    # records the medulla commit it was read from so the release tag can regenerate it.
+    def release(version: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in version.split("."))
+
+    assert release(catalog_medulla_version()) >= release(_pinned_floor())
+    commit = catalog_source_commit()
+    assert commit is not None and len(commit) == 40
     classes = declared_classes()
     assert isinstance(classes, frozenset)
     assert classes
@@ -93,9 +101,9 @@ def test_the_generator_derives_the_catalog_and_refuses_a_core_that_does_not_pars
 fn core_specs() -> &'static [CoreSpec] {
     const SPECS: &[CoreSpec] = &[
         CoreSpec { module: "mini", version: 1, optional: false,
-            shapes: None, ontology: Some(include_str!("../../../mini/ontology/mini-v1.ttl")) },
+            shapes: None, ontology: Some(include_str!("../../mini/ontology/mini-v1.ttl")) },
         CoreSpec { module: "mini-shapes", version: 1, optional: false,
-            shapes: Some(include_str!("../../../mini/ontology/mini-v1.shapes.ttl")), ontology: None },
+            shapes: Some(include_str!("../../mini/ontology/mini-v1.shapes.ttl")), ontology: None },
     ];
     SPECS
 }
@@ -172,30 +180,27 @@ def test_the_generator_cli_writes_and_checks_a_catalog_from_a_medulla_checkout(
 ) -> None:
     gen = _load_generator()
     checkout = tmp_path / "medulla"
-    (checkout / "crates" / "medulla-graph-core" / "src" / "graph").mkdir(parents=True)
-    (checkout / "crates" / "medulla-decision-types" / "src").mkdir(parents=True)
+    (checkout / "crates" / "medulla-graph-schema-sources" / "src").mkdir(parents=True)
+    (checkout / "crates" / "medulla-decision-run-types" / "src").mkdir(parents=True)
     (checkout / "crates" / "medulla-types" / "src").mkdir(parents=True)
     (checkout / "crates" / "mini" / "ontology").mkdir(parents=True)
     (
-        checkout
-        / "crates"
-        / "medulla-graph-core"
-        / "src"
-        / "graph"
-        / "schema_sources.rs"
+        checkout / "crates" / "medulla-graph-schema-sources" / "src" / "lib.rs"
     ).write_text(
         """
 fn core_specs() -> &'static [CoreSpec] {
     const SPECS: &[CoreSpec] = &[
         CoreSpec { module: "mini", version: 1, optional: false,
-            shapes: None, ontology: Some(include_str!("../../../mini/ontology/mini-v1.ttl")) },
+            shapes: None, ontology: Some(include_str!("../../mini/ontology/mini-v1.ttl")) },
     ];
     SPECS
 }
 """,
         encoding="utf-8",
     )
-    (checkout / "crates" / "medulla-decision-types" / "src" / "ontology.rs").write_text(
+    (
+        checkout / "crates" / "medulla-decision-run-types" / "src" / "ontology.rs"
+    ).write_text(
         """
 pub const DECISION_NAMESPACE: &str = medulla_types::ontology_iri!("core#");
 fn contract_classes() -> ContractClasses {

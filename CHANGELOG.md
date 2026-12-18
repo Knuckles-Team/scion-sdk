@@ -33,6 +33,9 @@
 
 ### Fixed
 
+- The shipped core catalog is regenerated for the medulla 3.3.6 engine (1583 classes, 904 properties) and records the medulla commit it
+  was read from, so connectors are validated against the ontology the engine loads. `scripts/gen_core_catalog.py` follows the moved
+  schema-sources crate and takes `--rev` and `--release`.
 - The SDK's own ontology pack no longer has orphan classes: the access-contract classes extend `Specification` and the lifecycle
   guards (and generated guards) extend `Policy`, so the engine accepts the pack at provisioning (SCION-CONNECTOR-BUILDER-R011.8).
 
