@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import subprocess
 import sys
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -13,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_distribution_files as check  # noqa: E402
+import normalize_sdist  # noqa: E402
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -102,5 +106,43 @@ def test_a_stray_bytecode_file_in_the_working_tree_never_reaches_the_wheel(
         (wheel,) = out.glob("*.whl")
         with zipfile.ZipFile(wheel) as built:
             assert not [n for n in built.namelist() if n.endswith(".pyc")]
+        (sdist,) = out.glob("*.tar.gz")
+        with tarfile.open(sdist) as source:
+            assert not [n for n in source.getnames() if n.endswith(".pyc")]
     finally:
         stray.unlink(missing_ok=True)
+
+
+@pytest.mark.spec("SCION-QUALITY-RELEASE-R008")
+def test_a_normalized_sdist_is_the_same_bytes_whatever_the_builder_and_time(
+    tmp_path: Path,
+) -> None:
+    import os
+    import time
+
+    def archive(name: str, mtime: int, uid: int, user: str) -> Path:
+        path = tmp_path / name
+        with tarfile.open(path, "w:gz") as sdist:
+            for member, body in (("p-1/b.py", b"b"), ("p-1/a.py", b"a")):
+                info = tarfile.TarInfo(member)
+                info.size, info.mtime, info.uid, info.uname = (
+                    len(body),
+                    mtime,
+                    uid,
+                    user,
+                )
+                info.mode = 0o664
+                sdist.addfile(info, io.BytesIO(body))
+        return path
+
+    first = archive("one.tar.gz", int(time.time()), os.getuid(), "alice")
+    second = archive("two.tar.gz", 12345, 4242, "bob")
+    for path in (first, second):
+        normalize_sdist.normalize(path)
+    digest = [hashlib.sha256(p.read_bytes()).hexdigest() for p in (first, second)]
+    assert digest[0] == digest[1]
+    with tarfile.open(first) as sdist:
+        assert sdist.getnames() == ["p-1/a.py", "p-1/b.py"]
+        assert {(m.uid, m.gid, m.uname, m.mtime) for m in sdist.getmembers()} == {
+            (0, 0, "", 0)
+        }
