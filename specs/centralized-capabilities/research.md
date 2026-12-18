@@ -81,3 +81,59 @@ One package family is held below its newest release by an upstream cap that no c
 - `propcache`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `uvloop`: pinned by ccxt, https://github.com/ccxt/ccxt/issues/29514
 - `yfinance`: held below 1.8 in the `market` extra. Release 1.8.0 needs `curl-cffi` 0.17, which needs `cffi` 2.1.1 or newer, while ccxt pins `cffi` to 2.0.0 (https://github.com/ccxt/ccxt/issues/31121). The floor stays `>=0.2.50` until ccxt lifts the cffi pin.
+
+## Grounding
+
+- Http client entry: `scion_sdk/http/client.py:271` (`build_http_client`). Row SCION-CENTRALIZED-CAPABILITIES-R001.
+- Retry policy: `scion_sdk/http/retry.py:90` (`RetryPolicy`). Row SCION-CENTRALIZED-CAPABILITIES-R001.
+- Storage backends: `scion_sdk/storage/factory.py` (`endpoint_decision`). Rows SCION-CENTRALIZED-CAPABILITIES-R042.1 and SCION-CENTRALIZED-CAPABILITIES-R042.7.
+- A2A app: `scion_sdk/a2a/app.py:612` (`create_a2a_app`) with storage at `:56`. Rows SCION-CENTRALIZED-CAPABILITIES-R017.1 and SCION-CENTRALIZED-CAPABILITIES-R017.2.
+- Batch submit: `scion_sdk/repository/indexing.py:123` (`submit_repository_batch`). Row SCION-CENTRALIZED-CAPABILITIES-R036.
+- Conformance checks: `scion_sdk/testing/conformance.py:170` (`CHECKS`). Row SCION-CENTRALIZED-CAPABILITIES-R038.
+- Redaction check: `scion_sdk/testing/_conformance_static.py:115` (`check_error_redaction`). Row SCION-CENTRALIZED-CAPABILITIES-R006.2.
+- GraphQL transport: `scion_sdk/transports/graphql.py:201` (`execute`). Rows SCION-CENTRALIZED-CAPABILITIES-R006.4 and SCION-CENTRALIZED-CAPABILITIES-R006.5.
+- Compute client: `scion_sdk/compute/engine.py:215` (`connect_compute`). Row SCION-CENTRALIZED-CAPABILITIES-R018.
+- Backoff: `scion_sdk/ingest/backoff.py:27`. Row SCION-CENTRALIZED-CAPABILITIES-R032.
+- Instance profile: `scion_sdk/ontology/instance_profile.py` (`build_instance_profile`). Row SCION-CENTRALIZED-CAPABILITIES-R053.1.
+- Store: none in this spec beyond the backends of SCION-CENTRALIZED-CAPABILITIES-R042; the clients hold bounded in-memory caches.
+
+## Assumptions
+
+- A-1: Most failures in this spec are typed exceptions or lowercase reasons. Status: decided D-1. Decision: a row with no upper-snake code says `Refuses: none.` and names the error in its Outcome.
+- A-2: A row that calls code planned may already be built. Status: resolved-by-fact `scion_sdk/a2a/app.py:612`. Decision: the clauses follow the code and the disagreements are reported.
+- A-3: The storage codes are upper-snake constants. Status: resolved-by-fact `scion_sdk/storage/factory.py:1`. Decision: the storage rows name them in Refuses.
+
+## Gap sweep
+
+- crud: SCION-CENTRALIZED-CAPABILITIES-R042.1
+- consumers: SCION-CENTRALIZED-CAPABILITIES-R043
+- config: SCION-CENTRALIZED-CAPABILITIES-R042.7
+- docs: SCION-CENTRALIZED-CAPABILITIES-R046.2
+- observability: SCION-CENTRALIZED-CAPABILITIES-R041
+- security-privacy: SCION-CENTRALIZED-CAPABILITIES-R006.2
+- performance: SCION-CENTRALIZED-CAPABILITIES-R001
+- deploy: SCION-CENTRALIZED-CAPABILITIES-R059
+- non-goals: n/a: product-specific hub operations are not adopted in the SDK, as the comparison table states
+
+## Contradictions
+
+- same-repo: C-1
+- cross-repo-index: none found beyond the cited rows, which the index lists where they exist
+- constitution: none found against the SDK constitution
+- ecosystem-boundaries: none found; the SDK owns shared connector capabilities
+- C-1: several rows call built code planned and cite stale lines, listed in the lane disagreement file. Resolution: decided D-2.
+
+## Alternatives
+
+- A coded refusal for every typed error. Rejected: the code raises typed exceptions and a code would be new behaviour.
+- A per-connector copy of each backend. Rejected: section 1 above requires one backend set in the SDK.
+
+## Decisions
+
+- D-1: A row whose failures are typed exceptions or lowercase reasons says `Refuses: none.` and names the error.
+- D-2: Row text is not rewritten except to fix a checker finding. The clauses follow the code.
+
+## Review
+
+- Author: spec-readiness author agent SC-C
+- Reviewer: pending
