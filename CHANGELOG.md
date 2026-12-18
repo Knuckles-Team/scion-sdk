@@ -23,6 +23,8 @@
   expiry), checked and spent once by the verifier port the host supplies. Any non-empty string used to pass; it is now
   refused `approval_unbound`, and with no verifier configured the call refuses `approval_verifier_unconfigured`
   (SCION-CONNECTOR-CONTROL-R944).
+- The verifier port returns the approver principal; an approval the caller gave themselves is refused `approval_self_approved`.
+  The `approval_verifier` pytest fixture (`scion_sdk.testing.approval`) issues bound proofs for a connector's own tests.
 - The browser sign-in ceremony is an explicit machine: a code is exchanged at most once and never after its deadline
   (SCION-CONNECTOR-CONTROL-R945). A source checkpoint has typed states and its cursor moves only with a committed batch
   (SCION-SOURCE-INGEST-R929).

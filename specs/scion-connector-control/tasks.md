@@ -362,5 +362,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T352 [US1] SCION-CONNECTOR-CONTROL-R940 The connector client raises a stable typed refusal for a final status of 400 or above, and the SDK-served client never returns a failed reply as data.
 - [ ] T360 [US1] SCION-CONNECTOR-CONTROL-R944 A call to an effect-gated tool is one explicit machine.
 - [ ] T361 [US1] SCION-CONNECTOR-CONTROL-R944.1 An effect-gated tool never executes without a bound approval (formal).
+- [ ] T364 [US1] SCION-CONNECTOR-CONTROL-R946 A condensed tool declares its effect per action and the gate keys on the action.
+- [ ] T365 [US1] SCION-CONNECTOR-CONTROL-R947 A write that needs a human yes but is not destructive has its own effect class.
 - [ ] T362 [US1] SCION-CONNECTOR-CONTROL-R945 The browser sign-in ceremony is one explicit machine.
 - [ ] T363 [US1] SCION-CONNECTOR-CONTROL-R945.1 A sign-in code is exchanged at most once, before its deadline, and never recorded (formal).
