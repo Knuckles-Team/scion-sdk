@@ -187,10 +187,12 @@ A connector author or host integrator relies on the SDK for this capability: One
 - **FR-030**: Sync scheduler submits ingest jobs through the engine queue. Rows: SCION-SOURCE-INGEST-R907.
 - **FR-031**: Runner provides an OCR extractor for scanned images. Rows: SCION-SOURCE-INGEST-R908.
 - **FR-032**: External graph and GraphQL discovery probe. Rows: SCION-SOURCE-INGEST-R909.
+- **FR-033**: A robotics episode source declares its channels, projections, clocks and drop policy, and forwards items by reference. Rows: SCION-SOURCE-INGEST-R930.
 
 ## Success Criteria
 
 - **SC-001**: Every active row is proven by its bound test and the pre-push gates pass. Rows: SCION-SOURCE-INGEST-R001.
+- **SC-002**: An item with no declared projection or channel is refused before the engine call. Rows: SCION-SOURCE-INGEST-R930.
 
 ## Assumptions
 

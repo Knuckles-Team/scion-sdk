@@ -21,7 +21,9 @@ A connector author must know which capabilities the SDK provides and which code 
 - FR-006: The tool result links each published output, and the engine may record its lineage. Rows: `SCION-CENTRALIZED-CAPABILITIES-R043.5`, `SCION-CENTRALIZED-CAPABILITIES-R043.6`.
 - FR-007: A TLS profile can require a minimum TLS version of 1.3, and an unknown or older value refuses. Rows: `SCION-CENTRALIZED-CAPABILITIES-R008.1`.
 - SC-003: A served upstream call with one input reference returns one link, and both test sinks hold the output. Rows: `SCION-CENTRALIZED-CAPABILITIES-R042.8`, `SCION-CENTRALIZED-CAPABILITIES-R043.7`.
+- FR-008: One SDK client calls a remote tensor inference endpoint over the governed transport with digest pinning and bounded payloads. Rows: SCION-CENTRALIZED-CAPABILITIES-R062.
 - SC-004: The bound test shows the enforced minimum in the built context, the refusal of an invalid value and the unchanged TLS 1.2 default. Rows: `SCION-CENTRALIZED-CAPABILITIES-R008.1`.
+- SC-005: A response naming another digest, an oversize payload and a weak TLS profile each refuse before any output is used. Rows: SCION-CENTRALIZED-CAPABILITIES-R062.
 
 ## Why a new spec
 

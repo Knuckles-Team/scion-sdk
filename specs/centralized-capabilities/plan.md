@@ -412,3 +412,4 @@ Reuse inventory. The clients reuse `GovernedTransport`, the typed-problem redact
 Decisions. Failures carry a category and a status class and never server text, as the GraphQL client does. The reconciliation client returns candidates only. The engine accepts a link through `MEDULLA-UNIFIED-DATA-PLANE-R030.1`.
 - `SCION-CENTRALIZED-CAPABILITIES-R057.1` consumes the key anchor function of `MEDULLA-MACHINE-R007`. Contract: `contracts/machine-key-anchor.md`.
 - `SCION-CENTRALIZED-CAPABILITIES-R057.1` consumes the key anchor class of `MEDULLA-MACHINE-R004.3`. Contract: `contracts/machine-key-class.md`.
+- Tensor inference endpoint: `SCION-CENTRALIZED-CAPABILITIES-R062` is a provider with `ARBORA-CAPACITY-R757` and the consumer is `MEDULLA-MODEL-SERVING-R007`; see [contracts/tensor-inference-endpoint.md](contracts/tensor-inference-endpoint.md).

@@ -317,4 +317,4 @@ Wiring row: R007.3. Hot-path proof row: R007.5. Connector consumers cite R007 fo
 
 ## Cross-repo seams
 
-none
+- Governed robot actuation: `SCION-GOVERNED-WRITEBACK-R009` is the provider and `ARBORA-OPS-R994.1` and `MEDULLA-ROBOTICS-MODALITIES-R016` are the consumers; see [contracts/actuation-sink.md](contracts/actuation-sink.md).

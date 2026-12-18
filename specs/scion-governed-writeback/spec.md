@@ -76,10 +76,12 @@ A connector author or host integrator relies on the SDK for this capability: A t
 - **FR-004**: Governed write-back approval, idempotency and audit reservation (rollup). Rows: SCION-GOVERNED-WRITEBACK-R004.
 - **FR-005**: Write-back implementation passes its full durable test suite together. Rows: SCION-GOVERNED-WRITEBACK-R005.
 - **FR-006**: Execute a released governed change set. Rows: SCION-GOVERNED-WRITEBACK-R006.
+- **FR-007**: A robot actuation sink is a governed write-back port: digest-bound approval, idempotent apply, an uncertain-outcome receipt and an approval-free stop. Rows: SCION-GOVERNED-WRITEBACK-R009.
 
 ## Success Criteria
 
 - **SC-001**: Every active row is proven by its bound test and the pre-push gates pass. Rows: SCION-GOVERNED-WRITEBACK-R001.
+- **SC-002**: An apply without a bound approval runs nothing, and a dropped link yields an uncertain receipt with no retry. Rows: SCION-GOVERNED-WRITEBACK-R009.
 
 ## Assumptions
 

@@ -325,3 +325,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T318 [US1] SCION-SOURCE-INGEST-R928 Key a source's field map by the source and resolve it per source.
 - [ ] T319 [US1] SCION-SOURCE-INGEST-R929 A source checkpoint is one explicit machine.
 - [ ] T320 [US1] SCION-SOURCE-INGEST-R929.1 The cursor never passes a record that was not committed (formal).
+- [ ] T321 [US1] SCION-SOURCE-INGEST-R930 A panoramic multi-sensor episode source declares its projection, clocks and channels.

@@ -1101,3 +1101,4 @@ Each row names its caller chain from the entry point to the owner and the effect
 
 - Ontology-guided extraction and derived text, consumers `SCION-SOURCE-INGEST-R921.1`, `R921.3`, `R922.2` and `R923.1`; see [contracts/scion-ontology-extraction.md](contracts/scion-ontology-extraction.md).
 - Recorded worker batches, provider `SCION-SOURCE-INGEST-R921.6`; see [contracts/scion-recorded-batches.md](contracts/scion-recorded-batches.md).
+- Panoramic multi-sensor episode source, provider `SCION-SOURCE-INGEST-R930`, consumer `MEDULLA-ROBOTICS-MODALITIES-R012`; see [contracts/panoramic-episode-source.md](contracts/panoramic-episode-source.md).

@@ -124,3 +124,4 @@ Generated from the active rows of [requirements.md](requirements.md); one line p
 - [ ] T118 [US1] SCION-CENTRALIZED-CAPABILITIES-R060.1 model the subsystem in the planned model file, prove `pk/pack_shapes_match_the_class_model` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_pack_shapes.py::test_rendered_pack_matches_the_declaration` (planned).
 - [ ] T119 [US1] SCION-CENTRALIZED-CAPABILITIES-R061 The acquired voice model manifest is one explicit machine.
 - [ ] T120 [US1] SCION-CENTRALIZED-CAPABILITIES-R061.1 Only verified model bytes are loaded (formal).
+- [ ] T121 [US1] SCION-CENTRALIZED-CAPABILITIES-R062 One SDK client calls a remote tensor inference endpoint.
