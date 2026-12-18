@@ -505,3 +505,4 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | `SCION-SOURCE-INGEST-R907` | `tests/test_source_sync.py::test_sync_stream_enqueues_jobs_and_backs_off` |
 | `SCION-SOURCE-INGEST-R908` | `tests/runner/test_ocr_fragments.py::test_image_record_sends_region_fragments` |
 | `SCION-SOURCE-INGEST-R909` | `tests/test_graph_discovery_probe.py::test_probe_bounds_and_unapproved_mapping_refusal` |
+| `SCION-SOURCE-INGEST-R006.21.1` | `tests/test_vendor_extractors_archer_infra_a2a.py::test_infra_extract_maps_host_service_endpoint_entries` (planned) |

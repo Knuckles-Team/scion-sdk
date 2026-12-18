@@ -34,6 +34,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T027 [US1] SCION-SOURCE-INGEST-R006.19 SDK ports the Twenty CRM record extractor.
 - [x] T028 [US1] SCION-SOURCE-INGEST-R006.20 SDK ports the RSA Archer GRC record extractor.
 - [x] T029 [US1] SCION-SOURCE-INGEST-R006.21 SDK ports the Infrastructure inventory extractor.
+- [ ] T274 [US1] SCION-SOURCE-INGEST-R006.21.1 The infrastructure extractor reads the service endpoint entries of each host.
 - [x] T030 [US1] SCION-SOURCE-INGEST-R006.22 SDK ports the A2A agent-registry extractor.
 - [x] T031 [US1] SCION-SOURCE-INGEST-R006.23 SDK ports the Grafana dashboard extractor.
 - [x] T032 [US1] SCION-SOURCE-INGEST-R006.24 SDK ports the LeanIX enterprise-architecture factsheet extractor.

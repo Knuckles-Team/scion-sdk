@@ -1071,6 +1071,18 @@ The status read does not move a checkpoint or authorize an identity transition.
 The migration owner must fence concurrent legacy writes before relying on the
 observation. It must account for existing source records and checkpoints.
 
+### Service endpoint entries of the host inventory (SCION-SOURCE-INGEST-R006.21.1)
+
+Pre-untangled design for this row, one line per answer.
+
+- **Owner.** The SDK owns the extractor that maps the inventory into graph records. The platform owns the entry shape, the machine and the routing rules (`ARBORA-DEPLOY-R604.1`, `ARBORA-DEPLOY-R604.3`).
+- **Cohesion.** The host-services pass lives beside the existing server pass in `scion_sdk/vendor_extractors/infra.py`, because both read one host map.
+- **Dependency direction.** The extractor reads the parsed inventory only. It imports no platform code; the seam is the file shape in `contracts/inventory-service-endpoints.md`.
+- **Interface depth.** None. `extract(config) -> ChangeSet` stays the only public function.
+- **Special cases.** None. Every kind maps the same way, and an entry without a kind keeps the plain service mapping.
+- **State.** The extractor copies `state` as `lifecycle_state` and never moves it. The platform machine owns every transition.
+- **Environment.** None. The inventory path is the existing `inventory` config value.
+
 ## Phase 2: Task approach
 
 tasks.md lists one task per row, producer first; rows with no shared files run in parallel.
@@ -1089,4 +1101,4 @@ Each row names its caller chain from the entry point to the owner and the effect
 
 ## Cross-repo seams
 
-none
+- Host inventory service endpoint entries: provider `ARBORA-DEPLOY-R604.1`, consumer `SCION-SOURCE-INGEST-R006.21.1`. Contract: `contracts/inventory-service-endpoints.md`.
