@@ -7,15 +7,16 @@
 # prefixed names or <IRIs>, string or integer literals, no blank nodes.
 
 @prefix ac:   <https://knuckles-team.github.io/ontology/access#> .
+@prefix kg:   <https://knuckles-team.github.io/ontology/core#> .
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-ac:AccessContract a owl:Class ;
+ac:AccessContract a owl:Class ; rdfs:subClassOf kg:Specification ;
     rdfs:comment "How one ontology class is answered live by one source operation." .
 
-ac:PropertyBinding a owl:Class ;
+ac:PropertyBinding a owl:Class ; rdfs:subClassOf kg:Specification ;
     rdfs:comment "One ontology property bound to one source field of a contract." .
 
 ac:classIri a owl:ObjectProperty ; rdfs:domain ac:AccessContract ;

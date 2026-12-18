@@ -31,6 +31,11 @@
   (SCION-CONNECTOR-CONTROL-R945). A source checkpoint has typed states and its cursor moves only with a committed batch
   (SCION-SOURCE-INGEST-R929).
 
+### Fixed
+
+- The SDK's own ontology pack no longer has orphan classes: the access-contract classes extend `Specification` and the lifecycle
+  guards (and generated guards) extend `Policy`, so the engine accepts the pack at provisioning (SCION-CONNECTOR-BUILDER-R011.8).
+
 ### Changed
 
 - A generated source reads its typed tool by arguments (`params_style` args).

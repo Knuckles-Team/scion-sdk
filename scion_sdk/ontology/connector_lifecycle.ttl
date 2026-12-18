@@ -2,7 +2,7 @@
 #
 # The connector lifecycle machine and the circuit breaker machine. Every class
 # extends a core state-machine class (kg:StateMachine, kg:State, kg:Transition,
-# kg:Event, kg:Guard, kg:TransitionRefused). The file never imports the core
+# kg:Event, kg:TransitionRefused; a guard extends kg:Policy). The file never imports the core
 # ontology. A test reads scion_sdk/connector_lifecycle.py and checks that this
 # file names the same states and edges.
 
@@ -35,9 +35,9 @@ cl:CycleOkEvent a owl:Class ; rdfs:subClassOf kg:Event .
 cl:CycleFailEvent a owl:Class ; rdfs:subClassOf kg:Event .
 cl:RemovedEvent a owl:Class ; rdfs:subClassOf kg:Event .
 
-cl:FailuresAtThreshold a owl:Class ; rdfs:subClassOf kg:Guard ;
+cl:FailuresAtThreshold a owl:Class ; rdfs:subClassOf kg:Policy ;
     rdfs:comment "The consecutive failure count has reached SCION_HEALTH_DEGRADED_FAILURES." .
-cl:FirstProvenCycle a owl:Class ; rdfs:subClassOf kg:Guard ;
+cl:FirstProvenCycle a owl:Class ; rdfs:subClassOf kg:Policy ;
     rdfs:comment "The first cycle after credentials resolved completed without error." .
 
 cl:LifecycleTransitionRefused a owl:Class ; rdfs:subClassOf kg:TransitionRefused ;

@@ -193,7 +193,7 @@ def render_state_machine_turtle(descriptor: StateMachineDescriptor) -> str:
 
     The machine is a subclass of ``StateMachine``; each state, transition,
     event, guard and the refusal is a subclass of ``State``, ``Transition``,
-    ``Event``, ``Guard`` and ``TransitionRefused``. Terminal states also extend
+    ``Event``, ``Policy`` (a guard) and ``TransitionRefused``. Terminal states also extend
     ``TerminalState``.
     """
     name = descriptor.name
@@ -215,7 +215,7 @@ def render_state_machine_turtle(descriptor: StateMachineDescriptor) -> str:
     for event in sorted({edge.event for edge in descriptor.transitions}):
         lines.append(f"m:Event_{event} a owl:Class ; rdfs:subClassOf kg:Event .")
     for guard in descriptor.guards:
-        lines.append(f"m:Guard_{guard.name} a owl:Class ; rdfs:subClassOf kg:Guard .")
+        lines.append(f"m:Guard_{guard.name} a owl:Class ; rdfs:subClassOf kg:Policy .")
     lines.append(
         f"m:{name}TransitionRefused a owl:Class ; rdfs:subClassOf kg:TransitionRefused ;"
     )

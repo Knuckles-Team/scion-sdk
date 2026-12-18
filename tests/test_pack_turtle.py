@@ -120,3 +120,30 @@ def test_refusal_codes_are_closed() -> None:
     )
     with pytest.raises(ValueError):
         PackDeclarationRefusal("other", "x")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R011.8")
+def test_the_classes_the_engine_rejected_reach_the_core_catalog() -> None:
+    """The engine refuses an orphan class at provisioning: the SDK's access and guard classes must reach the catalog."""
+    from pathlib import Path
+
+    from rdflib import Graph
+    from rdflib.namespace import RDFS
+
+    import scion_sdk
+    from scion_sdk.connector_builder import scaffold_catalog
+
+    catalog = scaffold_catalog.load()
+    root = Path(scion_sdk.__file__).parent / "ontology"
+    access = (root / "access_contract.ttl").read_text()
+    scaffold_catalog.check_ontologies({"ontology/access_contract.ttl": access}, catalog)
+    lifecycle = Graph().parse(root / "connector_lifecycle.ttl", format="turtle")
+    base = "https://knuckles-team.github.io/ontology/connector-lifecycle#"
+    for guard in ("FailuresAtThreshold", "FirstProvenCycle"):
+        parents = {
+            str(o)
+            for o in lifecycle.objects(
+                Graph().resource(base + guard).identifier, RDFS.subClassOf
+            )
+        }
+        assert parents and parents <= catalog.classes, guard

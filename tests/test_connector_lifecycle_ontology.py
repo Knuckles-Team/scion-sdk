@@ -24,7 +24,7 @@ _CORE = {
     "State",
     "Transition",
     "Event",
-    "Guard",
+    "Policy",
     "TransitionRefused",
     "TerminalState",
 }
@@ -54,7 +54,7 @@ def test_turtle_matches_the_table_and_extends_core() -> None:
     for event in LifecycleEvent:
         assert _parents(graph, f"{_CL}{_camel(event.value)}Event") == [_KG + "Event"]
     for guard in ("FailuresAtThreshold", "FirstProvenCycle"):
-        assert _parents(graph, _CL + guard) == [_KG + "Guard"]
+        assert _parents(graph, _CL + guard) == [_KG + "Policy"]
     refusal = _CL + "LifecycleTransitionRefused"
     assert _parents(graph, refusal) == [_KG + "TransitionRefused"]
     for edge in EDGES:
