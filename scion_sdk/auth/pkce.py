@@ -25,6 +25,7 @@ import httpx
 import httpx2
 from pydantic import BaseModel, ConfigDict, Field
 
+from scion_sdk.auth.pkce_ceremony import CeremonyRefused, CeremonyStatus, transition
 from scion_sdk.credentials.binding import CredentialAccessBinding, binding_digest
 
 __all__ = [
@@ -58,6 +59,7 @@ REFUSAL_CODES = frozenset(
         "cancelled",
         "expired",
         "revoked",
+        "ceremony_transition_refused",
     }
 )
 _UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
@@ -120,6 +122,7 @@ class PkceAuthResult(_Frozen):
 
 
 class PkceRecord(_Frozen):
+    status: str
     issuer_profile: str
     redirect_mode: str
     binding_digest: str
@@ -173,6 +176,30 @@ def _secure(callback: str) -> bool:
     )
 
 
+class _Ceremony:
+    """The status of the ceremony being run; moved only through the machine."""
+
+    def __init__(self) -> None:
+        self.status = CeremonyStatus.ISSUED
+
+    def apply(self, event: str) -> None:
+        try:
+            self.status = transition(self.status, event)
+        except CeremonyRefused:
+            raise PkceAuthRefusedError("ceremony_transition_refused") from None
+
+    def end(self, reason: str) -> None:
+        """Close a refused ceremony: ``EXPIRED`` for a deadline, else ``REFUSED``."""
+        if self.status in {
+            CeremonyStatus.AUTHENTICATED,
+            CeremonyStatus.REFUSED,
+            CeremonyStatus.EXPIRED,
+        }:
+            return
+        event = "lapse" if reason in {"expired", "input_timeout"} else "refuse"
+        self.status = transition(self.status, event)
+
+
 class PkceAuthManager:
     """Runs one authorization-code ceremony with PKCE."""
 
@@ -203,12 +230,14 @@ class PkceAuthManager:
         started = self._clock_ms()
         deadline = started + self._config.deadline_s * 1000
         challenge = self._challenge(binding, operation_digest, deadline)
+        ceremony = _Ceremony()
         try:
-            result = await self._run(challenge, interactive, deadline)
+            result = await self._run(challenge, interactive, deadline, ceremony)
         except PkceAuthRefusedError as refused:
-            self._record(challenge, refused.reason, "")
+            ceremony.end(refused.reason)
+            self._record(challenge, refused.reason, "", ceremony.status)
             raise
-        self._record(challenge, "persisted", result.receipt_ref)
+        self._record(challenge, "persisted", result.receipt_ref, ceremony.status)
         return result
 
     def _challenge(
@@ -232,7 +261,11 @@ class PkceAuthManager:
         return left
 
     async def _run(
-        self, challenge: PkceChallenge, interactive: bool, deadline: int
+        self,
+        challenge: PkceChallenge,
+        interactive: bool,
+        deadline: int,
+        ceremony: _Ceremony,
     ) -> PkceAuthResult:
         if not interactive:
             raise PkceAuthRefusedError("interaction_required")
@@ -242,6 +275,7 @@ class PkceAuthManager:
         challenge = challenge.model_copy(update={"callback": callback})
         if not await self._broker.claim(challenge.challenge_ref):
             raise PkceAuthRefusedError("expired")
+        ceremony.apply("claim")
         verifier = "".join(secrets.choice(_UNRESERVED) for _ in range(64))
         url = self._authorization_url(challenge, verifier)
         self._remaining(deadline)
@@ -249,7 +283,11 @@ class PkceAuthManager:
             await self._transport.deliver(challenge, url)
         except Exception:
             raise PkceAuthRefusedError("browser_launch_failed") from None
+        ceremony.apply("deliver")
         code = await self._receive_code(challenge, deadline)
+        ceremony.apply(
+            "exchange"
+        )  # the code is redeemed once, whatever the provider answers
         token = await self._exchange(code, verifier, challenge, deadline)
         await self._apply_profile(token)
         self._remaining(deadline)
@@ -261,6 +299,7 @@ class PkceAuthManager:
             raise PkceAuthRefusedError("persistence_failed") from None
         if not receipt:
             raise PkceAuthRefusedError("persistence_failed")
+        ceremony.apply("persist")
         return PkceAuthResult(
             status="authenticated",
             token_ref=self._config.token_ref,
@@ -332,10 +371,17 @@ class PkceAuthManager:
             if not active:
                 raise PkceAuthRefusedError("revoked")
 
-    def _record(self, challenge: PkceChallenge, outcome: str, receipt: str) -> None:
+    def _record(
+        self,
+        challenge: PkceChallenge,
+        outcome: str,
+        receipt: str,
+        status: CeremonyStatus,
+    ) -> None:
         profile = self._config.token_profile
         self.records.append(
             PkceRecord(
+                status=status.value,
                 issuer_profile=f"{profile.access}/{profile.identity}",
                 redirect_mode=self._config.redirect_mode,
                 binding_digest=challenge.binding_digest,
