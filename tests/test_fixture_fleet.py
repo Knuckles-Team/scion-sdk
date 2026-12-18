@@ -104,6 +104,35 @@ def test_fleet_covers_every_role_capability_and_stream_of_the_manifest() -> None
     assert version.value.code == "COVERAGE_VERSION"
 
 
+def _ontology_classes() -> set[str]:
+    from medulla import ontology as medulla_ontology
+    from rdflib import RDF, RDFS, Graph, URIRef
+    from rdflib.namespace import OWL
+
+    graph = Graph()
+    root = Path(next(iter(medulla_ontology.__path__)))
+    for path in sorted(root.glob("*.ttl")):
+        graph.parse(path, format="turtle")
+    return {
+        str(subject)
+        for kind in (OWL.Class, RDFS.Class)
+        for subject in graph.subjects(RDF.type, kind)
+        if isinstance(subject, URIRef)
+    }
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932")
+def test_every_fixture_class_iri_is_a_class_of_the_engine_ontology() -> None:
+    known = _ontology_classes()
+    unknown = {
+        role: sorted(iri for iri in descriptor["classes"] if iri not in known)
+        for role, descriptor in load_descriptors().items()
+    }
+    assert {role: iris for role, iris in unknown.items() if iris} == {}
+    anchors = {iri for role in _manifest()["roles"] for iri in role["classAnchors"]}
+    assert sorted(anchors - known) == []
+
+
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932")
 def test_list_prints_the_profile_names_and_serve_refuses_an_unknown_role(
     capsys: pytest.CaptureFixture[str],

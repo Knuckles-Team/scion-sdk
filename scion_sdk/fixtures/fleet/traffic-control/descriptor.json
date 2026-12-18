@@ -1,10 +1,10 @@
 {
   "server": "fixture-traffic-control",
   "classes": [
-    "https://knuckles-team.github.io/ontology/core#DNSService",
-    "https://knuckles-team.github.io/ontology/core#DnsRecord",
-    "https://knuckles-team.github.io/ontology/core#DnsZone",
-    "https://knuckles-team.github.io/ontology/core#ReverseProxy",
+    "https://knuckles-team.github.io/ontology/infrastructure#DNSService",
+    "https://knuckles-team.github.io/ontology/infrastructure#DnsRecord",
+    "https://knuckles-team.github.io/ontology/infrastructure#DnsZone",
+    "https://knuckles-team.github.io/ontology/infrastructure#ReverseProxy",
     "https://knuckles-team.github.io/ontology/core#Route",
     "https://knuckles-team.github.io/ontology/infrastructure#DNSRewrite",
     "https://knuckles-team.github.io/ontology/infrastructure#ProxyRoute"
