@@ -423,14 +423,14 @@ def test_the_child_process_launcher_installs_the_test_verifier_from_the_shared_k
             "M", (), {"serve": staticmethod(lambda: seen.append(installed_now()))}
         ),
     )
-    monkeypatch.delenv(approval_launch.KEY_ENV, raising=False)
-    with pytest.raises(SystemExit, match="is not set"):
+    with pytest.raises(SystemExit, match="usage"):
         approval_launch.main(["pkg.mod:serve"])
     with pytest.raises(SystemExit, match="usage"):
         approval_launch.main([])
-    monkeypatch.setenv(approval_launch.KEY_ENV, "11" * 32)
+    with pytest.raises(SystemExit, match="usage"):
+        approval_launch.main(["not-hex", "pkg.mod:serve"])
     try:
-        approval_launch.main(["pkg.mod:serve"])
+        approval_launch.main(["11" * 32, "pkg.mod:serve"])
         assert isinstance(seen[0], ApprovalTestVerifier)
     finally:
         set_approval_verifier(None)
