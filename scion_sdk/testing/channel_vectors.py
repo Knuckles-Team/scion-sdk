@@ -28,7 +28,7 @@ from scion_sdk.channel.session import (
 
 __all__ = ["VECTORS", "ChannelHarness", "Vector", "run_vectors"]
 
-_SECRET = "s3cret-marker-9f2"  # sanitizer:ignore - synthetic canary the vector searches the logs for
+_SECRET = "s3cret-marker-9f2"  # sanitizer:ignore - synthetic canary the vector searches the logs for  # nosec B105
 
 
 class ChannelHarness(Protocol):
@@ -86,11 +86,17 @@ def _payload(client: ChannelClient, size: int, fill: str = "x") -> Any:
     return fill * (size - 2 if client.spec.framing == "json" else size)
 
 
+def _ensure(condition: bool, message: str) -> None:
+    """Fail the vector (an explicit raise, so it survives ``python -O``)."""
+    if not condition:
+        raise AssertionError(message)
+
+
 async def _expect(code: str, awaited: Awaitable[Any]) -> None:
     try:
         await awaited
     except ChannelRefusal as refusal:
-        assert refusal.reason == code, f"expected {code}, got {refusal.reason}"
+        _ensure(refusal.reason == code, f"expected {code}, got {refusal.reason}")
         return
     raise AssertionError(f"expected {code}, got no refusal")
 
@@ -98,12 +104,22 @@ async def _expect(code: str, awaited: Awaitable[Any]) -> None:
 async def numbering(h: ChannelHarness) -> None:
     client = await _open(h)
     for expected in (1, 2, 3):
-        assert h.server_send(f"m{expected}") == expected
+        _ensure(
+            h.server_send(f"m{expected}") == expected,
+            "vector check failed: h.server_send(f'm{expected}') == expected",
+        )
     got = [(await client.receive()).seq for _ in range(3)]
-    assert got == [1, 2, 3]
-    assert await client.send("a") == 1
-    assert await client.send("b") == 2
-    assert [(await client.receive()).payload for _ in range(2)] == ["a", "b"]
+    _ensure(got == [1, 2, 3], "vector check failed: got == [1, 2, 3]")
+    _ensure(
+        await client.send("a") == 1, "vector check failed: await client.send('a') == 1"
+    )
+    _ensure(
+        await client.send("b") == 2, "vector check failed: await client.send('b') == 2"
+    )
+    _ensure(
+        [(await client.receive()).payload for _ in range(2)] == ["a", "b"],
+        "vector check failed: [(await client.receive()).payload for _ in range(2)] == ['a', 'b']",
+    )
 
 
 async def replay_expired(h: ChannelHarness) -> None:
@@ -114,7 +130,7 @@ async def replay_expired(h: ChannelHarness) -> None:
         h.server_send(_payload(client, size))
     h.drop_connection()
     await _expect("CHANNEL_RESUME_EXPIRED", client.resume(client.session_id, 0))
-    assert client.closed
+    _ensure(client.closed, "vector check failed: client.closed")
 
 
 async def oversize(h: ChannelHarness) -> None:
@@ -136,32 +152,46 @@ async def backpressure(h: ChannelHarness) -> None:
             h.server_send("f")
             sent += 1
     except ChannelRefusal as refusal:
-        assert refusal.reason == "CHANNEL_BACKPRESSURE"
+        _ensure(
+            refusal.reason == "CHANNEL_BACKPRESSURE",
+            "vector check failed: refusal.reason == 'CHANNEL_BACKPRESSURE'",
+        )
     else:
         raise AssertionError("expected CHANNEL_BACKPRESSURE, got no refusal")
-    assert sent == 256, f"the queue holds 256 frames, not {sent}"
-    assert (await client.receive()).seq == 1
+    _ensure(sent == 256, f"the queue holds 256 frames, not {sent}")
+    _ensure(
+        (await client.receive()).seq == 1,
+        "vector check failed: (await client.receive()).seq == 1",
+    )
 
 
 async def heartbeat(h: ChannelHarness) -> None:
     client = await _open(h)
     h.advance(15)
     h.server_send("after-heartbeat")
-    assert (await client.receive()).seq == 1
-    assert client.heartbeats == 1
+    _ensure(
+        (await client.receive()).seq == 1,
+        "vector check failed: (await client.receive()).seq == 1",
+    )
+    _ensure(client.heartbeats == 1, "vector check failed: client.heartbeats == 1")
 
 
 async def resume_without_gap_or_duplicate(h: ChannelHarness) -> None:
     client = await _open(h)
     for n in (1, 2):
         h.server_send(f"m{n}")
-    assert (await client.receive()).seq == 1
+    _ensure(
+        (await client.receive()).seq == 1,
+        "vector check failed: (await client.receive()).seq == 1",
+    )
     h.drop_connection()
     h.server_send("m3")  # emitted while detached
     await client.send("while-away")  # lost connection: one resume, then resent
     seqs = [(await client.receive()).seq for _ in range(3)]
-    assert seqs == [2, 3, 4], seqs  # m2, m3 replayed once, then the echo
-    assert client.last_received == 4
+    _ensure(
+        seqs == [2, 3, 4], f"expected [2, 3, 4], got {seqs}"
+    )  # m2, m3 replayed once, then the echo
+    _ensure(client.last_received == 4, "vector check failed: client.last_received == 4")
 
 
 async def failed_resume_closes_the_channel(h: ChannelHarness) -> None:
@@ -169,7 +199,7 @@ async def failed_resume_closes_the_channel(h: ChannelHarness) -> None:
     h.drop_connection()
     h.advance(client.spec.idle_timeout_s + 1)  # detached past its idle timeout
     await _expect("CHANNEL_RESUME_EXPIRED", client.receive())  # the one attempt fails
-    assert client.closed
+    _ensure(client.closed, "vector check failed: client.closed")
     await _expect("CHANNEL_STATE_ILLEGAL", client.send("late"))
 
 
@@ -199,7 +229,10 @@ async def illegal_state_event(h: ChannelHarness) -> None:
         try:
             session_transition(state, event)
         except ChannelRefusal as refusal:
-            assert refusal.reason == "CHANNEL_STATE_ILLEGAL"
+            _ensure(
+                refusal.reason == "CHANNEL_STATE_ILLEGAL",
+                "vector check failed: refusal.reason == 'CHANNEL_STATE_ILLEGAL'",
+            )
         else:
             raise AssertionError(f"{state}+{event} must be illegal")
     client = await _open(h)
@@ -219,7 +252,7 @@ async def payload_free_log(h: ChannelHarness) -> None:
     h.server_send(_SECRET)
     await client.receive()
     await client.receive()
-    assert _SECRET not in h.logs(), "a secret bearing channel logged a payload"
+    _ensure(_SECRET not in h.logs(), "a secret bearing channel logged a payload")
 
 
 async def open_params(h: ChannelHarness) -> None:
@@ -237,7 +270,10 @@ async def open_params(h: ChannelHarness) -> None:
     client = await open_channel(h.transport, kind, h.context, h.valid_params)
     h.drop_connection()
     h.server_send("after-loss")
-    assert (await client.receive()).seq == 1  # the resume carried the same parameters
+    _ensure(
+        (await client.receive()).seq == 1,
+        "vector check failed: (await client.receive()).seq == 1",
+    )  # the resume carried the same parameters
     # a resume with other parameters is refused and leaves the session alone
     h.drop_connection()
     await _expect(

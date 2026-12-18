@@ -412,7 +412,7 @@ class ChannelServer:
         handlers: Mapping[str, ChannelHandler] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._specs = {spec.kind: spec for spec in specs}
+        self._specs: dict[str, ChannelSpec] = {spec.kind: spec for spec in specs}
         self._handlers = dict(handlers or {})
         self._clock = clock
         self._sessions: dict[str, ChannelSession] = {}

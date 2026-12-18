@@ -133,7 +133,7 @@ class FakeChannelConnector:
     params_kind = "collab"
     valid_params: Mapping[str, Any] = {"room": "r1"}
     invalid_params: Mapping[str, Any] = {"room": "x" * 17}
-    secret_kind = "terminal"
+    secret_kind = "terminal"  # nosec B105 - a channel kind, not a credential
     context = CONTEXT
     other_context = OTHER_CONTEXT
 

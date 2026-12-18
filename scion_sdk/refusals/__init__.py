@@ -33,7 +33,8 @@ class RefusalEntry:
 def load_registry() -> dict[str, Any]:
     """The packaged registry document."""
     text = (resources.files(__package__) / "registry.json").read_text("utf-8")
-    return json.loads(text)
+    document: dict[str, Any] = json.loads(text)
+    return document
 
 
 @cache
