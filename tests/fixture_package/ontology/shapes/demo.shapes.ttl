@@ -1,5 +1,0 @@
-@prefix demo: <https://knuckles-team.github.io/ontology/connector/demo#> .
-@prefix sh: <http://www.w3.org/ns/shacl#> .
-
-demo:DemoItemShape a sh:NodeShape ;
-    sh:targetClass demo:DemoItem .

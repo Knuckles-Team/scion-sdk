@@ -1,5 +1,0 @@
-{"data": [
- {"id": "t-1", "number": "inc0012345", "title": "database unreachable", "updated": "2026-11-01"},
- {"id": "t-2", "number": " INC0099999 ", "title": "disk full", "updated": "2026-11-02"},
- {"id": "t-3", "number": "", "title": "no number yet", "updated": "2026-11-03"}
-]}
