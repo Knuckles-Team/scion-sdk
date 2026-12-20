@@ -414,3 +414,108 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: rendering the page (PIPE-PAGES-R105.2), fixing a failing connector, the completeness rules themselves (SCION-CONNECTOR-CONTROL-R916) and release publishing.
   - Docs: `docs/connector-sync.md` (how the report is produced and read).
   - Accept: `uv run pytest tests/test_connector_coverage_report.py -q`.
+- [ ] T369 [US1] SCION-CONNECTOR-CONTROL-R960.1 Derive every operation tool's effect from its HTTP verb and delete the name-token classification.
+  - Files: `scion_sdk/mcp/method_tools.py`, `scion_sdk/mcp/_method_introspect.py`, `scion_sdk/mcp/destructive.py`, `tests/test_effect_derivation.py` (new).
+  - Types: `operation_annotations(name, verb, *, title=None, declared_destructive=False, approval_required=False) -> ToolAnnotations` keeps its signature; `operation_effect(annotations, verb) -> str | None` keeps its signature. New private helper `_verb_effect(verb) -> Literal["read", "destructive"] | None` maps GET/HEAD/OPTIONS to `read`, POST/PUT/PATCH/DELETE to `destructive`, anything else to `None`.
+  - Wire: served annotations for an operation tool: read verb -> `read_only_hint=True, destructive_hint=False, idempotent_hint=True`; write verb -> `read_only_hint=False, destructive_hint=True, idempotent_hint=None`; unknown verb -> the write-verb shape (fail closed). Meta `effect` is `read` or `destructive`. Wire change: yes (the served annotations of every operation tool change; no new field).
+  - Refusal triggers: the confirmation refusals of SCION-CONNECTOR-CONTROL-R026.1 when a destructive operation is called unconfirmed (no new code here).
+  - Machine: n/a: a pure function of the verb; the confirmation gate is the existing `guard_destructive`.
+  - Storage: none. Migration: the name-token branches (`_READ_TOKENS`, `is_destructive_action`, the `verb is None` read-token path) are deleted from the classification; an operation whose verb is unknown now fails closed destructive instead of guessing from its name.
+  - Flags: no flag; the operator setting `SCION_ALLOW_DESTRUCTIVE` keeps its meaning (R930.2).
+  - Semantics: concurrency: pure; idempotency: the same verb always gives the same annotations; durability: none; the explicit `@destructive_operation` declaration keeps beating the verb (R943) and an R960.2 read entry keeps making a write verb a read.
+  - Limits: none.
+  - Observability: the served `effect` metadata and the two hints are the observability.
+  - Security: no credential and no tenant data crosses; a destructive operation still needs confirmation before it runs.
+  - Out of scope: the exception table (T370), the credential predicate (T372), the digest (T373), the hand-written `EFFECTS` table (R943, unchanged).
+  - Docs: `docs/connector-sync.md` (the verb rule).
+  - Accept: `uv run pytest tests/test_effect_derivation.py -q`.
+- [ ] T370 [US1] SCION-CONNECTOR-CONTROL-R960.2 Add the versioned, data-only `effect_table.yml` schema and its loader with named codes.
+  - Files: `scion_sdk/mcp/effect_table.py` (new), `tests/test_effect_table.py` (new).
+  - Types: `@dataclass(frozen=True) class EffectEntry: operation: str; effect: Literal["read"]; why: str; test: str; output_model: OutputModel | None`; `@dataclass(frozen=True) class OutputModel: fields: tuple[str, ...]`; `@dataclass(frozen=True) class EffectTable: table_version: int; sdk_version: str; entries: tuple[EffectEntry, ...]`; `load_effect_table(package: str, root: Path | None = None) -> EffectTable`; `class EffectTableError(ValueError)` carrying `.code`.
+  - Wire: the file `effect_table.yml` at the connector package root with `table_version`, `sdk_version`, `entries: [{operation, effect, why, test, output_model: {fields} | null}]`. Absent file = empty table. Wire change: new file, no served field yet.
+  - Refusal triggers: EFFECT_TABLE_UNREADABLE (present but undecodable), EFFECT_TABLE_SCHEMA_INVALID (field outside the closed schema or wrong type), EFFECT_TABLE_VERSION_UNSUPPORTED (`table_version` outside `{1}`), EFFECT_TABLE_SDK_MISMATCH (`sdk_version` != installed scion-sdk version), EFFECT_TABLE_ENTRY_INVALID (`effect` != `read`, empty `why`/`test`, `operation` not an operation method of the connector, `output_model.fields` empty or duplicated), EFFECT_TABLE_DUPLICATE_OPERATION, EFFECT_TABLE_OUTPUT_MODEL_OPEN (model not a closed named model).
+  - Machine: n/a: one pass over the document; the loaded table is cached per package for the server lifetime.
+  - Storage: the connector's `effect_table.yml` is the only storage; the loader reads it, never writes it. Migration: additive (an absent file is an empty table).
+  - Flags: no flag.
+  - Semantics: concurrency: the cached load is read-only after the first; idempotency: the same file gives the same table; durability: none; the loader is pure over the document and the installed version.
+  - Limits: the document is at most 1 MiB and at most 1000 entries; a larger document is EFFECT_TABLE_SCHEMA_INVALID.
+  - Observability: a refusal names its code and the offending entry index; success is silent.
+  - Security: the table carries no credential and no tenant data; it is data only (no code, no import, no name pattern).
+  - Out of scope: the served digest (T373), the credential predicate (T372), the merge into `declared_effects` (T371).
+  - Docs: `docs/connector-sync.md` (the table schema and the codes).
+  - Accept: `uv run pytest tests/test_effect_table.py -q`.
+- [ ] T371 [US1] SCION-CONNECTOR-CONTROL-R960.2 Wire the table into registration and serve the admitted read through `declared_effects`.
+  - Files: `scion_sdk/mcp/method_tools.py`, `scion_sdk/mcp/declared_effects.py`, `scion_sdk/connector/_serve.py`, `tests/test_effect_table.py`.
+  - Types: `declared_effects(package: str) -> dict[str, str]` keeps its return type and merges the connector `EFFECTS` (hand-written tools) with the operation-tool reads the table admits. New private `_operation_reads(table, client_cls, prefix) -> dict[str, str]` maps a served tool name to `read` for each admitted operation.
+  - Wire: an admitted write-verb read is served `read_only_hint=True` and `declared_effects` names it `read`, so the pipelines `connector-effects` gate admits the POST read through its `EFFECTS`-entry rule. Wire change: the served read of admitted operations only.
+  - Refusal triggers: EFFECT_TABLE_ENTRY_INVALID when an entry names an operation that is not one of the connector's operation methods; an overlap between `EFFECTS` and the table is EFFECT_TABLE_ENTRY_INVALID.
+  - Machine: n/a.
+  - Storage: none beyond the loaded table. Migration: none.
+  - Flags: no flag.
+  - Semantics: concurrency: read-only after load; idempotency: the same table gives the same served reads; durability: none; the merge is deterministic (sorted tool names).
+  - Limits: none.
+  - Observability: the served `effect` metadata and the gate's admitted-POST-read list.
+  - Security: no credential crosses; an admitted read is still an allowlisted read, never a write.
+  - Out of scope: the verb machine (T369), the digest (T373).
+  - Docs: `docs/connector-sync.md`.
+  - Accept: `uv run pytest tests/test_effect_table.py -q`.
+- [ ] T372 [US1] SCION-CONNECTOR-CONTROL-R960.3 Serve a credential-capable read destructive unless the table declares a closed named model.
+  - Files: `scion_sdk/mcp/effect_table.py`, `scion_sdk/mcp/method_tools.py`, `tests/test_credential_reads.py` (new).
+  - Types: module data `CREDENTIAL_WORDS = ("sso", "oauth", "idp", "credential", "config", "provider")`, `SECRETS_TOKENS = ("openbao", "vault", "secret", "bitwarden", "infisical", "keepass", "credential")`, `HOLLOW_FIELDS = frozenset({"id", "name", "uid", "uuid", "title", "label"})` (byte-identical to the gate); predicates `is_credential_capable(name, tags, package) -> bool`, `is_hollow_model(fields) -> bool`, `is_closed_model(fields) -> bool`.
+  - Wire: a credential-capable operation is served destructive unless its table entry declares `output_model` with a closed named model; a hollow declared model is refused HOLLOW_READ_MODEL. Wire change: the served effect of credential-capable operations only.
+  - Refusal triggers: HOLLOW_READ_MODEL at load (a declared model whose fields are all hollow or exactly one); the confirmation refusals of SCION-CONNECTOR-CONTROL-R026.1 when the destructive read is called unconfirmed.
+  - Machine: n/a: a pure predicate over the name, tags, package and declared fields.
+  - Storage: none. Migration: additive.
+  - Flags: no flag.
+  - Semantics: concurrency: pure; idempotency: the same declaration gives the same served effect; durability: none; the SDK never fabricates a model and never blanks content, so a destructive credential-capable tool returns its real content.
+  - Limits: none.
+  - Observability: the served `effect` metadata; a hollow refusal names HOLLOW_READ_MODEL and the field list.
+  - Security: a credential-capable read is never served open; the closed-model rule keeps credential content behind a named allowlist, and a destructive tool returns real content rather than a hollow one.
+  - Out of scope: the verb machine (T369), the digest (T373), the gate's own word lists (pipelines, unchanged).
+  - Docs: `docs/connector-sync.md` (the credential rule).
+  - Accept: `uv run pytest tests/test_credential_reads.py -q`.
+- [ ] T373 [US1] SCION-CONNECTOR-CONTROL-R960.4 Make the table deterministic and serve its SHA-256 digest as the `effects` surface.
+  - Files: `scion_sdk/mcp/effect_table.py`, `scion_sdk/mcp/data_resources.py`, `scion_sdk/mcp/declaration_resource.py`, `tests/test_effect_digest.py` (new).
+  - Types: `canonical_table_json(table: EffectTable) -> bytes` (json.dumps with `sort_keys=True, separators=(",", ":"), ensure_ascii=False`, UTF-8); `table_digest(table: EffectTable) -> str` (sha256 hex, 64 chars); `_surface_summary` gains the `effects` member group.
+  - Wire: the served `connector://resources` body carries `surfaces.effects = {count: <entries>, sha256: <hex>}` beside the six existing surfaces. Wire change: one new `surfaces` key (the map is already `dict[str, SurfaceDigest]`).
+  - Refusal triggers: none of its own; a loader refusal keeps its R960.2 code and the declaration is not served.
+  - Machine: n/a: one pass to canonicalise and hash.
+  - Storage: none. Migration: none.
+  - Flags: no flag.
+  - Semantics: concurrency: pure; idempotency: the same table gives the same bytes and digest; durability: none; the generator is a pure function of the API description and the SDK version, so the same inputs give byte-identical tables.
+  - Limits: none.
+  - Observability: the served `surfaces.effects` count and digest.
+  - Security: the digest names no credential and no tenant data; it is a hash of the table.
+  - Out of scope: the table schema (T370), the credential predicate (T372), the rebuild (T374).
+  - Docs: `docs/connector-sync.md` (the digest).
+  - Accept: `uv run pytest tests/test_effect_digest.py -q`.
+- [ ] T374 [US1] SCION-CONNECTOR-CONTROL-R960.5 Carry the fleet with one version bump: regenerate the table in the rebuild and admit it by SDK version.
+  - Files: `scion_sdk/mcp/effect_table.py`, `scion_sdk/connector_builder/sdk_pin.py`, `tests/test_effect_migration.py` (new).
+  - Types: `installed_sdk_version() -> str`; the loader's `EFFECT_TABLE_SDK_MISMATCH` check against it; the generator stamps `sdk_version` from it.
+  - Wire: the rebuild (`connector_sdk_rebuild_pipeline.yml`, PIPE-RELEASE-R001.14) regenerates `effect_table.yml` inside each image build with the new `sdk_version`; `sdk_pin` holds the range. Wire change: none in the SDK beyond the version stamp.
+  - Refusal triggers: EFFECT_TABLE_SDK_MISMATCH when a table is stamped with another SDK version.
+  - Machine: n/a.
+  - Storage: the regenerated table in the image. Migration: one version bump, no connector commit; an absent table is an empty table and migrates unchanged.
+  - Flags: no flag.
+  - Semantics: concurrency: the rebuild is one connector at a time; idempotency: the same description and SDK version give the same table; durability: the image carries the table.
+  - Limits: none.
+  - Observability: the served `surfaces.effects` digest per connector after the rebuild.
+  - Security: no credential crosses; the table is data only.
+  - Out of scope: the pipelines workflow itself (PIPE-RELEASE-R001.14, cross-package), fixing a failing connector (its own repository).
+  - Docs: `docs/connector-sync.md` (the migration).
+  - Accept: `uv run pytest tests/test_effect_migration.py -q`.
+- [ ] T375 [US1] SCION-CONNECTOR-CONTROL-R960 Prove the rollup over the fixture fleet: no both-hints-true, no name-derived effect, every write-verb read traced to an entry, byte-identical digests.
+  - Files: `tests/test_effect_derivation.py`, `tests/test_effect_table.py`, `tests/test_credential_reads.py`, `tests/test_effect_digest.py`, `tests/test_effect_migration.py`.
+  - Types: none new; the rollup asserts across the served fixture tools.
+  - Wire: none.
+  - Refusal triggers: none new.
+  - Machine: n/a.
+  - Storage: none.
+  - Flags: no flag.
+  - Semantics: the rollup is offline and deterministic; two generator runs on one description give byte-identical tables whose `surfaces.effects` digests match.
+  - Limits: the rollup runs in at most 60 s over the fixture fleet.
+  - Observability: the rollup prints one line per served tool with its verb, effect and (for a write-verb read) its table entry.
+  - Security: no credential and no tenant data crosses.
+  - Out of scope: the real fleet (its own repositories), the pipelines gate (cross-package).
+  - Docs: `docs/connector-sync.md`.
+  - Accept: `uv run pytest tests/test_effect_derivation.py tests/test_effect_table.py tests/test_credential_reads.py tests/test_effect_digest.py tests/test_effect_migration.py -q`.

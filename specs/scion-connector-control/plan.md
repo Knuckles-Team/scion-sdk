@@ -1021,6 +1021,19 @@ Pre-untangled design, one line per answer.
 
 Choices made in the rows. The declaration is TOML because the interpreter floor reads it without a dependency. A single generator for both inputs is chosen over two. A generated package carrying its own tests is chosen over a post-hoc test harness, so the package passes its checks anywhere it is copied. A second generator that writes only a skeleton for hand completion is rejected: the ten-minute target needs zero hand edits. Running the tutorial through a markdown-extraction library is rejected: three marker comments and a 60-line parser keep the runner free of a dependency.
 
+### Amendment: deterministic verb-derived effects (SCION-CONNECTOR-CONTROL-R960)
+
+Pre-untangled design, one line per answer.
+
+- Owner. This repository: unit `mcp` for the derivation (`scion_sdk/mcp/method_tools.py`), the table loader (`scion_sdk/mcp/effect_table.py`, new), the declaration merge (`scion_sdk/mcp/declared_effects.py`) and the served digest (`scion_sdk/mcp/data_resources.py`, `scion_sdk/mcp/declaration_resource.py`). The table file itself lives in each connector repository.
+- Cohesion. The verb machine, the exception table and the credential predicate change together and sit in `scion_sdk/mcp/`; the digest rides the existing `surfaces` map instead of a new schema field.
+- Dependency direction. `method_tools` imports `effect_table` downward; `effect_table` imports only `scion_sdk.version` and the stdlib; nothing imports `pipelines_hooks` (the gate stays the consumer).
+- Interface depth. `load_effect_table(package)` hides the schema, the codes and the merge; `operation_annotations(name, verb, ...)` keeps its signature and loses its name-token branches; `declared_effects(package)` keeps its return type and gains the operation-tool reads.
+- Special cases. An absent `effect_table.yml` is an empty table (migration is additive); an unresolvable verb fails closed destructive; `EFFECTS` (hand-written tools, R943) and the table (operation tools) are disjoint by construction and an overlap is refused `EFFECT_TABLE_ENTRY_INVALID`.
+- State. None at runtime beyond the loaded table; the loader result is cached per package for the server lifetime.
+- Environment. Everything runs offline; the gate builds the server in the connector's own interpreter (`scion_sdk.connector.build_server`), as it does today.
+- Choices made in the rows. YAML for the authoring file because the ecosystem manifests are YAML; canonical JSON for the digest because `SurfaceDigest` is already SHA-256 over canonical members. The `write` middle state is retired for operation tools and kept for hand-written tools, because the verb machine has exactly two outcomes per operation. `sdk_version` mismatch refuses (`EFFECT_TABLE_SDK_MISMATCH`) because the digest ties table to SDK and the migration regenerates inside the rebuild (PIPE-RELEASE-R001.14), so no connector ever ships a stale table.
+
 ## Phase 2: Task approach
 
 The rows `SCION-CONNECTOR-CONTROL-R936`, `SCION-CONNECTOR-CONTROL-R936.1`, `SCION-CONNECTOR-CONTROL-R936.7` and `SCION-CONNECTOR-CONTROL-R937` are part of the current release train: the current medulla release depends on them.
@@ -1088,3 +1101,5 @@ The `scion-connector` console script reaches `scion_sdk/connector/scaffold_cli.p
 - Block renditions and promotion, consumer `SCION-CONNECTOR-CONTROL-R937`; see [contracts/kv-renditions-and-promotion.md](contracts/kv-renditions-and-promotion.md).
 - Portable ontology form recorded by the codec, providers `SCION-CONNECTOR-CONTROL-R936.1` and `R936.7`; see [contracts/portable-ontology.md](contracts/portable-ontology.md).
 - Connector coverage report read by the pages site: `SCION-CONNECTOR-CONTROL-R954`, consumer `PIPE-PAGES-R105.2`; see [contracts/connector-coverage-report.md](contracts/connector-coverage-report.md).
+- Served effect declarations read by the connector-effects gate: `SCION-CONNECTOR-CONTROL-R960.1` to `R960.3`, consumer `PIPE-GATES` (the `connector-effects` gate of `pipelines_hooks/connector/effects.py`, enforced on pipelines main); the gate reads `scion_sdk.mcp.declared_effects.declared_effects` and builds the server with `scion_sdk.connector.build_server`, so the admitted POST reads and the refused table codes travel through those two seams without a pipelines change to the rule engine.
+- Fleet rebuild carrying the effect tables without a connector commit: `SCION-CONNECTOR-CONTROL-R960.5`, provider `PIPE-RELEASE-R001.14` (`connector_sdk_rebuild_pipeline.yml`, `sdk-release` dispatch and daily check), consumer of `SCION-CONNECTOR-BUILDER-R043` (`sdk_pin`) and `SCION-QUALITY-RELEASE-R007`; the cross-package row text is proposed in the lane's CROSS-PACKAGE.md.
