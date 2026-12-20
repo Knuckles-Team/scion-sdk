@@ -211,10 +211,14 @@ class MedullaIngestEngine:
     async def source_ingest(self, batch: Mapping[str, Any]) -> Mapping[str, Any]:
         """Send one exact batch; an engine refusal code raises ``EngineRefusal``."""
         try:
-            receipt = await ingestion.send_source_ingest(
+            outcome = await ingestion.send_source_ingest(
                 self._client, dict(batch), self._graph
             )
         except EngineResponseError as exc:
             raise EngineRefusal(exc.code) from exc
+        if outcome.outcome != "accepted":
+            # A quarantined batch committed nothing: refuse it, never report it as a receipt.
+            raise EngineRefusal(f"source_quarantined:{outcome.receipt.reason.value}")
+        receipt = outcome.receipt
         dump = getattr(receipt, "model_dump", None)
         return dump(mode="json") if callable(dump) else node_properties(receipt)

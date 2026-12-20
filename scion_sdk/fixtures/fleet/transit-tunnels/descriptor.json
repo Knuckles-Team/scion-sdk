@@ -1,8 +1,8 @@
 {
   "server": "fixture-transit-tunnels",
   "classes": [
-    "https://knuckles-team.github.io/ontology/core#Tunnel",
-    "https://knuckles-team.github.io/ontology/core#VPNTunnel"
+    "https://knuckles-team.github.io/ontology/infrastructure#Tunnel",
+    "https://knuckles-team.github.io/ontology/infrastructure#VPNTunnel"
   ],
   "capabilities": [
     "https://knuckles-team.github.io/ontology/core#TransportCapability",

@@ -15,10 +15,14 @@ from medulla.generated.ingestion import (
     send_source_ingest_status,
 )
 from medulla.generated.source_ingestion import (
+    ReplayDisposition,
+    SourceIngestionAccepted,
     SourceIngestionReceipt,
     SourceIngestionRequest,
     SourceIngestStatus,
 )
+
+from scion_sdk.ingest.errors import SourceQuarantinedError
 
 __all__ = ["SourceIngestChannel"]
 
@@ -51,11 +55,20 @@ class SourceIngestChannel:
             request.model_dump(mode="python")
         )
         digest = request.canonical_digest()
-        receipt = await send_source_ingest(
+        outcome = await send_source_ingest(
             self._client,
             {"request": request.model_dump(mode="json", exclude_none=True)},
             idempotency_key=f"source-ingest:{request.connector}:{digest}",
         )
+        if not isinstance(outcome, SourceIngestionAccepted):
+            held = outcome.receipt
+            raise SourceQuarantinedError(
+                reason=held.reason.value,
+                rule_id=held.rule_id,
+                replayable=held.replay is ReplayDisposition.REPLAYABLE,
+                evidence_ref=held.restricted_evidence_ref,
+            )
+        receipt = outcome.receipt
         _validate_source_receipt(request, receipt, digest)
         return receipt
 

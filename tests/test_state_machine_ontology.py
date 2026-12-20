@@ -32,7 +32,7 @@ def test_generated_classes_extend_core_and_cover_every_transition() -> None:
         assert _KG + "TerminalState" in graph[f"{ns}State_{state}"][_SUB]
     for event in {edge.event for edge in SUBMIT_AND_CANCEL.transitions}:
         assert graph[f"{ns}Event_{event}"][_SUB] == [_KG + "Event"]
-    assert graph[ns + "Guard_has_lines"][_SUB] == [_KG + "Guard"]
+    assert graph[ns + "Guard_has_lines"][_SUB] == [_KG + "Policy"]
     assert graph[ns + "RequisitionTransitionRefused"][_SUB] == [
         _KG + "TransitionRefused"
     ]

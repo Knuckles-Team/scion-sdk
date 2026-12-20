@@ -34,7 +34,9 @@ def _engine_shapes() -> str:
 
 async def preflight_pack_turtle(client: RdfClient, turtle: str) -> dict[str, Any]:
     """Validate ``turtle`` inline through the engine; refuse a non-conforming report."""
-    report = await client.validate_shacl(_engine_shapes(), turtle)
+    report = (await client.validate_shacl(_engine_shapes(), turtle)).model_dump(
+        mode="json"
+    )
     if report.get("conforms") is False:
         raise PackPreflightRefused(report)
     return report

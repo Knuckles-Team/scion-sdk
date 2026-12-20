@@ -260,11 +260,27 @@ async def test_source_ingest_answers_the_receipt_or_raises_the_refusal(
         def model_dump(self, mode: str) -> dict[str, Any]:
             return {"receipt_id": "r1", "mode": mode}
 
+    class Accepted:
+        outcome = "accepted"
+        receipt = Receipt()
+
+    class _Reason:
+        value = "schema_drift"
+
+    class _Held:
+        reason = _Reason()
+
+    class Quarantined:
+        outcome = "quarantined"
+        receipt = _Held()
+
     async def send(client: Any, params: Any, graph: Any = None) -> Any:
         sent.append((params, graph))
         if params["kind"] == "refused":
             raise EngineResponseError("ONTOLOGY_NOT_ADMITTED", "no admitted ontology")
-        return Receipt()
+        if params["kind"] == "held":
+            return Quarantined()
+        return Accepted()
 
     monkeypatch.setattr("medulla.generated.ingestion.send_source_ingest", send)
     batch = {"kind": "facts", "connector": "c"}
@@ -274,6 +290,10 @@ async def test_source_ingest_answers_the_receipt_or_raises_the_refusal(
     with pytest.raises(EngineRefusal) as caught:
         await engine.source_ingest({"kind": "refused"})
     assert caught.value.code == "ONTOLOGY_NOT_ADMITTED"
+
+    with pytest.raises(EngineRefusal) as held:
+        await engine.source_ingest({"kind": "held"})
+    assert held.value.code == "source_quarantined:schema_drift"
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R921.8")

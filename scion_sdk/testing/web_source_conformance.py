@@ -21,6 +21,7 @@ result; :func:`fastmcp_caller` builds one for an in-process FastMCP client.
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -68,9 +69,10 @@ _ARTICLE = (
 ).encode()
 
 
-def fixture_site() -> RoutedHttpServer:
+def fixture_site(clock: Callable[[], float] = time.monotonic) -> RoutedHttpServer:
     """The kit's loopback site: an article, a second page, a disallowed path,
-    an image and an oversized page. Use it as a context manager."""
+    an image and an oversized page. Use it as a context manager. ``clock``
+    stamps arrivals (see :class:`RoutedHttpServer`)."""
     html = {"Content-Type": "text/html; charset=utf-8"}
     return RoutedHttpServer(
         {
@@ -89,7 +91,8 @@ def fixture_site() -> RoutedHttpServer:
                 body=b"<html><body><p>" + b"x" * 8192 + b"</p></body></html>",
                 headers=html,
             ),
-        }
+        },
+        clock=clock,
     )
 
 
@@ -162,6 +165,7 @@ async def check_web_source(
     served_tools: Mapping[str, Mapping[str, Any]],
     min_interval_s: float = DEFAULT_MIN_INTERVAL_S,
     fetched_paths: Callable[[], Iterable[str]] | None = None,
+    arrival_times: Callable[[], Iterable[float]] | None = None,
 ) -> ConformanceReport:
     """Check every obligation of the connector behind ``call``.
 
@@ -169,7 +173,9 @@ async def check_web_source(
     listing. ``fetched_paths`` names the paths the connector's fetcher
     requested from ``site``; it defaults to the site's own request log, and a
     connector whose fetcher is not a direct client of the site (an archiving
-    service) supplies its own.
+    service) supplies its own. ``arrival_times`` supplies the times (on the
+    clock the connector's limiter uses) at which the two article pages were
+    requested; it defaults to the site's own stamps.
     """
     report = ConformanceReport()
     expected = await contract_tool_schemas()
@@ -186,6 +192,8 @@ async def check_web_source(
     )
     report.record(
         "rate_limit",
-        await _rate_limit_problem(call, site, base, min_interval_s=min_interval_s),
+        await _rate_limit_problem(
+            call, site, base, min_interval_s=min_interval_s, arrival_times=arrival_times
+        ),
     )
     return report

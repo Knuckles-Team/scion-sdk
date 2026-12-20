@@ -72,7 +72,7 @@ async def _exercise():
         context = await import_source_mapping(
             engine,
             CONNECTOR,
-            {"Paper": {"fields": FIELDS, "ontology_class": "Document"}},
+            {"Paper": {"fields": FIELDS, "ontology_class": "Artifact"}},
         )
 
         async def authority(_connector):

@@ -19,6 +19,7 @@ from scion_sdk.manifest.fingerprints import (
 from scion_sdk.mcp.declaration_resource import register_live_declaration
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
+from tests.declared_nothing import NOTHING
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R003")
@@ -42,7 +43,7 @@ async def test_served_certification_pins_missing_output_schema() -> None:
     def read_items(cursor: str = ""):
         return {"items": [], "cursor": cursor}
 
-    register_live_declaration(server, "demo-mcp")
+    register_live_declaration(server, "demo-mcp", declared=NOTHING)
     async with Client(server) as client:
         (tool,) = await client.list_tools()
         assert tool.output_schema is None

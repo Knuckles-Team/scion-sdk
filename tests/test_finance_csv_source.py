@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 from dataclasses import replace
 
@@ -63,8 +62,7 @@ async def _import_mapping(client):
                         update={"idempotency_key": key}
                     ).model_dump(mode="json"),
                     "connector": CONNECTOR,
-                    "importer": "principal:sha256:"
-                    + hashlib.sha256(PRINCIPAL.encode()).hexdigest(),
+                    "importer": PRINCIPAL,
                 },
             }
         },
@@ -89,7 +87,7 @@ async def _import_mapping(client):
                 "sources": [],
                 "schema_mappings": {
                     "Activity": {
-                        "ontology_class": "Document",
+                        "ontology_class": "Artifact",
                         "fields": {
                             "account_id": "xsd:string",
                             "source_event_id": "xsd:string",

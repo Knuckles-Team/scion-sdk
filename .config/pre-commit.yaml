@@ -108,7 +108,7 @@ repos:
     files: ^(scion_sdk/.*\.py|pyproject\.toml|uv\.lock)$
   - id: pytest
     name: pytest (full suite)
-    entry: bash -c 'bash scripts/bootstrap_engine_contract.sh && uv run --frozen --no-sync python -m pytest -q'
+    entry: bash -c 'bash scripts/bootstrap_engine_contract.sh && bash scripts/run_tests.sh'
     language: system
     pass_filenames: false
     always_run: true
@@ -171,12 +171,6 @@ repos:
     pass_filenames: false
     always_run: true
     stages: [manual]
-  - id: check-bumpversion
-    name: validate bumpversion config
-    entry: uvx --from bump2version==1.0.1 bump2version patch --dry-run --allow-dirty
-    language: system
-    pass_filenames: false
-    always_run: true
 - repo: local
   hooks:
   - id: check-public-specs

@@ -51,7 +51,7 @@ class _Status(StrEnum):
 @dataclass
 class _Outcome:
     file_path: str
-    status: _Status
+    verdict: _Status
     content_digest: str
     parser_capability_digest: str = f"sha256:{'c' * 64}"
     diagnostics: list[object] = field(default_factory=list)
@@ -163,7 +163,7 @@ async def test_typed_outcomes_tombstones_and_revision_metadata_are_preserved() -
     receipt = await index_repository_snapshot(provider, _client(graph), revision)
 
     outcomes = receipt.batches[0].result.file_outcomes
-    assert [outcome.status for outcome in outcomes] == list(_Status)
+    assert [outcome.verdict for outcome in outcomes] == list(_Status)
     assert receipt.revision == revision
     assert receipt.authentication == provider.authentication
     assert receipt.manifest.tombstones == (deleted,)
@@ -322,7 +322,7 @@ async def test_failed_parse_remains_visible_and_is_resubmitted_on_replay(
     first = await index_repository_snapshot(provider, client, revision, limits=limits)
     failed_result = first.batches[1].result
     assert failed_result is graph.results[1]
-    assert failed_result.file_outcomes[0].status == initial_status
+    assert failed_result.file_outcomes[0].verdict == initial_status
 
     graph.statuses["retry.py"] = _Status.SUCCESS
     retried = await index_repository_snapshot(provider, client, revision, limits=limits)
@@ -340,9 +340,32 @@ async def test_failed_parse_remains_visible_and_is_resubmitted_on_replay(
     assert retried.revision == first.revision == revision
     assert first.provider_pages == retried.provider_pages == 2
     assert all(
-        batch.result.file_outcomes[0].status == _Status.SUCCESS
+        batch.result.file_outcomes[0].verdict == _Status.SUCCESS
         for batch in retried.batches
     )
     assert retried.batches[1].result is graph.results[3]
     assert retried.batches[1].result is not failed_result
-    assert failed_result.file_outcomes[0].status == initial_status
+    assert failed_result.file_outcomes[0].verdict == initial_status
+
+
+@pytest.mark.spec("SCION-REPOSITORY-TRANSPORT-R004")
+def test_the_engines_own_outcome_model_passes_outcome_validation() -> None:
+    from types import SimpleNamespace
+
+    from medulla.generated.index_repository import IndexFileOutcome
+
+    from scion_sdk.repository.indexing import _validate_outcomes
+
+    digest = "sha256:" + "a" * 64
+    # The wire keeps the field name `status`; the generated model reads it as `verdict`.
+    real = IndexFileOutcome.model_validate(
+        {
+            "content_digest": digest,
+            "diagnostics": [],
+            "file_path": "a.py",
+            "parser_capability_digest": "sha256:" + "c" * 64,
+            "status": "success",
+        }
+    )
+    files = (SimpleNamespace(path="a.py", blob_digest=digest),)
+    _validate_outcomes(SimpleNamespace(file_outcomes=[real]), files)  # type: ignore[arg-type]

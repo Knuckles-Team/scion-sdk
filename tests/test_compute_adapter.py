@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from medulla.generated.models import SparqlResult
 
 from scion_sdk.compute import (
     COMPUTE_SCOPES,
@@ -43,9 +44,23 @@ class _Rdf:
         self.rows = rows
         self.queries: list[str] = []
 
-    def sparql(self, *, query: str) -> list[dict[str, Any]]:
+    def sparql(self, *, query: str) -> SparqlResult:
+        """The engine's typed result: variables, and one typed term (or none) per cell."""
         self.queries.append(query)
-        return self.rows
+        names = ["algorithm", "method", "op"]
+        return SparqlResult.model_validate(
+            {
+                "vars": names,
+                "proofs": [],
+                "rows": [
+                    [
+                        {"kind": "literal", "value": row[name]} if name in row else None
+                        for name in names
+                    ]
+                    for row in self.rows
+                ],
+            }
+        )
 
 
 class _Client:

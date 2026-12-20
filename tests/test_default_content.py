@@ -48,3 +48,26 @@ async def test_explicit_content_is_served_under_its_name() -> None:
 def test_content_dirs_names_the_conventional_directories() -> None:
     dirs = content_dirs("scion_sdk")
     assert dirs.skills.name == "skills" and dirs.ontology.name == "ontology"
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R071.1")
+def test_skills_are_served_through_the_current_fastmcp_provider(tmp_path):
+    import asyncio
+    import warnings
+
+    from fastmcp import FastMCP
+
+    from scion_sdk.mcp.content import _register_skills
+
+    skill = tmp_path / "demo-skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text(
+        "---\nname: demo-skill\ndescription: A demo skill. Use it in a test.\n---\n\nBody.\n",
+        encoding="utf-8",
+    )
+    server: FastMCP = FastMCP("demo")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        assert _register_skills(server, tmp_path) == 1
+    resources = asyncio.run(server.list_resources())
+    assert any("demo-skill" in str(r.uri) for r in resources)

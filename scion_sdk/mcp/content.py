@@ -32,7 +32,7 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from fastmcp.resources import FileResource, TextResource
-from fastmcp.server.providers.skills import SkillsDirectoryProvider
+from fastmcp.skills.provider import SkillsDirectoryProvider
 from pydantic import AnyUrl
 
 from scion_sdk.manifest.prompt_source import prompt_document

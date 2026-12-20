@@ -19,6 +19,7 @@ import logging
 import uuid
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,14 @@ from mcp.shared.exceptions import MCPError
 
 from scion_sdk.config import setting
 from scion_sdk.identity import ActorType, current_actor
+from scion_sdk.mcp.approval import (
+    APPROVAL_CODES,
+    ApprovalRefused,
+    gate_scope,
+    hold_continuation,
+    redeem,
+    take_continuation,
+)
 from scion_sdk.mcp.context import (
     ToolExecutionContext,
     ToolExecutionResult,
@@ -56,7 +65,7 @@ REFUSAL_CODES = frozenset(
     {
         "invalid_context",
         "invalid_progress",
-        "approval_required",
+        *APPROVAL_CODES,
         "deadline_exceeded",
         "cancelled",
         "delivery_failed",
@@ -122,6 +131,15 @@ def _deadline_seconds() -> int:
     return value if isinstance(value, int) and 1 <= value <= 3600 else 300
 
 
+def _approval_reference(meta: dict[str, Any], arguments: dict[str, Any] | None) -> Any:
+    return meta.get(APPROVAL_META_KEY) or (arguments or {}).get("approval_ref")
+
+
+def _asks_for_input(result: Any) -> bool:
+    """The call stopped to ask the client for input and will be sent again to continue."""
+    return getattr(result, "input_required", None) is not None
+
+
 class ToolContextMiddleware(Middleware):
     """Build and bind one execution context per ``tools/call``."""
 
@@ -143,11 +161,30 @@ class ToolContextMiddleware(Middleware):
         meta = _message_meta(fast_ctx)
         try:
             execution = self._execution(fast_ctx, tool, meta)
-            await self._admit(
+            approver = await self._admit(
                 fast_ctx, tool, execution, meta, context.message.arguments
             )
         except ToolRefusal as refusal:
             raise refusal.to_error() from None
+        with gate_scope(approver) if approver else nullcontext():
+            result = await self._serve(
+                fast_ctx, tool, execution, meta, context, call_next
+            )
+        if approver and _asks_for_input(result):
+            hold_continuation(
+                _approval_reference(meta, context.message.arguments), approver
+            )
+        return result
+
+    async def _serve(
+        self,
+        fast_ctx: Any,
+        tool: str,
+        execution: ToolExecutionContext,
+        meta: dict[str, Any],
+        context: MiddlewareContext[Any],
+        call_next: Any,
+    ) -> Any:
         state = self._state_for(execution, fast_ctx)
         token = _state.set(state)
         reason, outcome = "succeeded", "succeeded"
@@ -204,13 +241,33 @@ class ToolContextMiddleware(Middleware):
         execution: ToolExecutionContext,
         meta: dict[str, Any],
         arguments: dict[str, Any] | None = None,
-    ) -> None:
+    ) -> str | None:
+        """Admit the call; the approver when an approval was redeemed for it (SCION-CONNECTOR-CONTROL-R944)."""
         if _ledger_key(execution) in self._ledger:
             raise ToolRefusal("recovery_unavailable")
-        if meta.get(APPROVAL_META_KEY) or is_dry_run(arguments):
-            return
-        if await _is_destructive(fast_ctx, tool):
-            raise ToolRefusal("approval_required")
+        if is_dry_run(arguments) or not await _is_destructive(fast_ctx, tool):
+            return None
+        reference = _approval_reference(meta, arguments)
+        continued = take_continuation(
+            reference,
+            tool=tool,
+            arguments=arguments,
+            caller=execution.actor_id,
+            now=self._clock(),
+        )
+        if continued:
+            return continued
+        try:
+            redemption = await redeem(
+                reference,
+                tool=tool,
+                arguments=arguments,
+                caller=execution.actor_id,
+                now=self._clock(),
+            )
+        except ApprovalRefused as refused:
+            raise ToolRefusal(refused.code) from None
+        return redemption.approver
 
     def _state_for(self, execution: ToolExecutionContext, fast_ctx: Any) -> _CallState:
         counters = {"cache_hits": 0, "notification_loss": 0}

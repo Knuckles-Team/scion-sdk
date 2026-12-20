@@ -19,7 +19,7 @@ from test_contracts_and_sink import _batch, _record
 from scion_sdk.testing.sinks import InMemorySink
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOOR = Version("3.3.5")
+FLOOR = Version("3.3.6")
 REQUIRED_RECEIPT_FIELDS = {"classes", "governance", "report", "stream_object_id"}
 
 

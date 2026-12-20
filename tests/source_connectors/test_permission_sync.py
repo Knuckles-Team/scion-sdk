@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -63,11 +64,9 @@ class _Tree(HierarchyConnector):
         yield SourceContainer(source="demo", container_id="leaf", parent_id="mid")
 
 
-def _extensions(
-    sink: InMemorySink, kind: str
-) -> list[dict[str, list[dict[str, object]]]]:
+def _extensions(sink: InMemorySink, kind: str) -> list[dict[str, Any]]:
     return [
-        b.extension
+        b.extension.model_dump(mode="json")
         for b in sink.batches.values()
         if b.kind.value == kind and b.extension
     ]
@@ -103,17 +102,27 @@ async def test_interrupted_enumeration_is_incomplete() -> None:
     outcome = await run_enumeration(sink, "demo-mcp", ids, run_id="r1")
     assert outcome.complete is False and outcome.count == 2
     (closing,) = _extensions(sink, "enumeration")
-    assert closing["enumeration"][0]["complete"] is False
+    assert (
+        closing["enumeration"]["complete"] is False
+        and closing["enumeration"]["last_page"] is True
+    )
     sink2 = InMemorySink()
     done = await run_enumeration(
         sink2, "demo-mcp", (d.id for d in _Perms().slim()), run_id="r2"
     )
-    expected = hashlib.sha256(b"d1\nd2\nd3").hexdigest()
+    stream = "governance/enumeration"
+    framed = hashlib.sha256(b"eg/source-enumeration-ids/v1")
+    for digest in sorted(
+        hashlib.sha256(stream.encode() + b"\x00" + i.encode()).digest()
+        for i in ("d1", "d2", "d3")
+    ):
+        framed.update(digest)
+    expected = framed.hexdigest()
     assert done.complete is True and done.ids_digest == expected and done.count == 3
     (closing2,) = _extensions(sink2, "enumeration")
-    assert closing2["enumeration"][0] == {"complete": True, "ids_digest": expected}
-    modes = {b.mode.value for b in sink2.batches.values() if b.kind.value == "records"}
-    assert modes == {"reconcile"}
+    page = closing2["enumeration"]
+    assert (page["complete"], page["ids_digest"], page["page"]) == (True, expected, 0)
+    assert sorted(i["record_id"] for i in page["ids"]) == ["d1", "d2", "d3"]
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R805.3")

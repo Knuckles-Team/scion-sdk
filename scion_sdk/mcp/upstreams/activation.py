@@ -84,7 +84,18 @@ def attach_registry_tools(
             status_entry.model_dump(mode="json") for status_entry in registry.statuses()
         ]
 
-    server.tool(name=REGISTRY_TOOL_NAMES[0])(list_namespaces)
-    server.tool(name=REGISTRY_TOOL_NAMES[1])(activate)
-    server.tool(name=REGISTRY_TOOL_NAMES[2])(deactivate)
-    server.tool(name=REGISTRY_TOOL_NAMES[3])(status)
+    read = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True}
+    session = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True}
+    # These change one session's tool view only: reads and session-scoped writes.
+    server.tool(name=REGISTRY_TOOL_NAMES[0], annotations=read, meta={"effect": "read"})(
+        list_namespaces
+    )
+    server.tool(
+        name=REGISTRY_TOOL_NAMES[1], annotations=session, meta={"effect": "write"}
+    )(activate)
+    server.tool(
+        name=REGISTRY_TOOL_NAMES[2], annotations=session, meta={"effect": "write"}
+    )(deactivate)
+    server.tool(name=REGISTRY_TOOL_NAMES[3], annotations=read, meta={"effect": "read"})(
+        status
+    )

@@ -32,6 +32,7 @@ from scion_sdk.manifest.sources import IngestSourceSpec
 
 from ._sync_models import (
     CHECKPOINT_NAMESPACE,
+    CheckpointState,
     KvSourceCheckpoints,
     LinkRefusalSample,
     SourceCheckpointState,
@@ -42,12 +43,14 @@ from ._sync_models import (
     SyncState,
     checkpoint_key,
     record_digest,
+    transition_checkpoint,
 )
 from ._sync_records import _edges, _properties, _record_id, _records
 from ._sync_run import _is_unchanged, _note_refusal, _Run
 
 __all__ = [
     "CHECKPOINT_NAMESPACE",
+    "CheckpointState",
     "KvSourceCheckpoints",
     "LinkRefusalSample",
     "SourceCheckpointState",
@@ -58,6 +61,7 @@ __all__ = [
     "SyncBudget",
     "checkpoint_key",
     "record_digest",
+    "transition_checkpoint",
 ]
 
 _MAX_DIGESTS = 50_000
@@ -135,7 +139,7 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
                 )
         state, version = await self._checkpoints.load(self._connector, spec.source_id)
         if mode == "full":
-            state = state.model_copy(update={"cursor": None, "digests": {}})
+            state = transition_checkpoint(state, "reset")
         run = _Run(
             spec,
             state,
@@ -155,12 +159,11 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
         report = self._report(run, final, reason).model_copy(
             update={"engine_code": engine_code}
         )
-        run.state = run.state.model_copy(
-            update={
-                "state": final,
-                "last_job_id": job_id,
-                "last_report": report.model_dump(mode="json"),
-            }
+        run.state = transition_checkpoint(
+            run.state,
+            f"sync_{final}",
+            last_job_id=job_id,
+            last_report=report.model_dump(mode="json"),
         )
         run.version = await self._checkpoints.store(run.state, run.version)
         return report
@@ -279,13 +282,12 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
         run.pending.clear()
         run.pending_edges.clear()
         run.pending_tool = None
-        run.state = run.state.model_copy(
-            update={
-                "digests": digests,
-                "cursor": run.cursor,
-                "records": len(digests),
-                "state": "running",
-            }
+        run.state = transition_checkpoint(
+            run.state,
+            "batch_committed",
+            cursor=run.cursor,
+            digests=digests,
+            records=len(digests),
         )
         run.version = await self._checkpoints.store(run.state, run.version)
 

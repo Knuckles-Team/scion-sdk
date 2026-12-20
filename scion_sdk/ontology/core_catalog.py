@@ -25,6 +25,7 @@ from typing import TypedDict
 __all__ = [
     "CoreProperty",
     "catalog_medulla_version",
+    "catalog_source_commit",
     "classes_by_namespace",
     "declared_classes",
     "declared_properties",
@@ -49,6 +50,7 @@ class CoreProperty:
 class _Document(TypedDict):
     medulla_version: str
     source: str
+    source_commit: str | None
     classes: list[str]
     properties: list[CoreProperty]
 
@@ -81,9 +83,20 @@ def _document() -> _Document:
     return {
         "medulla_version": version,
         "source": source,
+        "source_commit": _commit(raw.get("source_commit")),
         "classes": classes,
         "properties": _properties(raw.get("properties")),
     }
+
+
+def _commit(raw: object) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or len(raw) != 40 or set(raw) - set("0123456789abcdef"):
+        raise ValueError(
+            "the core catalog document holds a source commit that is not a full hash; regenerate it"
+        )
+    return raw
 
 
 def _properties(raw: object) -> list[CoreProperty]:
@@ -108,6 +121,11 @@ def _iri_list(raw: object, problem: str) -> tuple[str, ...]:
     if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
         raise ValueError(problem)
     return tuple(str(item) for item in raw)
+
+
+def catalog_source_commit() -> str | None:
+    """The medulla commit the shipped catalog was read from, when it records one."""
+    return _document()["source_commit"]
 
 
 def catalog_medulla_version() -> str:

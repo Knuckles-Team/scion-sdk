@@ -158,7 +158,7 @@ class _GeneratedClient:
         payload = receipt.model_dump(mode="json")
         if self.mismatch:
             payload["batch_digest"] = "f" * 64
-        return payload
+        return {"outcome": "accepted", "receipt": payload}
 
 
 class _PackClient:
@@ -208,6 +208,7 @@ class _PackClient:
         if self.head_digest is not None:
             response["head"] = {
                 "binding_revision": 4,
+                "content_digest": "c" * 64,
                 "catalog": _catalog().model_dump(mode="json"),
                 "committed_at_ms": 1_700_000_000_000,
                 "pack_digest": self.head_digest,

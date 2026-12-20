@@ -35,7 +35,7 @@ async def _synced(url):
             {
                 "Event": {
                     "fields": {"abstract": "xsd:string"},
-                    "ontology_class": "Document",
+                    "ontology_class": "Artifact",
                 }
             },
         )

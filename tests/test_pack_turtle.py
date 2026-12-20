@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from medulla.generated.rdf_report import (
+    ShaclSeverity,
+    ShaclValidationReport,
+    ShaclValidationResult,
+)
 
 from scion_sdk.manifest.pack_declaration import ConnectorPackDeclaration
 from scion_sdk.manifest.pack_preflight import (
@@ -64,11 +69,13 @@ def test_emit_is_deterministic_and_uses_engine_terms() -> None:
 
 
 class _Engine:
-    def __init__(self, report: dict[str, object]) -> None:
+    def __init__(self, report: ShaclValidationReport) -> None:
         self.report = report
         self.calls: list[tuple[str, str]] = []
 
-    async def validate_shacl(self, shapes: str, data_graph: str) -> dict[str, object]:
+    async def validate_shacl(
+        self, shapes: str, data_graph: str
+    ) -> ShaclValidationReport:
         self.calls.append((shapes, data_graph))
         return self.report
 
@@ -76,15 +83,33 @@ class _Engine:
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R067.4")
 async def test_preflight_uses_engine_validation() -> None:
     turtle = emit_pack_turtle(declaration())
-    engine = _Engine({"conforms": True})
+    engine = _Engine(
+        ShaclValidationReport(conforms=True, results=[], schema_digests=[])
+    )
     check_pack_declaration(declaration())
-    assert await preflight_pack_turtle(engine, turtle)  # type: ignore[arg-type] == {"conforms": True}
+    report = await preflight_pack_turtle(engine, turtle)  # type: ignore[arg-type]
+    assert report["conforms"] is True
     shapes, sent = engine.calls[0]
     assert sent == turtle and "NodeShape" in shapes
-    refused = _Engine({"conforms": False, "results": [{"code": "SH_MIN_COUNT"}]})
+    refused = _Engine(
+        ShaclValidationReport(
+            conforms=False,
+            results=[
+                ShaclValidationResult(
+                    constraint_component="sh:MinCountConstraintComponent",
+                    focus_node="urn:x",
+                    severity=ShaclSeverity.VIOLATION,
+                    source_shape="urn:shape",
+                )
+            ],
+            schema_digests=[],
+        )
+    )
     with pytest.raises(PackPreflightRefused) as caught:
         await preflight_pack_turtle(refused, turtle)  # type: ignore[arg-type]
-    assert caught.value.report["results"] == [{"code": "SH_MIN_COUNT"}]
+    assert [r["constraint_component"] for r in caught.value.report["results"]] == [
+        "sh:MinCountConstraintComponent"
+    ]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R067.5")
@@ -120,3 +145,21 @@ def test_refusal_codes_are_closed() -> None:
     )
     with pytest.raises(ValueError):
         PackDeclarationRefusal("other", "x")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R011.8")
+def test_every_class_the_sdk_ships_reaches_the_core_catalog() -> None:
+    """The engine refuses an orphan class at provisioning: every shipped ontology file must pass the rule."""
+    from pathlib import Path
+
+    import scion_sdk
+    from scion_sdk.connector_builder import scaffold_catalog
+
+    catalog = scaffold_catalog.load()
+    root = Path(scion_sdk.__file__).parent / "ontology"
+    files = sorted(root.glob("*.ttl"))
+    assert len(files) == 4
+    for path in files:
+        scaffold_catalog.check_ontologies(
+            {f"ontology/{path.name}": path.read_text()}, catalog
+        )

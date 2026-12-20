@@ -11,13 +11,13 @@ parents need the declared class set of the exact medulla release the SDK pins,
 so this script derives it from that release's source:
 
 * the non-optional ``CoreSpec`` ontologies of
-  ``crates/medulla-graph-core/src/graph/schema_sources.rs`` at the pinned tag,
+  ``crates/medulla-graph-schema-sources/src/lib.rs`` at the pinned tag,
   each parsed for the classes it declares (``rdf:type owl:Class`` or
   ``rdfs:Class``);
 * the object properties of those same ontologies with their domain and range
   (SCION-SOURCE-INGEST-R926.2), which the link-contract certification resolves;
 * the classes of the engine's generated decision module, derived from
-  ``crates/medulla-decision-types/src/ontology.rs`` (its contract classes) under
+  ``crates/medulla-decision-run-types/src/ontology.rs`` (its contract classes) under
   the namespace of ``crates/medulla-types/src/ontology_base.rs``.
 
 A core ontology that fails to parse is a refusal: the shipped data must never
@@ -27,12 +27,13 @@ host name.
 
 Usage::
 
-    python3 scripts/gen_core_catalog.py [--medulla-src PATH] [--check]
+    python3 scripts/gen_core_catalog.py [--medulla-src PATH] [--rev REV] [--release X.Y.Z] [--check]
 
 ``--medulla-src`` reads an existing medulla checkout at the pinned tag through
 ``git show`` (read-only; the checkout is never modified). Without it the script
 shallow-clones the public medulla repository at the pinned tag into a temporary
-directory. ``--check`` regenerates and compares against the shipped file
+directory. ``--rev`` reads a commit instead of the tag and ``--release`` names the engine release the
+catalog is for; the commit read is recorded as ``source_commit``. ``--check`` regenerates and compares against the shipped file
 without writing it.
 """
 
@@ -53,8 +54,8 @@ from pathlib import Path, PurePosixPath
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = REPO_ROOT / "scion_sdk" / "ontology" / "core_catalog.json"
 MEDULLA_URL = "https://github.com/Knuckles-Team/medulla.git"
-SCHEMA_SOURCES = "crates/medulla-graph-core/src/graph/schema_sources.rs"
-DECISION_ONTOLOGY = "crates/medulla-decision-types/src/ontology.rs"
+SCHEMA_SOURCES = "crates/medulla-graph-schema-sources/src/lib.rs"
+DECISION_ONTOLOGY = "crates/medulla-decision-run-types/src/ontology.rs"
 ONTOLOGY_BASE = "crates/medulla-types/src/ontology_base.rs"
 
 #: The engine's decision module declares one owl:Class per contract schema; the
@@ -82,7 +83,7 @@ def medulla_floor(pyproject: Path) -> str:
 
 
 def _doc(source: str, entry: str, field: str, module: str) -> str | None:
-    """The ``include_str!`` path a CoreSpec field names, relative to schema_sources.rs."""
+    """The ``include_str!`` path a CoreSpec field names, relative to the schema-sources crate."""
     head = re.escape(field) + r":\s*"
     literal = re.search(
         head + r"Some\(\s*include_str!\(\s*\"([^\"]+)\"\s*\)\s*\)", entry
@@ -113,7 +114,7 @@ def _doc(source: str, entry: str, field: str, module: str) -> str | None:
 
 
 def core_specs(source: str) -> list[dict]:
-    """The ``CoreSpec`` entries of a schema_sources.rs revision."""
+    """The ``CoreSpec`` entries of a schema-sources revision."""
     try:
         start = source.index("fn core_specs()")
     except ValueError as exc:
@@ -142,9 +143,9 @@ def core_specs(source: str) -> list[dict]:
     return specs
 
 
-#: include_str! paths in schema_sources.rs are relative to the file that
+#: include_str! paths in the schema-sources crate are relative to the file that
 #: holds them; the catalog reader works on repository-relative paths.
-_SPECS_DIR = PurePosixPath("crates/medulla-graph-core/src/graph")
+_SPECS_DIR = PurePosixPath("crates/medulla-graph-schema-sources/src")
 
 
 def _repo_relative(path: str | None) -> str | None:
@@ -248,19 +249,28 @@ def declared_properties(
 
 
 def build_catalog(
-    version: str, classes: frozenset[str], properties: list[dict[str, object]]
+    version: str,
+    classes: frozenset[str],
+    properties: list[dict[str, object]],
+    source_commit: str | None = None,
 ) -> dict:
-    """The shipped document: deterministic, no date, user or host name."""
-    return {
+    """The shipped document: deterministic, no date, user or host name.
+
+    ``source_commit`` is the medulla commit the catalog was read from, so a later
+    run at the release tag can regenerate it and diff it to zero.
+    """
+    document: dict = {
         "medulla_version": version,
         "source": (
-            "the non-optional CoreSpec ontologies of "
-            "crates/medulla-graph-core/src/graph/schema_sources.rs plus the "
-            "contract classes of crates/medulla-decision-types/src/ontology.rs"
+            f"the non-optional CoreSpec ontologies of {SCHEMA_SOURCES} plus the "
+            f"contract classes of {DECISION_ONTOLOGY}"
         ),
-        "classes": sorted(classes),
-        "properties": properties,
     }
+    if source_commit is not None:
+        document["source_commit"] = source_commit
+    document["classes"] = sorted(classes)
+    document["properties"] = properties
+    return document
 
 
 def _git_reader(checkout: Path, rev: str) -> Callable[[str], str]:
@@ -287,13 +297,14 @@ def _tree_reader(checkout: Path) -> Callable[[str], str]:
     return read
 
 
-def _generate(version: str, read) -> dict:
+def _generate(version: str, read, source_commit: str | None = None) -> dict:
     specs = core_specs(read(SCHEMA_SOURCES))
     decision = decision_classes(read(DECISION_ONTOLOGY), read(ONTOLOGY_BASE))
     return build_catalog(
         version,
         declared_classes(specs, read, decision),
         declared_properties(specs, read),
+        source_commit,
     )
 
 
@@ -308,6 +319,14 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="an existing medulla checkout (read through git show)",
     )
+    parser.add_argument(
+        "--rev",
+        help="the revision to read instead of the tag v<medulla floor> (a commit, branch or tag)",
+    )
+    parser.add_argument(
+        "--release",
+        help="the medulla release the catalog is for, instead of the floor in pyproject.toml",
+    )
     parser.add_argument("--pyproject", type=Path, default=REPO_ROOT / "pyproject.toml")
     parser.add_argument("--out", type=Path, default=CATALOG_PATH)
     parser.add_argument(
@@ -316,14 +335,24 @@ def main(argv: list[str] | None = None) -> int:
         help="compare against the shipped file; write nothing",
     )
     args = parser.parse_args(argv)
-    version = medulla_floor(args.pyproject)
-    rev = f"v{version}"
+    version = args.release or medulla_floor(args.pyproject)
+    rev = args.rev or f"v{version}"
+    commit: str | None = None
     temporary = None
     try:
         if args.medulla_src is not None:
             if not (args.medulla_src / ".git").exists():
                 raise CatalogError(f"{args.medulla_src} is not a git checkout")
-            read = _git_reader(args.medulla_src, rev)
+            resolved = subprocess.run(
+                ["git", "-C", str(args.medulla_src), "rev-parse", f"{rev}^{{commit}}"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if resolved.returncode != 0:
+                raise CatalogError(f"{args.medulla_src} does not hold {rev}")
+            commit = resolved.stdout.strip()
+            read = _git_reader(args.medulla_src, commit)
             try:
                 read(SCHEMA_SOURCES)
             except CatalogError:
@@ -355,8 +384,15 @@ def main(argv: list[str] | None = None) -> int:
                     f"cannot clone {MEDULLA_URL} at {rev}: {clone.stderr.strip()}"
                 )
             checkout = temporary / "medulla"
+            head = subprocess.run(
+                ["git", "-C", str(checkout), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            commit = head.stdout.strip() or None
             read = _tree_reader(checkout)
-        document = _generate(version, read)
+        document = _generate(version, read, commit)
     except CatalogError as exc:
         print(f"gen_core_catalog: {exc}", file=sys.stderr)
         return 2

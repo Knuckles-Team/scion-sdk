@@ -23,6 +23,7 @@ from scion_sdk.mcp.upstreams import attach_upstreams
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
+from tests.declared_nothing import NOTHING
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R914.12")
@@ -51,20 +52,32 @@ async def test_certify_excludes_proxied_tools_from_pins(
         },
     )
 
-    @server.tool(meta=preset_meta)
+    @server.tool(
+        meta={**preset_meta, "effect": "read"},
+        annotations={"readOnlyHint": True, "destructiveHint": False},
+    )
     def demo_reader(cursor: str = ""):
         """Read a demo item."""
         return {"items": [{"id": "1"}], "cursor": cursor}
 
     attach_upstreams(server, (alpha, beta))
-    register_live_declaration(server, "demo-mcp")
+    register_live_declaration(server, "demo-mcp", declared=NOTHING)
 
     report = await certify_connector(
         McpTransport(), TransportEndpoint(in_process=server), timeout_seconds=30
     )
-    assert report.listed and report.passed
-    # Local tools are pinned exactly as before; proxied tools never are.
-    assert [verdict.tool for verdict in report.verdicts] == ["demo_reader"]
+    assert report.listed and report.declaration_defects == ()
+    # Local tools are pinned (the connector's own and the SDK's read-only registry tools,
+    # which now declare their effect); proxied tools never are. A read-only tool stays
+    # unproven until a live read-only observation exists, so the report does not pass here.
+    assert [verdict.tool for verdict in report.verdicts] == [
+        "demo_reader",
+        "registry_list_namespaces",
+        "registry_status",
+    ]
+    assert not any(
+        verdict.tool.startswith(("alpha_", "beta_")) for verdict in report.verdicts
+    )
 
     # Both upstreams are named, with their declared expectations.
     assert [upstream.name for upstream in report.upstreams] == ["alpha", "beta"]

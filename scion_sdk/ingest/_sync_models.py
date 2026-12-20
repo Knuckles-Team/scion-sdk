@@ -6,9 +6,10 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from scion_sdk.ingest import source_budget as _budget
 from scion_sdk.ingest.errors import IngestError
@@ -19,6 +20,16 @@ CHECKPOINT_NAMESPACE = "scion-sdk"
 
 
 SyncState = Literal["completed", "partial", "failed"]
+
+
+class CheckpointState(StrEnum):
+    """The closed states of one source checkpoint (SCION-SOURCE-INGEST-R929)."""
+
+    NEVER = "never"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    FAILED = "failed"
 
 
 class SourceSyncError(IngestError):
@@ -51,10 +62,58 @@ class SourceCheckpointState(BaseModel):
     source_id: str
     cursor: str | None = None
     digests: dict[str, str] = Field(default_factory=dict)
-    state: str = "never"
+    state: CheckpointState = CheckpointState.NEVER
     records: int = 0
     last_job_id: str | None = None
     last_report: dict[str, Any] | None = None
+
+
+CHECKPOINT_EVENTS = (
+    "batch_committed",
+    "sync_completed",
+    "sync_partial",
+    "sync_failed",
+    "reset",
+)
+_EVENT_TARGET = {
+    "batch_committed": CheckpointState.RUNNING,
+    "sync_completed": CheckpointState.COMPLETED,
+    "sync_partial": CheckpointState.PARTIAL,
+    "sync_failed": CheckpointState.FAILED,
+    "reset": CheckpointState.NEVER,
+}
+
+
+def transition_checkpoint(
+    checkpoint: SourceCheckpointState,
+    event: str,
+    *,
+    cursor: str | None = None,
+    digests: Mapping[str, str] | None = None,
+    **fields: Any,
+) -> SourceCheckpointState:
+    """The one function that changes a checkpoint's state (SCION-SOURCE-INGEST-R929).
+
+    ``batch_committed`` is the only event that moves the cursor and the digests, and
+    it takes the position of a batch the engine already accepted. ``sync_completed``,
+    ``sync_partial`` and ``sync_failed`` keep the committed cursor and digests, so a
+    run that stopped short never leaves the cursor past an uncommitted record.
+    ``reset`` clears the cursor and the digests. Any other event refuses
+    ``checkpoint_transition_refused``; a move to the state the event names is legal
+    from every state.
+    """
+    target = _EVENT_TARGET.get(event)
+    if target is None:
+        raise SourceSyncError(
+            "checkpoint_transition_refused",
+            f"no event {event!r} in the checkpoint table",
+        )
+    update: dict[str, Any] = {"state": target, **fields}
+    if event == "batch_committed":
+        update.update(cursor=cursor, digests=dict(digests or {}))
+    elif event == "reset":
+        update.update(cursor=None, digests={}, records=0)
+    return checkpoint.model_copy(update=update)
 
 
 #: How many refused-key records one report names; the count stays exact.
@@ -151,7 +210,12 @@ class KvSourceCheckpoints:
         )
         if entry is None:
             return SourceCheckpointState(connector=connector, source_id=source_id), 0
-        state = SourceCheckpointState.model_validate_json(entry.value)
+        try:
+            state = SourceCheckpointState.model_validate_json(entry.value)
+        except ValidationError:
+            raise SourceSyncError(
+                "checkpoint_state_unknown", "the stored source checkpoint is not valid"
+            ) from None
         return state, entry.version
 
     async def store(self, state: SourceCheckpointState, version: int) -> int:

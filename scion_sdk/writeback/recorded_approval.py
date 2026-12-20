@@ -56,6 +56,7 @@ def _approval_identity_matches(
         and approval.kind == "governed.write-back"
         and approval.target == target
         and approval.digest == change_set.change_set_digest
+        and approval.proposer_tenant == change_set.tenant_id
     )
 
 

@@ -348,6 +348,10 @@ A connector author or host integrator relies on the SDK for this capability: A c
 - **FR-103**: Backfill: complete drafts the declaration of an existing connector. Rows: SCION-CONNECTOR-CONTROL-R916.7.
 - **FR-104**: Behavior: prompts are complete agent definitions. Rows: SCION-CONNECTOR-CONTROL-R916.8.
 - **FR-104A**: Declared upstream tools: a proxy connector declares the tools its upstream serves. Rows: SCION-CONNECTOR-CONTROL-R916.9.
+- **FR-104B**: Wiring: every served tool reaches a client operation that exists. Rows: SCION-CONNECTOR-CONTROL-R916.10.
+- **FR-104C**: A prompt waits for approval on every destructive tool it names, and a tool with a sending, paying or code-running effect is declared destructive. Rows: SCION-CONNECTOR-CONTROL-R941.
+- **FR-104E**: An explicit effect declaration beats the HTTP verb, and certification fails a served tool that is not provably read-only and states no effect. Rows: SCION-CONNECTOR-CONTROL-R943.
+- **FR-104D**: A dispatch call has the effect of the operations inside it, resolved before it runs. Rows: SCION-CONNECTOR-CONTROL-R942.
 - **FR-105**: Signing-key rotation: an envelope carries its key identifier and epoch, and the key table bounds the rotation window. Rows: SCION-CONNECTOR-CONTROL-R901.7.
 - **FR-106**: Post-quantum migration: a FIPS 204-class second signature serves the transition, and verification accepts either scheme per the key-epoch table. Rows: SCION-CONNECTOR-CONTROL-R901.8.
 

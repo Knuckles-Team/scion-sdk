@@ -34,6 +34,7 @@ from scion_sdk.runner.descriptors import ConnectorDescriptor, EndpointSpec
 from scion_sdk.runner.errors import RunnerConfigurationError
 from scion_sdk.runner.plans import load_sync_adapters
 from scion_sdk.transports.mcp import McpTransport
+from tests.declared_nothing import NOTHING
 
 FIXTURE = Path(__file__).parent / "fixture_package"
 
@@ -63,7 +64,7 @@ def _server(connector: str = "demo-mcp") -> FastMCP:
         """Read items."""
         return {"items": []}
 
-    register_live_declaration(mcp, connector)
+    register_live_declaration(mcp, connector, declared=NOTHING)
     return mcp
 
 
@@ -113,7 +114,7 @@ def test_declared_connector_must_match_descriptor() -> None:
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R075.3")
 def test_server_without_a_sync_preset_is_refused() -> None:
     mcp = FastMCP("demo-mcp")
-    register_live_declaration(mcp, "demo-mcp")
+    register_live_declaration(mcp, "demo-mcp", declared=NOTHING)
 
     async def run() -> None:
         async with Client(mcp) as client:

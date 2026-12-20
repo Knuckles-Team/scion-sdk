@@ -108,7 +108,7 @@ def _validate_outcomes(result: IndexResult, files: tuple[RepositoryFile, ...]) -
             raise RepositoryTransportError("medulla reordered file outcomes")
         if outcome.content_digest != source.blob_digest:
             raise RepositoryTransportError("medulla outcome digest mismatch")
-        if _status_value(outcome.status) not in {
+        if _status_value(outcome.verdict) not in {
             "success",
             "unsupported",
             "error",

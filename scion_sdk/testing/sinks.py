@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from medulla.connector_pack import pack_digest
+from medulla.connector_pack import pack_content_digest, pack_digest
 from medulla.generated.connector_pack import (
     McpCatalogSnapshotBinding as PackCatalogBinding,
 )
@@ -268,6 +268,9 @@ class InMemorySink:
                 catalog=_FIXTURE_CATALOG,
                 committed_version=1,
                 connector=pack.connector,
+                content_digest=pack_content_digest(
+                    pack.connector, pack.archive.server, pack.archive.entries
+                ),
                 counts=PackDispositionCounts(
                     published=len(pack.archive.entries) + 1,
                     republished=0,

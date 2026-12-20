@@ -5,13 +5,15 @@ repository under test declares an ``scion_sdk.connector`` entry point
 in its ``pyproject.toml``, the plugin adds one test per
 :data:`~scion_sdk.testing.conformance.CHECKS` item, so the repository
 copies none of them (SCION-QUALITY-RELEASE-R005.1). A repository without the
-declaration, and a run that names explicit test node ids, get nothing added.
+declaration, the SDK's own content-only declaration, and a run that names explicit
+test node ids, get nothing added.
 Disable with ``-p no:scion_sdk``.
 """
 
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +21,29 @@ import pytest
 
 from scion_sdk.connector import ResolvedConnector, resolve_connector
 from scion_sdk.connector_identity import CONNECTOR_ENTRY_POINT_GROUP
+from scion_sdk.testing.approval import (
+    ApprovalTestVerifier,
+    installed_approval_verifier,
+)
 from scion_sdk.testing.conformance import CHECKS, Check
 
-__all__ = ["ConformanceItem", "declared_package"]
+__all__ = ["ConformanceItem", "approval_verifier", "declared_package"]
+
+#: The SDK declares itself a content-only connector so the arbora door serves the
+#: skills it ships; it serves no tools, so its own run adds no conformance tests.
+_SDK_PACKAGE = "scion_sdk"
+
+
+@pytest.fixture
+def approval_verifier() -> Iterator[ApprovalTestVerifier]:
+    """The test verifier, installed for the test (SCION-CONNECTOR-CONTROL-R944).
+
+    A connector's tests that call an approval-required or destructive tool take this
+    fixture and pass ``approval_verifier.issue(tool, arguments)`` as the call's
+    ``approval_ref``; the call then redeems through the production checks.
+    """
+    with installed_approval_verifier() as verifier:
+        yield verifier
 
 
 def declared_package(root: Path) -> str | None:
@@ -38,7 +60,8 @@ def declared_package(root: Path) -> str | None:
     if len(group) != 1:
         return None
     value = str(next(iter(group.values())))
-    return value.split(":", 1)[0].strip().split(".", 1)[0]
+    package = value.split(":", 1)[0].strip().split(".", 1)[0]
+    return None if package == _SDK_PACKAGE else package
 
 
 class ConformanceItem(pytest.Item):

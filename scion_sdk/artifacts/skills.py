@@ -39,11 +39,15 @@ class SkillArtifactKind:
     async def list_entries(
         self, session: McpSession, server: ServerIdentity
     ) -> tuple[CapturedArtifact, ...]:
-        """One entry per ``SKILL.md`` resource; bodies are read in the same session."""
+        """One entry per top-level ``skill://<name>/SKILL.md`` resource; bodies are read in the same session."""
         entries: list[CapturedArtifact] = []
         for resource in await session.list_resources():
             uri = str(getattr(resource, "uri", ""))
             if not (uri.startswith(_SCHEME) and uri.endswith(_MAIN_FILE)):
+                continue
+            if "/" in uri[len(_SCHEME) : -len(_MAIN_FILE)]:
+                # A SKILL.md nested under a skill's folder (a scaffold template in its
+                # assets) is the skill's file, not a skill of its own.
                 continue
             body = await session.read_resource(uri)
             entries.append(

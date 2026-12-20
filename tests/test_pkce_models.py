@@ -71,6 +71,7 @@ def test_ports_and_record_are_the_manager_contract() -> None:
     broker: PkceBroker = Broker()
     assert all(x is not None for x in (endpoint, transport, broker))
     assert set(PkceRecord.model_fields) == {
+        "status",
         "issuer_profile",
         "redirect_mode",
         "binding_digest",

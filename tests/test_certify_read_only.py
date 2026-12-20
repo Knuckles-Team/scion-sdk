@@ -19,6 +19,7 @@ from scion_sdk.manifest.live_contract import validate_live_tool_contract
 from scion_sdk.mcp.declaration_resource import register_live_declaration
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
+from tests.declared_nothing import NOTHING
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.9")
@@ -38,7 +39,7 @@ async def test_mcp_hint_requires_matching_write_free_fixture() -> None:
     def read_items() -> dict:
         return {"items": []}
 
-    register_live_declaration(server, "demo")
+    register_live_declaration(server, "demo", declared=NOTHING)
     transport = McpTransport()
     endpoint = TransportEndpoint(in_process=server)
     unproven = await certify_connector(transport, endpoint, timeout_seconds=10)
@@ -90,7 +91,7 @@ async def test_non_preset_read_only_hint_is_not_silently_certified() -> None:
     def auxiliary() -> dict:
         return {"items": []}
 
-    register_live_declaration(server, "demo")
+    register_live_declaration(server, "demo", declared=NOTHING)
     report = await certify_connector(
         McpTransport(), TransportEndpoint(in_process=server), timeout_seconds=10
     )

@@ -17,6 +17,7 @@ from scion_sdk.manifest.sources import IngestSourceSpec
 from scion_sdk.mcp.declaration_resource import register_live_declaration
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
+from tests.declared_nothing import NOTHING
 from tests.links.link_support import (
     UNDECLARED_PROPERTY,
     install,
@@ -96,7 +97,7 @@ def _server(edge: dict[str, Any]) -> FastMCP:
     def read_tickets() -> dict:
         return {"items": []}
 
-    register_live_declaration(server, "demo")
+    register_live_declaration(server, "demo", declared=NOTHING)
     return server
 
 
@@ -160,6 +161,6 @@ async def test_a_connector_with_no_contract_edge_certifies_as_before() -> None:
     def read_tickets() -> dict:
         return {"items": []}
 
-    register_live_declaration(server, "demo")
+    register_live_declaration(server, "demo", declared=NOTHING)
     report = await _certify(server)
     assert report.passed and report.link_edges == ()

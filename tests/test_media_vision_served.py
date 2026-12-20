@@ -117,7 +117,7 @@ async def _exercise():
             {
                 "MediaTag": {
                     "fields": {"label": "xsd:string"},
-                    "ontology_class": "Document",
+                    "ontology_class": "Artifact",
                 }
             },
         )

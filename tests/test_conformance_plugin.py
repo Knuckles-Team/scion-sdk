@@ -133,6 +133,16 @@ def test_orphan_classes_reads_transitive_parents(tmp_path) -> None:
 
 
 @pytest.mark.spec("SCION-QUALITY-RELEASE-R005.1")
+def test_the_sdk_own_content_declaration_adds_no_conformance_tests(tmp_path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "scion-sdk"\n'
+        '[project.entry-points."scion_sdk.connector"]\nscion-sdk = "scion_sdk"\n',
+        encoding="utf-8",
+    )
+    assert declared_package(tmp_path) is None
+
+
+@pytest.mark.spec("SCION-QUALITY-RELEASE-R005.1")
 def test_declared_package_reads_the_pyproject(tmp_path) -> None:
     assert declared_package(tmp_path) is None
     build(tmp_path)

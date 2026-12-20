@@ -78,13 +78,13 @@ async def test_runner_schedules_access_enumeration_and_containers() -> None:
     sink, source, clock = InMemorySink(), _Source(), _Clock()
     worker = _worker(sink, source, clock)
     await worker._govern()
-    assert _kinds(sink) == ["access", "records", "enumeration", "containers"]
+    assert _kinds(sink) == ["access", "enumeration", "containers"]
     clock.now = START + timedelta(seconds=299)
     await worker._govern()
-    assert len(sink.batches) == 4  # not due again inside the interval
+    assert len(sink.batches) == 3  # not due again inside the interval
     clock.now = START + timedelta(seconds=3601)
     await worker._govern()
-    assert _kinds(sink)[4:] == ["access", "records", "enumeration", "containers"]
+    assert _kinds(sink)[3:] == ["access", "enumeration", "containers"]
     lowered = _worker(InMemorySink(), source, clock, permission_sync_interval_s=300)
     assert lowered._governance.interval_s == 300
 
@@ -100,12 +100,19 @@ async def test_revocation_and_prune_against_real_engine() -> None:
     clock.now = START + timedelta(hours=2)
     await worker._govern()
     batches = list(sink.batches.values())
-    access = [b.extension["access"] for b in batches if b.kind.value == "access"]
+    access = [
+        b.extension.model_dump(mode="json")["access"]
+        for b in batches
+        if b.kind.value == "access"
+    ]
     assert [r["read_principals"] for r in access[0]] == [["a@x.test", "b@x.test"]] * 2
     assert [r["read_principals"] for r in access[-1]] == [["a@x.test"]]
     live = [
-        [r.record_id for r in b.authoritative_live_ids or []]
+        sorted(
+            r["record_id"]
+            for r in b.extension.model_dump(mode="json")["enumeration"]["ids"]
+        )
         for b in batches
-        if b.kind.value == "records"
+        if b.kind.value == "enumeration"
     ]
     assert live == [["d1", "d2"], ["d1"]]

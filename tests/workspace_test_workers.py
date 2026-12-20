@@ -41,8 +41,9 @@ def coordinated_read(
     root = Path(request.root_authority)
     marker = root / f"{file.relative_path}.started"
     marker.write_text(str(time.monotonic()))
-    until = time.monotonic() + 10
-    while len(list(root.glob("*.started"))) < 2 and time.monotonic() < until:
+    while (
+        len(list(root.glob("*.started"))) < 2
+    ):  # a stalled peer ends at the test timeout
         time.sleep(0.01)
     time.sleep(0.1)
     (root / f"{file.relative_path}.finished").write_text(str(time.monotonic()))

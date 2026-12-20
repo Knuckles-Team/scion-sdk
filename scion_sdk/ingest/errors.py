@@ -7,12 +7,35 @@ __all__ = [
     "IngestConflictError",
     "IngestError",
     "IngestUnavailableError",
+    "SourceQuarantinedError",
     "UndeclaredNestedValueError",
 ]
 
 
 class IngestError(RuntimeError):
     """A change set was not committed; the message is safe to surface."""
+
+
+class SourceQuarantinedError(IngestError):
+    """The engine quarantined the batch: nothing was accepted and no checkpoint moved.
+
+    Carries the engine's reason, rule and replay disposition; the restricted
+    evidence stays behind its reference and is never copied into this message.
+    """
+
+    code = "source_quarantined"
+
+    def __init__(
+        self, *, reason: str, rule_id: str, replayable: bool, evidence_ref: str
+    ) -> None:
+        super().__init__(
+            f"the engine quarantined the batch ({reason}, rule {rule_id}); "
+            f"{'replayable' if replayable else 'terminal'}"
+        )
+        self.reason = reason
+        self.rule_id = rule_id
+        self.replayable = replayable
+        self.evidence_ref = evidence_ref
 
 
 class IngestUnavailableError(IngestError):

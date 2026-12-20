@@ -85,6 +85,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T078 [US1] SCION-CONNECTOR-CONTROL-R045.10 Refuse an unproven self-declared read_only.
 - [x] T079 [US1] SCION-CONNECTOR-CONTROL-R045.11 Certify checks the live declared tools and writes no file.
 - [ ] T080 [US1] SCION-CONNECTOR-CONTROL-R045.12 Operation descriptors travel in the handshake.
+- [ ] T367 [US1] SCION-CONNECTOR-CONTROL-R045.13 The engine capability check names what the installed client exports.
 - [ ] T081 [US1] SCION-CONNECTOR-CONTROL-R046.1 Model.
 - [ ] T082 [US1] SCION-CONNECTOR-CONTROL-R046.2 Behavior.
 - [ ] T083 [US1] SCION-CONNECTOR-CONTROL-R046.3 Wiring.
@@ -333,11 +334,18 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T328 [US1] SCION-CONNECTOR-CONTROL-R930.2 One operator setting for unattended use. `SCION_ALLOW_DESTRUCTIVE` (default false) is the only configuration name for allowing destructive operations without a live confirmation, for every connector, read through `scion_sdk.config.setting`.
 - [ ] T329 [US1] SCION-CONNECTOR-CONTROL-R930.3 A client method declares itself destructive once.
 - [x] T330 [US1] SCION-CONNECTOR-CONTROL-R916.9 Declared upstream tools: a proxy connector declares the tools its upstream serves.
+- [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R916.10 Wiring: every served tool reaches a client operation that exists.
+- [ ] T357 [US1] SCION-CONNECTOR-CONTROL-R941 A prompt waits for approval on every destructive tool it names, and a tool with a sending, paying or code-running effect is declared destructive.
+- [ ] T359 [US1] SCION-CONNECTOR-CONTROL-R943 An explicit effect declaration beats the HTTP verb, and certification fails a served tool that is not provably read-only and states no effect.
+- [ ] T358 [US1] SCION-CONNECTOR-CONTROL-R942 A dispatch call has the effect of the operations inside it, resolved before it runs.
 - [x] T331 [US1] SCION-CONNECTOR-CONTROL-R931 Explicit fixture serving mode for any connector. It serves the declared surface from shipped fixtures with no credentials and no network, refuses unrecorded calls with `fixture_not_found`, and is never implicit.
 - [ ] T333 [US1] SCION-CONNECTOR-CONTROL-R931.1 A fixture connector serves its timed events in order.
 - [ ] T334 [US1] SCION-CONNECTOR-CONTROL-R932 A bundled fixture fleet serves one profile per city role.
 - [ ] T339 [US1] SCION-CONNECTOR-CONTROL-R932.1 Every fixture-fleet profile serves the release evidence of the scion-sdk wheel it ships in.
 - [ ] T335 [US1] SCION-CONNECTOR-CONTROL-R075.8 A source declares its incident mapping.
+- [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R075.9 A connector declares what it provides, in typed code.
+- [ ] T354 [US1] SCION-CONNECTOR-CONTROL-R075.10 Reading a declaration ignores keys the reader does not know.
+- [ ] T355 [US1] SCION-CONNECTOR-CONTROL-R075.11 Certification requires the declaration and every name it uses.
 - [ ] T336 [US1] SCION-CONNECTOR-CONTROL-R933 Person redaction is decided by the semantic type of the owning record, never by a bare field name.
 - [ ] T337 [US1] SCION-CONNECTOR-CONTROL-R934 An organizational or infrastructure URL is not a personal location.
 - [ ] T338 [US1] SCION-CONNECTOR-CONTROL-R935 A dry-run preview of a destructive tool needs no owner approval.
@@ -351,5 +359,13 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T348 [US1] SCION-CONNECTOR-CONTROL-R028.4.1 Add the Kerberos SPNEGO Negotiate helper, its one-line declaration, the kerberos extra and its offline tests.
 - [x] T349 [US1] SCION-CONNECTOR-CONTROL-R022.1 Replace the character scan in the ontology lexer with one compiled token alternation, and bind the differential and work-bound tests.
 - [ ] T350 [US1] SCION-CONNECTOR-CONTROL-R939 Generate the core catalog data, serve it from the ontology package and bind its tests.
+- [ ] T366 [US1] SCION-CONNECTOR-CONTROL-R948 Generate SHACL shapes from the SDK's own ontologies and bind their tests.
 - [ ] T351 [US1] SCION-CONNECTOR-CONTROL-R030.1.1 A mutation retries only with a caller idempotency key that the server honors; every attempt carries the same key.
 - [ ] T352 [US1] SCION-CONNECTOR-CONTROL-R940 The connector client raises a stable typed refusal for a final status of 400 or above, and the SDK-served client never returns a failed reply as data.
+- [ ] T360 [US1] SCION-CONNECTOR-CONTROL-R944 A call to an effect-gated tool is one explicit machine.
+- [ ] T361 [US1] SCION-CONNECTOR-CONTROL-R944.1 An effect-gated tool never executes without a bound approval (formal).
+- [ ] T364 [US1] SCION-CONNECTOR-CONTROL-R946 A condensed tool declares its effect per action and the gate keys on the action.
+- [ ] T365 [US1] SCION-CONNECTOR-CONTROL-R947 A write that needs a human yes but is not destructive has its own effect class.
+- [ ] T368 [US1] SCION-CONNECTOR-CONTROL-R949 Validation workers start warm and are kept across the attempts of one request.
+- [ ] T362 [US1] SCION-CONNECTOR-CONTROL-R945 The browser sign-in ceremony is one explicit machine.
+- [ ] T363 [US1] SCION-CONNECTOR-CONTROL-R945.1 A sign-in code is exchanged at most once, before its deadline, and never recorded (formal).

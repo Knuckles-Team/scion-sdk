@@ -81,7 +81,7 @@ async def _exercise(url: str):
         context = await import_source_mapping(
             engine,
             CONNECTOR,
-            {"Page": {"fields": FIELDS, "ontology_class": "Document"}},
+            {"Page": {"fields": FIELDS, "ontology_class": "Artifact"}},
         )
         summaries = [await _sync_backend(engine, context, b, url) for b in BACKENDS]
         rows = await engine.query.cypher_read("MATCH (n) RETURN n LIMIT 100")

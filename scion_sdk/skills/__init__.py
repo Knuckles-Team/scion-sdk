@@ -1,9 +1,9 @@
-"""Data-only subpackage that contributes the ``scion-sdk-development``
-skill to the arbora skill federation via the ``scion_sdk.skill_providers``
-entry-point, exactly like ``medulla.skills`` and ``agent_webui.skills``.
-Carries no runtime imports — the hub resolves this package's directory through
-``importlib.resources`` and reads the ``SKILL.md`` file; it never executes SDK
-business logic. Declaring the entry point does not add ``meristem`` as a
-dependency of this package: a consumer that already has meristem
-installed discovers the entry point as metadata.
+"""Data-only subpackage that holds the skills the SDK ships:
+``scion-sdk-development`` and ``connector-builder``.
+
+The SDK declares itself a content-only connector in the ``scion_sdk.connector``
+entry-point group, so the arbora door finds ``skills/*/SKILL.md`` here by the
+content convention (SCION-CONNECTOR-CONTROL-R071.1). Carries no runtime
+imports: a consumer reads the ``SKILL.md`` files through ``importlib.resources``
+and never executes SDK business logic.
 """

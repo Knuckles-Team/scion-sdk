@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.18.0
+
+### Fixed
+
+- `scripts/release_build.sh <commit> <out-dir>` builds the wheel and sdist from `git archive <commit>` and
+  `scripts/check_distribution_files.py` fails a distribution that holds an untracked file such as bytecode
+  (SCION-QUALITY-RELEASE-R008).
+- The routed test site takes a `clock`, and `check_web_source` takes `arrival_times`, so a connector checks request spacing
+  on the virtual clock its rate limiter uses (SCION-SOURCE-INGEST-R005.40.2).
+- `EngineCompute.select_algorithms` reads the engine's typed SPARQL result (variables and typed terms) instead of an
+  untyped list of dicts, so ontology-driven algorithm selection works against the 3.3.6 client (SCION-CONNECTOR-CONTROL-R014.23).
+- The routed test server stamps a request when its connection arrives, so the web-source conformance spacing check does
+  not depend on handler thread scheduling (SCION-SOURCE-INGEST-R005.40.2).
+
+### Added
+
+- The SDK's own ontology classes ship SHACL shapes generated from the ontology files (`python -m scion_sdk.ontology.shapes`),
+  and `render_state_machine_shapes` and the scaffold give a generated machine ontology its shapes (SCION-CONNECTOR-CONTROL-R948).
+- The connector builder moves into the SDK: the `scion-connector` command (`new`, `scaffold`, `regenerate`, `check`,
+  `readme`, `brief`, `tool`, `name`) behind the optional `builder` extra, and the `connector-builder` skill shipped
+  with the package (SCION-CONNECTOR-BUILDER).
+- A connector states what its front page says in typed code: `PROFILE = ConnectorProfile(...)` in
+  `<package>/connector_declaration.py` holds the sentence, three questions, one example call, the purposes and the
+  settings. The README is rendered from it and the served tools, names every tool that changes or removes data, and
+  `check` and the generated suite refuse a README that drifts (SCION-CONNECTOR-BUILDER-R047).
+- A connector declares the effect of each hand-written tool (`EFFECTS` in `connector_contracts.py`); a dispatch call
+  takes the effect of what is inside it, a declaration beats the verb, and a served tool with no declared effect fails
+  certification (SCION-CONNECTOR-CONTROL-R941, R942, R943).
+- Every generated connector declares what it provides (`DECLARATION`), ships a certification test and a lock file, and
+  passes every contract validator on every repository `check` runs against.
+
+### Security
+
+- An approval for an effect-gated call is a structured proof bound to that exact call (tool, argument digest, caller and
+  expiry), checked and spent once by the verifier port the host supplies. Any non-empty string used to pass; it is now
+  refused `approval_unbound`, and with no verifier configured the call refuses `approval_verifier_unconfigured`
+  (SCION-CONNECTOR-CONTROL-R944).
+- An anonymous caller never redeems an approval (`approval_caller_anonymous`), and a tool reached without the serving gate
+  refuses `approval_gate_required` instead of redeeming for itself, so a proof binds the served tool name on the one path.
+- The verifier port returns the approver principal; an approval the caller gave themselves is refused `approval_self_approved`.
+  The `approval_verifier` pytest fixture (`scion_sdk.testing.approval`) issues bound proofs for a connector's own tests.
+- The browser sign-in ceremony is an explicit machine: a code is exchanged at most once and never after its deadline
+  (SCION-CONNECTOR-CONTROL-R945). A source checkpoint has typed states and its cursor moves only with a committed batch
+  (SCION-SOURCE-INGEST-R929).
+
+### Changed
+
+- The medulla floor is 3.3.6, the engine release the shipped core catalog is for, and every call site follows the 3.3.6 client: a
+  submission answers a tagged outcome, so a quarantined batch raises `SourceQuarantinedError` (reason, rule, replay disposition; the
+  evidence stays behind its reference) and never returns a receipt or moves a checkpoint; an identifier enumeration is sent as the
+  engine's typed pages with its digest; a governed approval must be proposed under the change's own tenant; a pack preflight reads
+  the typed validation report (SCION-SOURCE-INGEST-R004.47, R805.2).
+- A source batch extension is a typed model, an index file outcome reports its `verdict`, and a pack import receipt carries
+  the content digest.
+
+### Fixed
+
+- The engine capability check names what the medulla 3.3.6 client exports, so it no longer refuses `DescribeContract`,
+  `VerifySourceQueryApproval` and `MeetingTranscriptRevision`, which the engine serves (SCION-CONNECTOR-CONTROL-R045.13).
+- A `SKILL.md` nested under a skill's folder (a scaffold template in its assets) is no longer captured as a skill of its own, so a
+  pack of such a skill builds.
+- The shipped core catalog is regenerated for the medulla 3.3.6 engine (1583 classes, 904 properties) and records the medulla commit it
+  was read from, so connectors are validated against the ontology the engine loads. `scripts/gen_core_catalog.py` follows the moved
+  schema-sources crate and takes `--rev` and `--release`.
+- The SDK's own ontology pack no longer has orphan classes: the access-contract classes extend `Specification` and the lifecycle
+  guards (and generated guards) extend `Policy`, so the engine accepts the pack at provisioning (SCION-CONNECTOR-BUILDER-R011.8).
+
+### Changed
+
+- A generated source reads its typed tool by arguments (`params_style` args).
+- The FastMCP skills provider is imported from `fastmcp.skills.provider`.
+- A tool is named by a prompt only as a whole word.
+
 ## 0.17.1
 
 ### Fixed

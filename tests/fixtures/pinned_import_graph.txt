@@ -20,7 +20,7 @@ pyoxigraph==0.5.14
 pyparsing==3.3.4
 pyyaml==6.0.5
 rdflib==7.6.0
-scion-sdk==0.17.1
+scion-sdk==0.18.0
 truststore==0.10.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5

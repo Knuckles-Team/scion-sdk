@@ -18,6 +18,7 @@ from fastmcp import FastMCP
 from pydantic import ValidationError
 
 from scion_sdk.connector_hooks import RegistrationContext
+from scion_sdk.identity import current_actor
 from scion_sdk.mcp.method_tools import register_method_tools
 from scion_sdk.mcp.tool_surface import registered_tools
 from scion_sdk.scm import (
@@ -42,6 +43,7 @@ from scion_sdk.scm.records import (
     ReviewerKind,
     ReviewState,
 )
+from tests.approval_support import issue, verifier_installed
 
 NOW = datetime(2026, 11, 23, 12, 0, 0, tzinfo=UTC)
 DIGEST = "b" * 64
@@ -286,7 +288,7 @@ async def test_merge_tools_need_the_flag_and_refuse_without_approval_ref() -> No
         mcp_flagged, MergeApi, lambda: MergeApi(), prefix="demo", manifest=manifest
     )
     tool = registered_tools(mcp_flagged)["demo_merge_pull_request"]
-    assert tool.meta == {"owner_approval_required": True}
+    assert tool.meta == {"effect": "destructive", "owner_approval_required": True}
 
     # Without approval_ref the call is refused; the client is never called.
     refused = await tool.fn(number=7, ctx=None)
@@ -295,9 +297,12 @@ async def test_merge_tools_need_the_flag_and_refuse_without_approval_ref() -> No
     assert refused["code"] == "approval_required"
     assert calls == []
 
-    # With approval_ref the client is called.
-    assert await tool.fn(number=7, approval_ref="approval-42", ctx=None) == "merged 7"
-    assert calls == [("merge_pull_request", 7)]
+    # A proof does not run the tool without the serving gate: there is no second path.
+    with verifier_installed():
+        reference = issue("merge_pull_request", {"number": 7}, current_actor().actor_id)
+        ungated = await tool.fn(number=7, approval_ref=reference, ctx=None)
+    assert ungated["code"] == "approval_gate_required"
+    assert calls == []
 
 
 def _context(server: FastMCP) -> RegistrationContext:

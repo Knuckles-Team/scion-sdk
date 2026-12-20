@@ -139,8 +139,8 @@ def uninstalled() -> Iterator[None]:
 def test_change_set_maps_to_exact_declared_references() -> None:
     request = build_request(BINDING, _changes(), previous=None)
     assert [r.mapping_reference for r in request.records] == [
-        "contract:demo-mcp#Query",
-        "contract:demo-mcp#Document",
+        "connector:demo-mcp#mappings/Query",
+        "connector:demo-mcp#mappings/Document",
     ]
     assert request.records[0].payload == {"text": "q"}
     document = request.records[1].payload
@@ -253,7 +253,7 @@ async def test_media_bytes_go_to_blob_storage_first() -> None:
     assert transport.blobs == {digest: b"\x89PNG"}
     (record,) = transport.requests[0].records
     assert record.record_id == f"blob:{digest}"
-    assert record.mapping_reference.endswith("#MediaAsset")
+    assert record.mapping_reference.endswith("#mappings/MediaAsset")
     assert record.payload == dict(media_entity(BINDING, asset, digest).properties)
     with pytest.raises(IngestError, match="no bytes"):
         await KnowledgeIngest(transport).submit(
@@ -398,7 +398,8 @@ class _GeneratedClient:
         if self.error:
             raise RuntimeError(self.error)
         request = SourceIngestionRequest.model_validate(params["request"])
-        return (await self.sink.submit(request)).model_dump(mode="json")
+        receipt = await self.sink.submit(request)
+        return {"outcome": "accepted", "receipt": receipt.model_dump(mode="json")}
 
 
 class _AcceptingTransport(MedullaIngestTransport):
@@ -763,3 +764,31 @@ async def test_non_page_write_preserves_existing_source_cursor() -> None:
     )
     await service.submit(BINDING, ChangeSet(entities=(Entity("b", "Item"),)))
     assert await service.accepted_cursor(BINDING) == "page-2"
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.47")
+async def test_a_quarantined_batch_raises_and_returns_no_receipt() -> None:
+    from scion_sdk.ingest.errors import SourceQuarantinedError
+
+    class Quarantining(_GeneratedClient):
+        async def _send(self, method, params, graph, *, idempotency_key=None):
+            return {
+                "outcome": "quarantined",
+                "receipt": {
+                    "committed_graph_version": 3,
+                    "mapping_revision": "m1",
+                    "reason": "normalization_failed",
+                    "replay": "replayable",
+                    "restricted_evidence_ref": "evidence:1",
+                    "rule_id": "DOCUMENT_NORMALIZATION_FAILED",
+                    "source_digest": "a" * 64,
+                },
+            }
+
+    request = build_request(BINDING, _changes(), previous=None)
+    with pytest.raises(SourceQuarantinedError) as caught:
+        await SourceIngestChannel(Quarantining()).submit(request)
+    assert caught.value.reason == "normalization_failed"
+    assert caught.value.rule_id == "DOCUMENT_NORMALIZATION_FAILED"
+    assert caught.value.replayable is True
+    assert "evidence:1" not in str(caught.value)

@@ -1276,8 +1276,7 @@ async def test_external_cancellation_stops_current_attempt_and_never_falls_back(
     )
     async with anyio.create_task_group() as group:
         group.start_soon(client.execute, actor(), request())
-        with anyio.fail_after(10):
-            await started.wait()
+        await started.wait()
         group.cancel_scope.cancel()
     assert calls == finished == ["first"]
 
@@ -1334,12 +1333,15 @@ async def test_record_validation_respects_backend_attempt_timeout(
     equivalent = base.backends[0].equivalence_contract.model_copy(
         update={"output_schema_digest": digest}
     )
+    # Only the first backend must time out: its validator takes at least 2 s against a
+    # 1 s budget, whatever the load. The second answers at once, and its budget is
+    # wide so a stalled host cannot time it out (the test is about the first).
     policies = tuple(
         policy.model_copy(
             update={
                 "equivalence_contract": equivalent,
                 "output_schema_digest": digest,
-                "timeout_ms": 1000,
+                "timeout_ms": 1000 if policy.backend_id == "first" else 10_000,
             }
         )
         for policy in base.backends

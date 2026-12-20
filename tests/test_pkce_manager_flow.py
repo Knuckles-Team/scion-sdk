@@ -289,5 +289,6 @@ def test_all_refusal_codes_defined() -> None:
         "cancelled",
         "expired",
         "revoked",
+        "ceremony_transition_refused",
     }
     assert expected_codes == REFUSAL_CODES

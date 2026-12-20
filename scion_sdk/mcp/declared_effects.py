@@ -1,0 +1,93 @@
+"""A connector states the effect of each hand-written tool in typed code.
+
+``<package>.connector_contracts.EFFECTS`` maps a served tool name to ``read``,
+``write`` or ``destructive``. The SDK serves the declaration as the tool's
+annotations and as the explicit ``effect`` in its metadata, so the caller's
+approval rules read what the connector declared and certification can fail a
+served tool that states nothing (SCION-CONNECTOR-CONTROL-R943).
+"""
+
+from __future__ import annotations
+
+import importlib
+import sys
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from fastmcp.server.transforms import Transform
+from fastmcp.tools import Tool
+from mcp.types import ToolAnnotations
+
+__all__ = ["EFFECT_VALUES", "DeclareToolEffects", "calling_package", "declared_effects"]
+
+#: The effects a connector may declare for a tool.
+EFFECT_VALUES = frozenset({"read", "write", "destructive"})
+
+
+def calling_package() -> str | None:
+    """The top-level package of the first caller outside the SDK, else ``None``."""
+    frame: Any = sys._getframe(1)
+    while frame is not None:
+        module = str(frame.f_globals.get("__name__", ""))
+        root = module.partition(".")[0]
+        if root not in {"scion_sdk", "__main__", "builtins", ""}:
+            return root
+        frame = frame.f_back
+    return None
+
+
+def declared_effects(package: str) -> dict[str, str]:
+    """The ``EFFECTS`` table of ``<package>.connector_contracts``; empty when absent."""
+    try:
+        module = importlib.import_module(f"{package}.connector_contracts")
+    except ModuleNotFoundError as error:
+        if error.name in {package, f"{package}.connector_contracts"}:
+            return {}
+        raise
+    table = dict(getattr(module, "EFFECTS", {}))
+    unknown = {
+        name: value for name, value in table.items() if value not in EFFECT_VALUES
+    }
+    if unknown:
+        raise ValueError(
+            f"EFFECTS holds values outside {sorted(EFFECT_VALUES)}: {unknown}"
+        )
+    return table
+
+
+class DeclareToolEffects(Transform):
+    """Serves each declared tool with the annotations and metadata its effect states."""
+
+    def __init__(
+        self, effects: Mapping[str, str] | None = None, *, package: str | None = None
+    ) -> None:
+        self._table = None if effects is None else dict(effects)
+        self._package = package
+
+    @property
+    def _effects(self) -> dict[str, str]:
+        """The table, read from the package's declaration at first use."""
+        if self._table is None:
+            self._table = declared_effects(self._package) if self._package else {}
+        return self._table
+
+    def _mark(self, tool: Any) -> Any:
+        effect = None if tool is None else self._effects.get(tool.name)
+        if effect is None:
+            return tool
+        title = getattr(tool.annotations, "title", None)
+        annotations = ToolAnnotations(
+            title=title,
+            read_only_hint=effect == "read",
+            destructive_hint=effect == "destructive",
+            idempotent_hint=True if effect == "read" else None,
+            open_world_hint=getattr(tool.annotations, "open_world_hint", True),
+        )
+        meta = {**(tool.meta or {}), "effect": effect}
+        return tool.model_copy(update={"annotations": annotations, "meta": meta})
+
+    async def list_tools(self, tools: Sequence[Tool]) -> Sequence[Tool]:
+        return [self._mark(tool) for tool in tools]
+
+    async def get_tool(self, name: str, call_next: Any, *, version: Any = None) -> Any:
+        return self._mark(await call_next(name, version=version))

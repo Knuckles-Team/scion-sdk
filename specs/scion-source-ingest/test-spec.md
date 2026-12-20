@@ -259,7 +259,7 @@ Current dictation routes are single-shot. These tests require a registered meeti
 ## Ingest under an accepted contract (R017)
 
 - `SCION-SOURCE-INGEST-R017`: Rollup closes when every child `.1` to `.6` passes its proving test.
-- `SCION-SOURCE-INGEST-R017.1`: `tests/test_ingest_contract_binding.py::test_binding_carries_contract_iri`.
+- `SCION-SOURCE-INGEST-R017.1`: `tests/test_ingest_contract_binding.py::test_binding_carries_contract_iri` and `tests/test_ingest_contract_binding.py::test_evidence_accepts_the_pack_scheme_and_refuses_the_contract_scheme`.
 - `SCION-SOURCE-INGEST-R017.2`: `tests/test_ingest_contract_binding.py::test_nested_values_become_relationships`.
 - `SCION-SOURCE-INGEST-R017.3`: `tests/test_ingest_contract_binding.py::test_submit_checks_accepted_contract`.
 - `SCION-SOURCE-INGEST-R017.4`: `tests/test_ingest_contract_binding.py::test_refusals_keep_checkpoint`.
@@ -850,7 +850,8 @@ The module is `tests/test_geospatial_records.py`; its cases bind `SCION-SOURCE-I
 | `SCION-SOURCE-INGEST-R926.21` | SCION-SOURCE-INGEST-R926.3 (a malformed key refuses) | SCION-SOURCE-INGEST-R926.3 (the wired edge path) | n/a: the test runs one sync at a time | n/a: a refused record leaves the other change set whole | SCION-SOURCE-INGEST-R926.3 (a replayed sync mints the same node id) | n/a: recorded fixtures with no network | n/a: fixtures hold no tenant data | n/a: the test adds no stored state |
 | `SCION-SOURCE-INGEST-R927` | `SCION-SOURCE-INGEST-R927` (a record whose path does not resolve fails the run) | n/a: the row reads declared data only | n/a: one sync run holds its own state | `SCION-SOURCE-INGEST-R927` (a failed run submits nothing and keeps the checkpoint) | `SCION-SOURCE-INGEST-R927` (the same records give the same IDs) | n/a: no new limit | n/a: the row reads no tenant data beyond the sync it already runs | n/a: no persisted type changes |
 | `SCION-SOURCE-INGEST-R928` | `SCION-SOURCE-INGEST-R928` (a source mapping naming no declared source is refused) | n/a: the row reads declared data only | n/a: one sync run holds its own state | `SCION-SOURCE-INGEST-R928` (a disputed record type gets no shared mapping) | `SCION-SOURCE-INGEST-R928` (the same declaration gives the same mappings) | n/a: no new limit | n/a: the row reads no tenant data beyond the sync it already runs | n/a: no persisted type changes |
-
+| `SCION-SOURCE-INGEST-R929` | SCION-SOURCE-INGEST-R929 (an unknown stored state and an unknown event are refused) | n/a: the store is a port | SCION-SOURCE-INGEST-R929 (a moved version refuses checkpoint_conflict) | SCION-SOURCE-INGEST-R929 (a partial run keeps the cursor of what it committed) | n/a: a repeated run re-reads from the stored cursor and skips unchanged digests | n/a: the run budget bounds pages, records and seconds | n/a: the checkpoint is keyed by connector and source | n/a: a stored checkpoint of an older shape fails to load with checkpoint_state_unknown |
+| `SCION-SOURCE-INGEST-R929.1` | SCION-SOURCE-INGEST-R929.1 (every event sequence is checked) | n/a: the check imports only the machine table | n/a: the check is a pure function over the table | SCION-SOURCE-INGEST-R929.1 (a partial run stores only the committed cursor) | n/a: the check is deterministic | n/a: the check is bounded to sequences of length 5 | n/a: no identity scope | n/a: a changed table fails the check |
 
 ## Row test entries
 
@@ -918,7 +919,7 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-SOURCE-INGEST-R004.44`: `tests/test_ingest.py::test_cursor_conflict_refuses_without_replaying_old_page`.
 - `SCION-SOURCE-INGEST-R004.45`: `tests/test_ingest.py::test_chunk_failure_retains_previous_accepted_source_cursor`.
 - `SCION-SOURCE-INGEST-R004.46`: `tests/test_ingest_stream.py::test_sync_refuses_split_document_pages_before_any_submission`.
-- `SCION-SOURCE-INGEST-R004.47`: `tests/test_ingest.py::test_generated_status_rejects_checkpoint_for_another_stream`.
+- `SCION-SOURCE-INGEST-R004.47`: `tests/test_ingest.py::test_generated_status_rejects_checkpoint_for_another_stream`, `tests/test_ingest.py::test_a_quarantined_batch_raises_and_returns_no_receipt`.
 - `SCION-SOURCE-INGEST-R004.48`: `tests/test_ingest.py::test_terminal_source_page_conflict_does_not_retry`.
 - `SCION-SOURCE-INGEST-R004.49`: `tests/test_ingest_stream.py::test_best_effort_sync_does_not_skip_a_refused_page`.
 - `SCION-SOURCE-INGEST-R004.52`: `tests/test_ingest.py::test_non_page_write_preserves_existing_source_cursor`.
@@ -1004,3 +1005,5 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-SOURCE-INGEST-R926.21`: `tests/links/test_link_contracts_served.py::test_two_connectors_land_one_shared_key` (planned): two fixture connectors sync through the entry and the change sets share one key node id.
 - `SCION-SOURCE-INGEST-R927`: `tests/test_source_mapping.py::test_a_dotted_id_path_reads_the_id_under_attributes` (planned): records keyed under `attributes.OBJECTID` land with those IDs, and an unresolved path fails the run.
 - `SCION-SOURCE-INGEST-R928`: `tests/test_source_mapping.py::test_two_sources_of_one_class_each_keep_their_own_field_map` (planned): two sources of one class with different field maps each bind their own.
+- `SCION-SOURCE-INGEST-R929`: `tests/test_source_checkpoint_machine.py::test_partial_and_failed_keep_the_previous_cursor_and_reset_clears_it`: a partial and a failed run leave the cursor and digests as they were.
+- `SCION-SOURCE-INGEST-R929.1`: `tests/test_source_checkpoint_machine.py::test_a_partial_run_stores_only_the_cursor_of_what_it_committed`: the stored cursor and digests cover only committed records.

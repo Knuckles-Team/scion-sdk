@@ -23,6 +23,20 @@ def test_guard_refuses_exactly_what_the_pin_lacks() -> None:
             assert caught.value.method == method and method in str(caught.value)
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.13")
+def test_every_capability_resolves_against_the_installed_engine_client() -> None:
+    from medulla.generated import SEND_BY_METHOD
+
+    refused = [m for m in ENGINE_CAPABILITIES if not engine_capability_present(m)]
+    assert refused == []
+    for served in (
+        "DescribeContract",
+        "VerifySourceQueryApproval",
+        "MeetingTranscriptRevision",
+    ):
+        assert served in SEND_BY_METHOD
+
+
 def test_unknown_method_is_a_programming_error() -> None:
     with pytest.raises(ValueError, match="unknown engine capability"):
         engine_capability_present("NotAMethod")

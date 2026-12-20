@@ -13,7 +13,6 @@ import pytest
 from live_engine import _LIVE, _SECRET, _context, live_ingest  # noqa: F401
 
 from scion_sdk.engine_capability import (
-    EngineCapabilityUnavailable,
     engine_capability_present,
     require_engine_capability,
 )
@@ -58,10 +57,10 @@ def test_live_pinned_engine_has_no_harness_session_readback(live_ingest):  # noq
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R014")
 @pytest.mark.spec("SCION-SOURCE-INGEST-R014.6")
-def test_live_pinned_engine_refuses_meeting_transcript_revision(live_ingest):  # noqa: F811
-    assert not engine_capability_present("MeetingTranscriptRevision")
-    with pytest.raises(EngineCapabilityUnavailable, match="MeetingTranscriptRevision"):
-        require_engine_capability("MeetingTranscriptRevision")
+def test_live_pinned_engine_serves_meeting_transcript_revision(live_ingest):  # noqa: F811
+    """The 3.3.6 client serves the method, so the guard names nothing (SCION-CONNECTOR-CONTROL-R045.13)."""
+    assert engine_capability_present("MeetingTranscriptRevision")
+    require_engine_capability("MeetingTranscriptRevision")
 
 
 @pytest.mark.spec("SCION-GOVERNED-WRITEBACK-R001.6")

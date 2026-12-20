@@ -31,6 +31,7 @@ __all__ = [
     "StateTransitionRefused",
     "TransitionDecl",
     "next_state",
+    "render_state_machine_shapes",
     "render_state_machine_turtle",
 ]
 
@@ -193,7 +194,7 @@ def render_state_machine_turtle(descriptor: StateMachineDescriptor) -> str:
 
     The machine is a subclass of ``StateMachine``; each state, transition,
     event, guard and the refusal is a subclass of ``State``, ``Transition``,
-    ``Event``, ``Guard`` and ``TransitionRefused``. Terminal states also extend
+    ``Event``, ``Policy`` (a guard) and ``TransitionRefused``. Terminal states also extend
     ``TerminalState``.
     """
     name = descriptor.name
@@ -215,7 +216,7 @@ def render_state_machine_turtle(descriptor: StateMachineDescriptor) -> str:
     for event in sorted({edge.event for edge in descriptor.transitions}):
         lines.append(f"m:Event_{event} a owl:Class ; rdfs:subClassOf kg:Event .")
     for guard in descriptor.guards:
-        lines.append(f"m:Guard_{guard.name} a owl:Class ; rdfs:subClassOf kg:Guard .")
+        lines.append(f"m:Guard_{guard.name} a owl:Class ; rdfs:subClassOf kg:Policy .")
     lines.append(
         f"m:{name}TransitionRefused a owl:Class ; rdfs:subClassOf kg:TransitionRefused ;"
     )
@@ -233,3 +234,14 @@ def render_state_machine_turtle(descriptor: StateMachineDescriptor) -> str:
             parts.append(f"kg:guardedBy m:Guard_{edge.guard}")
         lines.append(" ;\n    ".join(parts) + " .")
     return "\n".join(lines) + "\n"
+
+
+def render_state_machine_shapes(descriptor: StateMachineDescriptor) -> str:
+    """The SHACL shapes of the ontology :func:`render_state_machine_turtle` writes.
+
+    Generated from that ontology, so a connector's generated machine ships with
+    the constraints on its transitions and cannot drift from them.
+    """
+    from scion_sdk.ontology.shapes import render_shapes
+
+    return render_shapes(render_state_machine_turtle(descriptor))

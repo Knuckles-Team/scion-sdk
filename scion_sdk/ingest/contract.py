@@ -79,13 +79,17 @@ def contract_evidence(
     binding: IngestBinding, receipt: SourceIngestionReceipt
 ) -> ContractEvidence:
     """Name the contract for one batch; it must match the engine's receipt."""
-    prefix = f"{binding.contract_iri}#"
+    prefix = f"connector:{binding.connector}#mappings/"
     digests = []
     for mapping in receipt.mappings:
-        if mapping.connector_pack_digest != binding.contract_digest:
+        if mapping.connector_pack_content_digest != binding.contract_digest:
             raise IngestError("receipt mapping names a different contract digest")
-        if not mapping.mapping_reference.startswith(prefix):
-            raise IngestError("receipt mapping is outside the bound contract")
+        reference = str(mapping.mapping_reference)
+        if not reference.startswith(prefix) or reference == prefix:
+            raise IngestError(
+                "UNKNOWN_MAPPING_SCHEME: receipt mapping "
+                f"{reference!r} is not {prefix}<record type>"
+            )
         digests.append(str(mapping.mapping_digest))
     return ContractEvidence(
         iri=binding.contract_iri,

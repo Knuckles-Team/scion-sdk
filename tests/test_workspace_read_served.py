@@ -91,7 +91,7 @@ async def _exercise(server):
         context = await import_source_mapping(
             engine,
             CONNECTOR,
-            {"File": {"fields": {"label": "xsd:string"}, "ontology_class": "Document"}},
+            {"File": {"fields": {"label": "xsd:string"}, "ontology_class": "Artifact"}},
         )
 
         async def authority(_connector):

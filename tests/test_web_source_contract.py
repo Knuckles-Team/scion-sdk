@@ -374,3 +374,73 @@ async def test_contract_defaults_protocol_and_kit_surface() -> None:
         "tool": "web_fetch",
         "request": {},
     }
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R005.40.2")
+def test_a_request_is_stamped_when_its_connection_arrives_not_when_its_handler_runs() -> (
+    None
+):
+    import socket
+    import time
+
+    from scion_sdk.testing._routed_http_server import RoutedHttpServer
+    from scion_sdk.testing.http_server import ScriptedResponse
+
+    with RoutedHttpServer({"/a": ScriptedResponse(status=200, body=b"x")}) as server:
+        port = int(server.base_url.rsplit(":", 1)[1])
+        with socket.create_connection(("127.0.0.1", port)) as connection:
+            arrived = time.monotonic()
+            time.sleep(
+                0.3
+            )  # a handler that ran this late would stamp 0.3 s after arrival
+            connection.sendall(b"GET /a HTTP/1.0\r\nHost: x\r\n\r\n")
+            connection.recv(4096)
+        (request,) = server.served("/a")
+    assert request.at - arrived < 0.2
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R005.40.2")
+async def test_spacing_is_checked_on_the_callers_clock_under_a_cpu_hog() -> None:
+    """A virtual clock decides spacing, so a saturated host cannot change the verdict."""
+    import threading
+
+    now = 0.0
+    stop = threading.Event()
+
+    def hog() -> None:
+        while not stop.is_set():
+            sum(i * i for i in range(10_000))
+
+    hogs = [threading.Thread(target=hog, daemon=True) for _ in range(8)]
+    for thread in hogs:
+        thread.start()
+    try:
+        arrivals: list[float] = []
+        with fixture_site(clock=lambda: now) as site:
+
+            async def call(tool: str, arguments: Any) -> Any:
+                nonlocal now
+                import urllib.request
+
+                await asyncio.to_thread(
+                    urllib.request.urlopen, arguments["request"]["url"]
+                )
+                arrivals.append(now)
+                now += 1.0  # the connector's limiter waits a full virtual second
+                return {}
+
+            from scion_sdk.testing._web_source_checks import _rate_limit_problem
+
+            await call("web_extract", {"request": {"url": f"{site.base_url}/article"}})
+            problem = await _rate_limit_problem(
+                call,
+                site,
+                site.base_url,
+                min_interval_s=1.0,
+                arrival_times=lambda: arrivals,
+            )
+            stamped = sorted(r.at for r in site.requests if r.path.startswith("/art"))
+        assert problem is None
+        assert stamped == [0.0, 1.0]  # the site stamped on the same virtual clock
+    finally:
+        stop.set()
