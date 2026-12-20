@@ -5181,6 +5181,7 @@ dependencies = [
     { name = "mcp-types" },
     { name = "medulla" },
     { name = "pydantic" },
+    { name = "pyoxigraph" },
     { name = "pyyaml" },
     { name = "rdflib" },
 ]
@@ -5312,6 +5313,7 @@ requires-dist = [
     { name = "pymongo", marker = "extra == 'vector'", specifier = ">=4.10.0" },
     { name = "pymysql", marker = "extra == 'db'", specifier = ">=1.1.1" },
     { name = "pyodbc", marker = "extra == 'mssql'", specifier = ">=5.2.0" },
+    { name = "pyoxigraph", specifier = ">=0.5.11,<0.6" },
     { name = "pypdf", marker = "extra == 'workspace'", specifier = ">=6.21.3,<7" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "qdrant-client", marker = "extra == 'vector'", specifier = ">=1.18.0" },
