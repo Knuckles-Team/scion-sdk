@@ -40,3 +40,6 @@ Run the served proof of the rows below from a fresh checkout after `uv sync`. Ea
 - SCION-CONNECTOR-CONTROL-R916.10: `PYTHONNOUSERSITE=1 uv run pytest tests/test_dispatch_reach.py -q`
 - SCION-CONNECTOR-CONTROL-R931.1: `PYTHONNOUSERSITE=1 uv run pytest tests/test_fixture_mode.py -k events -q`
 - SCION-CONNECTOR-CONTROL-R932: `PYTHONNOUSERSITE=1 uv run pytest tests/test_fixture_fleet.py -q`
+- SCION-CONNECTOR-CONTROL-R952: `PYTHONNOUSERSITE=1 uv run pytest tests/test_connector_scaffold.py -q`
+- SCION-CONNECTOR-CONTROL-R953: `PYTHONNOUSERSITE=1 uv run python scripts/run_tutorial.py docs/tutorial.md`
+- SCION-CONNECTOR-CONTROL-R954: `PYTHONNOUSERSITE=1 uv run pytest tests/test_connector_coverage_report.py -q`

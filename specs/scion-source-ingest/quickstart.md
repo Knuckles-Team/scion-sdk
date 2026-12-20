@@ -14,3 +14,5 @@ Run the served proof of the rows below from a fresh checkout after `uv sync`. Ea
 - SCION-SOURCE-INGEST-R006.4: `PYTHONNOUSERSITE=1 uv run pytest tests/test_vendor_extractors_home_assistant.py::test_extract_returns_a_change_set_of_configuration_item_entities -q`
 - SCION-SOURCE-INGEST-R006.5: `PYTHONNOUSERSITE=1 uv run pytest tests/test_vendor_extractors_archimate.py::test_extract_returns_typed_elements_and_relationships -q`
 - SCION-SOURCE-INGEST-R006.6: `PYTHONNOUSERSITE=1 uv run pytest tests/test_vendor_extractors_kafka.py::test_extract_returns_topic_and_service_entities -q`
+- SCION-SOURCE-INGEST-R931: `PYTHONNOUSERSITE=1 uv run pytest tests/source_ingest/test_coreference.py -q`
+- SCION-SOURCE-INGEST-R932: `PYTHONNOUSERSITE=1 uv run pytest tests/test_decide_verifiers.py -q`

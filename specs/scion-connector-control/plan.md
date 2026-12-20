@@ -1007,6 +1007,20 @@ Both rows are filed spec-only: the envelope, the key table and the refusal
 codes are the contract, and the bound tests land in the commits that
 implement them.
 
+### First connector, executable tutorial and coverage report (SCION-CONNECTOR-CONTROL-R952, R953 and R954)
+
+Pre-untangled design, one line per answer.
+
+- Owner. This repository, unit `connector` for the command and the generator, unit `testing` for the coverage report, and `scripts/` for the two CI commands.
+- Cohesion. The generator, its templates and its declaration parser sit together in `scion_sdk/connector/` because they change together; the coverage report sits beside the conformance checks it grades with.
+- Dependency direction. The command imports the declaration and generator modules downward, the generated package imports `scion_sdk.connector` and `scion_sdk.testing`, and nothing in the SDK imports the generated package.
+- Interface depth. One function `scaffold(decl, target)` hides the templates and the file layout; one function `build_report(roots)` hides the grading.
+- Special cases. None. An OpenAPI input and a TOML declaration meet in the one `ConnectorDecl` and the generator never branches on which came in.
+- State. None in the generator; the tutorial runner holds the loop position and the scratch folder for one run.
+- Environment. The scaffold needs no network. The scripted ten-minute run needs a package index and runs only in the release CI job; the tutorial run needs local loopback only.
+
+Choices made in the rows. The declaration is TOML because the interpreter floor reads it without a dependency. A single generator for both inputs is chosen over two. A generated package carrying its own tests is chosen over a post-hoc test harness, so the package passes its checks anywhere it is copied. A second generator that writes only a skeleton for hand completion is rejected: the ten-minute target needs zero hand edits. Running the tutorial through a markdown-extraction library is rejected: three marker comments and a 60-line parser keep the runner free of a dependency.
+
 ## Phase 2: Task approach
 
 The rows `SCION-CONNECTOR-CONTROL-R936`, `SCION-CONNECTOR-CONTROL-R936.1`, `SCION-CONNECTOR-CONTROL-R936.7` and `SCION-CONNECTOR-CONTROL-R937` are part of the current release train: the current medulla release depends on them.
@@ -1033,6 +1047,8 @@ Pre-untangled design, one line per answer.
 
 Gates are the repository pre-commit and pre-push hooks (`uvx pre-commit run -c .config/pre-commit.yaml --hook-stage manual --all-files`): KISS limits from `.config/kiss.toml`, duplicate scans, type check, orphan-module and public-API-tested checks, and the spec hook. No scanner gaming and no duplicate implementation.
 
+Rows R952 to R954 add pytest files and two scripts. Their time targets are starting defaults; the receipt of each run records the wall clock and the hardware class, and a measurement on this platform replaces the number in the same change.
+
 ## Production caller chain
 
 Console scripts and connector imports reach the owners below; each row's Caller chain names its own path.
@@ -1058,6 +1074,8 @@ Entry points to attach points:
 
 Wiring row: R917.3 and R917.4. Hot-path proof row: R917.7. `scion_sdk/ontology/connector_lifecycle.ttl` describes the states, events, guards and the refusal as subclasses of the core `StateMachine`, `State`, `Transition`, `Event`, `Guard` and `TransitionRefused` classes, with no `owl:imports` bridge. The breaker machine (R918) has states `Closed`, `Open` and `HalfOpen`, one stored field `CircuitBreaker.state` and one `transition` in `scion_sdk/resilience.py`; `before_call` is called from `scion_sdk/http/retry.py`.
 
+The `scion-connector` console script reaches `scion_sdk/connector/scaffold_cli.py`; `scripts/run_tutorial.py` and `scripts/connector_coverage_report.py` are reached from the `ci` and `release` workflows; each row names its own chain.
+
 ## Cross-repo seams
 
 - Connector SDK import boundary with meristem (`SCION-CONNECTOR-CONTROL-R067`, consumer `MERISTEM-RUN-R016`): counterpart contract [meristem specs/run/contracts/scion-sdk.md](https://github.com/Knuckles-Team/meristem/blob/main/specs/run/contracts/scion-sdk.md); local document `contracts/meristem.md`.
@@ -1069,3 +1087,4 @@ Wiring row: R917.3 and R917.4. Hot-path proof row: R917.7. `scion_sdk/ontology/c
 - Served contracts ingested by the engine: `SCION-CONNECTOR-CONTROL-R916.3`, consumers `MEDULLA-CQ-ORCH-R012` and `MEDULLA-SRC-AUTH-R001` (their surface-contract children); see [contracts/surface-engine.md](contracts/surface-engine.md).
 - Block renditions and promotion, consumer `SCION-CONNECTOR-CONTROL-R937`; see [contracts/kv-renditions-and-promotion.md](contracts/kv-renditions-and-promotion.md).
 - Portable ontology form recorded by the codec, providers `SCION-CONNECTOR-CONTROL-R936.1` and `R936.7`; see [contracts/portable-ontology.md](contracts/portable-ontology.md).
+- Connector coverage report read by the pages site: `SCION-CONNECTOR-CONTROL-R954`, consumer `PIPE-PAGES-R105.2`; see [contracts/connector-coverage-report.md](contracts/connector-coverage-report.md).

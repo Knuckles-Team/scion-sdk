@@ -2,6 +2,14 @@
 
 This file records what the source-ingest rows rely on in the SDK code and in the engine rows they cite.
 
+## Competitive techniques for extraction context and verification
+
+A specialist memory layer resolves pronouns and aliases inside an episode before it extracts edges, so the extractor reads a full name where the text says "she", and it lets a model verify a candidate contradiction before an edge is invalidated. Our extraction worker sent the atoms unchanged and the engine's contradiction and entity checks were lexical, with no verifier path.
+
+The rows go further in three ways. The resolved mention rides beside the original text, so evidence spans keep pointing at the original bytes and the engine's grounding contract is untouched. Each fact carries a flag, so an unresolved mention is visible downstream and never silent. The verifier helpers keep the engine in charge of the question catalog, the candidates and the uncertain band, and the SDK only carries the question to the caller's model with a fallback and a timeout.
+
+Target derivation, stated as starting defaults. A window of 2,000 tokens is about one and a half pages and fits a small model's prompt beside the ontology slice. The 0.90 accuracy with a stub resolver is the in-window share of the fixture: 270 of 300 passages place their chain inside the window and 30 place it beyond, so an exact resolver scores 0.90 and the target equals that bound. The 0.85 target for the rule resolver is 5 points lower for the ambiguous pronouns the rules flag and do not guess. The 5-second verifier timeout is about twice a small model's answer for a 16 KiB question. A measurement on this platform replaces each number.
+
 ## Grounding
 
 - Runner cycle: `scion_sdk/runner/worker.py:151` (`run_once`) calls `_cycle` at `scion_sdk/runner/worker.py:239`, which calls `_govern` at `scion_sdk/runner/worker.py:354`.
@@ -15,6 +23,11 @@ This file records what the source-ingest rows rely on in the SDK code and in the
 - Repository delta digest pattern: `scion_sdk/repository/delta.py:50` (SCION-SOURCE-INGEST-R004.17).
 - Seam contracts: `contracts/scion-recorded-batches.md:1`, `contracts/scion-ontology-extraction.md:1`, `contracts/geospatial-live-feed.md:1`.
 - Engine owner of durable acceptance: MEDULLA-REPO-INGEST-R002 and MEDULLA-TYPED-PACKS-R083.
+- Entry point: `scion_sdk/runner/ontology_extraction.py:240` `extract_facts` builds the prompt and sends the facts batch, where coreference is attached (SCION-SOURCE-INGEST-R921.1).
+- Caller: `scion_sdk/runner/ontology_extraction.py:200` `_cited_facts` keeps only facts whose evidence lies inside a served atom (SCION-SOURCE-INGEST-R921.1).
+- Entry point: `scion_sdk/engine_capability.py:51` `engine_capability_present` gates a wire field on the pinned client (SCION-SOURCE-INGEST-R931).
+- Entry point: `scion_sdk/decide/consumers.py:23` `bounded_choice` is the call-site helper pattern the verifier helpers follow (SCION-SOURCE-INGEST-R932).
+- Cross-repo row: MEDULLA-DECISION-ENGINE-R700.9 and MEDULLA-UNIFIED-DATA-PLANE-R030.13 own the two published question ids.
 
 ## Assumptions
 
@@ -22,16 +35,18 @@ This file records what the source-ingest rows rely on in the SDK code and in the
 - A-2: Engine refusal codes reach the SDK as typed outcomes. Status: resolved-by-fact `scion_sdk/runner/syncing.py:147`. Decision: rows name an engine code only where the SDK reads it.
 - A-3: Reasons that are lowercase literals in the SDK are not refusal codes. Status: decided D-1. Decision: they appear in the Outcome and the row says `Refuses: none.`.
 - A-4: Rows that cite planned modules describe specified behaviour. Status: decided D-3. Decision: clauses follow the row text and the status stays computed.
+- A-5: The engine denies unknown fields on an extracted fact, so a new field needs the engine's acceptance. Status: resolved-by-fact `scion_sdk/runner/ontology_extraction.py:240`. Decision: the field is gated by the capability `FactMentionContext` and an older engine is never sent it.
+- A-6: The engine marks a verdict unverified when the SDK reports no model. Status: decided D-14. Decision: the answer carries the field `verification` and the engine row defines what it does with it.
 
 ## Gap sweep
 
 - crud: SCION-SOURCE-INGEST-R004.9
-- consumers: SCION-SOURCE-INGEST-R001
+- consumers: SCION-SOURCE-INGEST-R001, SCION-SOURCE-INGEST-R932
 - config: SCION-SOURCE-INGEST-R004.14
 - docs: SCION-SOURCE-INGEST-R005.3
 - observability: SCION-SOURCE-INGEST-R001.5
 - security-privacy: SCION-SOURCE-INGEST-R803.9
-- performance: SCION-SOURCE-INGEST-R004.14
+- performance: SCION-SOURCE-INGEST-R004.14, SCION-SOURCE-INGEST-R931
 - deploy: SCION-SOURCE-INGEST-R001
 - non-goals: SCION-SOURCE-INGEST-R003
 
@@ -66,12 +81,16 @@ This file records what the source-ingest rows rely on in the SDK code and in the
 - D-11: R009 keeps its requirement. The stream checks stand until a shape validation port of the engine is available to the SDK.
 - D-12: R908 and R909 keep their requirement. The tests are planned and no status is written by hand.
 - D-13: R014.5 keeps its requirement. The evidence fields that exist stay and the missing revisions are open work.
+- D-14: Resolved mentions are glossed beside the atom and never substituted into it, so evidence spans keep their meaning.
+- D-15: The SDK holds no catalog, heuristic or threshold for the two verifier questions; the engine owns them.
 
 ## Alternatives
 
 - Write one shared failure-mode cell for a whole group of rows. Rejected: each cell must be true of its own row.
 - Invent upper-snake codes for lowercase reasons. Rejected: the code does not raise them.
 - Mark planned test files as present. Rejected: the files do not exist and the gate needs the planned marker.
+- Substitute the resolved names into the atom text before extraction. Rejected: the grounding contract needs spans into the original bytes.
+- Let the SDK pick candidate pairs to verify. Rejected: candidate generation and the uncertain band belong to the engine rows.
 
 ## Review
 
