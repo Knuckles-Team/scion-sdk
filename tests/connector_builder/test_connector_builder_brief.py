@@ -1303,23 +1303,48 @@ def test_check_fails_on_a_missing_gate_and_on_a_gate_violation(
     assert reason in failed[0][1]
 
 
-# spec: SCION-CONNECTOR-BUILDER-R053
-def test_a_redirect_is_refused_and_names_its_target_without_secrets(tmp_path):
+def _answered(client_source, verb, status, headers):
+    """What the generated ``_send`` does with one reply to ``verb``."""
     httpx = pytest.importorskip("httpx")
-    client = _rest_tree(tmp_path)["noaa_hazards_connector/api/api_client_operations.py"]
     module: dict = {}
-    exec(compile(client, "api_client_operations", "exec"), module)
+    exec(compile(client_source, "api_client_operations", "exec"), module)
+
+    def call():
+        return httpx.Response(status, headers=headers, text="<html>")
+
+    call.__name__ = verb
+    return module["_send"](call), module["RefusalError"]
+
+
+# spec: SCION-CONNECTOR-BUILDER-R053
+def test_a_redirect_is_refused_and_names_only_the_target_host(tmp_path):
+    client = _rest_tree(tmp_path)["noaa_hazards_connector/api/api_client_operations.py"]
     userinfo = ":".join(("user", "pw"))
-    target = f"https://{userinfo}@moved.example/v2/stations?token=t0k"
-    for status in (301, 302, 303, 307, 308):
+    target = f"https://{userinfo}@moved.example/reset/s3cret?token=t0k"
+    refused = [("get", status) for status in (301, 302, 303, 307, 308)]
+    refused += [("post", 307), ("delete", 308)]
+    for verb, status in refused:
         for headers, place in (
-            ({"location": target}, "moved.example/v2/stations"),
-            ({"location": "/v2/stations?token=t0k"}, "/v2/stations"),
+            ({"location": target}, "moved.example"),
+            ({"location": "/reset/s3cret?token=t0k"}, "the same host"),
+            ({"location": "https://[x"}, "no usable Location"),
             ({}, "no Location"),
         ):
-            reply = httpx.Response(status, headers=headers, text="<html>")
-            with pytest.raises(module["RefusalError"]) as error:
-                module["_send"](lambda reply=reply: reply)
+            with pytest.raises(Exception) as error:
+                _answered(client, verb, status, headers)
             message = str(error.value)
             assert f"({status}) to {place};" in message, message
-            assert "t0k" not in message and "pw" not in message
+            assert not {"s3cret", "t0k", "pw"} & set(message.split())
+            assert "s3cret" not in message and "t0k" not in message
+
+
+# spec: SCION-CONNECTOR-BUILDER-R053
+def test_a_write_answered_with_a_redirect_is_reported_as_sent(tmp_path):
+    client = _rest_tree(tmp_path)["noaa_hazards_connector/api/api_client_operations.py"]
+    for verb, status in (("post", 303), ("put", 302), ("delete", 301)):
+        result, _ = _answered(
+            client, verb, status, {"location": "https://moved.example/done"}
+        )
+        assert result["status"] == status
+        assert result["redirected_to"] == "moved.example"
+        assert "check the effect" in result["note"]

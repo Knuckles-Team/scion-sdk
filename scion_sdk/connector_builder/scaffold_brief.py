@@ -183,6 +183,23 @@ _CLI_REFUSAL_WHEN = {
 }
 
 
+#: Only the host of a redirect target: its path or query can hold a secret.
+_REDIRECT_PLACE = [
+    "def _redirect_place(response: Any) -> str:",
+    '    """The host a redirect points to, never its path or query."""',
+    '    location = response.headers.get("location")',
+    "    if not location:",
+    '        return "no Location"',
+    "    try:",
+    "        host = urlsplit(location).hostname",
+    "    except ValueError:",
+    '        return "no usable Location"',
+    '    return host[:253] if host else "the same host"',
+    "",
+    "",
+]
+
+
 def _raise_refusal(
     indent: str, code: str, message: str, chained: bool = False
 ) -> list[str]:
@@ -1416,6 +1433,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         "",
         "",
         *_decoders(csv_used, text_used, header_used),
+        *_REDIRECT_PLACE,
         "def _send(call: Any, *args: Any, decode: Any = None, **kwargs: Any) -> dict[str, Any]:"
         if decoded
         else "def _send(call: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:",
@@ -1461,12 +1479,17 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
     parts += _raise_refusal(
         "        ", "INVALID_ARGUMENT", _REST_REFUSAL_WHEN["INVALID_ARGUMENT"]
     )
-    # A redirect is not followed and its body is no data. The refusal names the
-    # target without the query and without any credential in the address.
+    # A redirect is not followed and its body is no data. A system often redirects
+    # after it has done a write (301 to 303), so that is no failure to repeat.
     parts += [
         "    if response is not None and 300 <= status < 400 and status != 304:",
-        '        target = urlsplit(response.headers.get("location") or "")',
-        '        place = f"{target.hostname or \'\'}{target.path}" or "no Location"',
+        "        place = _redirect_place(response)",
+        '        if call.__name__ not in ("get", "head") and status < 307:',
+        "            return {",
+        '                "status": status,',
+        '                "redirected_to": place,',
+        '                "note": "sent; check the effect before you repeat the request",',
+        "            }",
         "        raise RefusalError(",
         '            "UPSTREAM_UNAVAILABLE",',
         '            f"the upstream redirected ({status}) to {place}; not followed",',
