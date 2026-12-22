@@ -6,10 +6,13 @@ use the SDK's httpx factories.
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from urllib.request import getproxies
 
 import httpx
 import requests
@@ -20,8 +23,11 @@ from scion_sdk.http.options import DEFAULT_TIMEOUT_SECONDS
 from scion_sdk.http.paths import check_session_paths
 from scion_sdk.http.redaction import is_sensitive_name
 from scion_sdk.tls.profile import ResolvedTLSProfile
+from scion_sdk.tls.unverified import note_unverified
 
 __all__ = ["create_requests_session"]
+
+_logger = logging.getLogger(__name__)
 
 
 def _checked_timeout(timeout: Any) -> Any:
@@ -50,6 +56,9 @@ def _origin(url: str) -> tuple[str, str | None, int | None]:
 class _RequestsSession(requests.Session):
     """Enforce the safety boundary even when a caller invokes send directly."""
 
+    #: The operator setting that turned certificate checks off, else empty.
+    unverified_setting = ""
+
     def rebuild_auth(
         self,
         prepared_request: requests.PreparedRequest,
@@ -69,7 +78,8 @@ class _RequestsSession(requests.Session):
     def send(
         self, request: requests.PreparedRequest, **kwargs: Any
     ) -> requests.Response:
-        if not self.verify or not kwargs.get("verify", self.verify):
+        checked = self.verify and kwargs.get("verify", self.verify)
+        if not checked and not self.unverified_setting:
             raise ValueError("TLS verification cannot be disabled")
         timeout = _checked_timeout(kwargs.get("timeout"))
         kwargs["timeout"] = timeout
@@ -92,27 +102,58 @@ def create_requests_session(
     *,
     tls: ResolvedTLSProfile | None = None,
     headers: Mapping[str, str] | None = None,
+    key_headers: Mapping[str, str] | None = None,
+    ca_file: str | Path | None = None,
+    unverified_setting: str = "",
+    environment_proxies: bool = False,
 ) -> requests.Session:
     """Build a Requests session with verified TLS, timeout and air-gap checks.
 
-    The session does not read ambient proxy configuration by default. A TLS
-    profile can configure trust, client keys and an explicit proxy. In air-gap
-    mode the session refuses any proxy before it sends. A redirect is followed
-    only to the same scheme, host and port; another one raises ``RefusalError``.
+    A redirect is followed only to the same scheme, host and port; another one
+    raises ``RefusalError``. In air-gap mode the session refuses any proxy
+    before it sends.
+
+    ``headers`` must not hold a credential; a key header goes in
+    ``key_headers``. ``tls`` configures trust, client keys and an explicit
+    proxy, and ``ca_file`` trusts an own authority. ``unverified_setting``
+    turns certificate checks off: give the name of the operator setting that
+    asked for it, which the connector status then shows. Proxy variables of the
+    environment are read only with ``environment_proxies``.
+
+    Raises:
+        ValueError: a credential in ``headers``, a ``ca_file`` that is no file,
+            both ``ca_file`` and ``unverified_setting``, or a profile without
+            verification.
     """
     from scion_sdk.http.client import standard_headers
 
     if headers and any(is_sensitive_name(name) for name in headers):
-        raise ValueError("credential headers are not allowed; use authentication")
+        raise ValueError("credential headers go in key_headers or authentication")
+    if ca_file is not None and unverified_setting:
+        raise ValueError("an own authority and unverified exclude each other")
+    if ca_file is not None and not Path(ca_file).is_file():
+        raise ValueError("ca_file is not a file")
     session = _RequestsSession()
     check_session_paths(session)
     session.trust_env = False
     session.headers.update(standard_headers())
-    if headers:
-        session.headers.update(headers)
+    session.headers.update(headers or {})
+    session.headers.update(key_headers or {})
     if tls:
         tls.configure_requests_session(session)
     if not session.verify:
         session.close()
         raise ValueError("TLS verification cannot be disabled")
+    if ca_file is not None:
+        session.verify = str(ca_file)
+    if environment_proxies:
+        found = getproxies()
+        if "no" in found:
+            found["no_proxy"] = found.pop("no")
+        session.proxies.update(found)
+    if unverified_setting:
+        session.unverified_setting = unverified_setting
+        session.verify = False
+        note_unverified(unverified_setting)
+        _logger.warning("certificate checks are off (%s)", unverified_setting)
     return session

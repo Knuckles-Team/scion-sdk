@@ -57,6 +57,9 @@
 
 ### Fixed
 
+- The Requests session takes an own certificate authority, key headers, proxy
+  variables and, by a named setting that the connector status shows,
+  unverified certificates.
 - The Requests session follows a redirect only to the same scheme, host and
   port, so a key header or a request body does not reach another host.
 - A generated REST client does not read a redirect as data. It refuses and

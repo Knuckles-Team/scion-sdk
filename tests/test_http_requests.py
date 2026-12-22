@@ -1,15 +1,20 @@
 """Governed Requests-only compatibility session."""
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 import requests
+from fastmcp import Client
 from requests.adapters import BaseAdapter
 from requests.models import Response
 
 from scion_sdk.exceptions import RefusalError
 from scion_sdk.http.client import AirgapViolation
 from scion_sdk.http.requests import create_requests_session
+from scion_sdk.mcp.server import create_mcp_server
+from scion_sdk.tls import unverified
 
 
 class _Adapter(BaseAdapter):
@@ -122,3 +127,49 @@ def test_a_redirect_to_the_same_origin_is_followed_and_off_means_off() -> None:
         session.mount("https://", adapter)
         answer = session.get("https://api.example/start", allow_redirects=False)
     assert answer.status_code == 302 and len(adapter.calls) == 1
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.15")
+def test_own_authority_key_headers_and_proxies_are_declared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    authority = tmp_path / "ca.pem"
+    authority.write_text("made-up", encoding="utf-8")
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:3128")
+    adapter = _Adapter()
+    with create_requests_session(
+        key_headers={"x-api-key": "made-up"}, ca_file=authority
+    ) as session:
+        session.mount("https://", adapter)
+        session.get("https://api.example/")
+        assert session.headers["x-api-key"] == "made-up"
+        assert adapter.calls[0]["verify"] == str(authority)
+        assert not adapter.calls[0]["proxies"]
+    with create_requests_session(environment_proxies=True) as session:
+        assert session.proxies["https"] == "http://proxy.example:3128"
+    for bad in (
+        {"ca_file": tmp_path / "absent.pem"},
+        {"ca_file": authority, "unverified_setting": "DEMO_SSL_VERIFY"},
+        {"headers": {"x-api-key": "made-up"}},
+    ):
+        with pytest.raises(ValueError):
+            create_requests_session(**bad)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.15")
+async def test_unverified_is_asked_for_by_name_and_shown_in_the_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(unverified, "_SETTINGS", set())
+    unverified.note_unverified("OTHER_SSL_VERIFY")
+    assert unverified.unverified_settings() == ["OTHER_SSL_VERIFY"]
+    unverified._SETTINGS.clear()
+    adapter = _Adapter()
+    with create_requests_session(unverified_setting="DEMO_SSL_VERIFY") as session:
+        session.mount("https://", adapter)
+        session.get("https://api.example/")
+    assert adapter.calls[0]["verify"] is False
+    _, mcp, _ = create_mcp_server("demo-mcp", version="1.0.0", command_args=[])
+    async with Client(mcp) as client:
+        (status,) = await client.read_resource("connector://status")
+    assert json.loads(status.text)["tls_unverified"] == "DEMO_SSL_VERIFY"

@@ -791,3 +791,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_keepable_result.py::test_only_known_fields_without_a_secret_can_be_declared -q`.
 - [ ] T494 [US1] SCION-CONNECTOR-CONTROL-R993 Refuse a class with contradictory parents at the connector check and release.
 - [x] T495 [US1] SCION-CONNECTOR-CONTROL-R780.14 Follow a redirect of the Requests session only to the same origin.
+- [x] T496 [US1] SCION-CONNECTOR-CONTROL-R780.15 State each exception of the Requests session as an argument.

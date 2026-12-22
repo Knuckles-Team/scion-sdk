@@ -54,6 +54,7 @@ from scion_sdk.mcp.served_security import (
 from scion_sdk.mcp.tool_paging import install_tool_paging
 from scion_sdk.mcp.visibility import VisibilityTransform
 from scion_sdk.mcp.visibility_policy import VisibilityPolicy
+from scion_sdk.tls.unverified import unverified_settings
 
 __all__ = ["create_mcp_server"]
 
@@ -275,7 +276,11 @@ def _register_native_primitives(mcp: FastMCP[Any], name: str) -> None:
     @mcp.resource("connector://status", mime_type="application/json")
     def _connector_status_resource() -> dict[str, str]:
         """Native resource exposing this server's static status payload."""
-        return {"server": name, "status": "ok"}
+        unverified = unverified_settings()
+        status = {"server": name, "status": "ok"}
+        if unverified:
+            status["tls_unverified"] = ", ".join(unverified)
+        return status
 
     @mcp.resource("connector://capability/{capability}", mime_type="application/json")
     def _connector_capability_resource(capability: str) -> dict[str, str]:
