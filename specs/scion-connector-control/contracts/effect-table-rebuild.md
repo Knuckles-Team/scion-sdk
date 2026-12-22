@@ -1,6 +1,8 @@
 # Seam: the fleet rebuild for a new SDK version carries the verb effects
 
 Provider: pipelines PIPE-RELEASE-R001.14
+Provider: pipelines PIPE-RELEASE-R001.18
+Provider: pipelines PIPE-RELEASE-R001.19
 Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R960.5
 Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R960.7
 

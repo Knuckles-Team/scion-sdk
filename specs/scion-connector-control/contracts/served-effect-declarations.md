@@ -8,6 +8,7 @@ Consumer: pipelines PIPE-GATES-R133.1
 Consumer: pipelines PIPE-GATES-R133.2
 Consumer: pipelines PIPE-GATES-R133.3
 Consumer: pipelines PIPE-GATES-R133.4
+Consumer: pipelines PIPE-GATES-R135
 
 ## Wire shape
 

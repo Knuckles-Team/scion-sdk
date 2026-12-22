@@ -4,7 +4,7 @@ Governing spec: [spec.md](spec.md).
 
 ## Capability brief (SCION-CONNECTOR-BUILDER-R049)
 
-The engine provides this document inside an approved evolution proposal. The builder reads it and stores nothing. The shape is fixed by capability-brief.md.
+The engine provides this document inside an approved evolution proposal. The builder reads it and stores nothing. The shape is fixed by [capability-brief.md](contracts/capability-brief.md).
 
 | Field | Type | Rule |
 |---|---|---|

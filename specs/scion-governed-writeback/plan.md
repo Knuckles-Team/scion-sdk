@@ -317,4 +317,4 @@ Wiring row: R007.3. Hot-path proof row: R007.5. Connector consumers cite R007 fo
 
 ## Cross-repo seams
 
-- Governed robot actuation (R009): `scion_sdk/writeback/actuation.py`. Provider of the actuator port that the served door (a row of arbora that lands next) drives and that the engine's proposal row (`MEDULLA-ROBOTICS-MODALITIES-R022`) consumes through the door; see [contracts/governed-robot-actuation.md](contracts/governed-robot-actuation.md).
+- Governed robot actuation (R009): `scion_sdk/writeback/actuation.py`. Provider of the actuator port that the served door (`ARBORA-OPS-R942`) drives and that the engine's proposal row (`MEDULLA-ROBOTICS-MODALITIES-R022`) consumes through the door; see [contracts/governed-robot-actuation.md](contracts/governed-robot-actuation.md).

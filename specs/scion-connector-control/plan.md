@@ -1118,6 +1118,9 @@ The `scion-connector` console script reaches `scion_sdk/connector/scaffold_cli.p
 
 ## Cross-repo seams
 
+- Agent coverage read by the coverage gate: `SCION-CONNECTOR-CONTROL-R961.1` to `R961.6`, consumer `PIPE-GATES-R134`; see [contracts/agent-coverage.md](contracts/agent-coverage.md).
+- Agent coverage read at onboarding: `SCION-CONNECTOR-CONTROL-R961.6`, and `R961.9`, consumer `ARBORA-FLEET-R137`; see [contracts/agent-coverage.md](contracts/agent-coverage.md).
+- The core property of the acting agent: `MEDULLA-ORCH-VOCAB-R002.6`, consumer `SCION-CONNECTOR-CONTROL-R961.9`; see [contracts/acting-agent-term.md](contracts/acting-agent-term.md).
 - Preparation step of the fleet propagation: `RM-RELEASE-R015`, consumer `SCION-CONNECTOR-CONTROL-R961.8`; see [contracts/propagation-prepare.md](contracts/propagation-prepare.md).
 - Connector SDK import boundary with meristem (`SCION-CONNECTOR-CONTROL-R067`, consumer `MERISTEM-RUN-R016`): counterpart contract [meristem specs/run/contracts/scion-sdk.md](https://github.com/Knuckles-Team/meristem/blob/main/specs/run/contracts/scion-sdk.md); local document `contracts/meristem.md`.
 - Connector consumer of the upstream registry: `SCION-CONNECTOR-CONTROL-R914`, consumer `CONN-CRAFT-SUITE-API-APPS-R002`; see [contracts/upstream-registry.md](contracts/upstream-registry.md).

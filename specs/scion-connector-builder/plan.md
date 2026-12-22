@@ -182,6 +182,8 @@ The command drafts and never builds. A person or an agent fills the open marks, 
 
 ## Cross-repo seams
 
+- The release build packs the derived prompts (`PIPE-GATES-R134.7`) with the command of `SCION-CONNECTOR-BUILDER-R048.3`. Contract: [contracts/release-packing.md](contracts/release-packing.md).
+- The draft use cases (`SCION-CONNECTOR-BUILDER-R048.5`) are read by the organization catalogue (`ORG-CATALOGUE-R021`). Contract: [contracts/use-case-drafts.md](contracts/use-case-drafts.md).
 - The fleet effect gate (`PIPE-GATES-R133.1`) reads the declarations of `SCION-CONNECTOR-BUILDER-R015.6`. Contract: [contracts/effects-gate.md](contracts/effects-gate.md).
 - The SDK surface builders (`SCION-CONNECTOR-CONTROL-R916.2`) feed `SCION-CONNECTOR-BUILDER-R011.15`. Contract: [contracts/surface-contracts.md](contracts/surface-contracts.md).
 - The SDK `surface_complete` check (`SCION-CONNECTOR-CONTROL-R916.5`) proves `SCION-CONNECTOR-BUILDER-R011.16`. Contract: [contracts/surface-check.md](contracts/surface-check.md).
@@ -189,6 +191,7 @@ The command drafts and never builds. A person or an agent fills the open marks, 
 - The SDK prompt-agent rules (`SCION-CONNECTOR-CONTROL-R916.8`) govern `SCION-CONNECTOR-BUILDER-R011.18`. Contract: [contracts/prompt-agents.md](contracts/prompt-agents.md).
 - The pipelines surface gate (`PIPE-GATES-R014`) checks the generated repository (`SCION-CONNECTOR-BUILDER-R011.16`). Contract: [contracts/surface-gate.md](contracts/surface-gate.md).
 - The SDK upstream registry (`SCION-CONNECTOR-CONTROL-R914`) mounts the optional upstream of `SCION-CONNECTOR-BUILDER-R015.5` and the wrapped mode of `SCION-CONNECTOR-BUILDER-R012`. Contract: [contracts/upstream-registry.md](contracts/upstream-registry.md).
+- `SCION-CONNECTOR-BUILDER-R049` reads the capability brief of `MEDULLA-DECISION-ENGINE-R817.9`. Contract: `contracts/capability-brief.md`.
 The SDK and pipelines own their other contracts (SCION-CONNECTOR-CONTROL-R019.1, SCION-CONNECTOR-CONTROL-R028.4 and SCION-QUALITY-RELEASE-R005.1); the scaffold only emits calls to them.
 
 The SDK and pipelines own their other contracts (SCION-CONNECTOR-CONTROL-R019.1, SCION-CONNECTOR-CONTROL-R028.4 and SCION-QUALITY-RELEASE-R005.1). The scaffold only emits calls to them.

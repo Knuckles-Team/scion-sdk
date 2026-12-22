@@ -5,6 +5,7 @@ Provider: medulla MEDULLA-ORCH-VOCAB-R821.3
 Provider: medulla MEDULLA-ORCH-VOCAB-R821.4
 Provider: medulla MEDULLA-ORCH-VOCAB-R821.6
 Provider: medulla MEDULLA-ORCH-VOCAB-R821.13
+Provider: medulla MEDULLA-IDENTITY-R773
 Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R955
 Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R956
 Consumer: scion-sdk SCION-CONNECTOR-CONTROL-R957

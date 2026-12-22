@@ -1,9 +1,11 @@
 # Contract — use-case-drafts
 
 Provider: scion-sdk SCION-CONNECTOR-BUILDER-R048.5
+Consumer: root-site ORG-CATALOGUE-R021
 Provider: root-site ORG-CATALOGUE-R001
 Consumer: scion-sdk SCION-CONNECTOR-BUILDER-R048.5
 Provider: scion-sdk SCION-CONNECTOR-BUILDER-R048.6
+Consumer: root-site ORG-CATALOGUE-R022
 
 ## Wire shape
 

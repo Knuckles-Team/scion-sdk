@@ -1,6 +1,8 @@
 # Seam: packing the derived prompts at the release build
 
 Provider: scion-sdk SCION-CONNECTOR-BUILDER-R048.3
+Consumer: pipelines PIPE-GATES-R134.7
+Provider: pipelines PIPE-GATES-R134.7
 Consumer: scion-sdk SCION-CONNECTOR-BUILDER-R048.3
 
 ## Wire shape

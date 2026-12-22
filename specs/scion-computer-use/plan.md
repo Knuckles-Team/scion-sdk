@@ -72,4 +72,4 @@ none
 
 ## Cross-repo seams
 
-none
+- `SCION-COMPUTER-USE-R001.1` to `SCION-COMPUTER-USE-R001.5` serve the consumer `CONN-SYSTEMS-MANAGER-COMPUTER-USE-R013`. Contract: [contracts/computer-use-session.md](contracts/computer-use-session.md).

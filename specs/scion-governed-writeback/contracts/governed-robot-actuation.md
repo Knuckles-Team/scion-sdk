@@ -1,5 +1,6 @@
 # Seam: governed robot actuation
 
+Provider: arbora ARBORA-OPS-R942
 Provider: scion-sdk SCION-GOVERNED-WRITEBACK-R009
 Consumer: medulla MEDULLA-ROBOTICS-MODALITIES-R022
 
