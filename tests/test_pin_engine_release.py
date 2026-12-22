@@ -79,6 +79,7 @@ def test_a_new_release_is_locked_pinned_and_its_import_graph_recorded(
         ("uv", "run"),
     ]
     assert commands[0][-1] == f"medulla=={version}"
+    assert commands[2] == ("uv", "sync", "--frozen", "--inexact")
     assert commands[-1][-1] == "--record"
     assert pins.reviewed_pin(root)["source_revision"] == "b" * 40
 

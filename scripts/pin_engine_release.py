@@ -124,7 +124,8 @@ def pin(version: str) -> None:
     _run("uv", "lock", "--upgrade-package", f"medulla=={version}")
     remote = json.loads((ROOT / MANIFEST).read_text(encoding="utf-8"))["source_remote"]
     write_pin(ROOT, tagged_commit(remote, version))
-    _run("uv", "sync", "--frozen", "--all-extras", "--inexact")
+    # not every extra: some build against system libraries, and the graph has none
+    _run("uv", "sync", "--frozen", "--inexact")
     _run(
         "uv",
         "run",
