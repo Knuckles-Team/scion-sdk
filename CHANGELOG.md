@@ -4,6 +4,9 @@
 
 ### Changed
 
+- `httpx` is required below 1.0. An installation that allows pre-releases got a
+  1.0 development release that the SDK cannot import (SCION-QUALITY-RELEASE-R022).
+
 - `CONNECTOR_READERS` names who may read the records a connector sends without a
   list of their own: entries as the engine holds them (`idm:<role>`,
   `group:<id>`, `usr:<id>`), comma separated, or `everybody`. A raw source record
