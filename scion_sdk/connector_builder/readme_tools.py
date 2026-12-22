@@ -15,7 +15,12 @@ from typing import Any
 
 from .readme_render import ToolRecord
 
-__all__ = ["live_tools", "static_api_tools", "static_operation_tool"]
+__all__ = [
+    "live_tools",
+    "served_tools",
+    "static_api_tools",
+    "static_operation_tool",
+]
 
 _VERB = re.compile(r"^(GET|HEAD|POST|PUT|PATCH|DELETE)\b")
 _SAMPLE = {
@@ -37,17 +42,14 @@ def static_operation_tool(
     required: Sequence[tuple[str, str]] = (),
     prefix: str = "",
 ) -> ToolRecord:
-    """One operation tool as the SDK serves it: the effect follows the verb and the name tokens."""
+    """One operation tool as the SDK serves it: the effect follows the verb."""
     # Needs the mcp extra; the command line itself loads without it.
-    from scion_sdk.mcp.method_tools import operation_annotations, operation_effect
+    from scion_sdk.mcp.method_tools import operation_effect
 
-    annotations = operation_annotations(
-        name, verb, declared_destructive=declared_destructive
-    )
     return ToolRecord(
         name=f"{prefix}_{name}" if prefix else name,
         summary=summary,
-        effect=operation_effect(annotations, verb),
+        effect=operation_effect(verb, declared_destructive=declared_destructive),
         required=tuple(arg for arg, _kind in required),
         sample=tuple((arg, _SAMPLE.get(kind, "example")) for arg, kind in required),
     )
@@ -89,8 +91,8 @@ def static_api_tools(api_source: str, prefix: str) -> list[ToolRecord]:
     return found
 
 
-def live_tools(package: str) -> list[ToolRecord]:
-    """The tools the connector's own server registers, with the effect each declares.
+def served_tools(package: str) -> list[Any]:
+    """The tools the connector's own server lists.
 
     Builds the server in process; it makes no call to any upstream and needs no secret.
     """
@@ -104,8 +106,13 @@ def live_tools(package: str) -> list[ToolRecord]:
         async with Client(server) as client:
             return list(await client.list_tools())
 
+    return asyncio.run(listing())
+
+
+def live_tools(package: str) -> list[ToolRecord]:
+    """The served tools, with the effect each declares."""
     records = []
-    for tool in asyncio.run(listing()):
+    for tool in served_tools(package):
         meta = tool.meta or {}
         annotations = tool.annotations
         effect = meta.get("effect")

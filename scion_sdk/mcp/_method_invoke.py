@@ -15,7 +15,7 @@ from pydantic_core import to_jsonable_python
 
 from scion_sdk.entitlements import require_entitled
 from scion_sdk.exceptions import ApiError, AuthError, RefusalError
-from scion_sdk.mcp._method_introspect import operation_verb
+from scion_sdk.mcp._method_introspect import VERB_PARAMETERS
 from scion_sdk.mcp._method_params import _ParamShape
 from scion_sdk.mcp.action_dispatch import parse_json_object
 from scion_sdk.mcp.approval import gate_admitted
@@ -165,6 +165,7 @@ async def _invoke(
     kwargs: dict[str, Any],
     ctx: Any,
     destructive: bool,
+    writes: bool,
     coercer: Callable[[Any], Any],
     confirm: bool = False,
     instance: str | None = None,
@@ -174,6 +175,11 @@ async def _invoke(
     returns: Any = Any,
     judged_by_class: bool = False,
 ) -> Any:
+    if not writes and any(name.casefold() in VERB_PARAMETERS for name in kwargs):
+        # Only an open argument list lets such a name through to a stated read.
+        raise RefusalError(
+            "INVALID_ARGUMENT", "a tool that only reads takes no HTTP method"
+        )
     preview = is_declared_preview(kwargs, previews)
     if approval_required and not preview and not gate_admitted():
         # The serving gate redeems the approval for the served tool name; a
@@ -199,9 +205,8 @@ async def _invoke(
     else:
         client = await _resolve_client(get_client)
     method = getattr(client, method_name)
-    may_have_written = destructive or operation_verb(method) not in ("GET", "HEAD")
     result = await invoke_client_method(method, **kwargs)
-    return await _answer(result, coercer, returns, may_have_written=may_have_written)
+    return await _answer(result, coercer, returns, may_have_written=writes)
 
 
 def _typed_tool(
@@ -210,6 +215,7 @@ def _typed_tool(
     shape: _ParamShape,
     *,
     destructive: bool,
+    writes: bool,
     coercer: Callable[[Any], Any],
     returns: Any = Any,
     instances: Any = None,
@@ -256,6 +262,7 @@ def _typed_tool(
             kwargs=kwargs,
             ctx=ctx,
             destructive=destructive,
+            writes=writes,
             coercer=coercer,
             confirm=confirm,
             instance=instance,
@@ -337,6 +344,7 @@ def _untyped_tool(
     get_client: Any,
     *,
     destructive: bool,
+    writes: bool,
     coercer: Callable[[Any], Any],
     instances: Any = None,
     approval_required: bool = False,
@@ -361,6 +369,7 @@ def _untyped_tool(
             kwargs=kwargs,
             ctx=ctx,
             destructive=destructive,
+            writes=writes,
             coercer=coercer,
             confirm=destructive and confirm is True,
             instance=instance if instances is not None else None,

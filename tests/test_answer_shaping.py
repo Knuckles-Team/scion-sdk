@@ -58,7 +58,7 @@ def _call(mcp: FastMCP, name: str, arguments: dict[str, Any]) -> Any:
 def test_every_answer_is_a_valid_tool_result(shape, expected):
     api = _Api()
     assert _call(_serve(api), "t_answer", {"shape": shape}) == expected
-    assert _call(_serve(api), "t_add", {"shape": shape}) == expected
+    assert _call(_serve(api), "t_add", {"shape": shape, "confirm": True}) == expected
     assert api.sent == 1
 
 
@@ -70,7 +70,7 @@ def test_a_shaping_fault_after_a_sent_write_is_not_an_error():
 
     api = _Api()
     mcp = _serve(api, result_coercer=broken)
-    answered = _call(mcp, "t_add", {"shape": "object"})
+    answered = _call(mcp, "t_add", {"shape": "object", "confirm": True})
     assert answered["status"] == "sent"
     assert api.sent == 1
     with pytest.raises(Exception, match="t_answer"):
@@ -84,5 +84,9 @@ def test_a_declared_error_of_the_coercer_stands():
         raise ApiError("the upstream refused")
 
     with pytest.raises(Exception, match="t_add"):
-        _call(_serve(_Api(), result_coercer=refused), "t_add", {"shape": "object"})
+        _call(
+            _serve(_Api(), result_coercer=refused),
+            "t_add",
+            {"shape": "object", "confirm": True},
+        )
     assert _call(_serve(_Api()), "t_names", {}) == {"result": ["one"]}

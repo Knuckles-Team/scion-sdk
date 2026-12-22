@@ -1,4 +1,4 @@
-"""Operation discovery, naming and HTTP-verb inference for :mod:`scion_sdk.mcp.method_tools`."""
+"""Operation discovery, naming and stated HTTP verbs for :mod:`scion_sdk.mcp.method_tools`."""
 
 from __future__ import annotations
 
@@ -6,14 +6,41 @@ import inspect
 import os.path
 import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
-_VERBS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
-_DOC_VERB = re.compile(r"^\s*(GET|HEAD|POST|PUT|PATCH|DELETE)\s+/", re.MULTILINE)
-_LITERAL_VERB = re.compile(r"""["'](GET|HEAD|POST|PUT|PATCH|DELETE)["']""")
-_CALL_VERB = re.compile(
-    r"\b\w*(?:session|client|http|requests)\w*\.(get|head|post|put|patch|delete)\("
+#: Tag stamped on every per-operation tool.
+OPERATION_TAG = "operation"
+READ_VERBS = ("GET", "HEAD", "OPTIONS")
+#: The strictest first. POST is last: it alone can be declared a read.
+WRITE_VERBS = ("DELETE", "PATCH", "PUT", "POST")
+_STRICTEST_FIRST = (*WRITE_VERBS, *READ_VERBS)
+#: A ``VERB /path`` line; a word that is no HTTP verb counts as a statement too.
+_DOC_VERB = re.compile(r"^\s*([A-Z]{2,})\s+/", re.MULTILINE)
+#: Parameters by which a caller names the HTTP method of the request.
+VERB_PARAMETERS = frozenset(
+    {"method", "verb", "http_method", "http_verb", "request_method"}
 )
+_QUOTED_WRITE = re.compile(r"""["'](POST|PUT|PATCH|DELETE)["']""", re.IGNORECASE)
+
+#: Nothing states what the operation sends.
+NOT_STATED = "EFFECT_NOT_STATED"
+#: A stated verb that is none of the HTTP verbs the SDK knows.
+VERB_UNKNOWN = "EFFECT_VERB_UNKNOWN"
+#: A stated read whose caller chooses the HTTP method.
+VERB_CHOSEN = "EFFECT_VERB_CHOSEN"
+#: One statement says read, another says write.
+CONTRADICTED = "EFFECT_VERB_CONTRADICTED"
+
+
+@dataclass(frozen=True)
+class OperationVerb:
+    """The stated HTTP verb of an operation and, when it does not settle it, why."""
+
+    #: The strictest stated verb; ``None`` when no statement settles it.
+    verb: str | None = None
+    #: The reason code of an effect that is not settled, else empty.
+    reason: str = ""
 
 
 def _defining_class(client_cls: type, name: str) -> type | None:
@@ -93,32 +120,89 @@ def _tool_name(method_name: str, prefix: str) -> str:
     return f"{prefix}_{method_name}"
 
 
+def top_package(value: Any) -> str:
+    """The top package a function or class is defined in."""
+    return str(getattr(value, "__module__", "") or "").partition(".")[0]
+
+
+def _statements(
+    method: Callable[..., Any], operation: Mapping[str, Any] | None
+) -> list[list[str]]:
+    """The verbs each source states: manifest, method attribute and docstring."""
+    fields = ((operation or {}).get("http"), getattr(method, "__http_method__", None))
+    found = [
+        [str(field).strip().partition(" ")[0].upper()] for field in fields if field
+    ]
+    lines = _DOC_VERB.findall(inspect.getdoc(method) or "")
+    return [*found, lines] if lines else found
+
+
+def _caller_chooses_verb(
+    method: Callable[..., Any], operation: Mapping[str, Any] | None
+) -> bool:
+    """Whether an argument of the operation can name the HTTP method."""
+    names = {
+        str(entry.get(key, "")).casefold()
+        for entry in (operation or {}).get("parameters") or []
+        if isinstance(entry, Mapping)
+        for key in ("name", "python_name")
+    }
+    if names & VERB_PARAMETERS:
+        return True
+    try:
+        parameters = inspect.signature(method).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(
+        parameter.name.casefold() in VERB_PARAMETERS
+        or str(parameter.default).upper() in _STRICTEST_FIRST
+        or _QUOTED_WRITE.search(str(parameter.annotation)) is not None
+        for parameter in parameters
+    )
+
+
+def resolve_verb(
+    method: Callable[..., Any], operation: Mapping[str, Any] | None = None
+) -> OperationVerb:
+    """The verb the connector states for an operation, and why it may not settle it.
+
+    Only statements count: the manifest ``http`` field, an ``__http_method__``
+    attribute and the ``VERB /path`` lines of the docstring. Neither the name nor
+    the source of the method says anything (SCION-CONNECTOR-CONTROL-R960.6). The
+    strictest statement counts, and doubt never gives a read.
+    """
+    sources = [
+        # The strictest verb of one source; a word nobody knows comes before a read.
+        min(verbs, key=_strictness)
+        for verbs in _statements(method, operation)
+    ]
+    if not sources:
+        return OperationVerb(None, NOT_STATED)
+    verb = min(sources, key=_strictness)
+    if verb in WRITE_VERBS:
+        mixed = any(source in READ_VERBS for source in sources)
+        return OperationVerb(verb, CONTRADICTED if mixed else "")
+    if verb not in READ_VERBS:
+        return OperationVerb(None, VERB_UNKNOWN)
+    if _caller_chooses_verb(method, operation):
+        return OperationVerb(None, VERB_CHOSEN)
+    return OperationVerb(verb)
+
+
+def _strictness(verb: str) -> int:
+    if verb in WRITE_VERBS:
+        return WRITE_VERBS.index(verb)
+    return len(WRITE_VERBS) + (verb in READ_VERBS)
+
+
 def operation_verb(
     method: Callable[..., Any], operation: Mapping[str, Any] | None = None
 ) -> str | None:
-    """The HTTP verb an operation sends, or ``None`` when it cannot be known.
+    """The HTTP verb an operation states, or ``None`` when no statement settles it.
 
-    Precedence: the manifest ``http`` field, an ``__http_method__`` attribute,
-    a ``VERB /path`` docstring line, then the single verb the method body
-    sends (a quoted verb literal or a ``<session>.<verb>(`` call).
+    See :func:`resolve_verb`.
     """
-    if operation and str(operation.get("http", "")).upper() in _VERBS:
-        return str(operation["http"]).upper()
-    declared = str(getattr(method, "__http_method__", "")).upper()
-    if declared in _VERBS:
-        return declared
-    match = _DOC_VERB.search(inspect.getdoc(method) or "")
-    if match:
-        return match.group(1)
-    target = inspect.unwrap(method)
-    try:
-        source = inspect.getsource(target)
-    except (OSError, TypeError):
-        return None
-    body = source.split(":", 1)[-1]
-    found = {m.upper() for m in _LITERAL_VERB.findall(body)}
-    found |= {m.upper() for m in _CALL_VERB.findall(body)}
-    return found.pop() if len(found) == 1 else None
+    return resolve_verb(method, operation).verb
 
 
 def _manifest_index(

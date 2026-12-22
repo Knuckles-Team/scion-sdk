@@ -436,7 +436,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: rendering the page (PIPE-PAGES-R105.2), fixing a failing connector, the completeness rules themselves (SCION-CONNECTOR-CONTROL-R916) and release publishing.
   - Docs: `docs/connector-sync.md` (how the report is produced and read).
   - Accept: `uv run pytest tests/test_connector_coverage_report.py -q`.
-- [ ] T369 [US1] SCION-CONNECTOR-CONTROL-R960.1 Derive every operation tool's effect from its HTTP verb and delete the name-token classification.
+- [x] T369 [US1] SCION-CONNECTOR-CONTROL-R960.1 Derive every operation tool's effect from its HTTP verb and delete the name-token classification.
   - Files: `scion_sdk/mcp/method_tools.py`, `scion_sdk/mcp/_method_introspect.py`, `scion_sdk/mcp/destructive.py`, `tests/test_effect_derivation.py` (new).
   - Types: `operation_annotations(name, verb, *, title=None, declared_destructive=False, approval_required=False) -> ToolAnnotations` keeps its signature; `operation_effect(annotations, verb) -> str | None` keeps its signature. New private helper `_verb_effect(verb) -> Literal["read", "destructive"] | None` maps GET/HEAD/OPTIONS to `read`, POST/PUT/PATCH/DELETE to `destructive`, anything else to `None`.
   - Wire: served annotations for an operation tool: read verb -> `read_only_hint=True, destructive_hint=False, idempotent_hint=True`; write verb -> `read_only_hint=False, destructive_hint=True, idempotent_hint=None`; unknown verb -> the write-verb shape with the mark of R960.8; T377 stops the build when the declaration file exists. Meta `effect` is `read` or `destructive`. Wire change: yes (the served annotations of every operation tool change; no new field).
@@ -613,10 +613,11 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: the lookup op and the case store (`MEDULLA-DECISION-ENGINE-R911.8`), writing or changing a case (`MEDULLA-DECISION-ENGINE-R911.1`), paging anyone, and feeds that do not declare `case_verified`.
   - Accept: `uv run --frozen python -m pytest -q tests/test_case_verifier.py tests/test_event_feeds.py`.
   - Docs: `specs/scion-connector-control/plan.md` (the seam line for the case lookup).
-- [ ] T407 [US1] SCION-CONNECTOR-CONTROL-R960.6 Follow the calls inside the client class to the verb that is sent and set declared sign-in requests apart; bind `tests/test_verb_trace.py::test_a_verb_is_followed_through_the_calls_of_the_client` (planned).
-- [ ] T408 [US1] SCION-CONNECTOR-CONTROL-R960.7 Stop the build of a connector with a declaration file on an unknown verb; bind `tests/test_verb_trace.py::test_an_unknown_verb_stops_the_build_and_names_every_tool` (planned).
-- [ ] T402 [US1] SCION-CONNECTOR-CONTROL-R960.8 Name each unresolved tool with file, line and reason and serve it with the question; bind `tests/test_verb_trace.py::test_the_check_names_each_unresolved_tool_with_line_and_reason` (planned).
+- [x] T407 [US1] SCION-CONNECTOR-CONTROL-R960.6 Take the verb of an operation only from what the connector states, and let the strictest statement count; bind `tests/test_effect_derivation.py::test_a_doubtful_statement_is_never_a_read_and_the_call_asks`.
+- [ ] T408 [US1] SCION-CONNECTOR-CONTROL-R960.7 Refuse a connector with a declaration file and an unknown verb in the check; bind `tests/connector_builder/test_verb_trace.py::test_an_unknown_verb_of_a_declared_connector_fails_the_check_and_not_the_start` (planned).
+- [ ] T402 [US1] SCION-CONNECTOR-CONTROL-R960.8 Name each unresolved tool with file, line and reason and serve it with the question; bind `tests/connector_builder/test_verb_trace.py::test_the_check_names_each_unresolved_tool_with_line_and_reason` (planned).
 - [ ] T403 [US1] SCION-CONNECTOR-CONTROL-R960.9 Describe vendor library methods once in the SDK with evidence and digest; bind `tests/test_library_effects.py::test_one_entry_resolves_every_tool_of_two_connectors` (planned).
+- [ ] T492 [US1] SCION-CONNECTOR-CONTROL-R960.12 Propose the verbs with a tool of the build, write the confirmed ones into the generated manifest and refuse a changed client; bind `tests/connector_builder/test_verb_trace.py::test_a_verb_is_followed_through_the_calls_of_the_client` (planned).
 - [ ] T430 [US1] SCION-CONNECTOR-CONTROL-R960.10 Every reader of an operation's effect uses the one verb derivation.
 - [ ] T431 [US1] SCION-CONNECTOR-CONTROL-R960.11 The effect machine is proven on the served path.
 - [ ] T432 [US1] SCION-CONNECTOR-CONTROL-R961.1 The agent coverage of a connector is a pure function of its served tools and its agent definitions.

@@ -10,6 +10,15 @@
   connector calls and says that it is not affiliated with them. An upstream states
   its name in `system`. No text names an API after the connector any more.
 
+- **Breaking:** an operation tool takes its effect only from what the connector
+  states: `http` in the manifest, `__http_method__`, or a `GET /path` line in the
+  docstring. The name and the source of a method count no more. GET, HEAD and
+  OPTIONS are reads; POST, PUT, PATCH and DELETE are destructive and ask. An
+  operation that states nothing, or whose caller can choose the HTTP method, asks
+  and carries `effect_unresolved`. `EFFECTS` never lowers a stated write.
+  `scion-connector check` refuses two statements that differ. State the verbs of a
+  connector before you rebuild it (SCION-CONNECTOR-CONTROL-R960.6).
+
 - A brief marks a query argument that the system needs with `!`, as in `query!`.
   Every query argument was optional before.
 

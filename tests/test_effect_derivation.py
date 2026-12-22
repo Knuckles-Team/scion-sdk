@@ -1,0 +1,354 @@
+"""The effect of an operation tool follows its verb (SCION-CONNECTOR-CONTROL-R960.1)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from types import ModuleType
+from typing import Any, Literal
+
+import pytest
+from fastmcp import Client, FastMCP
+
+from scion_sdk.mcp._method_introspect import (
+    CONTRADICTED,
+    NOT_STATED,
+    READ_VERBS,
+    VERB_CHOSEN,
+    VERB_PARAMETERS,
+    VERB_UNKNOWN,
+    WRITE_VERBS,
+    OperationVerb,
+    resolve_verb,
+    top_package,
+)
+from scion_sdk.mcp.declared_effects import DeclareToolEffects
+from scion_sdk.mcp.destructive import CONFIRM_PARAMETER, destructive_operation
+from scion_sdk.mcp.method_tools import (
+    UNRESOLVED_META_KEY,
+    UNRESOLVED_REASON_META_KEY,
+    misstated_tools,
+    register_method_tools,
+)
+
+pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.1")
+_READS = ("GET", "HEAD", "OPTIONS")
+_WRITES = ("POST", "PUT", "PATCH", "DELETE")
+
+
+def _client(**methods: str) -> type:
+    """A client class with one method per name whose docstring states its verb."""
+
+    def method(name: str, verb: str) -> Any:
+        def call(self: Any) -> str:
+            return name
+
+        call.__name__ = name
+        call.__doc__ = f"{verb} /{name}"
+        return call
+
+    return type("Api", (), {name: method(name, verb) for name, verb in methods.items()})
+
+
+def _silent(self: Any) -> str:
+    """List the items."""
+    return "ran"
+
+
+def _contracts(monkeypatch: pytest.MonkeyPatch, **effects: str) -> dict[str, str]:
+    """The ``EFFECTS`` table of a package named ``effects_probe``."""
+    package = ModuleType("effects_probe")
+    package.__path__ = []
+    contracts = ModuleType("effects_probe.connector_contracts")
+    vars(contracts)["EFFECTS"] = effects
+    monkeypatch.setitem(sys.modules, "effects_probe", package)
+    monkeypatch.setitem(sys.modules, "effects_probe.connector_contracts", contracts)
+    return effects
+
+
+async def _served(
+    client_cls: type, manifest: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    mcp: FastMCP[Any] = FastMCP("t")
+    register_method_tools(mcp, client_cls, client_cls, prefix="t", manifest=manifest)
+    async with Client(mcp) as client:
+        return {tool.name: tool for tool in await client.list_tools()}
+
+
+async def test_every_write_verb_is_served_destructive_and_every_read_verb_read_only() -> (
+    None
+):
+    verbs = (*_READS, *_WRITES)
+    tools = await _served(_client(**{f"op_{verb.lower()}": verb for verb in verbs}))
+    for verb in verbs:
+        tool = tools[f"t_op_{verb.lower()}"]
+        hints = tool.annotations
+        read = verb in _READS
+        served = (hints.read_only_hint, hints.destructive_hint, hints.idempotent_hint)
+        assert served == ((True, False, True) if read else (False, True, None)), verb
+        assert tool.meta["effect"] == ("read" if read else "destructive")
+        assert (CONFIRM_PARAMETER in tool.input_schema["properties"]) is not read
+
+
+async def test_name_tokens_never_classify_an_operation_tool() -> None:
+    reads = ("create_entry", "send_report", "restart_worker", "sign_release")
+    tools = await _served(
+        _client(**dict.fromkeys(reads, "GET"), list_items="POST", get_token="POST")
+    )
+    assert {tools[f"t_{name}"].meta["effect"] for name in reads} == {"read"}
+    assert tools["t_list_items"].meta["effect"] == "destructive"
+    assert tools["t_get_token"].annotations.destructive_hint is True
+
+
+async def test_an_operation_tool_never_serves_both_hints_true() -> None:
+    methods = {f"{verb.lower()}_it": verb for verb in (*_READS, *_WRITES)}
+    api = _client(**methods)
+    api = type("Api", (api,), {"nobody_knows": _silent})
+    for tool in (await _served(api)).values():
+        hints = tool.annotations
+        assert hints.read_only_hint is not hints.destructive_hint, tool.name
+
+
+async def test_a_declared_destructive_get_stays_destructive_and_refuses_a_second_statement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api = _client(start="GET", add="POST")
+    started = destructive_operation(vars(api)["start"])
+    api = type("Api", (api,), {"start": started})
+    contracts = _contracts(monkeypatch, t_start="destructive")
+    api.__module__ = "effects_probe.api"
+    tools = await _served(api)
+    assert tools["t_start"].meta["effect"] == "destructive"
+    assert tools["t_add"].meta["effect"] == "destructive"
+    contracts["t_start"] = "read"
+    with pytest.raises(ValueError, match="declared destructive"):
+        await _served(api)
+
+
+class Doubtful:
+    """Operations whose statements do not settle a read; each would delete."""
+
+    client: Any
+    request: Any
+
+    def list_items(self) -> Any:
+        """List the items."""
+        return self.client.delete("/a")
+
+    def get_hidden(self) -> Any:
+        """Read one; the source names a verb, the connector does not."""
+        self.client.get("/a")
+        return self.request("GET", "/a")
+
+    def two_lines(self) -> str:
+        """Read, then remove.
+
+        GET /items
+        DELETE /items
+        """
+        return "ran"
+
+    def lines_and_a_foreign_verb(self) -> str:
+        """Read, then move.
+
+        GET /items
+        MOVE /items
+        """
+        return "ran"
+
+    def two_sources(self) -> str:
+        """DELETE /items: the manifest says GET."""
+        return "ran"
+
+    def get_other_way(self) -> str:
+        """GET /items: the manifest says DELETE."""
+        return "ran"
+
+    def misspelled(self) -> str:
+        """Read; the manifest says GTE."""
+        return "ran"
+
+    def get_raw(self, path: str, method: str) -> str:
+        """GET /{path}"""
+        return "ran"
+
+    def get_default(self, how: str = "get") -> str:
+        """GET /items"""
+        return "ran"
+
+    def get_literal(self, how: Literal["GET", "DELETE"]) -> str:
+        """GET /items"""
+        return "ran"
+
+    def get_by_manifest(self, **kwargs: Any) -> str:
+        """GET /items"""
+        return "ran"
+
+
+_MANIFEST: list[dict[str, Any]] = [
+    {"method": "two_sources", "http": "GET"},
+    {"method": "get_other_way", "http": "DELETE /items"},
+    {"method": "misspelled", "http": "GTE"},
+    {
+        "method": "get_by_manifest",
+        "parameters": [
+            {"name": "http_method", "in": "query", "schema": {"type": "string"}}
+        ],
+    },
+]
+_GIVEN: dict[str, dict[str, Any]] = {
+    "get_raw": {"path": "a", "method": "DELETE"},
+    "get_literal": {"how": "DELETE"},
+    "get_by_manifest": {"http_method": "DELETE"},
+}
+_DOUBTS = {
+    "list_items": (None, "EFFECT_NOT_STATED"),
+    "get_hidden": (None, "EFFECT_NOT_STATED"),
+    "two_lines": ("destructive", None),
+    "lines_and_a_foreign_verb": (None, "EFFECT_VERB_UNKNOWN"),
+    "two_sources": ("destructive", CONTRADICTED),
+    "get_other_way": ("destructive", CONTRADICTED),
+    "misspelled": (None, "EFFECT_VERB_UNKNOWN"),
+    "get_raw": (None, "EFFECT_VERB_CHOSEN"),
+    "get_default": (None, "EFFECT_VERB_CHOSEN"),
+    "get_literal": (None, "EFFECT_VERB_CHOSEN"),
+    "get_by_manifest": (None, "EFFECT_VERB_CHOSEN"),
+}
+
+
+async def _asks(
+    client_cls: type,
+    name: str,
+    arguments: dict[str, Any],
+    manifest: list[dict[str, Any]] | None = None,
+) -> bool:
+    """Whether a call without a confirmation is held back before the client runs."""
+    mcp: FastMCP[Any] = FastMCP("t")
+    register_method_tools(mcp, client_cls, client_cls, prefix="t", manifest=manifest)
+    async with Client(mcp) as client:
+        result = await client.call_tool(f"t_{name}", arguments, raise_on_error=False)
+    return "cancelled" in str(result.content)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize("name", _DOUBTS)
+async def test_a_doubtful_statement_is_never_a_read_and_the_call_asks(
+    name: str,
+) -> None:
+    effect, reason = _DOUBTS[name]
+    tool = (await _served(Doubtful, _MANIFEST))[f"t_{name}"]
+    hints = tool.annotations
+    assert (hints.read_only_hint, hints.destructive_hint) == (False, True)
+    assert tool.meta.get("effect") == effect
+    assert tool.meta.get(UNRESOLVED_REASON_META_KEY) == reason
+    assert tool.meta.get(UNRESOLVED_META_KEY, False) is (reason is not None)
+    assert CONFIRM_PARAMETER in tool.input_schema["properties"]
+    assert await _asks(Doubtful, name, _GIVEN.get(name, {}), _MANIFEST)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize("effect", ["read", "write"])
+@pytest.mark.parametrize("verb", _WRITES)
+async def test_a_declaration_never_lowers_a_stated_write(
+    verb: str, effect: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = _client(ran=verb)
+    api.__module__ = "effects_probe.api"
+    _contracts(monkeypatch, t_ran=effect)
+    tool = (await _served(api))["t_ran"]
+    assert tool.annotations.destructive_hint is True
+    assert tool.meta["effect"] == "destructive"
+    assert tool.meta["effect_unresolved_reason"] == "EFFECT_DECLARED_BELOW_VERB"
+    assert misstated_tools([tool]) == {"t_ran": "EFFECT_DECLARED_BELOW_VERB"}
+    assert await _asks(api, "ran", {})
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+async def test_the_declaration_transform_does_not_lower_an_operation_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api = _client(drop="DELETE", look="GET")
+    api.__module__ = "effects_probe.api"
+    mcp: FastMCP[Any] = FastMCP("t")
+    register_method_tools(mcp, api, api, prefix="t")
+    mcp.add_transform(DeclareToolEffects({"t_drop": "read", "t_look": "destructive"}))
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+    assert tools["t_drop"].meta["effect"] == "destructive"
+    assert tools["t_drop"].annotations.read_only_hint is False
+    assert tools["t_look"].meta["effect"] == "destructive"
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+async def test_a_declaration_settles_what_no_verb_states_but_not_a_chosen_verb(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Doubtful, "__module__", "effects_probe.api")
+    monkeypatch.setattr(Doubtful, "list_items", _silent)
+    _contracts(monkeypatch, t_list_items="read", t_get_raw="read")
+    tools = await _served(Doubtful, _MANIFEST)
+    assert tools["t_list_items"].meta["effect"] == "read"
+    assert "effect_unresolved" not in tools["t_list_items"].meta
+    assert not await _asks(Doubtful, "list_items", {}, _MANIFEST)
+    raw = tools["t_get_raw"]
+    assert "effect" not in raw.meta
+    assert raw.meta["effect_unresolved_reason"] == "EFFECT_DECLARED_BELOW_VERB"
+    assert await _asks(Doubtful, "get_raw", _GIVEN["get_raw"], _MANIFEST)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+async def test_a_post_reads_only_with_its_reason_and_never_over_a_doubt() -> None:
+    api = _client(search="POST", ran="GET")
+    reason = {"method": "search", "read_operation": "https://vendor.example/#search"}
+    tool = (await _served(api, [reason]))["t_search"]
+    assert (tool.meta["effect"], tool.annotations.read_only_hint) == ("read", True)
+    doubt = {**reason, "method": "ran", "http": "POST"}
+    tool = (await _served(api, [doubt]))["t_ran"]
+    assert tool.meta["effect"] == "destructive"
+    assert tool.meta["effect_unresolved_reason"] == "EFFECT_VERB_CONTRADICTED"
+    assert await _asks(api, "ran", {}, [doubt])
+
+
+class Open:
+    """A stated read that passes every further argument on to its request."""
+
+    def look(self, **options: Any) -> str:
+        """GET /items"""
+        return f"ran {options.get('method', 'GET')}"
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize("name", ["method", "HTTP_Method"])
+async def test_a_read_refuses_an_open_argument_that_names_the_verb(name: str) -> None:
+    mcp: FastMCP[Any] = FastMCP("t")
+    register_method_tools(mcp, Open, Open, prefix="t")
+    async with Client(mcp) as client:
+        plain = await client.call_tool("t_look", {"params_json": '{"limit": 1}'})
+        assert "ran GET" in str(plain.content)
+        given = {"params_json": json.dumps({name: "DELETE"})}
+        refused = await client.call_tool("t_look", given, raise_on_error=False)
+    assert "ran" not in str(refused.content)
+    assert "takes no HTTP method" in str(refused.content)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+async def test_the_log_names_the_tools_that_ask(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await _served(Doubtful, _MANIFEST)
+    said = " ".join(record.getMessage() for record in caplog.records)
+    assert "t_two_sources (EFFECT_VERB_CONTRADICTED)" in said
+    assert "t_list_items" in said
+    assert "t_two_lines" not in said
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+def test_the_statement_and_not_the_source_gives_the_verb() -> None:
+    assert resolve_verb(Doubtful.get_hidden) == OperationVerb(None, NOT_STATED)
+    assert resolve_verb(Doubtful.two_lines) == OperationVerb("DELETE")
+    assert resolve_verb(Doubtful.get_raw) == OperationVerb(None, VERB_CHOSEN)
+    foreign = resolve_verb(Doubtful.lines_and_a_foreign_verb)
+    assert foreign == OperationVerb(None, VERB_UNKNOWN)
+    assert top_package(Doubtful) == __name__.partition(".")[0]
+    assert set(READ_VERBS).isdisjoint(WRITE_VERBS)
+    assert "method" in VERB_PARAMETERS

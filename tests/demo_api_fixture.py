@@ -25,17 +25,26 @@ class DemoApiBase:
 
 class DemoApiItems(DemoApiBase):
     def get_item(self, item_id: str) -> dict[str, str]:
-        """Fetch one item."""
+        """Fetch one item.
+
+        GET /items/{item_id}
+        """
         return {"id": item_id}
 
     def delete_item(self, item_id: str) -> str:
-        """Delete one item."""
+        """Delete one item.
+
+        DELETE /items/{item_id}
+        """
         return item_id
 
 
 class DemoApiUsers(DemoApiItems):
     def list_users(self) -> list[str]:
-        """List users."""
+        """List users.
+
+        GET /users
+        """
         return ["u1"]
 
 

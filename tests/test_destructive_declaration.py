@@ -96,7 +96,7 @@ class _Api:
         return "ok"
 
     async def get_user(self, user_id: str) -> str:
-        """Read a user."""
+        """GET /users/{user_id}: read a user."""
         return user_id
 
 

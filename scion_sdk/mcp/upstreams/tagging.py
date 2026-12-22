@@ -41,6 +41,8 @@ _OURS_NAMES = frozenset(
     {
         "connector_sources",
         "effect",
+        "effect_unresolved",
+        "effect_unresolved_reason",
         "owner_approval_required",
         "returnsSecret",
         "secretFields",

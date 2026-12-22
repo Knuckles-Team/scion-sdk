@@ -24,6 +24,8 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
+from scion_sdk.mcp.method_tools import misstated_tools
+
 from . import (
     agent_readiness,
     agent_readiness_tck,
@@ -43,6 +45,7 @@ from . import (
     skill_budget_codemod,
 )
 from .api_surface import SurfaceError
+from .readme_tools import served_tools
 from .scaffold_catalog import CatalogError
 from .scaffold_overlap import OverlapError
 
@@ -158,10 +161,15 @@ def _check(args: argparse.Namespace) -> int:
     readme_check.check_readme(repo, package)
     print("readme: it is the one the declared profile and the served tools render")
     failed = check_commands(repo.resolve(), _connector_python(repo.resolve()))
+    # The server starts with such a tool and asks before each call; a release does not.
+    misstated = misstated_tools(served_tools(package))
+    print(f"stated effects: {'passed' if not misstated else 'FAILED'}")
+    for tool, code in misstated.items():
+        print(f"  {code}: {tool} states two different effects; keep the right one")
     for name in ("tests", "effects"):
         output = dict(failed).get(name)
         print(f"{name}: passed" if output is None else f"{name}: FAILED\n{output}")
-    return 1 if failed else 0
+    return 1 if failed or misstated else 0
 
 
 def _importable(repo: Path) -> None:

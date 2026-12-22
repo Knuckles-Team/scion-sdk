@@ -252,7 +252,7 @@ async def test_merge_tools_need_the_flag_and_refuse_without_approval_ref() -> No
     # Reads and cancel_/disable_ names are exempt from the rule.
     class ExemptApi:
         def list_merged_pull_requests(self) -> list[str]:
-            """List the merged pull requests."""
+            """GET /pulls: list the merged pull requests."""
             return []
 
         def cancel_merge_queue(self) -> str:

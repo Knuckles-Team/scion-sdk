@@ -18,6 +18,8 @@ from fastmcp.server.transforms import Transform
 from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 
+from scion_sdk.mcp._method_introspect import OPERATION_TAG
+
 __all__ = [
     "CONSEQUENCE_VALUES",
     "EFFECT_VALUES",
@@ -143,6 +145,9 @@ class DeclareToolEffects(Transform):
             tool = tool.model_copy(update={"meta": meta})
         effect = None if tool is None else self._effects.get(tool.name)
         if effect is None:
+            return tool
+        if effect != "destructive" and OPERATION_TAG in (tool.tags or ()):
+            # Registration weighed this declaration against the stated verb.
             return tool
         title = getattr(tool.annotations, "title", None)
         annotations = ToolAnnotations(

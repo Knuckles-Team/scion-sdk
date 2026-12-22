@@ -17,11 +17,11 @@ For each operation the tool carries:
   form a schema, takes one ``params_json`` object and is recorded on the server
   under :data:`UNTYPED_TOOLS_ATTRIBUTE` so the debt stays visible.
 * **Description** from the manifest summary or the method docstring.
-* **Annotations** from the HTTP verb: GET/HEAD are read-only and idempotent;
-  PUT and DELETE are idempotent; DELETE is destructive; every non-GET verb is
-  not read-only. The verb comes from the manifest, an ``__http_method__``
-  attribute, a ``VERB /path`` docstring line, or the single verb the method
-  body sends; without one, name tokens classify the operation.
+* **Annotations** from the stated HTTP verb: GET, HEAD and OPTIONS are reads,
+  every other verb is destructive. The verb is stated by the manifest, an
+  ``__http_method__`` attribute or a ``VERB /path`` docstring line. The name and
+  the source of a method never classify it; an operation that states nothing
+  is served with the question and carries :data:`UNRESOLVED_META_KEY`.
 
 A destructive operation asks the connected caller to confirm through
 :func:`scion_sdk.mcp.context.ctx_confirm_destructive` before the
@@ -31,7 +31,8 @@ client is called (SCION-CONNECTOR-CONTROL-R026.1).
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Mapping
+import logging
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from types import UnionType
 from typing import Any, Union, get_args, get_origin, get_type_hints
@@ -39,12 +40,20 @@ from typing import Any, Union, get_args, get_origin, get_type_hints
 from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp._method_introspect import (
+    CONTRADICTED,
+    OPERATION_TAG,
+    READ_VERBS,
+    VERB_CHOSEN,
+    WRITE_VERBS,
+    OperationVerb,
     _derive_domains,
     _domain_methods,
     _manifest_index,
     _tool_name,
     operation_tool_names,
     operation_verb,
+    resolve_verb,
+    top_package,
 )
 from scion_sdk.mcp._method_invoke import _typed_tool, _untyped_tool, jsonable_result
 from scion_sdk.mcp._method_params import (
@@ -53,7 +62,7 @@ from scion_sdk.mcp._method_params import (
     _method_parameters,
     _ParamShape,
 )
-from scion_sdk.mcp.action_dispatch import is_destructive_action
+from scion_sdk.mcp.declared_effects import calling_package, declared_effects
 from scion_sdk.mcp.destructive import is_declared_destructive
 from scion_sdk.mcp.secret_arguments import secret_arguments_meta
 from scion_sdk.mcp.secret_redaction import VENDOR_OUTPUT_META_KEY
@@ -62,8 +71,11 @@ __all__ = [
     "GATED_TAG",
     "GRANULAR_TAG",
     "OPERATION_TAG",
+    "UNRESOLVED_META_KEY",
+    "UNRESOLVED_REASON_META_KEY",
     "UNTYPED_TOOLS_ATTRIBUTE",
     "jsonable_result",
+    "misstated_tools",
     "operation_annotations",
     "operation_effect",
     "operation_tool_names",
@@ -71,15 +83,26 @@ __all__ = [
     "register_method_tools",
 ]
 
+logger = logging.getLogger(__name__)
+
+#: ``EFFECTS`` states less than the verb the operation states or lets a caller choose.
+DECLARED_BELOW_VERB = "EFFECT_DECLARED_BELOW_VERB"
+#: The reasons a release is refused for: a statement of the connector is wrong.
+_MISSTATED = frozenset({CONTRADICTED, DECLARED_BELOW_VERB})
+
+#: Tool meta of an operation whose statements do not settle its effect.
+UNRESOLVED_META_KEY = "effect_unresolved"
+#: Tool meta with the reason code of an effect that is not settled.
+UNRESOLVED_REASON_META_KEY = "effect_unresolved_reason"
 #: Tag stamped on every operation tool and every compatibility action tool.
 GRANULAR_TAG = "granular"
 #: Tag stamped on every served tool, held back from a default session view.
 GATED_TAG = "gated"
-#: Tag stamped on every per-operation tool.
-OPERATION_TAG = "operation"
 #: Server attribute recording operation tools that fell back to ``params_json``.
 UNTYPED_TOOLS_ATTRIBUTE = "_untyped_operation_tools"
 
+#: First words a merge method may carry without the approval flag. They never
+#: classify an effect.
 _READ_TOKENS = frozenset(
     {"get", "list", "search", "read", "fetch", "find", "query", "count", "ping"}
 )
@@ -91,52 +114,53 @@ def operation_annotations(
     *,
     title: str | None = None,
     declared_destructive: bool = False,
-    approval_required: bool = False,
+    declared_effect: str | None = None,
 ) -> ToolAnnotations:
-    """MCP tool annotations for one operation, from its HTTP verb or name tokens.
+    """MCP tool annotations for one operation, from its HTTP verb and never its name.
 
-    An owner-approved tool is annotated destructive even without a
-    destructive verb or name tokens (SCION-SCM-R003.3). An explicit
-    declaration beats the verb: a GET declared destructive is not read-only
-    and not idempotent (verb is not effect).
+    GET, HEAD and OPTIONS are reads; every other verb, and a verb nobody knows,
+    changes the other system (SCION-CONNECTOR-CONTROL-R960.1). An explicit
+    declaration beats the verb: a GET declared destructive is not read-only and
+    not idempotent, and a POST declared ``read`` is a read.
     """
-    destructive = (
-        declared_destructive
-        or verb == "DELETE"
-        or is_destructive_action(name)
-        or approval_required
-    )
-    if verb is None:
-        read_only = name.split("_", 1)[0] in _READ_TOKENS and not destructive
-        idempotent = True if read_only else None
-    else:
-        declared = declared_destructive or approval_required
-        read_only = verb in ("GET", "HEAD") and not declared
-        idempotent = verb in ("GET", "HEAD", "PUT", "DELETE") and not declared
+    effect = _effect(verb, declared_destructive, declared_effect) or "destructive"
     return ToolAnnotations(
         title=title or name.replace("_", " ").capitalize(),
-        read_only_hint=read_only,
-        destructive_hint=False if read_only else destructive,
-        idempotent_hint=idempotent,
+        read_only_hint=effect == "read",
+        destructive_hint=effect == "destructive",
+        idempotent_hint=True if effect == "read" else None,
         open_world_hint=True,
     )
 
 
-def operation_effect(annotations: ToolAnnotations, verb: str | None) -> str | None:
-    """The explicit effect a served operation tool declares, when exact.
+def _verb_effect(verb: str | None) -> str | None:
+    """The effect of an HTTP verb; ``None`` for a verb nobody knows."""
+    if verb is None:
+        return None
+    return "read" if verb in READ_VERBS else "destructive"
 
-    ``read`` and ``destructive`` follow the annotations; ``write`` is stated
-    only for a POST, PUT or PATCH operation whose name carries no effect token.
-    A hand-written tool with no verb and no read or destructive annotation
-    states nothing, so the certification flags it.
-    """
-    if annotations.read_only_hint:
-        return "read"
-    if annotations.destructive_hint:
+
+def _effect(
+    verb: str | None, declared_destructive: bool, declared_effect: str | None
+) -> str | None:
+    if declared_destructive:
         return "destructive"
-    if verb in ("POST", "PUT", "PATCH"):
-        return "write"
-    return None
+    return declared_effect or _verb_effect(verb)
+
+
+def operation_effect(
+    verb: str | None,
+    *,
+    declared_destructive: bool = False,
+    declared_effect: str | None = None,
+) -> str | None:
+    """The effect a served operation tool states, or ``None`` when nobody knows it.
+
+    The tool of an unknown effect is still served with the question of a
+    destructive one; it states no effect, so no reader takes it for a read
+    (SCION-CONNECTOR-CONTROL-R960.8).
+    """
+    return _effect(verb, declared_destructive, declared_effect)
 
 
 def _needs_owner_approval(name: str, verb: str | None) -> bool:
@@ -148,7 +172,7 @@ def _needs_owner_approval(name: str, verb: str | None) -> bool:
     """
     if name.startswith(("cancel_", "disable_")):
         return False
-    if verb in ("GET", "HEAD"):
+    if verb in READ_VERBS:
         return False
     if "merge" not in name.casefold().split("_"):
         return False
@@ -169,6 +193,7 @@ def _build_tool(
     get_client: Any,
     operation: Mapping[str, Any],
     destructive: bool,
+    writes: bool,
     coercer: Callable[[Any], Any],
     returns: Any,
     instances: Any = None,
@@ -181,6 +206,7 @@ def _build_tool(
         method_name,
         get_client,
         destructive=destructive,
+        writes=writes,
         coercer=coercer,
         instances=instances,
         approval_required=approval_required,
@@ -193,6 +219,7 @@ def _build_tool(
         get_client,
         shape,
         destructive=destructive,
+        writes=writes,
         coercer=coercer,
         returns=returns,
         instances=instances,
@@ -227,7 +254,7 @@ def _register_tool(
 
 def _declared_read(
     tool_name: str,
-    verb: str | None,
+    resolved: OperationVerb,
     operation: Mapping[str, Any],
     dangerous: bool,
 ) -> bool:
@@ -235,14 +262,23 @@ def _declared_read(
     source = operation.get("read_operation")
     if source is None:
         return False
-    stated = isinstance(source, str) and bool(source.strip())
-    if not stated or verb != "POST" or dangerous or operation.get("destructive"):
+    named = isinstance(source, str) and bool(source.strip())
+    fits = resolved.verb in ("POST", None) or bool(resolved.reason)
+    if not named or not fits or dangerous or operation.get("destructive"):
         raise ValueError(
             f"operation tool {tool_name!r}: read_operation takes the vendor source "
             "of a POST that only reads, on a tool not declared destructive or "
             "owner-approved"
         )
-    return True
+    # The start never fails on a doubtful verb: the tool asks and the check names it.
+    return resolved.reason not in (CONTRADICTED, VERB_CHOSEN)
+
+
+def _declaration_below_verb(stated: str | None, resolved: OperationVerb) -> bool:
+    """Whether ``EFFECTS`` lowers a request the operation states or leaves open."""
+    if stated not in ("read", "write"):
+        return False
+    return resolved.verb in WRITE_VERBS or resolved.reason == VERB_CHOSEN
 
 
 def _vendor_output(
@@ -290,11 +326,26 @@ def _register_operation(
     coercer: Callable[[Any], Any],
     typed_returns: bool,
     instances: Any = None,
+    stated: str | None = None,
 ) -> bool:
-    verb = operation_verb(method, operation)
-    declared = is_declared_destructive(method)
+    resolved = resolve_verb(method, operation)
+    verb, reason = resolved.verb, resolved.reason
+    declared = is_declared_destructive(method) or bool(operation.get("destructive"))
     approval_required = bool(operation.get("owner_approval_required"))
-    reads = _declared_read(tool_name, verb, operation, declared or approval_required)
+    dangerous = declared or approval_required
+    reads = _declared_read(tool_name, resolved, operation, dangerous)
+    if declared and stated not in (None, "destructive"):
+        raise ValueError(
+            f"operation tool {tool_name!r}: EFFECTS states {stated!r} and the method "
+            "is declared destructive; keep one of the two"
+        )
+    if reads:
+        stated = "read"
+    elif _declaration_below_verb(stated, resolved):
+        stated, reason = None, DECLARED_BELOW_VERB
+    effect = operation_effect(
+        verb, declared_destructive=declared, declared_effect=stated
+    )
     effective_name = str(operation.get("name") or method_name)
     if _needs_owner_approval(effective_name, verb) and not approval_required:
         raise ValueError(
@@ -310,19 +361,13 @@ def _register_operation(
             method_name,
             verb,
             declared_destructive=declared,
-            approval_required=approval_required,
+            declared_effect=stated,
         ),
     }
-    if reads:
-        options["annotations"] = ToolAnnotations(
-            title=options["annotations"].title,
-            read_only_hint=True,
-            destructive_hint=False,
-            idempotent_hint=True,
-            open_world_hint=True,
-        )
-    annotations = options["annotations"]
-    options["meta"] = {"effect": operation_effect(annotations, verb)}
+    options["meta"] = {"effect": effect}
+    if reason and stated is None and not declared:
+        options["meta"][UNRESOLVED_META_KEY] = True
+        options["meta"][UNRESOLVED_REASON_META_KEY] = reason
     if reads:
         # A reviewer of the pack sees why a POST is a read.
         options["meta"]["scion/readOperation"] = operation["read_operation"]
@@ -338,12 +383,8 @@ def _register_operation(
         method=method,
         get_client=get_client,
         operation=operation,
-        destructive=not reads
-        and (
-            declared
-            or verb == "DELETE"
-            or is_destructive_action(method_name, operation)
-        ),
+        destructive=effect in (None, "destructive"),
+        writes=effect != "read",
         coercer=coercer,
         returns=_json_return(method) if typed_returns and not vendor else Any,
         instances=instances,
@@ -397,6 +438,14 @@ def register_method_tools(
     domains = _derive_domains(owners)
     untyped: set[str] = set(getattr(mcp, UNTYPED_TOOLS_ATTRIBUTE, set()))
     existing = _registered_names(mcp)
+    # The client class may come from another package than the connector.
+    packages = (calling_package(), top_package(client_cls))
+    stated = {
+        name: effect
+        for package in packages
+        if package
+        for name, effect in declared_effects(package).items()
+    }
     registered: list[str] = []
     for method_name in owners:
         operation = operations.get(method_name, {})
@@ -414,22 +463,62 @@ def register_method_tools(
             coercer=coercer,
             typed_returns=result_coercer is None,
             instances=instances,
+            stated=stated.get(tool_name),
         )
         if not typed:
             untyped.add(tool_name)
         existing.add(tool_name)
         registered.append(tool_name)
     setattr(mcp, UNTYPED_TOOLS_ATTRIBUTE, untyped)
+    _warn_unresolved(mcp, registered)
     return registered
 
 
-def _registered_names(mcp: Any) -> set[str]:
+def misstated_tools(tools: Iterable[Any]) -> dict[str, str]:
+    """The tools with a wrong statement about their effect, each with its reason code.
+
+    Each is served and asks before it runs; a release is refused until the
+    connector states one thing.
+    """
+    found = {
+        str(tool.name): str((tool.meta or {}).get(UNRESOLVED_REASON_META_KEY))
+        for tool in tools
+    }
+    return {name: code for name, code in sorted(found.items()) if code in _MISSTATED}
+
+
+def _warn_unresolved(mcp: Any, names: list[str]) -> None:
+    """One warning for each kind that counts and names the tools that ask to be safe."""
+    marked = [
+        tool
+        for tool in _registered_tools(mcp)
+        if tool.name in set(names) and (tool.meta or {}).get(UNRESOLVED_META_KEY)
+    ]
+    misstated = misstated_tools(marked)
+    if misstated:
+        logger.warning(
+            "%d operation tool(s) state two different effects and ask before each "
+            "call: %s",
+            len(misstated),
+            ", ".join(f"{name} ({code})" for name, code in misstated.items()),
+        )
+    unknown = sorted(str(tool.name) for tool in marked if tool.name not in misstated)
+    if unknown:
+        logger.warning(
+            "%d operation tool(s) do not state their HTTP method and ask before each "
+            "call; state it in the docstring or the manifest: %s",
+            len(unknown),
+            ", ".join(unknown),
+        )
+
+
+def _registered_tools(mcp: Any) -> list[Any]:
     provider = getattr(mcp, "_local_provider", None)
     components = getattr(provider, "_components", None)
     if not isinstance(components, dict):
-        return set()
-    return {
-        str(getattr(value, "name", ""))
-        for key, value in components.items()
-        if str(key).startswith("tool:")
-    }
+        return []
+    return [value for key, value in components.items() if str(key).startswith("tool:")]
+
+
+def _registered_names(mcp: Any) -> set[str]:
+    return {str(getattr(tool, "name", "")) for tool in _registered_tools(mcp)}

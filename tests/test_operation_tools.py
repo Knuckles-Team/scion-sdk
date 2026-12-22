@@ -6,6 +6,7 @@ import inspect
 import json
 from typing import Any, Literal
 
+import httpx
 import pytest
 from fastmcp import Client, FastMCP
 from mcp.shared.exceptions import MCPError
@@ -30,27 +31,37 @@ from scion_sdk.mcp.tool_surface import (
 )
 
 
+def _echo(request: httpx.Request) -> httpx.Response:
+    sent = {"method": request.method, "path": request.url.path}
+    return httpx.Response(200, json=sent | json.loads(request.content))
+
+
 class SampleBase:
+    def __init__(self) -> None:
+        self._http = httpx.Client(
+            base_url="https://api.invalid", transport=httpx.MockTransport(_echo)
+        )
+
     def request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         """Transport machinery, never a tool."""
-        return {"method": method, "path": path, **kwargs}
+        return self._http.request(method, path, json=kwargs).json()
 
 
 class SampleApi(SampleBase):
     def get_widget(self, widget_id: str, expand: bool | None = None) -> Any:
-        """Fetch one widget."""
+        """GET /widgets/{widget_id}: fetch one widget."""
         return self.request("GET", f"/widgets/{widget_id}", expand=expand)
 
     def create_widget(self, name: str, body: dict[str, Any] | None = None) -> Any:
-        """Create a widget."""
+        """POST /widgets: create a widget."""
         return self.request("POST", "/widgets", name=name, body=body)
 
     def replace_widget(self, widget_id: str, body: dict[str, Any]) -> Any:
-        """Replace a widget."""
+        """PUT /widgets/{widget_id}: replace a widget."""
         return self.request("PUT", f"/widgets/{widget_id}", body=body)
 
     def delete_widget(self, widget_id: str) -> Any:
-        """Delete a widget."""
+        """DELETE /widgets/{widget_id}: delete a widget."""
         return self.request("DELETE", f"/widgets/{widget_id}")
 
 
@@ -75,9 +86,9 @@ class ModelledApi:
 
 EXPECTED = {
     "sample_get_widget": (True, False, True),
-    "sample_create_widget": (False, False, False),
-    "sample_replace_widget": (False, False, True),
-    "sample_delete_widget": (False, True, True),
+    "sample_create_widget": (False, True, None),
+    "sample_replace_widget": (False, True, None),
+    "sample_delete_widget": (False, True, None),
 }
 
 
@@ -125,7 +136,9 @@ async def test_default_surface_is_one_typed_annotated_tool_per_operation() -> No
         "widget_id",
         "body",
     ]
-    assert tools["sample_create_widget"].description == "Create a widget."
+    assert tools["sample_create_widget"].description == (
+        "POST /widgets: create a widget."
+    )
     assert gated_tool_names(mcp) >= set(EXPECTED)
     assert getattr(mcp, UNTYPED_TOOLS_ATTRIBUTE) == set()
 
@@ -202,7 +215,7 @@ async def test_manifest_supplies_schema_name_description_and_verb() -> None:
         "type": "boolean"
     }
     assert patch.annotations.read_only_hint is False
-    assert patch.annotations.idempotent_hint is False
+    assert patch.annotations.idempotent_hint is None
     search = tools["sample_search_widgets"]
     assert search.input_schema["required"] == ["query"]
     assert search.annotations.read_only_hint is True
@@ -276,10 +289,11 @@ def test_verb_and_name_classification() -> None:
     assert operation_verb(ModelledApi.search_widgets) == "GET"
     assert operation_verb(ModelledApi.untyped) is None
     assert operation_verb(ModelledApi.untyped, {"http": "delete"}) == "DELETE"
-    listed = operation_annotations("list_widgets", None)
-    assert listed.read_only_hint is True and listed.idempotent_hint is True
-    removed = operation_annotations("remove_widget", None)
-    assert removed.read_only_hint is False and removed.destructive_hint is True
+    # Without a verb neither name says anything: both ask, and neither is a read.
+    for name in ("list_widgets", "remove_widget"):
+        unknown = operation_annotations(name, None)
+        assert unknown.read_only_hint is False and unknown.destructive_hint is True
+        assert unknown.idempotent_hint is None
     assert operation_prefix("home-assistant-agent") == "home_assistant"
     assert operation_prefix("jellyfin-mcp") == "jellyfin"
     assert operation_prefix("x", "custom") == "custom"
@@ -302,7 +316,7 @@ def test_default_result_coercion_is_json_ready() -> None:
 async def test_plain_json_return_hint_becomes_the_output_schema() -> None:
     class StatusApi:
         def get_status(self) -> dict[str, Any]:
-            """Status."""
+            """GET /status: the status."""
             return {"ok": True}
 
         def get_model(self) -> SearchModel:
@@ -413,10 +427,12 @@ async def test_keyword_field_is_exposed_under_its_wire_name() -> None:
     mcp: FastMCP[Any] = FastMCP("logs")
     register_method_tools(mcp, LogsApi, LogsApi, prefix="logs", manifest=manifest)
     tool = (await _listed(mcp))["logs_search_logs"]
-    assert set(tool.input_schema["properties"]) == {"from", "in"}
+    assert set(tool.input_schema["properties"]) == {"from", "in", "confirm"}
     assert tool.input_schema["required"] == ["in"]
     async with Client(mcp) as client:
-        result = await client.call_tool("logs_search_logs", {"from": 3, "in": "team"})
+        result = await client.call_tool(
+            "logs_search_logs", {"from": 3, "in": "team", "confirm": True}
+        )
     # The client receives the Python-safe names declared as python_name.
     assert result.data == {"from_": 3, "in_": "team"}
 

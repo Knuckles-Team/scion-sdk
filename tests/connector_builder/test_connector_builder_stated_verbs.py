@@ -1,0 +1,45 @@
+"""The check refuses what the server only marks (SCION-CONNECTOR-CONTROL-R960.6)."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from scion_sdk.connector_builder import cli
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize(
+    ("reason", "status"),
+    [
+        ("EFFECT_VERB_CONTRADICTED", 1),
+        ("EFFECT_DECLARED_BELOW_VERB", 1),
+        ("EFFECT_NOT_STATED", 0),
+        (None, 0),
+    ],
+)
+def test_the_check_refuses_two_statements_that_differ(
+    reason: str | None,
+    status: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def nothing(*_: Any) -> list[Any]:
+        return []
+
+    monkeypatch.setattr(cli.check_connector_contract, "check_project", nothing)
+    monkeypatch.setattr(cli.check_connector_contract, "check_sdk_rules", nothing)
+    monkeypatch.setattr(cli.scaffold_brief, "check_lock", nothing)
+    monkeypatch.setattr(cli.readme_check, "check_readme", nothing)
+    monkeypatch.setattr(cli, "check_commands", nothing)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    tool = SimpleNamespace(name="demo_look", meta={"effect_unresolved_reason": reason})
+    monkeypatch.setattr(cli, "served_tools", lambda _: [tool])
+    args = argparse.Namespace(repo=tmp_path, package="demo", catalog=None)
+    assert cli._check(args) == status
+    assert (f"{reason}: demo_look" in capsys.readouterr().out) == bool(status)

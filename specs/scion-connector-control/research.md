@@ -225,7 +225,7 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - D-6: The command is the SDK's own and the connector builder skill of the skill repository becomes a client of it, so the scaffold has one owner.
 - D-7: Latency and wall-clock targets are starting defaults with a recorded receipt, never a gate that blocks without its receipt.
 - D-8: The exception table declares reads only (`effect: read`); a destructive declaration is the `@destructive_operation` decorator's job (R943). One path per direction, so the table can never weaken a write.
-- D-9: An operation whose verb cannot be resolved never counts as a read and is never guessed from a name. The check names it (R960.8). It stops the build once the connector has a declaration file (R960.7). Before that it asks and carries a mark, so the stricter behaviour is visible and not silent.
+- D-9: An operation whose verb cannot be resolved never counts as a read and is never guessed from a name. The check names it (R960.8). It stops the release once the connector has a declaration file (R960.7). At the start it always asks and carries a mark, because a connector never stays away because of a check.
 - D-10: The exceptions carry no SDK version (R960.2). See D-18.
 - D-13: The declaration is one YAML file with a closed schema (R963.1). It replaces the typed module, the brief, the contract and source modules and the effect table of a connector in one change.
 - D-14: One system and several systems have one shape (R963.2). A special form for one system would give every reader two paths.

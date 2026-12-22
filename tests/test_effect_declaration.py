@@ -19,7 +19,7 @@ def test_a_declared_destructive_get_is_not_read_only() -> None:
     assert plain.read_only_hint is True
     assert declared.read_only_hint is False
     assert declared.destructive_hint is True
-    assert declared.idempotent_hint is False
+    assert declared.idempotent_hint is None
 
 
 @pytest.mark.parametrize(
@@ -40,13 +40,12 @@ def test_the_effect_name_tokens_are_destructive(name: str) -> None:
 
 
 def test_the_operation_effect_is_stated_only_when_exact() -> None:
-    assert operation_effect(operation_annotations("list_x", "GET"), "GET") == "read"
-    assert (
-        operation_effect(operation_annotations("remove_x", "DELETE"), "DELETE")
-        == "destructive"
-    )
-    assert operation_effect(operation_annotations("add_x", "POST"), "POST") == "write"
-    assert operation_effect(operation_annotations("frobnicate", None), None) is None
+    assert operation_effect("GET") == "read"
+    assert operation_effect("DELETE") == "destructive"
+    assert operation_effect("POST") == "destructive"
+    assert operation_effect("POST", declared_effect="read") == "read"
+    assert operation_effect("GET", declared_destructive=True) == "destructive"
+    assert operation_effect(None) is None
 
 
 def test_an_undeclared_writing_tool_is_a_finding() -> None:

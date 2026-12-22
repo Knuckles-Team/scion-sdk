@@ -22,6 +22,7 @@ from typing import Any
 
 from mcp.types import InputRequiredResult
 
+from scion_sdk.mcp._method_introspect import WRITE_VERBS
 from scion_sdk.mcp.call_context import current_tool_context
 from scion_sdk.mcp.concurrency import (
     fold_body_arguments,
@@ -126,7 +127,7 @@ def is_destructive_action(
     if operation:
         if operation.get("destructive") is not None:
             return bool(operation["destructive"])
-        if str(operation.get("http", "")).upper() == "DELETE":
+        if str(operation.get("http", "")).upper() in WRITE_VERBS:
             return True
     return bool(_DESTRUCTIVE_ACTION_TOKENS.intersection(action.casefold().split("_")))
 
