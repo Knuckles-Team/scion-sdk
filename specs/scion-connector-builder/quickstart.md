@@ -26,3 +26,4 @@ uv run pytest tests/connector_builder/test_connector_builder_api_surface.py
 ```
 
 Expected: the `Api` class holds one method per operation. Add `--upstream-proxy` to declare the provider MCP server as an optional upstream; it stays off until `EXAMPLE_UPSTREAM_PROXY` is true.
+- SCION-CONNECTOR-BUILDER-R048: `scion-connector agents --check .` in a connector repository, then `scion-connector agents --print .` to read every derived prompt.

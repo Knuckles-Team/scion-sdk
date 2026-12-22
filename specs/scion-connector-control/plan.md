@@ -1025,14 +1025,41 @@ Choices made in the rows. The declaration is TOML because the interpreter floor 
 
 Pre-untangled design, one line per answer.
 
-- Owner. This repository: unit `mcp` for the derivation (`scion_sdk/mcp/method_tools.py`), the table loader (`scion_sdk/mcp/effect_table.py`, new), the declaration merge (`scion_sdk/mcp/declared_effects.py`) and the served digest (`scion_sdk/mcp/data_resources.py`, `scion_sdk/mcp/declaration_resource.py`). The table file itself lives in each connector repository.
+- Owner. This repository: unit `mcp` for the derivation (`scion_sdk/mcp/method_tools.py`), the table loader (`scion_sdk/mcp/effect_table.py`, new), the declaration merge (`scion_sdk/mcp/declared_effects.py`) and the served digest (`scion_sdk/mcp/data_resources.py`, `scion_sdk/mcp/declaration_resource.py`). The exceptions live in the declaration file of each connector.
 - Cohesion. The verb machine, the exception table and the credential predicate change together and sit in `scion_sdk/mcp/`; the digest rides the existing `surfaces` map instead of a new schema field.
 - Dependency direction. `method_tools` imports `effect_table` downward; `effect_table` imports only `scion_sdk.version` and the stdlib; nothing imports `pipelines_hooks` (the gate stays the consumer).
-- Interface depth. `load_effect_table(package)` hides the schema, the codes and the merge; `operation_annotations(name, verb, ...)` keeps its signature and loses its name-token branches; `declared_effects(package)` keeps its return type and gains the operation-tool reads.
-- Special cases. An absent `effect_table.yml` is an empty table (migration is additive); an unresolvable verb fails closed destructive; `EFFECTS` (hand-written tools, R943) and the table (operation tools) are disjoint by construction and an overlap is refused `EFFECT_TABLE_ENTRY_INVALID`.
+- Special cases. An absent `effects` list is an empty table. An unknown verb asks and is marked, and it stops the build of a connector with a declaration file (R960.7, R960.8). `EFFECTS` (hand-written tools, R943) and the exceptions (operation tools) are disjoint, and an overlap refuses `EFFECT_TABLE_ENTRY_INVALID`.
+- Interface depth. `load_effect_table(package)` hides the schema, the codes and the merge; `operation_annotations(name, verb, ...)` keeps its signature and holds no name-token branch; `declared_effects(package)` keeps its return type and gains the operation-tool reads.
 - State. None at runtime beyond the loaded table; the loader result is cached per package for the server lifetime.
 - Environment. Everything runs offline; the gate builds the server in the connector's own interpreter (`scion_sdk.connector.build_server`), as it does today.
-- Choices made in the rows. YAML for the authoring file because the ecosystem manifests are YAML; canonical JSON for the digest because `SurfaceDigest` already hashes canonical members with the same function. The `write` middle state is retired for operation tools and kept for hand-written tools, because the verb machine has exactly two outcomes per operation. `sdk_version` mismatch refuses (`EFFECT_TABLE_SDK_MISMATCH`) because the digest ties table to SDK and the migration regenerates inside the rebuild (PIPE-RELEASE-R001.14), so no connector ever ships a stale table.
+- Choices made in the rows. The exceptions are part of the declaration file, because one fact has one place. The digest uses canonical JSON, because `SurfaceDigest` is already a SHA256 digest over canonical members. The `write` middle state is retired for operation tools and kept for hand-written tools, because the verb machine has exactly two outcomes for each operation.
+### Amendment: reads for the caller only (SCION-CONNECTOR-CONTROL-R968)
+- Owner. This repository, unit `mcp`: the declaration (`scion_sdk/mcp/caller_only.py`, new). The filter sits in `scion_sdk/manifest/resource_derivation.py`, the check in `scion_sdk/certify/pack_check.py` (new).
+- Dependency direction. The derivation reads the tool metadata and imports nothing from `mcp`. The check imports `connector` and `artifacts` downward.
+- Special cases. A list tool and a get tool of one resource are declared separately; a mapped sibling keeps its own descriptor.
+- State. None.
+- Choices made in the rows. A code declaration beside the method is chosen over an entry in `effect_table.yml`, because that table admits exceptions to the verb rule and this is no effect. A silent skip of unmapped reads is rejected, because it hides a missing class.
+- Release. The first release after 0.18.0. The connector changes follow that release.
+### Amendment: agent coverage (SCION-CONNECTOR-CONTROL-R961)
+Pre-untangled design, one line per answer.
+- Owner. This repository: `scion_sdk/surface_contracts/coverage.py` (new) owns the table, its canonical form and its digest. `scion_sdk/surface_contracts/_agents.py` owns the findings. The builder owns the rendering of roles.
+- Cohesion. The table, the acting-agent rule and the digest change together and sit in one module.
+- Dependency direction. `_agents.py`, `scion_sdk/mcp/data_resources.py` and the builder import `coverage`; `coverage` imports the frozen declaration types only.
+- Interface depth. Four functions: `agent_coverage`, `coverage_document`, `coverage_digest` and `load_agent_coverage`. Two call sites today: `scion_sdk/testing/surface_check.py` and `scion_sdk/mcp/data_resources.py`.
+- Special cases. None. A mounted tool, a condensed tool and an operation tool are all one `ToolCoverage` line.
+- State. None. The live table is computed on read; the packed document is a file in the wheel and never in the repository.
+- Environment. Offline; the server is built in process with no upstream call.
+The verb trace (R960.6), the check (R960.8) and the library entries (R960.9) land before the verb rule of R960.1 is switched on in a release. The stop (R960.7) comes with the declaration file (R963.1). Two reasons decide this. A connector without the file has no complete place to state an effect. About 1,000 tools stay unresolved in the first measurement, so a stop for all would hold back every connector that has one. The library entries come next, ordered by the number of tools that one entry resolves.
+### Runtime of a declared connector (SCION-CONNECTOR-CONTROL-R963, SCION-CONNECTOR-CONTROL-R964)
+- Owner: this repository, `scion_sdk/connector/` for the declaration and the runtime and `scion_sdk/testing/` for the comparison.
+- Cohesion: the declaration models, the description reader and the call path change together. The builder stays apart and only writes declarations.
+- Dependency direction: `scion_sdk/connector/runtime.py` imports `http`, `auth`, `config` and `mcp`. Nothing below imports it.
+- Interface depth: a connector imports `run` and nothing else. Code modules get a bound client.
+- Special cases: none for one system. A connector with one system is a map with one entry.
+- State: the clients, limits, breakers and the last status of each system live in the server process. Nothing is written to disk.
+- Environment: the start needs no setting and no network.
+The order of the work follows the risk: `R963.1`, `R963.2`, `R963.6` and `R963.13` first, because every other row uses their shape. The fixture connector with two small made-up interfaces is the first proof. The comparison of `R964` comes before the first real connector moves.
+A connector that has no `connector.yml` keeps its present form. The change that adds the file removes the former files, so no connector has two forms.
 
 ## Phase 2: Task approach
 
@@ -1091,6 +1118,7 @@ The `scion-connector` console script reaches `scion_sdk/connector/scaffold_cli.p
 
 ## Cross-repo seams
 
+- Preparation step of the fleet propagation: `RM-RELEASE-R015`, consumer `SCION-CONNECTOR-CONTROL-R961.8`; see [contracts/propagation-prepare.md](contracts/propagation-prepare.md).
 - Connector SDK import boundary with meristem (`SCION-CONNECTOR-CONTROL-R067`, consumer `MERISTEM-RUN-R016`): counterpart contract [meristem specs/run/contracts/scion-sdk.md](https://github.com/Knuckles-Team/meristem/blob/main/specs/run/contracts/scion-sdk.md); local document `contracts/meristem.md`.
 - Connector consumer of the upstream registry: `SCION-CONNECTOR-CONTROL-R914`, consumer `CONN-CRAFT-SUITE-API-APPS-R002`; see [contracts/upstream-registry.md](contracts/upstream-registry.md).
 - Release digest seam with the release workflow and the arbora host (`SCION-CONNECTOR-CONTROL-R650.1.2`, consumers `PIPE-RELEASE-R019` and `ARBORA-HOST-R037`); see [contracts/release-digest.md](contracts/release-digest.md).
@@ -1103,4 +1131,6 @@ The `scion-connector` console script reaches `scion_sdk/connector/scaffold_cli.p
 - Connector coverage report read by the pages site: `SCION-CONNECTOR-CONTROL-R954`, consumer `PIPE-PAGES-R105.2`; see [contracts/connector-coverage-report.md](contracts/connector-coverage-report.md).
 - Served effect declarations read by the connector-effects gate: `SCION-CONNECTOR-CONTROL-R960.1` to `R960.3`, consumers `PIPE-GATES-R133.1` to `PIPE-GATES-R133.4` (the `connector-effects` gate of `pipelines_hooks/connector/effects.py`, enforced on pipelines main); the gate reads `scion_sdk.mcp.declared_effects.declared_effects` and builds the server with `scion_sdk.connector.build_server`, so the admitted POST reads and the refused table codes travel through those two seams without a pipelines change to the rule engine; see [contracts/served-effect-declarations.md](contracts/served-effect-declarations.md).
 - Fleet rebuild carrying the effect tables without a connector commit: `SCION-CONNECTOR-CONTROL-R960.5`, provider `PIPE-RELEASE-R001.14` (`connector_sdk_rebuild_pipeline.yml`, `sdk-release` dispatch and daily check), consumer of `SCION-CONNECTOR-BUILDER-R043` (`sdk_pin`) and `SCION-QUALITY-RELEASE-R007`; see [contracts/effect-table-rebuild.md](contracts/effect-table-rebuild.md).
-- Governed actions (R955, R956, R957, R958, R958.1): the SDK consumes the engine record `MEDULLA-ORCH-VOCAB-R821.4` to `R821.6` and `R821.13`; see [contracts/governed-actions.md](contracts/governed-actions.md). New package `scion_sdk/governed/` holds the kind declarations (`kinds.py`), the executor (`executor.py`), the client (`client.py`) and the generated machine mirror (`mirror.py`). The three kinds are `connector.effect` (R955), `connector.destructive` (R956) and `connector.payment` (R957), chosen because they are the three existing SDK behaviours in which a principal other than the executor gates an effect: write-back approval, destructive confirmation and the payment approval callback.
+- Connector pack check run by the connector gates: `SCION-CONNECTOR-CONTROL-R968.2`, consumer `PIPE-GATES-R133`, whose child row for this check is not written yet; see [contracts/connector-pack-check.md](contracts/connector-pack-check.md).
+- Governed actions (R955, R956, R957, R958, R958.1): the engine record `MEDULLA-ORCH-VOCAB-R821.4` provides the one approval record; see [contracts/governed-actions.md](contracts/governed-actions.md). New package `scion_sdk/governed/` holds the kind declarations (`kinds.py`), the executor (`executor.py`) and the client (`client.py`). The three kinds are `connector.effect` (R955), `connector.destructive` (R956) and `connector.payment` (R957). The SDK proposes and reads. Arbora approves, sends `begin` and records the result; the connector sees a signed proof at the gate of R944.
+- Case lookup for the verifier port: `MEDULLA-DECISION-ENGINE-R911.8` provides, `SCION-CONNECTOR-CONTROL-R951` consumes; see [contracts/case-lookup-verifier.md](contracts/case-lookup-verifier.md).

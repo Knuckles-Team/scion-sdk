@@ -5,7 +5,7 @@ Consumer: pipelines PIPE-PAGES-R105.2
 
 ## Wire shape
 
-The release workflow writes `connector-coverage.json` and uploads it as the artifact `connector-coverage`. The file is `{schema: "connector-coverage-v1", generated_at, counts: {source_sync, tool_only, below_bar}, connectors: [{name, class, complete, failing_elements, last_release, last_release_date}]}` with connectors sorted by name. The pages site reads the file at build time and renders one table. It keeps no second list of connectors.
+The release workflow writes `connector-coverage.json` and uploads it as the artifact `connector-coverage`. The file is `{schema: "connector-coverage-v1", generated_at, counts: {source_sync, tool_only, below_bar}, connectors: [{name, class, complete, failing_elements, last_release, last_release_date, hand_lines: {api, product}}]}` with connectors sorted by name. The pages site reads the file at build time and renders one table. It keeps no second list of connectors.
 
 ## Refusal codes
 

@@ -366,6 +366,27 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T361 [US1] SCION-CONNECTOR-CONTROL-R944.1 An effect-gated tool never executes without a bound approval (formal).
 - [ ] T364 [US1] SCION-CONNECTOR-CONTROL-R946 A condensed tool declares its effect per action and the gate keys on the action.
 - [ ] T365 [US1] SCION-CONNECTOR-CONTROL-R947 A write that needs a human yes but is not destructive has its own effect class.
+- [ ] T420 [US1] SCION-CONNECTOR-CONTROL-R943.1 Declare the consequences of each writing tool and serve them in its metadata; bind `tests/test_declared_consequences.py::test_each_declared_consequence_is_served_and_each_fault_stops_the_start` (planned).
+  - Files: `scion_sdk/mcp/declared_effects.py`, `scion_sdk/surface_contracts/__init__.py`, new: `tests/test_declared_consequences.py`, `docs/capabilities.md`.
+  - Types: `CONSEQUENCE_VALUES: frozenset[str]`; `@dataclass(frozen=True) class Consequence: value: str; unless: str | None; allowed: tuple[str, ...]`; `declared_consequences(package: str) -> dict[str, tuple[Consequence, ...]]`.
+  - Wire: metadata key `consequences` of a served tool: a list of `{value, unless?, in?}`, or the word `unknown`. Wire change: yes (one additive metadata key).
+  - Refusal triggers: CONSEQUENCE_UNKNOWN: a value outside the closed set, or a table over its bound; CONSEQUENCE_ARGUMENT_UNKNOWN: `unless` names an argument that the input schema does not have; CONSEQUENCE_TOOL_UNKNOWN: an entry for a tool that is not served.
+  - Machine: n/a: the table is data and holds no lifecycle.
+  - Storage: n/a: nothing is stored. Migration: a connector adds the table when it moves to this SDK version.
+  - Flags: none.
+  - Semantics: concurrency: pure; idempotency: the same table gives the same metadata; durability: none.
+  - Limits: 512 tools, 9 entries for a tool, 32 values in one `in` list.
+  - Observability: one log line at start with the number of declared and unknown tools, without argument values.
+  - Security: the SDK grants nothing. A missing entry is served as `unknown`, never as an empty list, and no name or description is read to fill it.
+  - Out of scope: the decision that a consumer takes from the values, and the review of whether they are right.
+  - Accept: `uv run --frozen python -m pytest -q tests/test_declared_consequences.py`.
+  - Docs: `docs/capabilities.md` (one section with the nine values and one example).
+- [ ] T421 [US1] SCION-CONNECTOR-CONTROL-R943.2 Name the free-text arguments of a tool and refuse one that reaches the address; bind `tests/test_declared_consequences.py::test_a_content_argument_never_reaches_the_address` (planned).
+- [ ] T422 [US1] SCION-CONNECTOR-CONTROL-R943.3 Report every writing tool without declared consequences and print the review table; bind `tests/test_declared_consequences.py::test_a_writing_tool_without_consequences_fails_certification` (planned).
+- [ ] T423 [US1] SCION-CONNECTOR-CONTROL-R997 Move a connector's own HTTP client to the governed client and report what cannot be proven equal; bind `tests/test_governed_client_codemod.py::test_each_form_is_moved_or_reported_and_the_request_stays_equal` (planned).
+- [ ] T424 [US1] SCION-CONNECTOR-CONTROL-R981 Compare each step of a declared task with the served tool and its schema; bind `tests/test_tool_step_contracts.py::test_a_step_must_fit_the_served_schema` (planned).
+- [ ] T425 [US1] SCION-CONNECTOR-CONTROL-R976 Correct prompt files with derived values and list every other case; bind `tests/connector_builder/test_codemod_prompts.py::test_a_task_and_a_named_destructive_tool_are_corrected_once` (planned).
+- [ ] T426 [US1] SCION-CONNECTOR-CONTROL-R977 Add the package list and prove it by the content of two wheels; bind `tests/connector_builder/test_codemod_package_include.py::test_only_the_stray_folders_leave_the_wheel` (planned).
 - [ ] T368 [US1] SCION-CONNECTOR-CONTROL-R949 Validation workers start warm and are kept across the attempts of one request.
 - [ ] T362 [US1] SCION-CONNECTOR-CONTROL-R945 The browser sign-in ceremony is one explicit machine.
 - [ ] T363 [US1] SCION-CONNECTOR-CONTROL-R945.1 A sign-in code is exchanged at most once, before its deadline, and never recorded (formal).
@@ -417,10 +438,10 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T369 [US1] SCION-CONNECTOR-CONTROL-R960.1 Derive every operation tool's effect from its HTTP verb and delete the name-token classification.
   - Files: `scion_sdk/mcp/method_tools.py`, `scion_sdk/mcp/_method_introspect.py`, `scion_sdk/mcp/destructive.py`, `tests/test_effect_derivation.py` (new).
   - Types: `operation_annotations(name, verb, *, title=None, declared_destructive=False, approval_required=False) -> ToolAnnotations` keeps its signature; `operation_effect(annotations, verb) -> str | None` keeps its signature. New private helper `_verb_effect(verb) -> Literal["read", "destructive"] | None` maps GET/HEAD/OPTIONS to `read`, POST/PUT/PATCH/DELETE to `destructive`, anything else to `None`.
-  - Wire: served annotations for an operation tool: read verb -> `read_only_hint=True, destructive_hint=False, idempotent_hint=True`; write verb -> `read_only_hint=False, destructive_hint=True, idempotent_hint=None`; unknown verb -> the write-verb shape (fail closed). Meta `effect` is `read` or `destructive`. Wire change: yes (the served annotations of every operation tool change; no new field).
+  - Wire: served annotations for an operation tool: read verb -> `read_only_hint=True, destructive_hint=False, idempotent_hint=True`; write verb -> `read_only_hint=False, destructive_hint=True, idempotent_hint=None`; unknown verb -> the write-verb shape with the mark of R960.8; T377 stops the build when the declaration file exists. Meta `effect` is `read` or `destructive`. Wire change: yes (the served annotations of every operation tool change; no new field).
   - Refusal triggers: the confirmation refusals of SCION-CONNECTOR-CONTROL-R026.1 when a destructive operation is called unconfirmed (no new code here).
   - Machine: n/a: a pure function of the verb; the confirmation gate is the existing `guard_destructive`.
-  - Storage: none. Migration: the name-token branches (`_READ_TOKENS`, `is_destructive_action`, the `verb is None` read-token path) are deleted from the classification; an operation whose verb is unknown now fails closed destructive instead of guessing from its name.
+  - Storage: none. Migration: the name-token branches (`_READ_TOKENS`, `is_destructive_action`, the `verb is None` read-token path) are deleted from the classification; an operation whose verb is unknown is marked or stops the build (T377) and is never guessed from its name.
   - Flags: no flag; the operator setting `SCION_ALLOW_DESTRUCTIVE` keeps its meaning (R930.2).
   - Semantics: concurrency: pure; idempotency: the same verb always gives the same annotations; durability: none; the explicit `@destructive_operation` declaration keeps beating the verb (R943) and an R960.2 read entry keeps making a write verb a read.
   - Limits: none.
@@ -429,21 +450,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: the exception table (T370), the credential predicate (T372), the digest (T373), the hand-written `EFFECTS` table (R943, unchanged).
   - Docs: `docs/connector-sync.md` (the verb rule).
   - Accept: `uv run pytest tests/test_effect_derivation.py -q`.
-- [ ] T370 [US1] SCION-CONNECTOR-CONTROL-R960.2 Add the versioned, data-only `effect_table.yml` schema and its loader with named codes.
-  - Files: `scion_sdk/mcp/effect_table.py` (new), `tests/test_effect_table.py` (new).
-  - Types: `@dataclass(frozen=True) class EffectEntry: operation: str; effect: Literal["read"]; why: str; test: str; output_model: OutputModel | None`; `@dataclass(frozen=True) class OutputModel: fields: tuple[str, ...]`; `@dataclass(frozen=True) class EffectTable: table_version: int; sdk_version: str; entries: tuple[EffectEntry, ...]`; `load_effect_table(package: str, root: Path | None = None) -> EffectTable`; `class EffectTableError(ValueError)` carrying `.code`.
-  - Wire: the file `effect_table.yml` at the connector package root with `table_version`, `sdk_version`, `entries: [{operation, effect, why, test, output_model: {fields} | null}]`. Absent file = empty table. Wire change: new file, no served field yet.
-  - Refusal triggers: EFFECT_TABLE_UNREADABLE (present but undecodable), EFFECT_TABLE_SCHEMA_INVALID (field outside the closed schema or wrong type), EFFECT_TABLE_VERSION_UNSUPPORTED (`table_version` outside `{1}`), EFFECT_TABLE_SDK_MISMATCH (`sdk_version` != installed scion-sdk version), EFFECT_TABLE_ENTRY_INVALID (`effect` != `read`, empty `why`/`test`, `operation` not an operation method of the connector, `output_model.fields` empty or duplicated), EFFECT_TABLE_DUPLICATE_OPERATION, EFFECT_TABLE_OUTPUT_MODEL_OPEN (model not a closed named model).
-  - Machine: n/a: one pass over the document; the loaded table is cached per package for the server lifetime.
-  - Storage: the connector's `effect_table.yml` is the only storage; the loader reads it, never writes it. Migration: additive (an absent file is an empty table).
-  - Flags: no flag.
-  - Semantics: concurrency: the cached load is read-only after the first; idempotency: the same file gives the same table; durability: none; the loader is pure over the document and the installed version.
-  - Limits: the document is at most 1 MiB and at most 1000 entries; a larger document is EFFECT_TABLE_SCHEMA_INVALID.
-  - Observability: a refusal names its code and the offending entry index; success is silent.
-  - Security: the table carries no credential and no tenant data; it is data only (no code, no import, no name pattern).
-  - Out of scope: the served digest (T373), the credential predicate (T372), the merge into `declared_effects` (T371).
-  - Docs: `docs/connector-sync.md` (the table schema and the codes).
-  - Accept: `uv run pytest tests/test_effect_table.py -q`.
+- [ ] T370 [US1] SCION-CONNECTOR-CONTROL-R960.2 Read the `effects` list of the declaration with named codes; bind `tests/test_effect_table.py::test_each_invalid_table_is_refused_with_its_named_code` (planned).
 - [ ] T371 [US1] SCION-CONNECTOR-CONTROL-R960.2 Wire the table into registration and serve the admitted read through `declared_effects`.
   - Files: `scion_sdk/mcp/method_tools.py`, `scion_sdk/mcp/declared_effects.py`, `scion_sdk/connector/_serve.py`, `tests/test_effect_table.py`.
   - Types: `declared_effects(package: str) -> dict[str, str]` keeps its return type and merges the connector `EFFECTS` (hand-written tools) with the operation-tool reads the table admits. New private `_operation_reads(table, client_cls, prefix) -> dict[str, str]` maps a served tool name to `read` for each admitted operation.
@@ -474,37 +481,11 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: the verb machine (T369), the digest (T373), the gate's own word lists (pipelines, unchanged).
   - Docs: `docs/connector-sync.md` (the credential rule).
   - Accept: `uv run pytest tests/test_credential_reads.py -q`.
-- [ ] T373 [US1] SCION-CONNECTOR-CONTROL-R960.4 Make the table deterministic and serve its SHA-256 digest as the `effects` surface.
-  - Files: `scion_sdk/mcp/effect_table.py`, `scion_sdk/mcp/data_resources.py`, `scion_sdk/mcp/declaration_resource.py`, `tests/test_effect_digest.py` (new).
-  - Types: `canonical_table_json(table: EffectTable) -> bytes` (json.dumps with `sort_keys=True, separators=(",", ":"), ensure_ascii=False`, UTF-8); `table_digest(table: EffectTable) -> str` (sha256 hex, 64 chars); `_surface_summary` gains the `effects` member group.
-  - Wire: the served `connector://resources` body carries `surfaces.effects = {count: <entries>, sha256: <hex>}` beside the six existing surfaces. Wire change: one new `surfaces` key (the map is already `dict[str, SurfaceDigest]`).
-  - Refusal triggers: none of its own; a loader refusal keeps its R960.2 code and the declaration is not served.
-  - Machine: n/a: one pass to canonicalise and hash.
-  - Storage: none. Migration: none.
-  - Flags: no flag.
-  - Semantics: concurrency: pure; idempotency: the same table gives the same bytes and digest; durability: none; the generator is a pure function of the API description and the SDK version, so the same inputs give byte-identical tables.
-  - Limits: none.
-  - Observability: the served `surfaces.effects` count and digest.
-  - Security: the digest names no credential and no tenant data; it is a hash of the table.
-  - Out of scope: the table schema (T370), the credential predicate (T372), the rebuild (T374).
-  - Docs: `docs/connector-sync.md` (the digest).
-  - Accept: `uv run pytest tests/test_effect_digest.py -q`.
-- [ ] T374 [US1] SCION-CONNECTOR-CONTROL-R960.5 Carry the fleet with one version bump: regenerate the table in the rebuild and admit it by SDK version.
-  - Files: `scion_sdk/mcp/effect_table.py`, `scion_sdk/connector_builder/sdk_pin.py`, `tests/test_effect_migration.py` (new).
-  - Types: `installed_sdk_version() -> str`; the loader's `EFFECT_TABLE_SDK_MISMATCH` check against it; the generator stamps `sdk_version` from it.
-  - Wire: the rebuild (`connector_sdk_rebuild_pipeline.yml`, PIPE-RELEASE-R001.14) regenerates `effect_table.yml` inside each image build with the new `sdk_version`; `sdk_pin` holds the range. Wire change: none in the SDK beyond the version stamp.
-  - Refusal triggers: EFFECT_TABLE_SDK_MISMATCH when a table is stamped with another SDK version.
-  - Machine: n/a.
-  - Storage: the regenerated table in the image. Migration: one version bump, no connector commit; an absent table is an empty table and migrates unchanged.
-  - Flags: no flag.
-  - Semantics: concurrency: the rebuild is one connector at a time; idempotency: the same description and SDK version give the same table; durability: the image carries the table.
-  - Limits: none.
-  - Observability: the served `surfaces.effects` digest per connector after the rebuild.
-  - Security: no credential crosses; the table is data only.
-  - Out of scope: the pipelines workflow itself (PIPE-RELEASE-R001.14, cross-package), fixing a failing connector (its own repository).
-  - Docs: `docs/connector-sync.md` (the migration).
-  - Accept: `uv run pytest tests/test_effect_migration.py -q`.
-- [ ] T375 [US1] SCION-CONNECTOR-CONTROL-R960 Prove the rollup over the fixture fleet: no both-hints-true, no name-derived effect, every write-verb read traced to an entry, byte-identical digests.
+- [ ] T373 [US1] SCION-CONNECTOR-CONTROL-R960.4 Serve the digest of the exceptions as the `effects` surface; bind `tests/test_effect_digest.py::test_the_served_declaration_carries_the_effects_surface_digest` (planned).
+- [ ] T374 [US1] SCION-CONNECTOR-CONTROL-R960.5 Move the fleet to verb effects by rebuild and named changes; bind `tests/test_effect_migration.py::test_a_connector_moves_or_keeps_its_last_image` (planned).
+- [ ] T375 [US1] SCION-CONNECTOR-CONTROL-R960 Prove the rollup over the fixture fleet: no both-hints-true, no name-derived effect, every write-verb read traced to an entry, equal digests for equal exceptions.
+- [ ] T441 [US1] SCION-CONNECTOR-CONTROL-R995.1 A data location states its system role and its mirrors
+- [ ] T442 [US1] SCION-CONNECTOR-CONTROL-R995.2 A tool marks a sensitive result
   - Files: `tests/test_effect_derivation.py`, `tests/test_effect_table.py`, `tests/test_credential_reads.py`, `tests/test_effect_digest.py`, `tests/test_effect_migration.py`.
   - Types: none new; the rollup asserts across the served fixture tools.
   - Wire: none.
@@ -522,75 +503,174 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T376 [US1] SCION-CONNECTOR-CONTROL-R955 A connector effect is a governed action of kind connector.effect.
   - Files: new: `scion_sdk/governed/__init__.py`, new: `scion_sdk/governed/kinds.py`, new: `tests/governed/fake_engine.py`, `scion_sdk/writeback/service.py`, `scion_sdk/writeback/authorization.py`, `scion_sdk/writeback/recorded_approval.py`, `scion_sdk/writeback/repository_transport.py`, new: `tests/governed/test_connector_effect_kind.py`.
   - Types: in `scion_sdk/governed/kinds.py`. `CONNECTOR_EFFECT_KIND: GovernedKindDecl` (frozen pydantic model mirroring `GovernedActionKindDecl` of the engine: `kind: str`, `owner: str`, `effect_class: str`, `approver_rule: str`, `approver_scopes: tuple[str, ...]`, `self_approval: str`, `scope: str`, `pending_ttl_s: int`, `execute_deadline_s: int`, `revocable: bool`, `secret_bearing: bool`, `executor: GovernedExecutorDecl`, `params_schema: dict[str, object]`); `GovernedExecutorDecl(operation: str, idempotent_by_action_id: bool, inline: bool)`; `propose_connector_effect(client: GovernedActionClient, change_set: SourceChangeSet) -> GovernedActionRecord`.
-  - Wire: `GovernedActionPropose{tenant, kind: 'connector.effect', params: {connector, source, change_set_id, change_set_digest, base_version}, idempotency_key: change_set_id}` and `GovernedActionRead{Action{action_id}}` as in the seam document of `MEDULLA-ORCH-VOCAB-R821.4`. Wire change: no (the methods are the engine's; this row adds a caller).
-  - Refusal triggers: GOVERNED_DIGEST_MISMATCH: the digest the request carries differs from the stored `bound_digest` at `begin` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/executor.py`); GOVERNED_ALREADY_SPENT: a second `begin` for the same action (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_EXPIRED: `begin` after `expires_at_ms` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_ACTION_NOT_FOUND: the action id is unknown or foreign to the tenant (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); TRANSITION_REFUSED: `begin` on an action not in `Approved` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine).
-  - Machine: n/a: the machine is the engine's governed-action machine (`MEDULLA-ORCH-VOCAB-R821.2`); this row adds no state or edge.
+  - Wire: `GovernedActionPropose{tenant, kind: 'connector.effect', params: {connector, source, change_set_id, change_set_digest, base_version}, idempotency_key: change_set_id}` as in the seam document of `MEDULLA-ORCH-VOCAB-R821.4`. Wire change: no (the method is the engine's; this row adds a caller).
+  - Refusal triggers: APPROVAL_GATE_REQUIRED: `apply` runs in a call that the gate did not admit (declared in `scion_sdk/mcp/approval.py`); APPROVAL_BINDING_MISMATCH: the stored change set has another digest than the call (declared in `scion_sdk/writeback/repository_transport.py`); GOVERNED_OUTCOME_UNCERTAIN: the effect answers `uncertain` (declared in `scion_sdk/governed/executor.py`).
+  - Machine: n/a: arbora moves the engine's governed-action machine (`MEDULLA-ORCH-VOCAB-R821.2`); this row adds no state or edge.
   - Storage: no SDK storage: the approval record and its lookup in `scion_sdk/writeback/recorded_approval.py` are deleted. Migration: none, a hard cutover; an approval recorded before the cutover is not honoured and the change set is proposed again.
   - Flags: n/a: no feature flag; every build profile of the SDK includes the kind.
-  - Semantics: Concurrency: two `apply` calls for one change set resolve at the engine's single `begin` (one wins, the other raises `GOVERNED_ALREADY_SPENT`). Idempotency: the proposal idempotency key is the change-set id, so a repeated propose answers the stored action, and the effect is applied idempotently by `action_id` (R958). Durability: the action, its approvals and its audit are the engine's; the SDK stores nothing.
-  - Limits: params fields 1 to 256 bytes each; `pending_ttl_s` 604800; `execute_deadline_s` 60; at most one `begin` per action.
-  - Observability: log line `governed.effect` with `action_id`, `kind`, `state` and `outcome` (no params, no payload); counter `scion_governed_effect_total{outcome}`.
-  - Security: scope `connector:approve-effect` is held by the approver, never by the proposer or the executor process; every call carries the verified tenant, and a foreign tenant's action reads as absent (`GOVERNED_ACTION_NOT_FOUND`).
-  - Out of scope: the engine's record, machine and kind registry (`MEDULLA-ORCH-VOCAB-R821`), the served approval surface (`ARBORA-OPS-R945`), the executor protocol (`SCION-CONNECTOR-CONTROL-R958`) and the source call itself.
+  - Semantics: Concurrency: two `apply` calls with one proof are decided when arbora spends it: one wins, the other refuses `approval_spent` at the gate. Idempotency: the proposal key is the change-set id, so a repeated dry run answers the stored action. Durability: the action, its approvals and its audit are the engine's; the SDK stores nothing.
+  - Limits: params fields 1 to 256 bytes each; `pending_ttl_s` 604800; `execute_deadline_s` 900; one source call for one approval.
+  - Observability: log line `governed.effect` with `action_id`, `kind` and `outcome` (no params, no payload); counter `scion_governed_effect_total{outcome}`.
+  - Security: scope `connector:approve-effect` is held by the approver, never by the proposer or the connector; every call carries the verified tenant.
+  - Out of scope: the engine's record, machine and kind registry (`MEDULLA-ORCH-VOCAB-R821`), the served approval surface (`ARBORA-OPS-R945`), the proof and its verifier (`SCION-CONNECTOR-CONTROL-R944` and its children) and the source call itself.
   - Accept: `uv run --frozen python -m pytest -q tests/governed/test_connector_effect_kind.py tests/test_writeback.py`.
-  - Docs: `specs/scion-connector-control/plan.md` (governed actions section and the seam line), `specs/scion-governed-writeback/requirements.md` (R004.1 and R004.7 code names, in the implementing change).
-- [ ] T377 [US1] SCION-CONNECTOR-CONTROL-R956 A destructive tool call is a governed action of kind connector.destructive.
-  - Files: new: `scion_sdk/governed/kinds.py` (created by SCION-CONNECTOR-CONTROL-R955; this row adds `CONNECTOR_DESTRUCTIVE_KIND`), `scion_sdk/mcp/confirmation.py`, `scion_sdk/mcp/action_dispatch.py`, `scion_sdk/mcp/_method_invoke.py`, `scion_sdk/mcp/call_context.py`, new: `tests/governed/test_destructive_kind.py`.
-  - Types: in `scion_sdk/governed/kinds.py`: `CONNECTOR_DESTRUCTIVE_KIND: GovernedKindDecl`; `def arguments_digest(arguments: Mapping[str, object]) -> str` (lowercase hex SHA-256 of canonical JSON with sorted keys and no whitespace); `async def confirm_through_governed_action(ctx: Context, connector: str, operation: str, arguments: Mapping[str, object]) -> GovernedActionRecord | None` (None when the caller did not accept).
-  - Wire: `GovernedActionPropose{kind: 'connector.destructive', params: {connector, operation, arguments_digest}, idempotency_key: request_id}`, then `GovernedActionTransition{event: 'preview'}`, `{event: 'approve'}` or `{event: 'withdraw'}`, and `{event: 'begin'}`. Wire change: no (the engine's methods).
-  - Refusal triggers: GOVERNED_DIGEST_MISMATCH: the `arguments_digest` at `begin` differs from the stored params (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through by `scion_sdk/governed/executor.py`); GOVERNED_ALREADY_SPENT: a repeated `begin` for the action (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_EXPIRED: the 300 second pending window passed before confirmation (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); TRANSITION_REFUSED: `approve` or `begin` in a state without that edge (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine).
-  - Machine: n/a: the machine is the engine's (`MEDULLA-ORCH-VOCAB-R821.2`); the rule `proposer_confirm` takes edge G07 on the proposer's own `approve`.
+  - Docs: `specs/scion-connector-control/plan.md` (governed actions section and the seam line), `specs/scion-governed-writeback/requirements.md` (R004.1 and R004.7, in the implementing change).
+- [ ] T377 [US1] SCION-CONNECTOR-CONTROL-R956 A destructive tool call that arbora sends is a governed action of kind connector.destructive.
+  - Files: new: `scion_sdk/governed/kinds.py` (created by SCION-CONNECTOR-CONTROL-R955; this row adds `CONNECTOR_DESTRUCTIVE_KIND`), `scion_sdk/mcp/confirmation.py`, new: `tests/governed/test_destructive_kind.py`.
+  - Types: in `scion_sdk/governed/kinds.py`: `CONNECTOR_DESTRUCTIVE_KIND: GovernedKindDecl`. `ctx_confirm_destructive` keeps its signature.
+  - Wire: none from the SDK: arbora sends the proposal and the events. Wire change: no.
+  - Refusal triggers: APPROVAL_REQUIRED: a destructive call has no proof (declared in `scion_sdk/mcp/approval.py`); APPROVAL_GATE_REQUIRED: a destructive tool is reached without the gate (declared in `scion_sdk/mcp/approval.py`).
+  - Machine: n/a: arbora moves the engine's machine (`MEDULLA-ORCH-VOCAB-R821.2`).
   - Storage: n/a: the SDK stores nothing; the request-id ledger of R050.4 (1024 entries) is unchanged. Migration: none.
   - Flags: n/a: no feature flag; every build profile includes the kind.
-  - Semantics: Concurrency: the single `begin` of the engine admits one dispatch per action. Idempotency: the propose key is the request id, so a repeated MCP request answers the stored action and the ledger of R050.4 answers `recovery_unavailable`; the backend call is not idempotent and is made at most once. Durability: the confirmation and its audit event are the engine's.
-  - Limits: `pending_ttl_s` 300; `execute_deadline_s` 60; `arguments_digest` 64 hex characters; the request-id ledger keeps 1024 entries.
+  - Semantics: Concurrency: one spent proof admits one dispatch. Idempotency: the backend call is not idempotent and is made at most once; the ledger of R050.4 answers a repeated request id with `recovery_unavailable`. Durability: the approval and its audit are the engine's.
+  - Limits: `pending_ttl_s` 3600; `execute_deadline_s` 900; `call_digest` 64 hex characters.
   - Observability: log line `governed.destructive` with `action_id`, `operation` and `outcome` (never the arguments); counter `scion_governed_destructive_total{outcome}`.
-  - Security: scope `connector:confirm-destructive` is held by the caller; the executor never approves; the verified tenant is on every call and a foreign action reads as absent.
-  - Out of scope: the elicitation protocol and its acceptance rules (`SCION-CONNECTOR-CONTROL-R026.1`), the served approval for a plan (`ARBORA-OPS-R901`) and the engine record.
+  - Security: scope `connector:approve-destructive` is held by the approver; the connector never approves; a `confirm` argument is never an approval when arbora sends the call.
+  - Out of scope: the acceptance rules of the elicitation (`SCION-CONNECTOR-CONTROL-R026.1`), the proof and its verifier (`SCION-CONNECTOR-CONTROL-R944` and its children), plans (`ARBORA-OPS-R901`) and the engine record.
   - Accept: `uv run --frozen python -m pytest -q tests/governed/test_destructive_kind.py tests/test_mcp_confirmation_roundtrip.py`.
   - Docs: `specs/scion-connector-control/plan.md` (governed actions section).
 - [ ] T378 [US1] SCION-CONNECTOR-CONTROL-R957 A payment is a governed action of kind connector.payment.
   - Files: new: `scion_sdk/governed/kinds.py` (created by SCION-CONNECTOR-CONTROL-R955; this row adds `CONNECTOR_PAYMENT_KIND`), `scion_sdk/http/payments.py`, `scion_sdk/mcp/confirmation.py`, new: `tests/governed/test_payment_kind.py`.
-  - Types: in `scion_sdk/governed/kinds.py`: `CONNECTOR_PAYMENT_KIND: GovernedKindDecl`. In `scion_sdk/http/payments.py`: `PaymentRecord` gains `action_id: str | None = None`; `PaymentGate.decide` is unchanged in signature; `async def governed_payment_approver(ctx: Context, challenge: PaymentChallenge, timeout_s: float) -> str | None` (the action id after `begin`, or None).
-  - Wire: `GovernedActionPropose{kind: 'connector.payment', params: {transaction_id, amount, currency, payee, request_url_digest}, idempotency_key: transaction_id}`, `GovernedActionRead{Action{action_id}}` polled with the backoff of `scion_sdk/ingest/backoff.py`, then `GovernedActionTransition{event: 'begin'}`. Wire change: no.
-  - Refusal triggers: GOVERNED_DIGEST_MISMATCH: the amount, currency or payee at `begin` differs from the approved params (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through by `scion_sdk/governed/executor.py`); GOVERNED_ALREADY_SPENT: a second `begin` for the same transaction (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_EXPIRED: the 120 second pending window or the 30 second execute window passed (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); TRANSITION_REFUSED: `begin` on an action not `Approved` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine). The local reasons of R049.4 stay (`over_budget`, `no_context`, `unsupported_scheme`; `not_approved` now also covers a wait that ended without `Approved`).
-  - Machine: n/a: the machine is the engine's (`MEDULLA-ORCH-VOCAB-R821.2`); no edge is added.
-  - Storage: n/a: the SDK stores nothing; the `PaymentRecord` entity gains one field. Migration: none, the field is optional and absent on earlier records.
+  - Types: in `scion_sdk/governed/kinds.py`: `CONNECTOR_PAYMENT_KIND: GovernedKindDecl`. In `scion_sdk/http/payments.py`: `PaymentRecord` and `PaymentRefused` gain `action_id: str | None = None`; `PaymentGate.decide` keeps its signature.
+  - Wire: `GovernedActionPropose{kind: 'connector.payment', params: {connector, amount, currency, payee, request_url_digest}, idempotency_key: transaction_id}`; the proof arrives in `_meta["arbora/payment_proof"]`. Wire change: one optional `_meta` key on `tools/call`.
+  - Refusal triggers: APPROVAL_UNBOUND: the proof names another amount, currency, payee or URL digest (declared in `scion_sdk/mcp/approval.py`); APPROVAL_EXPIRED: the proof is past its end time (declared in `scion_sdk/mcp/approval.py`); APPROVAL_SPENT: the proof was used before (declared in `scion_sdk/mcp/approval.py`); GOVERNED_OUTCOME_UNCERTAIN: the effect answers `uncertain` (declared in `scion_sdk/governed/executor.py`). The local reasons of R049.4 stay (`over_budget`, `not_approved`, `no_context`, `unsupported_scheme`).
+  - Machine: n/a: arbora moves the engine's machine (`MEDULLA-ORCH-VOCAB-R821.2`).
+  - Storage: n/a: the SDK stores nothing; `PaymentRecord` gains one field. Migration: none, the field is optional and absent on earlier records.
   - Flags: n/a: no feature flag; the kind is used only by clients built with payment options.
-  - Semantics: Concurrency: one challenge resolves to one action and one `begin`. Idempotency: the propose key is the transaction id and the executor is idempotent by action id, so a retried resend carries one payment. Durability: the approval and audit are the engine's; the record is written to the engine by the connector's ingest.
-  - Limits: `pending_ttl_s` 120; `execute_deadline_s` 30; the wait for `Approved` is at most the remaining call deadline, never over 120 seconds; the budget defaults of R049.7 stay 0.
+  - Semantics: Concurrency: one proof sends one header. Idempotency: the payment carries the approval id as its key; a second equal payment needs a second approval. Durability: the approval and audit are the engine's; the record is written by the ingest of the connector.
+  - Limits: `pending_ttl_s` 3600; `execute_deadline_s` 900; the call does not wait for an approval; the budget defaults of R049.7 stay 0.
   - Observability: log line `governed.payment` with `action_id`, `currency` and `outcome` (never the payee or the header); counter `scion_governed_payment_total{outcome}`.
-  - Security: scope `connector:approve-payment` is held by the approver, never by the proposer or the executor; the payment header is never logged; every call carries the verified tenant.
-  - Out of scope: the budget and challenge model (`SCION-CONNECTOR-CONTROL-R049.1`), the payment scheme itself, and the engine record.
+  - Security: scope `connector:approve-payment` is held by the approver, never by the proposer or the connector; the payment header and the proof are never logged.
+  - Out of scope: the budget and challenge model (`SCION-CONNECTOR-CONTROL-R049.1`), the payment scheme itself, the engine record and the repeated call, which arbora sends.
   - Accept: `uv run --frozen python -m pytest -q tests/governed/test_payment_kind.py tests/test_http_payments.py`.
   - Docs: `specs/scion-connector-control/plan.md` (governed actions section).
-- [ ] T379 [US1] SCION-CONNECTOR-CONTROL-R958 The connector executor spends an approval once and never retries a spent effect.
-  - Files: new: `scion_sdk/governed/__init__.py`, new: `scion_sdk/governed/executor.py`, `scion_sdk/ingest/backoff.py`, `scion_sdk/exceptions.py`, new: `tests/governed/test_executor.py`.
-  - Types: in `scion_sdk/governed/executor.py`. `class EffectResult(BaseModel)` frozen: `outcome: Literal['ok', 'err', 'uncertain']`, `result_ref: str | None` (at most 256 bytes), `reason: str | None` (at most 64 bytes, `[a-z0-9_.-]+`). `class GovernedOutcomeUncertain(RefusalError)` with reason `GOVERNED_OUTCOME_UNCERTAIN`. `class GovernedActionExecutor`: `__init__(self, client: GovernedActionClient, *, finish_attempts: int = 3)`, `async def run(self, action_id: str, bound_digest: str, effect: Callable[[str], Awaitable[EffectResult]]) -> GovernedActionRecord`.
-  - Wire: `GovernedActionRead{Action{action_id}}` then `GovernedActionTransition{action_id, event: 'begin' | 'finish_ok' | 'finish_err', evidence: {bound_digest, result_ref, reason}}` as in the seam document of `MEDULLA-ORCH-VOCAB-R821.4`. Wire change: no.
-  - Refusal triggers: GOVERNED_ALREADY_SPENT: the engine answers it for any `begin` on an action with `begun_at_ms` set, or the executor finds `Executing` or later after a transport failure of `begin` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/executor.py`); GOVERNED_DIGEST_MISMATCH: the held digest differs from the stored one at `begin` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_EXPIRED: `begin` after `expires_at_ms` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_EXECUTOR_NOT_PROCESS: the caller is not the process identity of the kind's owner (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_ACTION_NOT_FOUND: the id is unknown or foreign to the tenant (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); TRANSITION_REFUSED: the state is not `Approved` at step 1, or `finish` meets a terminal state (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_OUTCOME_UNCERTAIN: the effect returns `uncertain` (declared in `scion_sdk/governed/executor.py`).
-  - Machine: n/a: the executor follows the engine's governed-action machine (`MEDULLA-ORCH-VOCAB-R821.2`) edges G10, G11 and G12 and adds none.
+- [ ] T379 [US1] SCION-CONNECTOR-CONTROL-R958 The connector executor runs an effect once in an admitted call.
+  - Files: new: `scion_sdk/governed/__init__.py`, new: `scion_sdk/governed/executor.py`, `scion_sdk/exceptions.py`, new: `tests/governed/test_executor.py`.
+  - Types: in `scion_sdk/governed/executor.py`. `class EffectResult(BaseModel)` frozen: `outcome: Literal['ok', 'err', 'uncertain']`, `result_ref: str | None` (at most 256 bytes), `reason: str | None` (at most 64 bytes, `[a-z0-9_.-]+`). `class GovernedOutcomeUncertain(RefusalError)` with reason `GOVERNED_OUTCOME_UNCERTAIN`. `class GovernedActionExecutor`: `async def run(self, approval_id: str, effect: Callable[[str], Awaitable[EffectResult]]) -> EffectResult`.
+  - Wire: `_meta["arbora/effect_outcome"]` of the tool result: `{action_id, outcome, result_ref, reason}`. Wire change: one optional `_meta` key.
+  - Refusal triggers: APPROVAL_GATE_REQUIRED: no spent proof belongs to this effect in this call (declared in `scion_sdk/mcp/approval.py`); GOVERNED_OUTCOME_UNCERTAIN: the effect answers `uncertain` (declared in `scion_sdk/governed/executor.py`).
+  - Machine: n/a: arbora sends `begin`, `finish_ok` and `finish_err` of the engine's machine (`MEDULLA-ORCH-VOCAB-R821.2`).
   - Storage: n/a: the executor keeps no state between calls. Migration: none.
   - Flags: n/a: no feature flag; every build profile includes the executor.
-  - Semantics: Concurrency: two executors for one action race at the engine's compare-and-set on `begin`, and the loser raises `GOVERNED_ALREADY_SPENT` without calling the effect. Idempotency: the effect receives `action_id` as its key and the `finish` writes are safe to repeat because the executor reads the state first. Durability: the engine commits state and audit in one transaction; the executor writes nothing locally.
-  - Limits: 3 `finish` attempts; backoff from `scion_sdk/ingest/backoff.py`; `result_ref` at most 256 bytes; `reason` at most 64 bytes; exactly 1 `begin` per action.
-  - Observability: log line `governed.execute` with `action_id`, `kind`, `step` (`begin`, `effect`, `finish`) and `outcome`; counter `scion_governed_execute_total{outcome}`; the effect's own trace is unchanged.
-  - Security: the caller must be the process identity of the kind's owner (`GOVERNED_EXECUTOR_NOT_PROCESS`); the executor never approves; every call carries the verified tenant and a foreign tenant's action reads as absent.
-  - Out of scope: the effect itself, the expiry job (`MEDULLA-ORCH-VOCAB-R821.8`), the single-spend race proof (`MEDULLA-ORCH-VOCAB-R821.14`) and approval.
+  - Semantics: Concurrency: the approval is spent once before the executor starts, so two executors never hold one approval. Idempotency: the effect receives the approval id as its key and is called once. Durability: the executor writes nothing.
+  - Limits: 1 effect call for one approval; `result_ref` at most 256 bytes; `reason` at most 64 bytes.
+  - Observability: log line `governed.execute` with `action_id` and `outcome`; counter `scion_governed_execute_total{outcome}`; the trace of the effect is unchanged.
+  - Security: the executor never approves and holds no engine session; the result holds no payload.
+  - Out of scope: the effect itself, the spend of the proof (`SCION-CONNECTOR-CONTROL-R944` and its children), the record of the outcome in arbora and the expiry job (`MEDULLA-ORCH-VOCAB-R821.8`).
   - Accept: `uv run --frozen python -m pytest -q tests/governed/test_executor.py`.
   - Docs: `specs/scion-connector-control/plan.md` (governed actions section).
-- [ ] T380 [US1] SCION-CONNECTOR-CONTROL-R958.1 The governed-action client and the machine mirror built from the engine's table.
-  - Files: new: `scion_sdk/governed/__init__.py`, new: `scion_sdk/governed/client.py`, new: `scion_sdk/governed/mirror.py`, `scion_sdk/ingest/engine.py`, new: `tests/governed/test_client.py`.
-  - Types: in `scion_sdk/governed/client.py`. `class GovernedApproval(BaseModel)`: `principal: str`, `role: str`, `at_ms: int`, `digest_reviewed: str`. `class GovernedAuditEvent(BaseModel)`: `action_id: str`, `sequence: int`, `from_state: str` (serde `from`), `event: str`, `to_state: str` (serde `to`), `principal: str`, `role: str`, `at_ms: int`, `bound_digest: str`, `reason: str`, `refusal: str | None`. `class GovernedActionRecord(BaseModel)`: `action_id`, `kind`, `state`, `bound_digest`, `approvals: tuple[GovernedApproval, ...]`, `expires_at_ms: int`, `revision: int`, `audit: tuple[GovernedAuditEvent, ...]`. `class GovernedActionClient`: `async connect(engine_client: MedullaClient) -> GovernedActionClient`, `propose(kind: str, params: Mapping[str, object], idempotency_key: str) -> GovernedActionRecord`, `transition(action_id: str, event: str, evidence: Mapping[str, object]) -> GovernedActionRecord`, `read_action(action_id: str) -> GovernedActionRecord`, `list_actions(state: str | None, kind: str | None, after: str | None, limit: int = 100) -> tuple[GovernedActionRecord, ...]`, `read_kind(kind: str) -> Mapping[str, object]`. In `scion_sdk/governed/mirror.py`: `class GovernedMachineMirror`: `from_table(table: Mapping[str, object]) -> GovernedMachineMirror`, `can_apply(state: str, event: str) -> bool`, `edges: tuple[MirrorEdge, ...]`.
-  - Wire: the three engine methods `GovernedActionPropose{request: {tenant, kind, params, idempotency_key}}`, `GovernedActionTransition{request: {tenant, action_id, event, evidence}}` and `GovernedActionRead{request: {tenant, read}}` with `read` one of `Action{action_id}`, `List{state, kind, after, limit}`, `Kind{kind}` or `MachineTable`, exactly as `MEDULLA-ORCH-VOCAB-R821.4` defines them; every answer carries `action_id`, `kind`, `state`, `bound_digest`, `approvals`, `expires_at`, `revision` and the audit events in sequence order. Wire change: no (a new caller of the engine's methods).
-  - Refusal triggers: GOVERNED_MIRROR_STALE: the table counts differ from 10, 9, 14 and 10 or a conformance vector disagrees with `can_apply` (declared in `scion_sdk/governed/mirror.py`); GOVERNED_CLIENT_UNSUPPORTED: the engine package has no `governed_action_propose`, `governed_action_transition` or `governed_action_read` (declared in `scion_sdk/governed/client.py`); TENANT_SCOPE_REQUIRED: the call names no tenant or a tenant other than the verified one (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/client.py`); INVALID_ARGUMENT: an id or key is empty or over its byte bound (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_KIND_UNKNOWN: a propose names an undeclared kind (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); GOVERNED_PARAMS_INVALID: params break the kind's closed schema (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine).
-  - Machine: n/a: the mirror reads the engine's governed-action machine and defines none; the table has 10 states, 9 events, 14 edges and 10 guards.
-  - Storage: n/a: the client and the mirror live in memory for the life of the connection. Migration: none.
-  - Flags: n/a: no feature flag; every build profile includes the client, and the engine package pin carries the three methods.
-  - Semantics: Concurrency: the client is stateless and every method is safe to call from many tasks; the mirror is immutable after construction. Idempotency: `propose` is idempotent by the engine on `(tenant, kind, bound_digest)` and `read` has no effect. Durability: the SDK stores nothing.
-  - Limits: `list_actions` limit 1 to 500 (default 100); action id 1 to 128 bytes; idempotency key 1 to 128 bytes; one `MachineTable` read per connection.
-  - Observability: log line `governed.client` with `method`, `kind` and `outcome` (never params); counter `scion_governed_client_total{method,outcome}`; log line `governed.mirror` with `edges` and `result` at connect.
-  - Security: the tenant comes from the verified connection context and is never taken from a caller argument; the connection holds scopes `kg:read` and `kg:write` of the engine session; a refusal text never echoes params.
-  - Out of scope: the engine record, machine and store (`MEDULLA-ORCH-VOCAB-R821`), the vector file (an engine artifact), the executor protocol (R958) and kind declarations (R955, R956, R957).
+- [ ] T380 [US1] SCION-CONNECTOR-CONTROL-R958.1 The governed-action client proposes and reads.
+  - Files: new: `scion_sdk/governed/__init__.py`, new: `scion_sdk/governed/client.py`, `scion_sdk/ingest/engine.py`, new: `tests/governed/test_client.py`.
+  - Types: in `scion_sdk/governed/client.py`. `class GovernedApproval(BaseModel)`: `principal: str`, `role: str`, `at_ms: int`, `digest_reviewed: str`. `class GovernedAuditEvent(BaseModel)`: `action_id: str`, `sequence: int`, `from_state: str` (serde `from`), `event: str`, `to_state: str` (serde `to`), `principal: str`, `role: str`, `at_ms: int`, `bound_digest: str`, `reason: str`, `refusal: str | None`. `class GovernedActionRecord(BaseModel)`: `action_id`, `kind`, `state`, `bound_digest`, `approvals: tuple[GovernedApproval, ...]`, `expires_at_ms: int`, `revision: int`, `audit: tuple[GovernedAuditEvent, ...]`. `class GovernedActionClient`: `async connect(engine_client: MedullaClient) -> GovernedActionClient`, `propose(kind: str, params: Mapping[str, object], idempotency_key: str) -> GovernedActionRecord`, `read_action(action_id: str) -> GovernedActionRecord`.
+  - Wire: `GovernedActionPropose{request: {tenant, kind, params, idempotency_key}}` and `GovernedActionRead{request: {tenant, read: Action{action_id}}}`, exactly as `MEDULLA-ORCH-VOCAB-R821.4` defines them. Wire change: no (a new caller of the engine's methods).
+  - Refusal triggers: GOVERNED_CLIENT_UNSUPPORTED: the engine package has no `governed_action_propose` or `governed_action_read` (declared in `scion_sdk/governed/client.py`); TENANT_SCOPE_REQUIRED: the call names no tenant or a tenant other than the verified one (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/client.py`); INVALID_ARGUMENT: an id or key is empty or over its byte bound (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/client.py`); GOVERNED_KIND_UNKNOWN: a propose names an undeclared kind (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/client.py`); GOVERNED_PARAMS_INVALID: params break the closed schema of the kind (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/client.py`); GOVERNED_ACTION_NOT_FOUND: the action id is unknown or foreign to the tenant (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through unchanged by `scion_sdk/governed/client.py`).
+  - Machine: n/a: the client moves no action and holds no copy of the machine.
+  - Storage: n/a: the client lives in memory for the life of the connection. Migration: none.
+  - Flags: n/a: no feature flag; the engine package pin carries the two methods.
+  - Semantics: Concurrency: the client is stateless and every method is safe to call from many tasks. Idempotency: `propose` is idempotent at the engine on `(tenant, kind, bound_digest)` while the action is live, and a read has no effect. Durability: the SDK stores nothing.
+  - Limits: action id 1 to 128 bytes; idempotency key 1 to 128 bytes.
+  - Observability: log line `governed.client` with `method`, `kind` and `outcome` (never params); counter `scion_governed_client_total{method,outcome}`.
+  - Security: the tenant comes from the verified connection context and is never taken from a caller argument; a refusal text never echoes params.
+  - Out of scope: the engine record, machine and store (`MEDULLA-ORCH-VOCAB-R821`), each transition of an action (`ARBORA-OPS-R945.1`) and the kind declarations (R955, R956, R957).
   - Accept: `uv run --frozen python -m pytest -q tests/governed/test_client.py`.
   - Docs: `specs/scion-connector-control/plan.md` (governed actions section and the seam line).
+- [ ] T381 [US1] SCION-CONNECTOR-CONTROL-R951 The case verifier port answers holds_lease before a producer handles an event.
+  - Files: new: `scion_sdk/ports/case_verifier.py`, `scion_sdk/ports/__init__.py`, `scion_sdk/adapters/event_feed.py`, `scion_sdk/adapters/event_pending.py`, `scion_sdk/adapters/event_feed_bindings.py`, new: `tests/test_case_verifier.py`.
+  - Types: in `scion_sdk/ports/case_verifier.py`. `class CaseVerification(BaseModel)` frozen: `exists: bool`, `case_id: str`, `state: str`, `lease_holder: str`, with the property `holds_lease(self, own_id: str) -> bool`. `class CaseVerifier(Protocol)`: `async def verify(self, tenant: str, *, root_cause_key: str | None = None, fingerprint: str | None = None, starts_at: str | None = None) -> CaseVerification`. `class EngineCaseVerifier`: `__init__(self, engine_client: MedullaClient, *, own_lease_holder_id: str)`, same `verify`. `class CaseVerifierUnavailable(RefusalError)` with reason `CASE_VERIFIER_UNAVAILABLE`. In the feed declaration: `case_verified: bool = False`.
+  - Wire: the engine's served `Method::AlertCase` with op `lookup` and lookup `case_exists_nonterminal`: request `{tenant, root_cause_key}` or `{tenant, fingerprint, starts_at}`; answer `{exists, case_id, state, lease_holder}`; `lease_holder` is the empty string when no lease is held. Wire change: no.
+  - Refusal triggers: CASE_LOOKUP_TENANT_MISMATCH: the tenant claim differs from the caller's tenant (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine, passed through by `scion_sdk/ports/case_verifier.py`); CASE_LOOKUP_KEY_MISSING: the call carries neither a root cause key nor a fingerprint with `starts_at` (declared in `crates/medulla-types-contract/src/contract/server_error_code.rs` of the engine); CASE_VERIFIER_UNAVAILABLE: the engine is unreachable, the method is absent or the answer is malformed (declared in `scion_sdk/ports/case_verifier.py`).
+  - Machine: n/a: the lookup reads the engine's alert case machine and the port defines no state.
+  - Storage: n/a: the port keeps no state; the tracker of the feed is the existing `EventIdentityTracker`. Migration: none, `case_verified` defaults to false so existing feeds are unchanged.
+  - Flags: n/a: the behaviour is the per-feed declaration `case_verified`, off by default; no build flag.
+  - Semantics: Concurrency: the lookup is a snapshot read and many events verify independently; the feed serializes pages as it does today (`_EventPageIdentity`). Idempotency: the lookup has no effect, and a repeated verify of one event gives the answer of the case at that time. Durability: nothing is written; handled state is the tracker merge of the existing page acceptance.
+  - Limits: at most 500 events verified per page (the feed page bound); one lookup per event; the lookup call uses the engine client's request timeout.
+  - Observability: log line `case.verify` with `fingerprint_prefix` (first 12 characters), `exists`, `holds_lease` and `outcome`; counter `scion_case_verify_total{outcome}`.
+  - Security: scope `kg:read` of the engine session; the tenant is the verified connection's tenant and a mismatched claim refuses `CASE_LOOKUP_TENANT_MISMATCH`; a case of another tenant reads as absent.
+  - Out of scope: the lookup op and the case store (`MEDULLA-DECISION-ENGINE-R911.8`), writing or changing a case (`MEDULLA-DECISION-ENGINE-R911.1`), paging anyone, and feeds that do not declare `case_verified`.
+  - Accept: `uv run --frozen python -m pytest -q tests/test_case_verifier.py tests/test_event_feeds.py`.
+  - Docs: `specs/scion-connector-control/plan.md` (the seam line for the case lookup).
+- [ ] T407 [US1] SCION-CONNECTOR-CONTROL-R960.6 Follow the calls inside the client class to the verb that is sent and set declared sign-in requests apart; bind `tests/test_verb_trace.py::test_a_verb_is_followed_through_the_calls_of_the_client` (planned).
+- [ ] T408 [US1] SCION-CONNECTOR-CONTROL-R960.7 Stop the build of a connector with a declaration file on an unknown verb; bind `tests/test_verb_trace.py::test_an_unknown_verb_stops_the_build_and_names_every_tool` (planned).
+- [ ] T402 [US1] SCION-CONNECTOR-CONTROL-R960.8 Name each unresolved tool with file, line and reason and serve it with the question; bind `tests/test_verb_trace.py::test_the_check_names_each_unresolved_tool_with_line_and_reason` (planned).
+- [ ] T403 [US1] SCION-CONNECTOR-CONTROL-R960.9 Describe vendor library methods once in the SDK with evidence and digest; bind `tests/test_library_effects.py::test_one_entry_resolves_every_tool_of_two_connectors` (planned).
+- [ ] T430 [US1] SCION-CONNECTOR-CONTROL-R960.10 Every reader of an operation's effect uses the one verb derivation.
+- [ ] T431 [US1] SCION-CONNECTOR-CONTROL-R960.11 The effect machine is proven on the served path.
+- [ ] T432 [US1] SCION-CONNECTOR-CONTROL-R961.1 The agent coverage of a connector is a pure function of its served tools and its agent definitions.
+- [ ] T433 [US1] SCION-CONNECTOR-CONTROL-R961.2 A served tool that no agent lists is a finding, and so is an agent that lists what it cannot use.
+- [ ] T434 [US1] SCION-CONNECTOR-CONTROL-R961.3 One agent acts for each tool that changes something.
+- [ ] T435 [US1] SCION-CONNECTOR-CONTROL-R961.4 An agent asks for approval on exactly the gated tools it lists.
+- [ ] T436 [US1] SCION-CONNECTOR-CONTROL-R961.5 The coverage table has one canonical form and one digest, and the wheel packs it.
+- [ ] T437 [US1] SCION-CONNECTOR-CONTROL-R961.6 The served declaration carries the coverage digest, and one resource serves the table.
+- [ ] T438 [US1] SCION-CONNECTOR-CONTROL-R961.7 The coverage is wired into the served connector and proven on the hot path.
+- [ ] T439 [US1] SCION-CONNECTOR-CONTROL-R961.8 The fleet takes agent coverage with one version propagation and no hand edit.
+- [ ] T440 [US1] SCION-CONNECTOR-CONTROL-R961.9 The connector pack states as facts which agent uses a tool and which one acts.
+- [ ] T409 [US1] SCION-CONNECTOR-CONTROL-R963 A connector is its descriptions and one declaration: prove the child rows.
+- [ ] T427 [US1] SCION-CONNECTOR-CONTROL-R963.1 Load the one declaration file with a closed schema and line numbers; bind `tests/connector_runtime/test_declaration_file.py::test_every_fault_names_its_line_and_key` (planned).
+- [ ] T428 [US1] SCION-CONNECTOR-CONTROL-R963.2 Declare named systems with their own description, address, sign-in and limits; bind `tests/connector_runtime/test_systems.py::test_one_and_two_systems_use_one_shape` (planned).
+- [ ] T429 [US1] SCION-CONNECTOR-CONTROL-R963.3 Serve several instances of one system through the existing instance setting; bind `tests/connector_runtime/test_systems.py::test_a_record_names_its_instance_and_a_write_needs_one` (planned).
+- [ ] T382 [US1] SCION-CONNECTOR-CONTROL-R963.4 Pin each description by digest with source, date and licence; bind `tests/connector_runtime/test_description_pin.py::test_a_changed_byte_or_a_missing_licence_refuses` (planned).
+- [ ] T383 [US1] SCION-CONNECTOR-CONTROL-R963.5 Apply corrections by operation digest and pointer; bind `tests/connector_runtime/test_description_pin.py::test_a_correction_of_another_digest_refuses` (planned).
+- [ ] T384 [US1] SCION-CONNECTOR-CONTROL-R963.6 Serve described operations from the SDK at run time; bind `tests/connector_runtime/test_described_operations.py::test_the_request_equals_the_description` (planned).
+- [ ] T385 [US1] SCION-CONNECTOR-CONTROL-R963.7 Read an operation table into the same form as a description; bind `tests/connector_runtime/test_described_operations.py::test_a_table_and_a_description_send_the_same_request` (planned).
+- [ ] T386 [US1] SCION-CONNECTOR-CONTROL-R963.8 Read, merge and write updates by a declared rule; bind `tests/connector_runtime/test_updates.py::test_an_unnamed_field_keeps_its_value` (planned).
+- [ ] T387 [US1] SCION-CONNECTOR-CONTROL-R963.9 Offer dry run as a declared and confirmed property; bind `tests/connector_runtime/test_described_operations.py::test_dry_run_exists_only_with_a_confirmation` (planned).
+- [ ] T388 [US1] SCION-CONNECTOR-CONTROL-R963.10 Page list operations by a declared mode; bind `tests/connector_runtime/test_described_operations.py::test_each_paging_mode_returns_every_record_once` (planned).
+- [ ] T389 [US1] SCION-CONNECTOR-CONTROL-R963.11 Check every served schema and refusal shape at start; bind `tests/connector_runtime/test_served_schemas.py::test_a_broken_reference_stops_the_start` (planned).
+- [ ] T390 [US1] SCION-CONNECTOR-CONTROL-R963.12 Withhold declared secret fields and mark sensitive ones; bind `tests/connector_runtime/test_served_schemas.py::test_a_declared_secret_is_withheld_at_every_depth` (planned).
+- [ ] T391 [US1] SCION-CONNECTOR-CONTROL-R963.13 Isolate clients, limits, failures and secrets for each system; bind `tests/connector_runtime/test_system_isolation.py::test_no_secret_reaches_another_system_even_over_a_redirect` (planned).
+- [ ] T392 [US1] SCION-CONNECTOR-CONTROL-R963.14 Generate the status tool from the systems; bind `tests/connector_runtime/test_system_isolation.py::test_status_names_missing_settings_and_no_value` (planned).
+- [ ] T393 [US1] SCION-CONNECTOR-CONTROL-R963.15 Ask several systems at once by declaration; bind `tests/connector_runtime/test_questions.py::test_a_silent_system_is_named_and_nothing_is_merged` (planned).
+- [ ] T394 [US1] SCION-CONNECTOR-CONTROL-R963.16 Name records by system and refuse a reference of another system; bind `tests/connector_runtime/test_questions.py::test_a_reference_of_another_system_refuses_before_the_approval` (planned).
+- [ ] T395 [US1] SCION-CONNECTOR-CONTROL-R963.17 Map records per system and keep the system on each record; bind `tests/connector_runtime/test_records.py::test_two_systems_with_one_class_keep_their_own_keys` (planned).
+- [ ] T396 [US1] SCION-CONNECTOR-CONTROL-R963.18 Load code modules only with a declared reason; bind `tests/connector_runtime/test_code_modules.py::test_a_module_without_a_reason_is_not_loaded` (planned).
+- [ ] T397 [US1] SCION-CONNECTOR-CONTROL-R963.19 Measure start time and memory and allow a compiled form in the wheel; bind `tests/connector_runtime/test_start_budget.py::test_the_largest_description_starts_within_its_budget` (planned).
+- [ ] T401 [US1] SCION-CONNECTOR-CONTROL-R963.20 Map error answers by one table and proven rules; bind `tests/connector_runtime/test_error_mapping.py::test_a_rule_needs_a_proof_and_the_contract_names_what_is_produced` (planned).
+- [ ] T398 [US1] SCION-CONNECTOR-CONTROL-R964 A change is proven against the last release: prove the child rows.
+- [ ] T399 [US1] SCION-CONNECTOR-CONTROL-R964.1 Compare the served tools of two builds; bind `tests/test_surface_diff.py::test_each_kind_of_difference_fails_until_it_is_listed` (planned).
+- [ ] T400 [US1] SCION-CONNECTOR-CONTROL-R964.2 Compare the recorded request of each operation; bind `tests/test_request_diff.py::test_a_changed_wire_name_is_found` (planned).
+- [ ] T404 [US1] SCION-CONNECTOR-CONTROL-R968.1 Add the `caller_only` declaration and skip a declared read in the derivation.
+  - Files: `scion_sdk/mcp/caller_only.py` (new), `scion_sdk/mcp/method_tools.py`, `scion_sdk/mcp/_content_descriptors.py`, `scion_sdk/manifest/resource_derivation.py`, `tests/test_caller_only_reads.py` (new).
+  - Types: `caller_only(*, reason: str)` decorator; `is_caller_only(fn) -> bool`.
+  - Wire: `_meta.callerOnly` is true on a declared tool; `connector://resources` loses its descriptor.
+  - Refusal triggers: `CALLER_ONLY_REASON_MISSING` for an empty reason; `CALLER_ONLY_SOURCE_CONFLICT` for a read a source names.
+  - Machine: n/a.
+  - Storage: none.
+  - Flags: no flag.
+  - Semantics: pure; the same catalog gives the same descriptors.
+  - Limits: none.
+  - Observability: the tool metadata and the check output.
+  - Security: no credential and no tenant data crosses.
+  - Out of scope: the connectors (T406).
+  - Docs: `docs/connector-sync.md` (the declaration).
+  - Accept: `uv run pytest tests/test_caller_only_reads.py -q`.
+- [ ] T405 [US1] SCION-CONNECTOR-CONTROL-R968.2 Add `connector-certify pack` over the existing pack builder.
+  - Files: `scion_sdk/certify/pack_check.py` (new), `scion_sdk/certify/cli.py`, `tests/test_connector_pack_check.py` (new).
+  - Types: `check_pack(package: str) -> dict[str, int]`.
+  - Wire: none.
+  - Refusal triggers: the codes of `build_content_pack`, unchanged.
+  - Machine: n/a.
+  - Storage: none.
+  - Flags: no flag.
+  - Semantics: offline; it opens an in-process session.
+  - Limits: none.
+  - Observability: the tool metadata and the check output.
+  - Security: no credential and no tenant data crosses.
+  - Out of scope: the pipelines gate that runs it.
+  - Docs: `docs/connector-sync.md` (the check).
+  - Accept: `uv run pytest tests/test_connector_pack_check.py -q`.
+- [ ] T406 [US1] SCION-CONNECTOR-CONTROL-R968.3 Replace the schema wrapper by the declaration: prove it on the fixture connector, then change the five connectors in their own repositories.
+  - Files: `tests/test_caller_only_migration.py` (new).
+  - Types: none.
+  - Wire: the served output schemas of the declared reads state plain property types.
+  - Refusal triggers: none.
+  - Machine: n/a.
+  - Storage: none.
+  - Flags: no flag.
+  - Semantics: the change follows the release that holds T404.
+  - Limits: none.
+  - Observability: the tool metadata and the check output.
+  - Security: no credential and no tenant data crosses.
+  - Out of scope: the specs of the five connectors.
+  - Docs: none.
+  - Accept: `uv run pytest tests/test_caller_only_migration.py -q`.

@@ -6,7 +6,7 @@ Consumer: medulla MEDULLA-MODEL-SERVING-R007
 
 ## Wire shape
 
-The served door holds the endpoint in its model registry with its capacity bounds (`ARBORA-CAPACITY-R757`). The SDK client (`SCION-CENTRALIZED-CAPABILITIES-R062`) sends one HTTP `POST` to the registry address with the header `Idempotency-Key`. The request JSON holds `artifact_digest` (64 lowercase hex), `latency_class` (`interactive` or `control`), `deadline_ms`, and `inputs`, each with `name`, `element_type`, `shape` and `data_b64` or `blob_ref`. The response JSON holds `artifact_digest` (the digest the endpoint actually ran), `outputs` in the same item shape and `endpoint_latency_ms`. A tensor is the blob encoding of the tensor modality; the transport adds no second tensor format. The engine checks the input signature before the call and the output signature and digest after it.
+The served door holds the endpoint in its model registry with its capacity bounds (`ARBORA-CAPACITY-R757`). The SDK client (`SCION-CENTRALIZED-CAPABILITIES-R062`) sends one HTTP `POST` to the registry address with the header `Idempotency-Key`. The request JSON holds `artifact_digest` (64 lowercase hex), `latency_class` (`control`, `interactive` or `bulk`), `deadline_ms`, and `inputs`, each with `name`, `element_type`, `shape` and `data_b64` or `blob_ref`. The response JSON holds `artifact_digest` (the digest the endpoint actually ran), `outputs` in the same item shape and `endpoint_latency_ms`. A tensor is the blob encoding of the tensor modality; the transport adds no second tensor format. The engine checks the input signature before the call and the output signature and digest after it.
 
 ## Refusal codes
 

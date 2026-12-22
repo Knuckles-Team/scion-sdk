@@ -397,6 +397,6 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Limits: at most 500 records and 4 MiB per batch (the store's ceiling in the edge device ingest contract); at most 64 channels per recording; `payload_ref` at most 512 bytes; `rate_hz` at most 100000.
   - Observability: log line `episode.batch` with `recording_id`, `sequence`, `records` and `digest_prefix` (first 12 hex digits); counter `scion_episode_batch_total{outcome}`.
   - Security: the device serial is the identity bound by the store's device registry and is not a secret; payloads are references, never inline bytes; the batch is submitted under the connector's verified tenant.
-  - Out of scope: capture from the device, the transport to the gateway (`CONN-ADB-MANAGER-R002`), the episode record, aligned reads and stores in the engine (`MEDULLA-ROBOTICS-MODALITIES-R018`) and the engine-side refusals `PANO_PROJECTION_UNSUPPORTED`, `PANO_ASPECT_INVALID`, `EPISODE_CHANNEL_UNDECLARED` and `STREAM_CHANNEL_POLICY_UNDECLARED`.
+  - Out of scope: capture from the device, the transport to the gateway (the connector of the device), the episode record, aligned reads and stores in the engine (`MEDULLA-ROBOTICS-MODALITIES-R018`) and the engine-side refusals `PANO_PROJECTION_UNSUPPORTED`, `PANO_ASPECT_INVALID`, `EPISODE_CHANNEL_UNDECLARED` and `STREAM_CHANNEL_POLICY_UNDECLARED`.
   - Accept: `uv run --frozen python -m pytest -q tests/ingest/test_episode_source.py tests/test_source_stage_runner.py`.
   - Docs: `specs/scion-source-ingest/plan.md` (cross-repo seams line).

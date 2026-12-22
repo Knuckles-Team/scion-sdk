@@ -69,6 +69,7 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T065 SCION-CONNECTOR-BUILDER-R020.9 The brief step refuses a connector the fleet already covers.
 - [ ] T066 SCION-CONNECTOR-BUILDER-R022 The generated README opens with the front-door header: the three pointers as links after the title, the regeneration command, the current door shape, and the refusals README_HEADER_MISSING and README_HEADER_INCOMPLETE.
 - [ ] T067 SCION-CONNECTOR-BUILDER-R020.10 The generated tree is hook-clean at any brief width, and its ignore list keeps build artifacts out.
+- [x] T121 SCION-CONNECTOR-BUILDER-R020.11 Every contract step declares the refusals its call can produce.
 - [ ] T068 SCION-CONNECTOR-BUILDER-R020.14 The one-shot flow ships `uv.lock`, and validation refuses an absent or stale lock.
 - [ ] T069 SCION-CONNECTOR-BUILDER-R020.15 The package description comes from the brief.
 - [ ] T070 SCION-CONNECTOR-BUILDER-R020.16 The brief declares typed record sources.
@@ -99,3 +100,48 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T095 SCION-CONNECTOR-BUILDER-R046 A generated connector declares what it provides.
 - [ ] T096 SCION-CONNECTOR-BUILDER-R047 The README is rendered from a typed profile and the served tools: the profile model, the render, the `readme` command, the drift check and the generated README test.
 - [ ] T097 SCION-CONNECTOR-BUILDER-R040.1 A previous-release tool is covered only by a declared successor, never by a name prefix.
+- [ ] T128 [US3] SCION-CONNECTOR-BUILDER-R015.6 Every generated operation that is not a read states it, where the fleet effect gate reads it.
+- [ ] T129 [US7] SCION-CONNECTOR-BUILDER-R048.1 The SDK derives three roles from the effects of the served tools.
+- [ ] T099 [US7] SCION-CONNECTOR-BUILDER-R048.2 A brief can declare domain roles as data.
+- [ ] T100 [US7] SCION-CONNECTOR-BUILDER-R048.3 One command prints, checks and packs the derived prompts, the coverage table and the drafts.
+- [ ] T101 [US7] SCION-CONNECTOR-BUILDER-R048.4 The tool graph of a connector is derived from its contracts and its schemas.
+- [ ] T102 [US7] SCION-CONNECTOR-BUILDER-R048.5 Every tool group gets draft use cases with real steps, agents and approvals.
+- [ ] T103 [US7] SCION-CONNECTOR-BUILDER-R048.6 A person's better text lives in the hub, never in a derived draft.
+- [ ] T130 [US7] SCION-CONNECTOR-BUILDER-R048.7 The skill tells an agent to check the roles and the drafts, and shows the person what each role may change.
+- [ ] T131 [US7] SCION-CONNECTOR-BUILDER-R048.8 One migration removes the committed copies of generated roles and touches no written prompt text.
+- [ ] T132 [US7] SCION-CONNECTOR-BUILDER-R048.9 The agents and drafts of a new connector are proven from the brief to the served process.
+- [ ] T098 [US1] SCION-CONNECTOR-BUILDER-R049 An approved gap proposal becomes a connector brief a person can finish.
+  - Files: `scion_sdk/connector_builder/brief_draft.py`, `scion_sdk/connector_builder/cli.py`, new: `scion_sdk/connector_builder/capability_brief_schema.json`.
+  - Types: `def brief_from_proposal(document: Mapping[str, Any]) -> dict[str, Any]`.
+  - Wire: n/a: no wire change.
+  - Refusal triggers: PROPOSAL_BRIEF_INVALID: the proposal fails its schema; BRIEF_INVALID: an open mark is left.
+  - Machine: n/a: the row holds no lifecycle.
+  - Storage: n/a: the row stores nothing. Migration: none.
+  - Semantics: deterministic.
+  - Limits: 20 operations; 32 KiB.
+  - Observability: the command prints the count of open marks.
+  - Security: a credential-like value refuses the proposal; the draft names no host.
+  - Out of scope: building, registering and releasing the connector.
+  - Accept: `uv run pytest tests/connector_builder/test_connector_builder_brief.py`.
+- [ ] T133 [US7] SCION-CONNECTOR-BUILDER-R050 The skill teaches the choice between one connector and several
+- [ ] T134 [US7] SCION-CONNECTOR-BUILDER-R060.5 Each system states how long its answers may be kept
+- [ ] T135 [US7] SCION-CONNECTOR-BUILDER-R060.9 The check command proves that every operation is served or left out for a reason
+- [ ] T136 [US7] SCION-CONNECTOR-BUILDER-R060.10 A system states its role and its capabilities
+- [ ] T122 SCION-CONNECTOR-BUILDER-R061 One build backend packs every connector: prove the child rows.
+- [ ] T123 SCION-CONNECTOR-BUILDER-R061.1 Pack the package of the connector entry point and refuse private, linked and compiled files; bind `packages/cambium-build/tests/test_backend.py::test_a_wheel_holds_only_the_package_of_its_entry_point` (planned).
+- [ ] T124 SCION-CONNECTOR-BUILDER-R061.2 Write the metadata from the static project table and refuse dynamic fields; bind `packages/cambium-build/tests/test_backend.py::test_the_metadata_equals_the_project_table` (planned).
+- [ ] T125 SCION-CONNECTOR-BUILDER-R061.3 Write sorted archives with fixed times and modes, and prove the sdist path; bind `packages/cambium-build/tests/test_backend.py::test_two_builds_and_the_sdist_give_the_same_wheel` (planned).
+- [ ] T126 SCION-CONNECTOR-BUILDER-R061.4 Build the editable wheel with an import hook for one package; bind `packages/cambium-build/tests/test_backend.py::test_an_editable_install_exposes_the_package_and_not_tests` (planned).
+- [ ] T127 SCION-CONNECTOR-BUILDER-R061.5 Publish the backend as its own distribution without dependencies; bind `packages/cambium-build/tests/test_distribution.py::test_the_backend_needs_and_imports_nothing` (planned).
+- [ ] T104 SCION-CONNECTOR-BUILDER-R061.6 Move a connector to the build backend by one rule of the migration script; bind `tests/connector_builder/test_codemod_build_backend.py::test_the_known_shapes_move_and_every_other_shape_is_named` (planned).
+- [ ] T105 SCION-CONNECTOR-BUILDER-R062 One deterministic script moves a connector: prove the child rows.
+- [ ] T106 SCION-CONNECTOR-BUILDER-R062.1 Move the parts of a connector with the verdicts AUTO, EXCEPTION and CLEAN; bind `tests/connector_builder/test_declaration_codemod.py::test_a_part_moves_completely_or_not_at_all` (planned).
+- [ ] T107 SCION-CONNECTOR-BUILDER-R062.2 Read known client methods into operations and code all others; bind `tests/connector_builder/test_method_patterns.py::test_each_known_pattern_gives_its_operation_and_every_other_its_code` (planned).
+- [ ] T108 SCION-CONNECTOR-BUILDER-R062.3 List each update without a rule and take the decision from a file; bind `tests/connector_builder/test_declaration_codemod.py::test_an_update_without_a_rule_is_listed_by_tool_name` (planned).
+- [ ] T109 SCION-CONNECTOR-BUILDER-R062.4 Prove a moved connector before its commit; bind `tests/connector_builder/test_migration_proof.py::test_each_failed_proof_stops_and_is_named` (planned).
+- [ ] T110 SCION-CONNECTOR-BUILDER-R062.5 Report the verdicts and reason codes of all connectors; bind `tests/connector_builder/test_declaration_codemod.py::test_the_fleet_report_counts_and_changes_nothing` (planned).
+- [ ] T111 SCION-CONNECTOR-BUILDER-R062.6 Write a worklist, read decisions and prove them like the rest; bind `tests/connector_builder/test_declaration_codemod.py::test_a_review_entry_refuses_the_answer_of_a_model` (planned).
+- [ ] T112 SCION-CONNECTOR-BUILDER-R063 The builder writes a declaration and no client code: prove the child rows.
+- [ ] T113 SCION-CONNECTOR-BUILDER-R063.1 Draft a connector declaration from one or more descriptions; bind `tests/connector_builder/test_declaration_draft.py::test_two_systems_give_one_connector_without_client_code` (planned).
+- [ ] T114 SCION-CONNECTOR-BUILDER-R063.2 Check a connector by calling every tool once; bind `tests/connector_builder/test_declaration_check.py::test_the_check_finds_a_connector_that_does_not_work` (planned).
+- [ ] T115 SCION-CONNECTOR-BUILDER-R063.3 Prove the shape with the fixture and two real connectors; bind `tests/connector_builder/test_declaration_draft.py::test_the_fixture_with_two_systems_has_no_hand_written_line` (planned).

@@ -104,7 +104,16 @@ Target derivation, stated as starting defaults. The 600-second budget is about t
 - Served declaration: `scion_sdk/mcp/declaration_resource.py:23` (`register_live_declaration`) serves `connector://resources`; `scion_sdk/mcp/data_resources.py:16` (`_surface_summary`) computes the `surfaces` map; `scion_sdk/manifest/sources.py:174` (`SurfaceDigest`) is the count-and-sha256 type with the `^[0-9a-f]{64}$` pattern (SCION-CONNECTOR-CONTROL-R960.4).
 - Manifest retirement: scion-sdk commit `f0b9e7f4` ("the MCP server is the only source of connector metadata") retires `connector_manifest.yml`; the served declaration body is the manifest (SCION-CONNECTOR-CONTROL-R960.4).
 - Gate consumer: `pipelines_hooks/connector/effects.py` on pipelines main (ca5705c) enforces NO_EFFECT_ANNOTATIONS, CONTRADICTORY_EFFECT_HINTS, WRITE_NOT_SERVED_DESTRUCTIVE, WRITE_UNDECLARED, READ_NOT_SERVED_READONLY, OPEN_OUTPUT_SCHEMA, HOLLOW_READ_MODEL, POST_READ_UNDECLARED, EFFECT_DECLARATION_INVALID and SERVER_UNBUILDABLE, with WRITE_VERBS, CREDENTIAL_WORDS, SECRETS_TOKENS and HOLLOW_FIELDS as module data; it builds the server with `scion_sdk.connector.build_server` and reads effects through `scion_sdk.mcp.declared_effects.declared_effects` (SCION-CONNECTOR-CONTROL-R960).
+- Second classification sites: `scion_sdk/mcp/action_dispatch.py:262` (`dispatch_action`) and `scion_sdk/artifacts/tool_facts.py:99` classify an operation by name beside `operation_annotations`; R960.6 gives them the one derivation (SCION-CONNECTOR-CONTROL-R960.10).
+- Coverage hole: `scion_sdk/surface_contracts/__init__.py:589` (`_link_gaps`) counts a tool as covered when a link that holds a prompt or a skill names it, so a tool in no agent's list passes; `scion_sdk/surface_contracts/_agents.py` checks each listed tool and never the reverse (SCION-CONNECTOR-CONTROL-R961.2).
+- Undeclared role: `_role_gaps` in `scion_sdk/surface_contracts/_agents.py` reports a declared role with no prompt and not a prompt with no declared role (SCION-CONNECTOR-CONTROL-R961.2).
+- Tool groups: `scion_sdk/mcp/method_tools.py:250` tags each operation tool with its client domain, and `scion_sdk/manifest/connector_profile.py` maps each tool to exactly one purpose (SCION-CONNECTOR-CONTROL-R961.1).
+- Fleet step: repository-manager `RM-RELEASE-R015` runs one declared argv in each dependent's worktree before the relock (SCION-CONNECTOR-CONTROL-R961.8).
 - Version propagation: `pipelines/.github/workflows/connector_sdk_rebuild_pipeline.yml` (PIPE-RELEASE-R001.14) rebuilds connector images on the `sdk-release` repository_dispatch and the daily scheduled check, with no commit in any connector (SCION-CONNECTOR-CONTROL-R960.5).
+- Data location type: `scion_sdk/surface_contracts/__init__.py:136` (`DataLocation`) has no role and no mirror field.
+- Sensitive results: no file under `scion_sdk/mcp` marks a tool result as sensitive (read 2026-12-21); `SCION-CONNECTOR-CONTROL-R995.2` adds the mark.
+
+- Verb styles of the connector clients (static read of 80 connectors, 2026-12-21): for 1,703 generated tools in 46 connectors `operation_verb` finds no verb. The method calls another method of the client (627), a verb helper of the client (480), a vendor library (205), nothing (128), has no source (102), calls other code (99), a private helper with a verb in its name (48) or has another form (14). R960.6 follows the styles that stay inside the client class. A first prototype of the trace leaves about 1,000 of them unresolved; R960.8 names them and R960.9 resolves those of one library together.
 
 ## Fleet shape dry run (R960 grounding)
 
@@ -123,6 +132,10 @@ Counts and repositories:
 
 Consequence for the rows: the verb machine (R960.1) covers every operation tool of the 96 generated-client connectors; the exception table (R960.2) is the only path for the 44 POST-read candidates; the 16 hand-written connectors keep the `EFFECTS` table (R943) and are untouched; skill-graphs serves no operation tool and is unaffected; the migration (R960.5) needs no table for a connector without safe write-verb operations.
 
+- Systems in the current brief (`scion_sdk/connector_builder/scaffold_brief.py`, read 2026-12-21): `upstreams` accepts several entries, each with its own address and token setting, a bearer or query-key sign-in, recorded operations and one record class. It has no description per entry, no limits, no paging, no update rule, no switch, no status and no question over several entries. `openapi_converter.generate` writes one contract for each package and would overwrite the first with a second.
+- Governed client: `scion_sdk/http/client.py` never follows a redirect. The origin check exists for the session sign-in only. `scion_sdk/config/instances.py` holds the setting for several instances of one system.
+- Vendor descriptions for the first connectors (read 2026-12-21): the streaming server publishes OpenAPI 3.1.0 under the MIT licence in its source repository. The genealogy server publishes Swagger 2.0 under the AGPL-3.0 on its documentation branch. The document archive publishes no static file. The camera recorder and the photo library publish a file with each release; the photo library has the largest description of the three candidates.
+
 ## Assumptions
 
 - A-1: The SDK raises typed exceptions and lowercase reason strings more often than upper-snake codes. Status: resolved-by-fact `scion_sdk/exceptions.py:35`. Decision: rows that raise no upper-snake code say `Refuses: none.` and name the reason in the Outcome.
@@ -132,12 +145,16 @@ Consequence for the rows: the verb machine (R960.1) covers every operation tool 
 - A-5: The `scion-connector` command does not exist yet, so R952 creates it in the SDK. Status: decided D-6. Decision: the command lives in `scion_sdk/connector/` and ships in the base wheel.
 - A-6: A timing target depends on the machine and the package index. Status: decided D-7. Decision: each target is a starting default, the CI receipt records the hardware class, and a measurement on this platform replaces the number.
 - A-7: The gate's word lists stay byte-identical between the SDK loader and the pipelines gate. Status: resolved-by-fact `pipelines_hooks/connector/effects.py:238` to `:244` (WRITE_VERBS, CREDENTIAL_WORDS, HOLLOW_FIELDS, SECRETS_TOKENS). Decision: R960.3 mirrors the lists in `scion_sdk/mcp/effect_table.py`; a drift is a contradiction to fix, never a redefinition on either side.
-- A-8: `connector_manifest.yml` is retired and the served declaration is the manifest. Status: resolved-by-fact scion-sdk commit `f0b9e7f4` and `scion_sdk/manifest/sources.py:190` (`surfaces`). Decision: R960.4 places the digest at `surfaces.effects`; the alternative is recorded in the lane's REVIEW-QUESTIONS.md.
+- A-8: The served declaration is the manifest of a connector. Status: resolved-by-fact `scion_sdk/manifest/sources.py:190` (`surfaces`; commit `f0b9e7f4`). Decision: R960.4 places the digest at `surfaces.effects`; the alternative is under Alternatives.
+- A-9: The effect of a tool is known at the moment the coverage is computed. Status: resolved-by-fact `scion_sdk/testing/surface_check.py:70` (the served annotations and `meta.effect`). Decision: R961.1 reads the served tool and no other source.
+- A-10: A write tool may sit in more than one agent. Status: decided D-13. Decision: the table names one acting agent, and a connector may be stricter in its own row.
+- A-11: A stale coverage document must not stop a connector. Status: decided D-14. Decision: the server warns and serves both digests; the gate refuses at push.
+- A-9: The role names follow the engine vocabulary. Status: decided D-12. Decision: the SDK packages the names, and the row waits for `MEDULLA-SRC-AUTH-R014.1`.
 
 ## Gap sweep
 
 - crud: SCION-CONNECTOR-CONTROL-R001
-- consumers: SCION-CONNECTOR-CONTROL-R914, SCION-CONNECTOR-CONTROL-R954, SCION-CONNECTOR-CONTROL-R960 (the pipelines `connector-effects` gate and the served declaration readers)
+- consumers: SCION-CONNECTOR-CONTROL-R961.6, SCION-CONNECTOR-CONTROL-R914, SCION-CONNECTOR-CONTROL-R954, SCION-CONNECTOR-CONTROL-R960 (the pipelines `connector-effects` gate and the served declaration readers)
 - config: SCION-CONNECTOR-CONTROL-R016
 - docs: SCION-CONNECTOR-CONTROL-R018, SCION-CONNECTOR-CONTROL-R953
 - observability: SCION-CONNECTOR-CONTROL-R065.1
@@ -145,7 +162,7 @@ Consequence for the rows: the verb machine (R960.1) covers every operation tool 
 - performance: SCION-CONNECTOR-CONTROL-R050.9, SCION-CONNECTOR-CONTROL-R952
 - deploy: SCION-CONNECTOR-CONTROL-R650.1.2, SCION-CONNECTOR-CONTROL-R960.5
 - non-goals: SCION-CONNECTOR-CONTROL-R067
-- determinism: SCION-CONNECTOR-CONTROL-R960.4
+- determinism: SCION-CONNECTOR-CONTROL-R960.4, SCION-CONNECTOR-CONTROL-R961.5
 
 ## Upstream status refusals (R940)
 
@@ -173,7 +190,7 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 
 ## Contradictions
 
-- same-repo: C-1, C-2, C-3, C-4, C-5, C-6, C-7, C-8, C-9, C-10
+- same-repo: C-1, C-2, C-3, C-4, C-5, C-6, C-7, C-8, C-9, C-10, C-11, C-13
 - cross-repo-index: none found; every cited row of another repository is in the index and the seam contracts name it
 - constitution: none found against the SDK articles
 - ecosystem-boundaries: none found; the SDK owns connector contracts and transports and no row serves an engine or UI
@@ -187,8 +204,9 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - C-8: `SCION-CONNECTOR-CONTROL-R020.4` names a `TOOL_LOST` code, and the release check names each lost tool in plain problem text. Resolution: decided D-3.
 - C-9: `SCION-CONNECTOR-CONTROL-R017.1` asks that evidence log the CA bundle SHA-256, and `scion_sdk/tls/` records no digest. Resolution: decided D-2.
 - C-10: `SCION-CONNECTOR-CONTROL-R014.10` and `R014.5` require the second outbound-client copies to fold into the governed client, and `scion_sdk/httpsupport/` and `scion_sdk/source_connectors/http_safety.py` still exist. Resolution: decided D-2.
-- C-11: `SCION-CONNECTOR-CONTROL-R943` states that the name tokens `cancel`, `disable`, `exec`, `invite`, `publish`, `restart`, `restore`, `rollback`, `send` and `sign` classify an operation destructive, and `SCION-CONNECTOR-CONTROL-R960.1` requires the effect to follow the verb alone with the name branches deleted from `operation_annotations` and `_register_operation`. The two cannot both hold for operation tools. Resolution: R960.1 supersedes the name-token clause for operation tools; R943 keeps its declaration-beats-verb rule and its named test, and its row is amended in the implementation commit to scope the name-token sentence as retired for operation tools. `is_destructive_action` stays where the dispatch effect (SCION-CONNECTOR-CONTROL-R942, `scion_sdk/mcp/action_dispatch.py:262`) reads it.
-- C-12 (cross-repo): the pipelines `connector-effects` gate still classifies a tool as a write when its name carries a write token (`is_write_name` over `WRITE_TOKENS`), which only forces the write to be declared and destructive; it never classifies a read. `SCION-CONNECTOR-CONTROL-R960.1` removes names from the SDK's derivation, so a name-token GET served read would meet the gate's `is_write` path. Resolution: the cross-package row proposed in the lane's CROSS-PACKAGE.md aligns the gate's effect determination with the verb machine (the SDK serves, the gate checks what is served); until it lands, the gate's rule stays fail-closed and no SDK exemption exists.
+- C-11: `SCION-CONNECTOR-CONTROL-R943` states that the name tokens `cancel`, `disable`, `exec`, `invite`, `publish`, `restart`, `restore`, `rollback`, `send` and `sign` classify an operation destructive, and `SCION-CONNECTOR-CONTROL-R960.1` requires the effect to follow the verb alone with the name branches deleted from `operation_annotations` and `_register_operation`. The two cannot both hold for operation tools. Resolution: decided D-9. R960.1 supersedes the name-token clause for operation tools; R943 keeps its declaration-beats-verb rule and its named test, and its text sends operation tools to R960.1. `is_destructive_action` stays where the dispatch effect (SCION-CONNECTOR-CONTROL-R942, `scion_sdk/mcp/action_dispatch.py:262`) reads it.
+- C-12 (cross-repo): the pipelines `connector-effects` gate still classifies a tool as a write when its name carries a write token (`is_write_name` over `WRITE_TOKENS`), which only forces the write to be declared and destructive; it never classifies a read. `SCION-CONNECTOR-CONTROL-R960.1` removes names from the SDK's derivation, so a name-token GET served read would meet the gate's `is_write` path. Resolution: decided D-15. `PIPE-GATES-R135` makes the gate judge a write by the resolved verb or the declared effect; until it lands, the gate's rule stays fail-closed and no SDK exemption exists.
+- C-13: `SCION-CONNECTOR-CONTROL-R916.4` accepts a skill link as coverage of a tool, and R961.2 requires an agent. Resolution: decided D-13. Both hold; a link proves that a task explains the tool, and the coverage proves that an agent may call it.
 
 ## Decisions
 
@@ -200,9 +218,25 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - D-6: The command is the SDK's own and the connector builder skill of the skill repository becomes a client of it, so the scaffold has one owner.
 - D-7: Latency and wall-clock targets are starting defaults with a recorded receipt, never a gate that blocks without its receipt.
 - D-8: The exception table declares reads only (`effect: read`); a destructive declaration is the `@destructive_operation` decorator's job (R943). One path per direction, so the table can never weaken a write.
-- D-9: An operation whose verb cannot be resolved is served destructive (fail closed), never guessed from a name (R960.1).
-- D-10: `sdk_version` mismatch refuses `EFFECT_TABLE_SDK_MISMATCH` instead of warning (R960.2): the digest ties table to SDK, and the rebuild regenerates the table inside the image build (PIPE-RELEASE-R001.14), so no connector ever ships a stale table.
-- D-11: The digest lands at `surfaces.effects` in the served declaration (R960.4): `connector_manifest.yml` is retired (commit `f0b9e7f4`), `surfaces` is already `dict[str, SurfaceDigest]`, and the served `connector://resources` body is the manifest. The alternatives are recorded in the lane's REVIEW-QUESTIONS.md.
+- D-9: An operation whose verb cannot be resolved never counts as a read and is never guessed from a name. The check names it (R960.8). It stops the build once the connector has a declaration file (R960.7). Before that it asks and carries a mark, so the stricter behaviour is visible and not silent.
+- D-10: The exceptions carry no SDK version (R960.2). See D-18.
+- D-13: The declaration is one YAML file with a closed schema (R963.1). It replaces the typed module, the brief, the contract and source modules and the effect table of a connector in one change.
+- D-14: One system and several systems have one shape (R963.2). A special form for one system would give every reader two paths.
+- D-15: An update without a rule is not served and is listed by name (R963.8). A silent replacement clears fields that nobody named.
+- D-16: Joins stay in the engine (R963.15). A connector that merges records hides which source stated a fact.
+- D-17: A redirect is refused and not followed (R963.13), because the target can be another system that must not see the sign-in.
+- D-18: Exceptions for effects live in the declaration without a stamp of the SDK version (R960.2). A stamped file in a published wheel would refuse to start with the next SDK version.
+- D-10: `sdk_version` is provenance, and only a table from a newer SDK refuses `EFFECT_TABLE_SDK_MISMATCH` (R960.2). The rebuild of PIPE-RELEASE-R001.14 installs a published wheel and holds no API description, so it cannot regenerate a table; a refusal of every older table would stop each such connector at the first SDK bump. The entries are validated again at every start.
+- D-11: The digest lands at `surfaces.effects` in the served declaration (R960.4): `connector_manifest.yml` is retired (commit `f0b9e7f4`), `surfaces` is already `dict[str, SurfaceDigest]`, and the served `connector://resources` body is the manifest. The alternatives are under Alternatives.
+- D-12 (2026-12-21): The derived roles, the coverage table and the drafts are not in the repository. The SDK derives them the same way each time, and the wheel build packs them (R961.5, R961.8). The hub catalogue reads them from the released wheel. The gate derives them from the checkout. The digest of the table covers each packed prompt.
+- D-13: Several agents may list one write tool, and exactly one acts (R961.3). The operator must list every tool, so a strict one-agent rule would exclude the operator.
+- D-14: The serving gate reads effects, not prompts. A stale prompt therefore cannot weaken an approval, and stopping the server would cost more than it protects (R961.6).
+- D-15: The gate judges a write by its verb or its declared effect, never by a name token (`PIPE-GATES-R135`). Two classifiers that disagree would refuse a correct read.
+- D-16 (2026-12-21): Which agent uses a tool and which one acts are facts of the connector pack (R961.9). `kg:usesTool` is the core property for the first. Core holds no property for the second, so `MEDULLA-ORCH-VOCAB-R002.6` adds `kg:actsWithTool`, and the pack term is a subproperty of it.
+- D-17 (2026-12-21): Confirmed: several agents may list a write tool and exactly one acts (D-13), a stale table never stops the server (D-14), only a table from a newer SDK refuses (R960.2), and the gate blocks after the SDK release and the propagation with no warning mode (R961.8).
+- D-19: Design of `SCION-CONNECTOR-CONTROL-R995`: the owner is `scion_sdk/surface_contracts` for the role and `scion_sdk/mcp` for the mark. Both are declarations on existing types, the renderer and the middleware read them, and no connector adds its own path. State: none. Special cases: none.
+- D-20: A connector declares the role of its own system only. The engine profile holds the order, so a new connector needs no change in another one.
+- D-21: Gap sweep of this extension: crud: n/a: no record is stored; consumers: `SCION-CONNECTOR-CONTROL-R995.1`; config: n/a: the marks are code; docs: SCION-CONNECTOR-BUILDER-R050; observability: `SCION-CONNECTOR-CONTROL-R995.2`; security-privacy: `SCION-CONNECTOR-CONTROL-R995.2`; performance: n/a: constant work per call; deploy: n/a: an SDK release carries it; non-goals: n/a: no rank is declared here.
 
 ## Alternatives
 
@@ -213,8 +247,13 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - Run the tutorial from a notebook runner. Rejected: it adds a heavy dependency for what three marker comments and a short parser do.
 - A name table or name pattern for POST reads (`search`, `query`, `count`, `check-access`). Rejected by the lane ruling: names never classify; a write-verb read is admitted only by a per-method read declaration — an enumeration-table entry with a `why` and a no-change test (R960.2).
 - Keep `connector_manifest.yml` for the digest field. Rejected: it is retired (commit `f0b9e7f4`, "the MCP server is the only source of connector metadata"); the served declaration already carries the six `surfaces` digests and gains `effects` without a new schema (R960.4).
-- Let the pipelines gate read `effect_table.yml` directly. Rejected: the gate stays a consumer of one seam — `scion_sdk.mcp.declared_effects.declared_effects` — and never imports a connector's data format; the admitted reads travel through the `EFFECTS` entry the gate already checks (R960.2).
-- Warn on `sdk_version` mismatch and serve the table anyway. Rejected: a warning leaves a stale table served under a new SDK and breaks the determinism claim; the refusal plus in-build regeneration keeps table and SDK in step (D-10).
+- Let the pipelines gate read the exceptions of the declaration file directly. Rejected: the gate stays a consumer of one seam — `scion_sdk.mcp.declared_effects.declared_effects` — and never imports a connector's data format; the admitted reads travel through the `EFFECTS` entry the gate already checks (R960.2).
+- Stamp the exceptions with the SDK version and build them again in each image. Rejected: the published wheel keeps the old stamp and stops with the next SDK version (D-18).
+- Refuse every table whose `sdk_version` differs from the installed SDK. Rejected: a published wheel keeps its stamp, so one SDK bump would stop every connector that has a table until each repository released again (D-10).
+- Render the roles at server start and ship no file. Rejected: the catalogue verifier and the static gate read the source tree, and the digest comparison would always succeed (D-12).
+- Classify the tools of an agent by name tokens. Rejected: R960 forbids a name as the source of an effect.
+- A rank field on the data location. Rejected: two connectors would then compete over one number.
+- A name-based guess of sensitive fields. Rejected: it misses new fields and hides safe ones.
 
 ## Review
 
@@ -274,4 +313,4 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - R-48: The `R931` Landed entry cited `tests/test_fixture_mode.py::test_fixture_mode_is_never_implicit`, which does not exist. The real test is `test_fixture_mode_is_explicit_and_never_implied` (:100); the entry repoints and its claim now describes what that test proves: without the flag the live tool runs, so nothing but the flag selects fixture mode. Closed by: SCION-CONNECTOR-CONTROL-R931
 - R-49: The review sweep corrected the remaining stale code cites the re-review had left: `ctx_confirm_destructive` is at `scion_sdk/mcp/confirmation.py:159` (the plan cited `context.py:49`, a blank line), `_build_tool` at `scion_sdk/mcp/method_tools.py:141`, `ctx_log` at `:136`, `dispatch_async` at `scion_sdk/mcp/action_dispatch.py:218`, the egress factory is `build_http_client` (`scion_sdk/http/client.py:288`; the plan named a `create_http_client` that no code holds), the R053 anchors are `scion_sdk/config/__init__.py:35` and `:75` (the plan cited a `scion_sdk/config.py` that does not exist), `scan_many_packages` at `fleet_migration.py:93`, `ToolArtifactKind.list_entries` at `scion_sdk/artifacts/tools.py:74`, `run` and `_serve_hooks` at `scion_sdk/connector/_serve.py:148` and `:100`, `contracts_resource` at `scion_sdk/mcp/content.py:179` with its server call site at `scion_sdk/mcp/server.py:192`, `render_surface_turtle` and `surface_findings` at `scion_sdk/surface_contracts/__init__.py:421` and `:638`, `CHECKS` at `scion_sdk/testing/conformance.py:170` with `check_surface_complete` at `:150`, `build_connector_content_pack` at `scion_sdk/artifacts/pack.py:196`, `_oidc_auth` at `scion_sdk/certify/options.py:35` invoked from `scion_sdk/certify/cli.py:142`, and the `eg.annotations` key at `annotations.py:15`. All corrected in place. Closed by: decided D-5
 - R-50: The R960 rows were grounded line by line against the source: `operation_annotations` at `scion_sdk/mcp/method_tools.py:85` and `_register_operation` at `:224` (the name-token sites R960.1 removes), `operation_verb` at `scion_sdk/mcp/_method_introspect.py:96`, `destructive_operation`/`is_declared_destructive` at `scion_sdk/mcp/destructive.py:97`/`:107`, `guard_destructive` at `:77` with `SCION_ALLOW_DESTRUCTIVE` at `:47`, `declared_effects` at `scion_sdk/mcp/declared_effects.py:39`, `register_live_declaration` at `scion_sdk/mcp/declaration_resource.py:23`, `_surface_summary` at `scion_sdk/mcp/data_resources.py:16`, `SurfaceDigest` at `scion_sdk/manifest/sources.py:174` (the `^[0-9a-f]{64}$` pattern), the `surfaces` map at `:190` already serving six keys (`tests/test_pack_surfaces_served.py:94`), and the retirement commit `f0b9e7f4`. The gate's codes and word lists were read from `pipelines_hooks/connector/effects.py` on pipelines main (ca5705c) and mirrored byte-for-byte. Closed by: SCION-CONNECTOR-CONTROL-R960
-- R-51: Two contradictions were found and recorded: C-11 (R943's name-token classification vs R960.1's verb-only rule for operation tools; R960.1 supersedes and R943 keeps its declaration rule and named test) and C-12 (the pipelines gate's `is_write_name` over `WRITE_TOKENS` vs the SDK's name-free derivation; resolved by the cross-package row in CROSS-PACKAGE.md, fail-closed until it lands). Both are listed under Contradictions with their resolutions. Closed by: SCION-CONNECTOR-CONTROL-R960
+- R-51: Two contradictions were found and recorded: C-11 (R943's name-token classification vs R960.1's verb-only rule for operation tools; R960.1 supersedes and R943 keeps its declaration rule and named test) and C-12 (the pipelines gate's `is_write_name` over `WRITE_TOKENS` vs the SDK's name-free derivation; resolved by `PIPE-GATES-R135`, fail-closed until it lands). Both are listed under Contradictions with their resolutions. Closed by: SCION-CONNECTOR-CONTROL-R960

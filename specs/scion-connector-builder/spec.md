@@ -70,7 +70,26 @@ A maintainer generates a connector and gets the files and content the fleet conv
 2. Given a generated connector, When the pipelines spec gate runs, Then only the pending reviewer is reported.
 3. Given a generated tool that takes an id, When it is called with an empty id, Then it refuses with `NOT_FOUND` before any request.
 
+### User Story 7 - Every tool has an agent and a use case (Priority: P1)
+
+A maintainer declares several systems with unlike sign-ins and gets one tested connector.
+A maintainer builds or regenerates a connector and gets an agent for every tool and a draft use case for every tool group, so that a person can use the whole connector from the first release.
+
+**Acceptance scenarios**
+
+1. Given a repeated read, When the system allows keeping an answer, Then the kept answer returns with its reading time (`SCION-CONNECTOR-BUILDER-R060.5`).
+2. Given a system without settings, When the host reads the connector, Then that system claims no capability (`SCION-CONNECTOR-BUILDER-R060.10`).
+3. Given an operation that is neither served nor excluded, When `check` runs, Then it fails and names the operation (`SCION-CONNECTOR-BUILDER-R060.9`).
+1. **Given** a brief with reads and writes, **When** the maintainer runs `new`, **Then** the connector has an operator, a read-only analyst and a steward, and every served tool is in at least one of them.
+2. **Given** a connector that gained a tool, **When** its next wheel is built, **Then** the packed prompts list the tool and the repository did not change.
+3. **Given** a written prompt with the name of a derived role, **When** the wheel is built, **Then** the wheel holds the written one only.
+4. **Given** a group with a tool that changes something, **When** the drafts are written, **Then** one case holds an act step with its agent and its approval.
+
+### User Story 7 - Join several systems of one subject in one connector (Priority: P1)
 ## Edge Cases
+
+- A connector with only reads has no steward, and one with only writes has no analyst.
+- A mounted upstream that adds a tool at run time shows a changed digest; the next run of the command covers the tool.
 
 - `complete` never overwrites a file; an `owl:imports` of the core ontology yields a printed suggestion only.
 - A wrapped connector declares its contracts over the registry tools it always serves.
@@ -79,12 +98,23 @@ A maintainer generates a connector and gets the files and content the fleet conv
 - A document with a duplicate operation name, an external `$ref` or an `action` argument refuses with a typed code and writes nothing.
 - An existing output directory with some generated files keeps those files and writes only the missing ones.
 - A generated connector never imports `requests` or `httpx` and never disables TLS verification.
+- A connector whose systems all lack their settings starts and claims no capability (`SCION-CONNECTOR-BUILDER-R060.10`).
 
 ## Assumptions
 
 - The generated dependency is the installed SDK release as its floor and its next minor line as the cap (`SCION-CONNECTOR-BUILDER-R043`).
 - The pipelines gates and the core ontology revision are fetched by the tests and need no local checkout.
 - Existing connectors are migrated by their own repositories, not by this scaffold.
+
+## Functional requirements
+
+- **FR-001**: A built or regenerated connector has an agent for every tool. Rows: SCION-CONNECTOR-BUILDER-R048, SCION-CONNECTOR-BUILDER-R048.1, SCION-CONNECTOR-BUILDER-R048.2, SCION-CONNECTOR-BUILDER-R048.3, SCION-CONNECTOR-BUILDER-R048.8, SCION-CONNECTOR-BUILDER-R048.9.
+- **FR-002**: Every tool group has a draft use case with real steps, agents and approvals. Rows: SCION-CONNECTOR-BUILDER-R048.4, SCION-CONNECTOR-BUILDER-R048.5, SCION-CONNECTOR-BUILDER-R048.6.
+- **FR-003**: The skill leads an agent to a covered connector. Rows: SCION-CONNECTOR-BUILDER-R048.7.
+
+## Success criteria
+
+- **SC-001**: A connector built from a brief has 0 tools with no agent, 0 groups with no draft and 0 hand edits. Rows: SCION-CONNECTOR-BUILDER-R048.
 
 ## Requirements and acceptance
 

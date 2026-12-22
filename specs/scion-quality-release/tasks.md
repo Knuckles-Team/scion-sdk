@@ -13,3 +13,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T006 [US1] SCION-QUALITY-RELEASE-R006 Metric scanners report weekly and never gate CI.
 - [ ] T007 [US1] SCION-QUALITY-RELEASE-R007 A candidate SDK wheel imports and collects in pinned consumers before it is uploaded.
 - [x] T008 [US1] SCION-QUALITY-RELEASE-R008 The release build exports one commit and refuses a file the commit does not track.
+- [ ] T009 [US1] SCION-QUALITY-RELEASE-R019 Compare the served tools of all connectors before an SDK upload; bind `tests/test_release_fleet_gate.py::test_a_difference_from_the_sdk_stops_until_it_is_listed` (planned).

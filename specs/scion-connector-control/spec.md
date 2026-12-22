@@ -223,15 +223,24 @@ The configured API-key header remains the sole request identity. The policy does
 
 ## Deterministic verb-derived effects (SCION-CONNECTOR-CONTROL-R960)
 
-The served effect of every operation tool is a function of its HTTP verb. GET, HEAD and OPTIONS are reads; POST, PUT, PATCH and DELETE are destructive, served with `destructiveHint` true, `readOnlyHint` false and the confirmation gate (`confirm`, `guard_destructive`, or the one operator setting `SCION_ALLOW_DESTRUCTIVE`). Names never classify: the name-token branches of `operation_annotations` and `_register_operation` are deleted, an unresolvable verb fails closed destructive, and an explicit `@destructive_operation` declaration keeps beating the verb (R943). The middle `write` effect state survives only for hand-written tools declared in the `EFFECTS` table (R943), which this family leaves unchanged.
+The served effect of every operation tool is a function of its HTTP verb. GET, HEAD and OPTIONS are reads; POST, PUT, PATCH and DELETE are destructive, served with `destructiveHint` true, `readOnlyHint` false and the confirmation gate (`confirm`, `guard_destructive`, or the one operator setting `SCION_ALLOW_DESTRUCTIVE`). Names never classify: an unresolvable verb fails closed destructive, and an explicit `@destructive_operation` declaration beats the verb (R943). The one name rule is the credential predicate, and it only moves a read to destructive. The middle `write` effect state exists only for hand-written tools declared in the `EFFECTS` table (R943). Each action of a condensed tool takes the effect of the verb it calls (R960.6).
 
-A write-verb operation may be served as a read only through `effect_table.yml`, the versioned, data-only exception table the SDK owns: closed schema (`table_version`, `sdk_version`, `entries`), one entry per operation with `effect: read`, a `why`, a named no-change `test`, and an optional closed `output_model`. Every rejection is a named loader code (`EFFECT_TABLE_*`, `HOLLOW_READ_MODEL`); an absent file is a valid empty table, so migration is additive. The admitted `read` also reaches the pipelines `connector-effects` gate through `declared_effects`, whose `EFFECTS`-entry rule admits POST reads; the gate's word lists (`CREDENTIAL_WORDS`, `SECRETS_TOKENS`, `HOLLOW_FIELDS`, `WRITE_VERBS`) and code names stay byte-identical.
+A write-verb operation is served as a read only through an entry of the `effects` list in the declaration file. An entry has `effect: read`, a `why`, a named no-change `test` and an optional closed `output_model`. Every rejection has a named code (`EFFECT_TABLE_*`, `HOLLOW_READ_MODEL`), and an absent list is a valid empty table. The admitted `read` also reaches the shared effect gate through `declared_effects`.
 
 A credential-capable operation (name or tags mention a credential word, or the package is a secrets connector) is served destructive unless the table declares a closed named output model for it; a model of only hollow fields (`id`, `name`, `uid`, `uuid`, `title`, `label`, or one field) is refused `HOLLOW_READ_MODEL`. The SDK never fabricates a model and never blanks content: a destructive credential-capable tool returns its real content.
 
-The generator is deterministic: the same API description under the same SDK version produces byte-identical table bytes, and the served `connector://resources` declaration carries `surfaces.effects` — `SurfaceDigest(count, sha256)` over the canonical JSON (`sort_keys=True`, compact separators, `ensure_ascii=False`) of the loaded table — beside the six existing surfaces. `connector_manifest.yml` is retired, so the served declaration is the manifest.
+The served `connector://resources` declaration carries `surfaces.effects`, a `SurfaceDigest(count, sha256)` over the canonical JSON of the sorted exceptions, beside the six existing surfaces.
 
-The fleet migrates with one SDK version bump: the `sdk-release` dispatch and daily check of `connector_sdk_rebuild_pipeline.yml` (PIPE-RELEASE-R001.14) rebuild images with the new SDK and no connector commit, the generator regenerates each table inside the build, `sdk_pin` (SCION-CONNECTOR-BUILDER-R043) holds the pins, and the pipelines `connector-effects` gate is the fleet proof. A failing connector is fixed in its own repository; no SDK exemption exists.
+The rebuild for a new SDK version (PIPE-RELEASE-R001.14) carries every connector whose server builds. A connector with an unknown verb keeps its last image and is named with its tools (PIPE-RELEASE-R001.19). Its own change adds the missing declarations. The pipelines `connector-effects` gate stays the fleet proof.
+The fleet migrates with one SDK version bump: the `sdk-release` dispatch and daily check of `connector_sdk_rebuild_pipeline.yml` (PIPE-RELEASE-R001.14) rebuild images with the new SDK and no connector commit, each published wheel carries its own table, `sdk_pin` (SCION-CONNECTOR-BUILDER-R043) holds the pins, and the pipelines `connector-effects` gate is the fleet proof. A failing connector is fixed in its own repository; no SDK exemption exists.
+## Agent coverage of the served tools (SCION-CONNECTOR-CONTROL-R961)
+Every tool a connector serves belongs to at least one agent of that connector. An agent is a served prompt with an agent definition. The SDK computes one coverage table from the served tools, their effects (R960) and the agent definitions. The table names, for each tool, its group, its agents and the one agent that acts. The self-check reports every tool with no agent and every agent entry the surface contradicts. The wheel packs the derived prompts and the table, and the repository holds neither. The served declaration carries the digest, and `connector://agents` serves the live table beside the packed digest. The pack states the same as graph facts. The SDK derives the roles (`SCION-CONNECTOR-BUILDER-R048`), and the pipelines gate enforces the rule (`PIPE-GATES-R134`).
+
+## Reads for the caller only (SCION-CONNECTOR-CONTROL-R968)
+
+The SDK derives a data resource from each read whose output schema has a key and fields, and the pack refuses a resource that no ontology class describes. A configuration read with a closed model meets the first condition and often not the second. Five connectors now hide the key from the derivation by rewriting the schema. This family replaces that with a declaration: `caller_only(reason=...)` keeps the read out of the data resources and changes nothing else the caller sees.
+
+The declaration is explicit on purpose. If the SDK skipped every unmapped read in silence, a missing class would go unnoticed and its records would never reach the graph. A read without a class and without a declaration therefore still fails, and `connector-certify pack` finds it before a release.
 
 ## User Scenarios & Testing
 
@@ -245,6 +254,15 @@ A connector author or host integrator relies on the SDK for this capability: A c
 2. **Given** any active row of this spec, **When** the pre-push hooks run, **Then** its caller chain, shape and test are named in requirements.md and the row has a task line.
 3. **Given** a clean machine with only the package index, **When** a person installs the SDK and runs the five commands of the first-connector script, **Then** a generated connector answers a live call within 600 seconds with no hand edit (SCION-CONNECTOR-CONTROL-R952).
 4. **Given** the SDK tutorial, **When** the tutorial job runs, **Then** every command block executes in order and a broken block fails the build (SCION-CONNECTOR-CONTROL-R953).
+
+### User Story 2 - Declare the kind of system and the privacy of a result (Priority: P1)
+
+A connector author states that the system keeps stock and that a body weight is private.
+
+**Acceptance Scenarios**:
+
+1. **Given** a data location with the role of a stock system, **When** the contracts are read, **Then** they hold the role and no rank (`SCION-CONNECTOR-CONTROL-R995.1`).
+2. **Given** a tool marked `health`, **When** it runs, **Then** no log holds its values (`SCION-CONNECTOR-CONTROL-R995.2`).
 
 ### Edge Cases
 
@@ -372,10 +390,21 @@ A connector author or host integrator relies on the SDK for this capability: A c
 - **FR-108**: The SDK tutorial is executable: every command block runs in CI against a stub service and a broken block fails the build. Rows: SCION-CONNECTOR-CONTROL-R953.
 - **FR-109**: Connector coverage report: connectors counted by class with completeness and last release, generated and never committed. Rows: SCION-CONNECTOR-CONTROL-R954
 - **FR-110**: Operation effects derive from the HTTP verb alone: reads for GET, HEAD and OPTIONS, destructive with the confirmation gate for POST, PUT, PATCH and DELETE, never from names, never both hints true. Rows: SCION-CONNECTOR-CONTROL-R960, SCION-CONNECTOR-CONTROL-R960.1.
-- **FR-111**: A write-verb read is admitted only through the versioned, data-only `effect_table.yml` the SDK owns, with a named validation code per refusal and a why plus a no-change test per entry. Rows: SCION-CONNECTOR-CONTROL-R960.2.
+- **FR-115**: The verb of a client method is read through the calls it makes on its own client, and an operation with an unknown verb never counts as a read, is named by a check, and stops the build of a connector with a declaration file. Rows: SCION-CONNECTOR-CONTROL-R960.6, SCION-CONNECTOR-CONTROL-R960.7, SCION-CONNECTOR-CONTROL-R960.8, SCION-CONNECTOR-CONTROL-R960.9.
+- **FR-116**: A connector is its pinned descriptions and one declaration file with a closed schema; the SDK serves the operations at run time. Rows: SCION-CONNECTOR-CONTROL-R963, SCION-CONNECTOR-CONTROL-R963.1, SCION-CONNECTOR-CONTROL-R963.4 to SCION-CONNECTOR-CONTROL-R963.12, SCION-CONNECTOR-CONTROL-R963.18, SCION-CONNECTOR-CONTROL-R963.19.
+- **FR-117**: One connector serves one or more named systems in one shape, with isolated secrets, limits and failures, a status, declared questions, references and records per system. Rows: SCION-CONNECTOR-CONTROL-R963.2, SCION-CONNECTOR-CONTROL-R963.3, SCION-CONNECTOR-CONTROL-R963.13 to SCION-CONNECTOR-CONTROL-R963.17.
+- **FR-118**: Served tools and sent requests are compared with the last release before a connector or the SDK is released. Rows: SCION-CONNECTOR-CONTROL-R964, SCION-CONNECTOR-CONTROL-R964.1, SCION-CONNECTOR-CONTROL-R964.2.
+- **FR-111**: A write-verb read is admitted only through a declared exception with a why and a no-change test, with a named code per refusal. Rows: SCION-CONNECTOR-CONTROL-R960.2.
 - **FR-112**: A credential-capable read is destructive unless the table declares a closed named output model; a hollow model is refused `HOLLOW_READ_MODEL` and destructive tools return real content. Rows: SCION-CONNECTOR-CONTROL-R960.3.
-- **FR-113**: The same API description under the same SDK version gives byte-identical effect tables, and the served declaration carries the SHA-256 digest as `surfaces.effects`. Rows: SCION-CONNECTOR-CONTROL-R960.4.
-- **FR-114**: The fleet migrates with one SDK version bump through the existing `sdk-release` propagation and rebuild pipeline, with no connector commit. Rows: SCION-CONNECTOR-CONTROL-R960.5..
+- **FR-113**: The served declaration carries the digest of the effect exceptions as `surfaces.effects`. Rows: SCION-CONNECTOR-CONTROL-R960.4.
+- **FR-114**: A connector moves to verb effects with the rebuild for the SDK version, or it keeps its last image and is named. Rows: SCION-CONNECTOR-CONTROL-R960.5.
+- **FR-125**: A read can declare that its reply is for the caller only; it then yields no data resource, one check builds the connector pack, and the five connectors drop their schema workaround. Rows: SCION-CONNECTOR-CONTROL-R968, SCION-CONNECTOR-CONTROL-R968.1, SCION-CONNECTOR-CONTROL-R968.2, SCION-CONNECTOR-CONTROL-R968.3.
+- **FR-120**: Every reader of an operation's effect uses one derivation, and the served path proves it. Rows: SCION-CONNECTOR-CONTROL-R960.10, SCION-CONNECTOR-CONTROL-R960.11.
+- **FR-121**: Every served tool has at least one agent that lists it and, when it changes something, one acting agent. Rows: SCION-CONNECTOR-CONTROL-R961, SCION-CONNECTOR-CONTROL-R961.1, SCION-CONNECTOR-CONTROL-R961.2, SCION-CONNECTOR-CONTROL-R961.3.
+- **FR-122**: The approval list of an agent equals the gated tools it lists. Rows: SCION-CONNECTOR-CONTROL-R961.4.
+- **FR-123**: The coverage table is byte-identical for one surface, and its digest is served. Rows: SCION-CONNECTOR-CONTROL-R961.5, SCION-CONNECTOR-CONTROL-R961.6, SCION-CONNECTOR-CONTROL-R961.7, SCION-CONNECTOR-CONTROL-R961.9.
+- **FR-119**: The fleet takes the coverage with one version propagation. Rows: SCION-CONNECTOR-CONTROL-R961.8.
+- **FR-124**: A connector declares the role of its system and the privacy class of each sensitive result. Rows: `SCION-CONNECTOR-CONTROL-R995`.
 
 ## Success Criteria
 
@@ -384,6 +413,8 @@ A connector author or host integrator relies on the SDK for this capability: A c
 - **SC-003**: A scripted run from install to a served call takes at most 600 seconds, 6 commands and 0 manual edits, and the tutorial run takes at most 900 seconds with every block executed. Rows: SCION-CONNECTOR-CONTROL-R952, SCION-CONNECTOR-CONTROL-R953.
 - **SC-004**: The coverage report over 250 connector roots completes in at most 60 seconds and lists every connector once. Rows: SCION-CONNECTOR-CONTROL-R954.
 - **SC-005**: Over every served operation tool of the fixture connectors, 0 tools carry both hints true, 0 effects derive from a name token, every write-verb read traces to a table entry with a `why` and a named no-change test, and two generator runs on one description give byte-identical tables whose `surfaces.effects` digests match. Rows: SCION-CONNECTOR-CONTROL-R960 to R960.5.
+- **SC-006**: Over the fixture connectors, 0 served tools have no agent, 0 agents list a tool that is not served, and two builds of one surface give equal bytes and digests. Rows: SCION-CONNECTOR-CONTROL-R961 to R961.9.
+- **SC-007**: The packs of the five named connectors build with 0 rewritten output schemas. Rows: SCION-CONNECTOR-CONTROL-R968.3.
 
 ## Assumptions
 
