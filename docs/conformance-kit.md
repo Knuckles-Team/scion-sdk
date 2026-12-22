@@ -54,7 +54,9 @@ supplies. A connector's own tests use the SDK's test verifier, not a made-up str
 async def test_the_merge_runs_once(approval_verifier):
     reference = approval_verifier.issue("demo_merge_pull_request", {"number": 7})
     result = await client.call_tool(
-        "demo_merge_pull_request", {"number": 7, "approval_ref": reference}
+        "demo_merge_pull_request",
+        {"number": 7},
+        meta={"arbora/approval_ref": reference},
     )
 ```
 

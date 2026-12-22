@@ -1,5 +1,3 @@
-INHERIT: .pipeline-theme/templates/mkdocs-theme/base.mkdocs.yml
-
 site_name: Scion SDK
 site_description: Scion SDK for secure MCP connectors, source synchronization, and governed write-back
 site_url: https://knuckles-team.github.io/scion-sdk/
@@ -7,9 +5,24 @@ repo_url: https://github.com/Knuckles-Team/scion-sdk
 docs_dir: docs
 strict: true
 
-extra:
-  ecosystem:
-    current: scion-sdk
+theme:
+  name: material
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
 
 nav:
   - Home: index.md

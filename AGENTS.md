@@ -84,8 +84,7 @@ the `phase-direction` gate.
 | `scion_sdk/credentials/` | `env://` and `openbao://` references and resolvers |
 | `scion_sdk/testing/` | reusable connector conformance suites |
 | `tests/` | unit, integration, contract, and gate tests |
-| `docs/` | public GitHub Pages sources and generated shared-theme assets |
-| `.pipeline-theme/` (build-time) | the shared MkDocs theme, vended by the pipelines Pages workflow; no override is kept here |
+| `docs/` | public documentation sources |
 
 The public Python surface is declared in
 `pyproject.toml` under `[tool.scion_sdk.wiring]`. Every module must be
@@ -148,7 +147,7 @@ repository-specific settings in `[tool.pipelines_hooks]`.
   dependency readiness, and dependency direction.
 - **Delivery:** strict MkDocs, reproducible wheel build, and version
   consistency. The hosted Pages workflow
-  provisions the shared theme before its strict MkDocs build; release checks
+  publishes redirects to the front site, which renders `docs/`; release checks
   validate the lockfile.
 
 Native scanners must match the versions required by the pinned hook revision.
@@ -194,8 +193,8 @@ Public documentation describes the architecture and capabilities that exist in
 the referenced commit. Design discussions, rollout sequencing, and program
 tracking belong outside the public repository surface.
 
-The hosted Pages workflow runs `mkdocs build --strict` after provisioning the
-shared theme. A local strict build needs that same theme checkout. Add a page
+The `mkdocs-build` hook runs `mkdocs build --strict` on the main branch. The
+build reads this repository only. Add a page
 to `mkdocs.yml` navigation when it is part of the supported public contract,
 and keep every local Markdown link repository-relative and valid.
 
