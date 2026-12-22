@@ -17,7 +17,11 @@ from fastmcp.server.providers import Provider
 from pydantic import AnyUrl
 
 from scion_sdk.ingest.live_declaration import build_declaration
-from scion_sdk.ingest.record_classes import general_record_types, records_turtle
+from scion_sdk.ingest.record_classes import (
+    documents_without_text,
+    general_record_types,
+    records_turtle,
+)
 from scion_sdk.links.pack_vocabulary import (
     class_names,
     link_relations,
@@ -72,6 +76,14 @@ class _DerivedOntologyProvider(Provider):
                 "%s: record types under the general record class: %s",
                 connector,
                 ", ".join(general),
+            )
+        unreadable = documents_without_text(declaration, ontologies)
+        if unreadable:
+            _logger.warning(
+                "%s: document kinds with no field mapped to body or content_ref, "
+                "every record is refused: %s",
+                connector,
+                ", ".join(unreadable),
             )
         links = links_turtle(
             connector,

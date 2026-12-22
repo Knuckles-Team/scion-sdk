@@ -21,6 +21,7 @@ __all__ = [
     "GENERAL_CLASS",
     "RecordClassConflict",
     "complete_mappings",
+    "documents_without_text",
     "general_record_types",
     "records_turtle",
 ]
@@ -221,6 +222,32 @@ def general_record_types(declaration: Any, own_classes: Mapping[str, str]) -> li
         declaration.connector, _all_mappings(declaration), own_classes
     )
     return sorted(t for t in generated.values() if t not in _SHARED_PARENTS)
+
+
+def documents_without_text(declaration: Any, ontologies: Iterable[str]) -> list[str]:
+    """The record types declared as documents that map no field to a text.
+
+    The engine reads a record of a document class as a document and refuses it
+    without ``body`` or ``content_ref``, so every record of such a type is lost.
+    """
+    from rdflib import RDFS, Graph, URIRef
+
+    graph = Graph()
+    for text in ontologies:
+        graph.parse(data=text, format="turtle")
+    document = URIRef(f"{_CORE}Document")
+    classes = {
+        _fragment(str(found).rsplit("#", 1)[-1])
+        for found in graph.transitive_subjects(RDFS.subClassOf, document)
+    }
+    return sorted(
+        {
+            record_type
+            for record_type, mapping in _all_mappings(declaration)
+            if _fragment(str(mapping.ontology_class).rsplit("#", 1)[-1]) in classes
+            and not {"body", "content_ref"} & set(mapping.fields.values())
+        }
+    )
 
 
 def records_turtle(declaration: Any, own_classes: Mapping[str, str]) -> str | None:

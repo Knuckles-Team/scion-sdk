@@ -1,5 +1,6 @@
 """Every declared record type gets a class and a mapping the engine takes."""
 
+from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
@@ -9,6 +10,7 @@ from scion_sdk.ingest.record_classes import (
     GENERAL_CLASS,
     RecordClassConflict,
     complete_mappings,
+    documents_without_text,
     general_record_types,
     records_turtle,
 )
@@ -125,3 +127,31 @@ def test_a_disputed_type_keeps_no_record_type_mapping():
     )
     assert mappings == {}
     assert [own[k].ontology_class for k in ("one", "two")] == [f"{NS}Box"] * 2
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.25")
+def test_a_document_kind_without_text_is_named() -> None:
+    def mapping(ontology_class: str, *targets: str) -> SchemaMapping:
+        return SchemaMapping(
+            ontology_class=ontology_class, fields={name: name for name in targets}
+        )
+
+    declaration = SimpleNamespace(
+        connector="demo",
+        sources=[],
+        source_mappings={},
+        schema_mappings={
+            "Paper": mapping("Document", "abstract"),
+            "Page": mapping("Document", "body"),
+            "Scan": mapping("Document", "content_ref"),
+            "Hit": mapping("Finding", "url"),
+            "Asset": mapping("Asset", "url"),
+        },
+    )
+    core = "https://knuckles-team.github.io/ontology/core#"
+    own = (
+        f"<{core}Finding> "
+        f"<http://www.w3.org/2000/01/rdf-schema#subClassOf> <{core}Document> ."
+    )
+
+    assert documents_without_text(declaration, [own]) == ["Hit", "Paper"]
