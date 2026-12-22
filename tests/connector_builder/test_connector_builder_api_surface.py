@@ -197,7 +197,7 @@ def test_a_recorded_list_gives_the_same_operation_shape(tmp_path):
             "method": "POST",
             "path": "/items",
             "body": ["name", "count?:integer"],
-            "query": ["dry_run:boolean"],
+            "query": ["dry_run:boolean", "shop!"],
         },
         {
             "name": "stop_item",
@@ -211,6 +211,7 @@ def test_a_recorded_list_gives_the_same_operation_shape(tmp_path):
     assert [o.name for o in operations] == ["get_item", "add_item", "stop_item"]
     add = operations[1]
     assert [(p.name, p.type, p.required, p.place) for p in add.params] == [
+        ("shop", "str", True, "query"),
         ("name", "str", True, "body"),
         ("dry_run", "bool", False, "query"),
         ("count", "int", False, "body"),

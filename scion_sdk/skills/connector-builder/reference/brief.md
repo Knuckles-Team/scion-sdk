@@ -45,6 +45,10 @@ every path, and a path the schema lacks refuses. A source with `instances:`
         instances: [{name: county_a}, {name: county_b, base_url_env: COUNTY_B_URL}]
 ```
 
+A query argument is optional. Write `name!` for one that the system needs: without
+the mark a caller can leave it out, and the call then fails or answers something
+else. A body argument is required unless it is written `name?`.
+
 An operation may also declare `fixed` constants (query parameters on a GET or
 HEAD, body fields otherwise), a `content_type` of `text/csv` (decoded into typed
 rows by its `columns` map of `int`, `float`, `bool` or `str`) or `text/plain`

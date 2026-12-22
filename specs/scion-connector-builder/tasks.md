@@ -148,7 +148,7 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T111 SCION-CONNECTOR-BUILDER-R062.6 Write a worklist, read decisions and prove them like the rest; bind `tests/connector_builder/test_declaration_codemod.py::test_a_review_entry_refuses_the_answer_of_a_model` (planned).
 - [ ] T112 SCION-CONNECTOR-BUILDER-R063 The builder writes a declaration and no client code: prove the child rows.
 - [ ] T113 SCION-CONNECTOR-BUILDER-R063.1 Draft a connector declaration from one or more descriptions; bind `tests/connector_builder/test_declaration_draft.py::test_two_systems_give_one_connector_without_client_code` (planned).
-- [ ] T114 SCION-CONNECTOR-BUILDER-R063.2 Check a connector by calling every tool once; bind `tests/connector_builder/test_declaration_check.py::test_the_check_finds_a_connector_that_does_not_work` (planned).
+- [ ] T114 SCION-CONNECTOR-BUILDER-R063.2 Check a connector by calling every tool once; bind `tests/connector_builder/test_declaration_check.py::test_the_check_finds_a_connector_that_does_not_work` (planned) and `tests/connector_builder/test_declaration_check.py::test_the_built_wheel_answers_a_call_with_only_required_arguments` (planned).
 - [ ] T115 SCION-CONNECTOR-BUILDER-R063.3 Prove the shape with the fixture and two real connectors; bind `tests/connector_builder/test_declaration_draft.py::test_the_fixture_with_two_systems_has_no_hand_written_line` (planned).
 - [ ] T137 [US1] SCION-CONNECTOR-BUILDER-R064 Check the links of a brief.
   - Files: new: `tests/test_builder_link_edges.py`.

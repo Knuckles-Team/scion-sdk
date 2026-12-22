@@ -337,6 +337,13 @@ def test_a_brief_is_validated_against_the_schema_and_refuses_with_codes(tmp_path
         scaffold_brief.load(_write(tmp_path, "nested.yml", brief))
     assert error.value.code == "BRIEF_INVALID"
     assert "/upstreams/0" in str(error.value)
+    # A description is never cut: one that is too long refuses with its size and the limit.
+    brief = _rest_brief()
+    brief["description"] = "Reads " + "a" * 239 + "."
+    with pytest.raises(
+        scaffold_brief.BriefError, match=r"/description: .* 246 .* 240$"
+    ):
+        scaffold_brief.load(_write(tmp_path, "long-text.yml", brief))
     broken = tmp_path / "broken.yml"
     broken.write_text("name: [unclosed\n", encoding="utf-8")
     with pytest.raises(scaffold_brief.BriefError) as error:

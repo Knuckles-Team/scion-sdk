@@ -10,6 +10,9 @@
   connector calls and says that it is not affiliated with them. An upstream states
   its name in `system`. No text names an API after the connector any more.
 
+- A brief marks a query argument that the system needs with `!`, as in `query!`.
+  Every query argument was optional before.
+
 - The README of a connector that has no released version installs it from the
   repository, not by a package name that is not published yet.
 

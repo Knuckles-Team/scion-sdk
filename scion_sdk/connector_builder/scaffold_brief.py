@@ -561,7 +561,11 @@ def load(path: Path) -> dict[str, Any]:
             if error.absolute_path
             else "/"
         )
-        raise BriefError("BRIEF_INVALID", f"{path}{where}: {error.message}") from None
+        problem = error.message
+        if error.validator == "maxLength":
+            size, limit = len(str(error.instance)), error.validator_value
+            problem = f"the text has {size} characters and the limit is {limit}"
+        raise BriefError("BRIEF_INVALID", f"{path}{where}: {problem}") from None
     _check_id_fields(raw, path)
     return raw
 
@@ -631,9 +635,10 @@ class _Record:
 
 @dataclass(frozen=True)
 class _Upstream:
-    system: str
     """One REST upstream: one client class, one client factory, its operations and record."""
 
+    #: The name a person knows the system by.
+    system: str
     prefix: str
     client: str
     getter: str
@@ -3392,8 +3397,8 @@ def tree(
         "CLAUDE.md": CLAUDE_MD,
         ".pre-commit-config.yaml": PRECOMMIT,
         ".github/spec-dashboard.json": SPEC_DASHBOARD.format(**n),
-        "docs/index.md": DOCS_INDEX.format(**n).replace(
-            f"MCP connector for {n['Display']}. The", f"{brief['description']}\n\nThe"
+        "docs/index.md": DOCS_INDEX.format(
+            fleet=n["fleet"], sentence=brief["description"]
         ),
         f"{pkg}/__init__.py": _init(
             n,

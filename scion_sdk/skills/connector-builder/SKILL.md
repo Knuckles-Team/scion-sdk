@@ -50,7 +50,12 @@ release that runs it. Never hand-write what it generates.
    both must pass with nothing skipped. `check` also runs the repository's tests
    and the fleet effect gate. Start it with `uv run <fleet>-connector --transport stdio`;
    an MCP client lists the tools it serves.
-7. **Show the person what needs approval,** and do not push, publish or create
+7. **Call every read tool once for real,** before the first release. Build the wheel,
+   install it in an empty environment, set only what the README says, and call each
+   read tool with only its required arguments. Call the real system when it needs no
+   key; otherwise answer from a recorded reply. An error, an empty answer or an answer
+   that is far too large is a fault of the connector. Mocked tests do not find it.
+8. **Show the person what needs approval,** and do not push, publish or create
    credentials yourself: the connector name; the record classes and joins; every
    tool that writes or deletes (the generated spec lists them); the environment
    variables that hold credentials; and the fleet connectors it joins.

@@ -26,7 +26,7 @@ __all__ = ["CORE_NAMESPACE", "CatalogError", "check_ontologies", "load", "parent
 
 #: The namespace a generated class rolls up onto.
 CORE_NAMESPACE = "https://knuckles-team.github.io/ontology/core#"
-#: The second parent every generated class carries.
+#: The parent of a generated class for which the brief names none.
 CONCEPT = "Concept"
 
 

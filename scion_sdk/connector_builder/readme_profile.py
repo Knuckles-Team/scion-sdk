@@ -87,7 +87,7 @@ def default_profile(
     while len(asks) < 3:
         asks.append(f"What can {title} tell me?")
     return ConnectorProfile(
-        sentence=summary.strip()[:240],
+        sentence=summary.strip(),
         systems=tuple(systems),
         asks=tuple(asks),
         example=ProfileExample(

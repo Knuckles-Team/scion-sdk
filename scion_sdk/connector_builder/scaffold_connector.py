@@ -667,8 +667,10 @@ SPEC_DASHBOARD = """{{
 
 DOCS_INDEX = """# {fleet}
 
-MCP connector for {Display}. The shared connector pipeline publishes this source
-tree and the spec-delivery dashboard to GitHub Pages when a `v*` tag is pushed.
+{sentence}
+
+The shared connector pipeline publishes this source tree and the spec-delivery
+dashboard to GitHub Pages when a `v*` tag is pushed.
 """
 
 TEST = """\"\"\"Tests of the {Display} client logic. SDK behavior is tested by the SDK plugin.\"\"\"
@@ -924,6 +926,7 @@ def tree(
         if geospatial
         else ""
     )
+    n["sentence"] = f"MCP connector for {n['Display']}."
     n["geo_tests"] = GEO_TESTS.format(**n) if geospatial else ""
     pkg, spec = n["pkg"], f"specs/{fleet}"
 

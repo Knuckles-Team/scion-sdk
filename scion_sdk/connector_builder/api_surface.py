@@ -7,9 +7,10 @@ here sends a request or writes a file.
 
 A recorded operation list is a JSON array of objects with the keys `name`, `method`,
 `path`, and optionally `summary`, `query`, `body`, `fixed` and `destructive`. An entry
-of `query` or `body` is `name`, `name:type` or `name?:type`: a query argument is optional
-and a body argument is required unless its name ends in `?`. `fixed` maps body fields the
-operation always sends to their constant values; they are never arguments.
+of `query` or `body` is `name`, `name:type`, `name?:type` or `name!:type`: a query argument
+is optional unless its name ends in `!`, and a body argument is required unless its name
+ends in `?`. `fixed` maps the fields the operation always sends to their constant values;
+they are never arguments.
 """
 
 from __future__ import annotations
@@ -335,10 +336,14 @@ def extract_openapi(document: dict[str, Any]) -> list[Operation]:
 
 
 def _recorded_param(entry: str, place: str) -> Param:
-    """One `name`, `name:type` or `name?:type` entry of a recorded operation."""
+    """One `name`, `name:type`, `name?:type` or `name!:type` entry of a recorded operation.
+
+    A query argument is optional unless `!` marks it required; a body argument is
+    required unless `?` marks it optional.
+    """
     name, _, kind = str(entry).partition(":")
-    optional = name.endswith("?") or place == "query"
-    wire = name.removesuffix("?")
+    optional = name.endswith("?") or (place == "query" and not name.endswith("!"))
+    wire = name.removesuffix("?").removesuffix("!")
     if kind and kind not in _PYTHON_TYPES:
         raise SurfaceError(
             "SURFACE_INVALID_OPERATION", f"{wire}: unknown type {kind!r}"
