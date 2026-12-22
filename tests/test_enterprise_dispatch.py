@@ -1,5 +1,7 @@
 """Enterprise dispatcher keeps exact caller, company and declared schema bounds."""
 
+import json
+
 import pytest
 
 from scion_sdk.identity import ActorContext, ActorType
@@ -158,8 +160,10 @@ async def test_factory_serves_two_connectors_and_refuses_denied_calls():
 @pytest.mark.spec("SCION-SOURCE-INGEST-R006.36")
 @pytest.mark.asyncio
 async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_path):
+    from fastmcp import Client, FastMCP
     from test_writeback_process_restart import _reference_change_set
 
+    from scion_sdk.identity import use_actor
     from scion_sdk.testing.writeback_audit import InMemoryAuditReservation
     from scion_sdk.vendor_extractors.enterprise_contract import CreateInvoice
     from scion_sdk.writeback.connector import DurableWritableConnector
@@ -246,9 +250,18 @@ async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_p
     )
     assert (await admitted.execute(user, wrong_req)).reason == "invalid_request"
     assert (await transport.read_current(change)).source_version == "v1"
-    result = await admitted.execute(
-        user, req.model_copy(update={"company_id": "company"})
-    )
+    server = FastMCP("erp")
+    register_enterprise_tools(server, admitted)
+    sent = req.model_copy(update={"company_id": "company"}).model_dump(mode="json")
+    with use_actor(user):
+        async with Client(server) as served:
+            unasked = await served.call_tool("enterprise_operation", {"request": sent})
+            assert unasked.data["cancelled"] is True
+            assert (await transport.read_current(change)).source_version == "v1"
+            done = await served.call_tool(
+                "enterprise_operation", {"request": sent, "confirm": True}
+            )
+    result = EnterpriseResult.model_validate_json(json.dumps(done.data))
     assert result.outcome == "ok" and result.effect_receipt is not None
     assert result.effect_receipt.change_set_digest == change.change_set_digest
     assert (await transport.read_current(change)).source_version == "v1+1"

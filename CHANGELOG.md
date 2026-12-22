@@ -17,7 +17,8 @@
   operation that states nothing, or whose caller can choose the HTTP method, asks
   and carries `effect_unresolved`. `EFFECTS` never lowers a stated write, an
   unknown verb or a chosen one, and of two tables the strictest entry counts. A
-  tool that asks states an output type that its refusal fits.
+  tool that asks states an output type that its refusal fits. An
+  `enterprise_operation` that writes asks too.
   `scion-connector check` refuses two statements that differ. State the verbs of a
   connector before you rebuild it (SCION-CONNECTOR-CONTROL-R960.6).
 

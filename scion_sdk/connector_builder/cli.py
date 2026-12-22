@@ -24,8 +24,6 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
-from scion_sdk.mcp.method_tools import misstated_tools
-
 from . import (
     agent_readiness,
     agent_readiness_tck,
@@ -161,6 +159,9 @@ def _check(args: argparse.Namespace) -> int:
     readme_check.check_readme(repo, package)
     print("readme: it is the one the declared profile and the served tools render")
     failed = check_commands(repo.resolve(), _connector_python(repo.resolve()))
+    # Needs the mcp extra; the command line itself loads without it.
+    from scion_sdk.mcp.method_tools import misstated_tools
+
     # The server starts with such a tool and asks before each call; a release does not.
     misstated = misstated_tools(served_tools(package))
     print(f"stated effects: {'passed' if not misstated else 'FAILED'}")
