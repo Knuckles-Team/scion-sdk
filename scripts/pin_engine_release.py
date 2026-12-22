@@ -104,14 +104,26 @@ def _run(*command: str) -> str:
     ).stdout
 
 
+def tagged_commit(remote: str, version: str) -> str:
+    """The commit of the tag ``v<version>``, never of a tag that starts like it."""
+    tag = f"refs/tags/v{version}"
+    peeled = f"{tag}^{{}}"  # what an annotated tag points at
+    listed = _run("git", "ls-remote", remote, tag, peeled)
+    found = {
+        name: commit
+        for commit, name in (line.split("\t", 1) for line in listed.splitlines())
+    }
+    commit = found.get(peeled) or found.get(tag)
+    if commit is None:
+        raise PinError(f"the engine repository has no tag v{version}")
+    return commit
+
+
 def pin(version: str) -> None:
     """Lock ``version`` from the registry and bring the other places along."""
     _run("uv", "lock", "--upgrade-package", f"medulla=={version}")
     remote = json.loads((ROOT / MANIFEST).read_text(encoding="utf-8"))["source_remote"]
-    tags = _run("git", "ls-remote", remote, f"refs/tags/v{version}*").split()
-    if not tags:
-        raise PinError(f"the engine repository has no tag v{version}")
-    write_pin(ROOT, tags[-2])  # the peeled commit of an annotated tag sorts last
+    write_pin(ROOT, tagged_commit(remote, version))
     _run("uv", "sync", "--frozen", "--all-extras", "--inexact")
     _run(
         "uv",

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -83,3 +85,43 @@ def test_a_new_release_is_locked_pinned_and_its_import_graph_recorded(
     monkeypatch.setattr(pins, "_run", lambda *command: "")
     with pytest.raises(pins.PinError, match="no tag"):
         pins.pin(version)
+
+
+def _git(repository: Path, *arguments: str) -> str:
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    identity = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
+    unsigned = ("-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false")
+    return subprocess.run(
+        ("git", *identity, *unsigned, *arguments),
+        cwd=repository,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+@pytest.mark.spec("SCION-QUALITY-RELEASE-R020")
+@pytest.mark.parametrize("annotated", [True, False])
+def test_only_the_tag_of_the_version_names_the_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, annotated: bool
+) -> None:
+    _git(tmp_path, "init", "-q")
+
+    def tag(name: str) -> str:
+        _git(tmp_path, "commit", "-q", "--allow-empty", "-m", name)
+        options = ("-a", "-m", name) if annotated else ()
+        _git(tmp_path, "tag", *options, name)
+        return _git(tmp_path, "rev-parse", "HEAD")
+
+    tag("v3.3.6-rc.1")
+    tag("v3.3.6rc1")
+    released = tag("v3.3.6")
+    tag("v3.3.60")
+    monkeypatch.setattr(pins, "ROOT", tmp_path)
+
+    assert pins.tagged_commit(str(tmp_path), "3.3.6") == released
+    with pytest.raises(pins.PinError, match=r"no tag v3\.3\.7"):
+        pins.tagged_commit(str(tmp_path), "3.3.7")
+    with pytest.raises(pins.PinError, match=r"no tag v3\.3$"):
+        pins.tagged_commit(str(tmp_path), "3.3")
