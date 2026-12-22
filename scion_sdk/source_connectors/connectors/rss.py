@@ -30,6 +30,7 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
+    default_external_access,
 )
 from ..http_safety import require_safe_source_url
 from ..registry import register_source
@@ -84,7 +85,10 @@ class RssConnector(LoadConnector, PollConnector):
         self.max_items = min(10_000, max(1, int(max_items)))
         self.doc_type = doc_type
         self.source_name = source_name
-        self.external_access = configured_access(access, source="rss")
+        self.external_access = (
+            configured_access(access, source="rss", applied=False)
+            or default_external_access()
+        )
         self._fetch = fetch_fn or _build_safe_fetch(
             allowed_private_hosts=private_hosts,
             allowed_redirect_hosts=list(allowed_redirect_hosts or []),

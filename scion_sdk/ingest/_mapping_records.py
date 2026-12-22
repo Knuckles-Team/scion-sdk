@@ -67,7 +67,12 @@ def entity_from_record(record: Mapping[str, Any]) -> Entity:
     return Entity(
         id=read_field(record, "id"),
         node_type=read_field(record, "node_type"),
-        properties={k: v for k, v in record.items() if k not in _ENTITY_RESERVED},
+        # Access never comes from record data.
+        properties={
+            k: v
+            for k, v in record.items()
+            if k not in _ENTITY_RESERVED and k != "_governance"
+        },
     )
 
 
@@ -84,7 +89,7 @@ def relationship_from_record(record: Mapping[str, Any]) -> Relationship:
 
 def document_from_record(record: Mapping[str, Any]) -> Document:
     """A :class:`Document` from ``{"id", "text", "title"?, "source_uri"?, ...}``."""
-    reserved = {"id", "text", "title", "source_uri", "updated_at"}
+    reserved = {"id", "text", "title", "source_uri", "updated_at", "_governance"}
     return Document(
         id=read_field(record, "id"),
         text=read_field(record, "text"),

@@ -12,8 +12,11 @@
   bare agent id, so check every list before you upgrade. A source without a list
   sends none, and its status and one warning name the `access` setting. A source
   that calls a record confidential or restricted and names no reader is
-  quarantined; grant `marking:connector-unconfigured-acl` to who may read it
-  (SCION-CONNECTOR-CONTROL-R014.15).
+  quarantined; grant `marking:connector-unconfigured-acl` to who may read it.
+  The `rest`, `rss`, `web`, `arxiv`, `database` and `mcp_package` sources take an
+  `access` setting but have no path that carries it to the engine yet; their
+  status says that it is not applied. `retention` and `legal_hold` are not sent
+  to the engine (SCION-CONNECTOR-CONTROL-R014.15).
 
 - A connector release that serves the single seed file `seed://<name>/seed.ttl`
   still imports: the file is kept as a document of the pack and is not imported as

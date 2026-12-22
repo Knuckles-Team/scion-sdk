@@ -53,8 +53,10 @@ def _governed_change(
         "provenance": dict(provenance or {}),
     }
     if source_acl is not None:
+        # An empty descriptor is what this connector holds for "not configured".
+        listed = None if source_acl == ExternalAccess() else source_acl
         governance.update(
-            access_properties(source_acl, DataClassification(classification).value)
+            access_properties(listed, DataClassification(classification).value)
         )
     return Entity(
         id=source_object_id,

@@ -27,6 +27,7 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
+    default_external_access,
 )
 from ..http_safety import require_safe_source_url
 from ..registry import register_source
@@ -90,7 +91,10 @@ class WebCrawlerConnector(LoadConnector, PollConnector):
         self.max_depth = min(10, max(0, int(max_depth)))
         self.max_pages = min(10_000, max(1, int(max_pages)))
         self.same_domain = same_domain
-        self.external_access = configured_access(access, source="web")
+        self.external_access = (
+            configured_access(access, source="web", applied=False)
+            or default_external_access()
+        )
         self._fetch = fetch_fn or _build_safe_fetch(
             allowed_private_hosts=allowed_private_hosts,
             allowed_redirect_hosts=list(allowed_redirect_hosts or []),

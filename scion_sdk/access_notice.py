@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import logging
 
-from scion_sdk.contracts import ExternalAccess, default_external_access
+from scion_sdk.contracts import ExternalAccess
 
 __all__ = [
+    "ACCESS_NOT_APPLIED",
     "ACCESS_NOT_CONFIGURED",
     "access_status",
     "configured_access",
@@ -25,9 +26,14 @@ ACCESS_NOT_CONFIGURED = (
     "records directly; an application that reads with it may show them to its users."
 )
 
+ACCESS_NOT_APPLIED = (
+    "access configured but not applied: this source has no path to the engine yet"
+)
+
 _logger = logging.getLogger(__name__)
 _UNCONFIGURED: set[str] = set()
 _RESTRICTED: list[str] = []
+_UNAPPLIED: set[str] = set()
 
 
 def note_unconfigured_access(source: str) -> None:
@@ -43,16 +49,24 @@ def note_restricted_without_list(source: str) -> None:
     _RESTRICTED.append(source)
 
 
-def configured_access(value: object, *, source: str) -> ExternalAccess:
+def configured_access(
+    value: object, *, source: str, applied: bool = True
+) -> ExternalAccess | None:
     """The access list of a source from its ``access`` setting.
 
-    ``None`` is not configured. A configured list that names nobody and is not
-    public is quarantined.
+    ``None`` is not configured and stays ``None``. A configured list that names
+    nobody and is not public is quarantined. ``applied=False`` is for a source
+    whose records have no path that carries the list to the engine: a configured
+    list is then reported as not applied.
     """
     if value is None:
         note_unconfigured_access(source)
-        return default_external_access()
+        return None
     access = ExternalAccess.model_validate(value)
+    setting = f"{source}.access"
+    if not applied and setting not in _UNAPPLIED:
+        _UNAPPLIED.add(setting)
+        _logger.warning("%s (setting: %s)", ACCESS_NOT_APPLIED, setting)
     named = access.user_emails or access.group_ids or access.read_roles
     if not (access.is_public or named or access.markings):
         return ExternalAccess.quarantined()
@@ -67,6 +81,9 @@ def access_status() -> dict[str, str]:
         status["access_not_configured"] = (
             f"{ACCESS_NOT_CONFIGURED} (setting: {settings})"
         )
+    if _UNAPPLIED:
+        settings = ", ".join(sorted(_UNAPPLIED))
+        status["access_not_applied"] = f"{ACCESS_NOT_APPLIED} (setting: {settings})"
     if _RESTRICTED:
         status["access_quarantined_records"] = str(len(_RESTRICTED))
     return status

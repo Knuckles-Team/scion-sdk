@@ -30,6 +30,7 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
+    default_external_access,
 )
 from ..registry import register_source
 from ._mcp_records import _merge_preset, _next_cursor_of
@@ -99,7 +100,10 @@ class MCPPackageConnector(LoadConnector, PollConnector):
         access: dict[str, Any] | None = None,
         **_: object,
     ) -> None:
-        self.external_access = configured_access(access, source="mcp_package")
+        self.external_access = (
+            configured_access(access, source="mcp_package", applied=False)
+            or default_external_access()
+        )
         fields: dict[str, Any] = {
             "server": server,
             "tool": tool,

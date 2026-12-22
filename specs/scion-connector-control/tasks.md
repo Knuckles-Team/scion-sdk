@@ -139,6 +139,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T134 [US1] SCION-CONNECTOR-CONTROL-R014.30 Reject unlisted shared addresses.
 - [x] T135 [US1] SCION-CONNECTOR-CONTROL-R014.31 Cancellable async DNS pinning.
 - [ ] T498 [US1] SCION-CONNECTOR-CONTROL-R014.32 Setting up a new source asks for the access choice.
+- [ ] T499 [US1] SCION-CONNECTOR-CONTROL-R014.33 One path from a source document to a governed record.
+- [ ] T500 [US1] SCION-CONNECTOR-CONTROL-R014.34 Retention and legal hold reach the engine.
 - [ ] T136 [US1] SCION-CONNECTOR-CONTROL-R051.1 Model.
 - [ ] T137 [US1] SCION-CONNECTOR-CONTROL-R051.2 Behavior.
 - [ ] T138 [US1] SCION-CONNECTOR-CONTROL-R051.3 Wiring.

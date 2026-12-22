@@ -161,8 +161,9 @@ class ExternalAccess(BaseModel):
     A read role is the role name as the engine holds it: a role of a person from
     the identity store is ``idm:<role>``, a role registered in the engine has no
     prefix. A user is the bare agent id; only the identity store maps an email
-    address to a person. The SDK adds and guesses no prefix. An empty
-    descriptor means that no access list was configured.
+    address to a person. The SDK adds and guesses no prefix. A descriptor that
+    names nobody is closed; a source with no access list configured has no
+    descriptor at all.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -185,9 +186,5 @@ class ExternalAccess(BaseModel):
 
 
 def default_external_access() -> ExternalAccess:
-    """The descriptor for a source that was told no access list.
-
-    It is empty and nothing is sent for it: the engine stores such a record
-    without an owner. It is never public.
-    """
-    return ExternalAccess()
+    """The descriptor for a source that reports no ACL: never public."""
+    return ExternalAccess.quarantined()

@@ -9,7 +9,6 @@ from scion_sdk.privacy import PersistencePrivacyGuard
 
 from ..base import (
     ExternalAccess,
-    default_external_access,
 )
 from ._graphql_base import (
     GraphQLDocumentError,
@@ -63,7 +62,7 @@ def _parse_configured_tls(
 
 def _access_from_config(value: Any) -> ExternalAccess:
     if value is None:
-        return default_external_access()
+        return ExternalAccess()  # inside this connector: not configured
     access = ExternalAccess.model_validate(value)
     if access.user_emails:
         raise ValueError(

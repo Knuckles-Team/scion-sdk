@@ -30,6 +30,7 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
+    default_external_access,
 )
 from ..registry import logger, register_source
 from ..universal import UniversalConnector
@@ -131,7 +132,10 @@ class DatabaseConnector(LoadConnector, PollConnector):
         self.max_rows = max_rows
         self._conn = conn
         self._privacy_guard = PersistencePrivacyGuard()
-        self.external_access = configured_access(access, source="database")
+        self.external_access = (
+            configured_access(access, source="database", applied=False)
+            or default_external_access()
+        )
 
     def _connection(self) -> Any:
         if self._conn is not None:

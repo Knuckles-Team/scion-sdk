@@ -78,8 +78,6 @@ def map_access(
     snapshots: list[AccessSnapshot] = []
     unsupported: list[str] = []
     for record_ref, access in pairs:
-        if access == ExternalAccess():
-            continue  # not configured: nothing to change on the stored record
         if access.markings:
             unsupported.append(record_ref)
             continue

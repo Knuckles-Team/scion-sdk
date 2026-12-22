@@ -93,17 +93,18 @@ def _markings(access: ExternalAccess) -> list[str]:
 
 
 def access_properties(
-    access: ExternalAccess, classification: str = "internal"
+    access: ExternalAccess | None, classification: str = "internal"
 ) -> dict[str, Any]:
     """The record member ``_governance`` that carries one source ACL to medulla.
 
-    The engine takes a record's access from this member only. An access list
-    that was not configured gives no such member; the record keeps the plain
+    The engine takes a record's access from this member only. ``None``, a list
+    that was not configured, gives no such member; the record keeps the plain
     ``access_*`` properties it has always had, which the engine does not read.
-    A source that calls the record confidential or restricted and names nobody
-    is quarantined. So is a list longer than the engine takes.
+    A descriptor that names nobody and is not public is quarantined, and so are
+    a record the source calls confidential or restricted without a configured
+    list and a list longer than the engine takes.
     """
-    if access == ExternalAccess():
+    if access is None:
         if classification not in ("confidential", "restricted"):
             return {
                 "access_public": False,
@@ -112,7 +113,11 @@ def access_properties(
             }
         note_restricted_without_list(classification)
         access = ExternalAccess.quarantined()
-    if max(len(_read_roles(access)), len(_markings(access))) > _MAX_ACCESS_ENTRIES:
+    roles, markings = _read_roles(access), _markings(access)
+    if not (access.is_public or roles or markings):
+        note_restricted_without_list("access list that names nobody")
+        access = ExternalAccess.quarantined()
+    elif max(len(roles), len(markings)) > _MAX_ACCESS_ENTRIES:
         note_restricted_without_list("access list over the engine's bound")
         access = ExternalAccess.quarantined()
     if access.is_public:
@@ -131,10 +136,12 @@ def access_properties(
     }
 
 
-def apply_access(document: Document, access: ExternalAccess) -> Document:
-    """``document`` with ``access`` stamped onto its properties."""
+def apply_access(document: Document, access: ExternalAccess | None) -> Document:
+    """``document`` with ``access`` in place of any access it carried."""
+    properties = dict(document.properties)
+    properties.pop("_governance", None)
     return dataclasses.replace(
-        document, properties={**document.properties, **access_properties(access)}
+        document, properties={**properties, **access_properties(access)}
     )
 
 

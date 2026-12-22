@@ -24,6 +24,7 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
+    default_external_access,
 )
 from ..http_safety import (
     normalize_allowed_hosts,
@@ -103,7 +104,10 @@ class RestJsonConnector(LoadConnector, PollConnector):
         if len(self.params) > 100:
             raise ValueError("RestJsonConnector accepts at most 100 static parameters")
         self.max_pages = min(10_000, max(1, int(max_pages)))
-        self.external_access = configured_access(access, source="rest")
+        self.external_access = (
+            configured_access(access, source="rest", applied=False)
+            or default_external_access()
+        )
         self._fetch = fetch_fn or _make_httpx_fetch(
             transport,
             headers,

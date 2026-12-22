@@ -37,6 +37,7 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
+    default_external_access,
 )
 from ..http_safety import require_safe_source_url, safe_get_text
 from ..registry import register_source
@@ -98,7 +99,10 @@ class ArxivConnector(LoadConnector, PollConnector):
         self.max_results = min(_MAX_RESULTS_CEILING, max(1, int(max_results)))
         self.doc_type = doc_type
         self.source_name = source_name
-        self.external_access = configured_access(access, source="arxiv")
+        self.external_access = (
+            configured_access(access, source="arxiv", applied=False)
+            or default_external_access()
+        )
         require_safe_source_url(
             _ARXIV_API_URL,
             allowed_private_hosts=list(allowed_private_hosts or []),
