@@ -7,6 +7,7 @@ import requests
 from requests.adapters import BaseAdapter
 from requests.models import Response
 
+from scion_sdk.exceptions import RefusalError
 from scion_sdk.http.client import AirgapViolation
 from scion_sdk.http.requests import create_requests_session
 
@@ -70,3 +71,54 @@ def test_requests_session_airgap_blocks_redirect_and_proxy(monkeypatch: Any) -> 
         with pytest.raises(AirgapViolation):
             session.get("https://127.0.0.1/")
     assert len(adapter.calls) == 1
+
+
+class _Redirect(_Adapter):
+    """Answers the first request with a redirect to ``target``."""
+
+    def __init__(self, status: int, target: str) -> None:
+        super().__init__()
+        self.status, self.target = status, target
+
+    def send(self, request: requests.PreparedRequest, **kwargs: Any) -> Response:
+        response = super().send(request, **kwargs)
+        if len(self.calls) == 1:
+            response.status_code = self.status
+            response.headers["Location"] = self.target
+        return response
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.14")
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "https://other.example/landed",
+        "https://api.example:8443/landed",
+        "http://api.example/landed",
+    ],
+)
+def test_a_redirect_to_another_origin_is_not_followed(status: int, target: str) -> None:
+    adapter = _Redirect(status, target)
+    with create_requests_session() as session:
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        session.headers["x-api-key"] = "made-up"
+        with pytest.raises(RefusalError) as refused:
+            session.post("https://api.example/start", data={"token": "made-up"})
+    assert len(adapter.calls) == 1
+    assert "landed" not in str(refused.value) and "made-up" not in str(refused.value)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.14")
+def test_a_redirect_to_the_same_origin_is_followed_and_off_means_off() -> None:
+    adapter = _Redirect(302, "https://api.example:443/landed")
+    with create_requests_session() as session:
+        session.mount("https://", adapter)
+        assert session.get("https://api.example/start").status_code == 200
+    assert [call["url"] for call in adapter.calls][1].endswith("/landed")
+    adapter = _Redirect(302, "https://other.example/landed")
+    with create_requests_session() as session:
+        session.mount("https://", adapter)
+        answer = session.get("https://api.example/start", allow_redirects=False)
+    assert answer.status_code == 302 and len(adapter.calls) == 1

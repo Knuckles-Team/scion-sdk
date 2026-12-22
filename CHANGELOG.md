@@ -57,6 +57,8 @@
 
 ### Fixed
 
+- The Requests session follows a redirect only to the same scheme, host and
+  port, so a key header or a request body does not reach another host.
 - A generated REST client does not read a redirect as data. It refuses and
   names the target host; a write answered with 301, 302 or 303 is reported as
   sent, so that nobody repeats it blindly.
