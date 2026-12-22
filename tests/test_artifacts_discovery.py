@@ -12,10 +12,12 @@ from unittest.mock import AsyncMock
 
 import mcp_types
 import pytest
+import yaml
 from fixture_server import PROMPT_SOURCES
 from medulla.generated.connector_pack import PackAnnotations
 
 from scion_sdk.adapters.mcp_tool import McpToolSourceAdapter
+from scion_sdk.artifacts import common
 from scion_sdk.artifacts.common import (
     canonical_json,
     front_matter,
@@ -498,6 +500,50 @@ body
     assert annotations is not None
     assert annotations.provides == ["eg:capability/skill"]
     assert annotations.modalities_out == ["eg:modality/text"]
+
+
+def _python_front_matter(body: str) -> Any:
+    """What the Python parser of PyYAML reads: the reference for the C one."""
+    header, separator, _ = body.removeprefix("---\n").partition("\n---")
+    if not body.startswith("---\n") or not separator:
+        return None
+    try:
+        document = yaml.safe_load(header)
+    except yaml.YAMLError:
+        return None
+    return document if isinstance(document, dict) else None
+
+
+_BROKEN_FRONT_MATTER = (
+    ": [",
+    "name: 'open",
+    "name: x\n\tkey: y",
+    "a: b: c",
+    "- one\n- two",
+    "name: !!python/object/apply:os.getcwd []",
+    "name: *nobody",
+    "name: \x07",
+    "name: x\nname: y",
+    "when: 2026-12-22\non: yes\nsize: 0x1F",
+)
+
+
+@pytest.mark.parametrize("loader", [None, yaml.SafeLoader])
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R990")
+def test_the_fast_parser_reads_front_matter_like_the_python_one(
+    loader: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every skill of this repository, and what is broken; also without libyaml."""
+    if loader is not None:
+        monkeypatch.setattr(common, "_LOADER", loader)
+    assert issubclass(common._LOADER, yaml.constructor.SafeConstructor)
+    root = Path(__file__).parents[1]
+    skills = [p for d in ("scion_sdk", "tests") for p in (root / d).rglob("SKILL.md")]
+    assert skills
+    texts = [path.read_text(encoding="utf-8") for path in skills]
+    texts += [f"---\n{header}\n---\nbody" for header in _BROKEN_FRONT_MATTER]
+    for text in texts:
+        assert front_matter(text) == _python_front_matter(text), text[:80]
 
 
 def test_artifact_helpers() -> None:

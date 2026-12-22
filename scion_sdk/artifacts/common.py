@@ -53,13 +53,17 @@ def mime_type(item: Any, default: str) -> str:
     return str(value or default)
 
 
+#: The C parser when PyYAML was built with it; it reads the same YAML much faster.
+_LOADER: Any = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def front_matter(body: str) -> dict[str, Any] | None:
     """The YAML front matter of a Markdown document, or ``None``."""
     header, separator, _ = body.removeprefix("---\n").partition("\n---")
     if not body.startswith("---\n") or not separator:
         return None
     try:
-        document = yaml.safe_load(header)
+        document = yaml.load(header, Loader=_LOADER)  # nosec B506 - a safe loader
     except yaml.YAMLError:
         return None
     return document if isinstance(document, dict) else None
