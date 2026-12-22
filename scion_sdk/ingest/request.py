@@ -151,6 +151,22 @@ def _relationship(
     )
 
 
+def _child_properties(
+    parent: Mapping[str, Any], value: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The properties of a nested record; its parent alone says who reads it.
+
+    A nested value that brings its own access member under a parent without one
+    is closed.
+    """
+    child = dict(value)
+    if "_governance" in parent:
+        child["_governance"] = parent["_governance"]
+    elif "_governance" in child:
+        child["_governance"] = None
+    return child
+
+
 def expand_nested(
     binding: IngestBinding, entities: tuple[Entity, ...]
 ) -> tuple[tuple[Entity, ...], tuple[Relationship, ...]]:
@@ -175,13 +191,7 @@ def expand_nested(
             child = Entity(
                 id=f"{entity.id}/{name}",
                 node_type=declared.node_type,
-                # A child of a governed record is read by the same readers.
-                properties={
-                    **{
-                        k: v for k, v in entity.properties.items() if k == "_governance"
-                    },
-                    **value,
-                },
+                properties=_child_properties(entity.properties, value),
                 updated_at=entity.updated_at,
                 source_uri=entity.source_uri,
             )

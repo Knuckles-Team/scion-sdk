@@ -26,7 +26,7 @@ from scion_sdk.contracts import CONNECTOR_UNCONFIGURED_MARKING, ExternalAccess
 from scion_sdk.ingest import document_from_record, entity_from_record
 from scion_sdk.ingest._sync_models import record_digest
 from scion_sdk.ingest.errors import IngestError
-from scion_sdk.ingest.model import ChangeSet, Document, Entity
+from scion_sdk.ingest.model import ChangeSet, Document, Entity, NestedMapping
 from scion_sdk.ingest.readers import (
     READERS_SETTING,
     configured_readers,
@@ -283,5 +283,27 @@ async def test_the_sync_runner_keeps_what_a_source_says_about_access(
         for batch in sink.batches.values()
         for record in batch.records
     }
-    assert sent == {"listed": OWN, "null": CLOSED, "text": CLOSED, "secret": CLOSED}
+    assert sent == dict.fromkeys(("listed", "null", "text", "secret"), CLOSED)
     assert record_digest(items[0]) != record_digest({**items[0], "_governance": {}})
+
+
+#: A nested value that claims to be public.
+CLAIMS_PUBLIC = {"_governance": {**OWN, "classification": "public"}, "name": "n"}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
+@pytest.mark.parametrize("parent", [{"_governance": CLOSED}, {}])
+async def test_a_nested_value_cannot_name_its_readers(
+    monkeypatch: pytest.MonkeyPatch, parent: dict[str, Any]
+) -> None:
+    monkeypatch.setenv(READERS_SETTING, "idm:person")
+    nested = {"record.detail": NestedMapping("detail", "hasDetail")}
+    sink = AcceptingSink()
+    record = Entity("r1", "record", {**parent, "detail": CLAIMS_PUBLIC})
+    await KnowledgeIngest(sink).submit(
+        bind("records-mcp", "records", nested=nested),
+        ChangeSet(entities=(record,)),
+    )
+    (batch,) = sink.batches.values()
+    members = {r.record_id: r.payload["_governance"] for r in batch.records}
+    assert members["r1/detail"] == CLOSED

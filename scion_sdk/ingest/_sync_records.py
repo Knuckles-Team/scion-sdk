@@ -90,10 +90,11 @@ def _properties(record: Mapping[str, Any], spec: IngestSourceSpec) -> dict[str, 
         value = record.get(field_name) if field_name else None
         if isinstance(value, _SCALARS):
             kept.setdefault(name, value)
-    # Whatever the source says about access goes on, readable or not; the
-    # request builder closes a record whose member cannot be read.
+    # Raw source data may be set by anybody who can edit the upstream record, so
+    # it never names readers. A record that carries the member is closed, not
+    # dropped: the default readers must not open what the source had shut.
     if "_governance" in record:
-        kept["_governance"] = record["_governance"]
+        kept["_governance"] = None
     return kept
 
 
