@@ -4,6 +4,12 @@
 
 ### Changed
 
+- Text masking also hides `AWS_SECRET_ACCESS_KEY=…`, `SECRET_KEY`, `AccountKey`,
+  encryption, signing and master keys, `PGPASSWORD`, and the password of an address
+  without a user, such as `redis://:…@host`; a whole private key block; joined names
+  such as `accessToken`; and quoted values with spaces or escaped quotes
+  (SCION-CONNECTOR-CONTROL-R975).
+
 - `httpx` is required below 1.0. An installation that allows pre-releases got a
   1.0 development release that the SDK cannot import (SCION-QUALITY-RELEASE-R022).
 

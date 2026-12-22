@@ -61,14 +61,50 @@ _SECRET_QUERY_RE = re.compile(
     re.IGNORECASE,
 )
 
-#: DSN credentials embedded in URL authority components (postgres/amqp/redis/...).
-_DSN_CREDENTIALS_RE = re.compile(r"\b([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]+):([^@/\s]+)@")
+#: DSN credentials embedded in URL authority components (postgres/amqp/redis/...);
+#: the user part may be empty (``redis://:password@host``). A password may hold ``/``
+#: or ``@``; digits before the first ``/`` are a port and no password.
+#: The length is limited so that a long line without ``@`` is read once.
+_DSN_CREDENTIALS_RE = re.compile(
+    r"\b([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@\[]*):"
+    r"(?:(?!\d{1,5}/)[^@/\s'\"<>]{0,512}/[^@\s'\"<>]{0,512}"
+    r"|[^@/\s]+(?:@[^@/\s'\"<>,;]+)*)@"
+)
+
+#: A private key block, up to its end line or, when that is cut off, the end of the text.
+_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+    r"(?:.*?-----END [A-Z0-9 ]*PRIVATE KEY-----|.*)",
+    re.DOTALL,
+)
 
 #: Well-known token shapes that are secrets regardless of context.
 _TOKEN_SHAPES_RE = re.compile(
     r"\b(?:ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}"
     r"|glpat-[A-Za-z0-9\-]{10,}|AKIA[0-9A-Z]{16}"
     r"|sk-[A-Za-z0-9_\-]{20,}|xox[a-z]-[A-Za-z0-9\-]{10,})"
+)
+
+#: What follows the name in an assignment. The quotes may be escaped, as in JSON inside
+#: a JSON line. A quoted value ends at its closing quote; any other, or one whose
+#: closing quote is missing, at the first separator.
+_ASSIGNED_VALUE = (
+    r"(?:\\{0,7}['\"])?\s*[:=]\s*)"
+    r"(?:(?P<quote>\\{0,7}['\"])(?!(?:Bearer|Basic|SSWS|Token)\b)"
+    r"(?:(?!(?P=quote))[^\n]){6,}(?=(?P=quote))"
+    r"|(?P<open>(?:\\{0,7}['\"])?)(?!(?:Bearer|Basic|SSWS|Token)\b)"
+    r"(?:[^\s'\",;&\\]|\\(?!\\{0,7}['\"])){6,})"
+)
+
+#: The same names written together, ``accessToken`` or ``dbPassword``. The case tells
+#: where a word begins, so this pattern minds it.
+_JOINED_NAME_ASSIGNMENT_RE = re.compile(
+    r"(?P<key>\b(?![A-Za-z0-9]*(?:[Cc]ontinuation|[Pp]age|[Ff]encing|[Cc]ancellation"
+    r"|[Nn]ext|[Ss]ync|[Cc]ursor)Token\b)"
+    r"[A-Za-z][A-Za-z0-9]*(?:Token|Secret|Password|Passwd|Passphrase|Psk"
+    r"|Authorization|WebhookUrl"
+    r"|(?:Api|Access|Secret|Private|Account|Encryption|Signing|Master)Key)\b"
+    + _ASSIGNED_VALUE
 )
 
 #: ``token=...`` / ``"api_key": "..."`` style assignments. A scheme keyword
@@ -80,13 +116,21 @@ _SECRET_ASSIGNMENT_RE = re.compile(
     r"|next|sync|cursor)[_-]token)"
     # The word, also as the end of a longer name (``DB_PASSWORD``); ``pass``
     # only as the end of one, so that a test report stays readable.
+    # A key is a secret by the word before it: ``primary_key`` and
+    # ``access_key_id`` are none.
     r"(?:(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|token|secret|password|passwd"
-    r"|authorization|webhook[_-]?url|passphrase|psk|private[_-]?key)"
-    r"|(?:[A-Za-z0-9]+[_-])+pass)\b"
-    r"['\"]?\s*[:=]\s*['\"]?)"
-    r"(?P<value>(?!(?:Bearer|Basic|SSWS|Token)\b)[^\s'\",;&]{6,})",
+    r"|authorization|webhook[_-]?url|passphrase|psk|pgpassword"
+    r"|(?:secret[_-]?access|secret|private|account|encryption|signing|master)"
+    r"[_-]?key)"
+    r"|(?:[A-Za-z0-9]+[_-])+pass)\b" + _ASSIGNED_VALUE,
     re.IGNORECASE,
 )
+
+
+def _hide_value(match: re.Match[str]) -> str:
+    """The assignment with its value hidden; a quote before the value stays."""
+    quote = match.group("quote") or match.group("open") or ""
+    return match.group("key") + quote + REDACTED
 
 
 def redact_text(text: str, secrets: Iterable[str] | None = None) -> str:
@@ -105,10 +149,12 @@ def redact_text(text: str, secrets: Iterable[str] | None = None) -> str:
     for secret in secrets or ():
         if secret:
             text = text.replace(secret, REDACTED)
+    text = _PRIVATE_KEY_RE.sub(REDACTED, text)
     text = _AUTH_SCHEME_RE.sub(rf"\1 {REDACTED}", text)
     text = _DSN_CREDENTIALS_RE.sub(rf"\1:{REDACTED}@", text)
     text = _TOKEN_SHAPES_RE.sub(REDACTED, text)
-    text = _SECRET_ASSIGNMENT_RE.sub(lambda m: m.group("key") + REDACTED, text)
+    text = _SECRET_ASSIGNMENT_RE.sub(_hide_value, text)
+    text = _JOINED_NAME_ASSIGNMENT_RE.sub(_hide_value, text)
     text = _NOTIFIER_RE.sub(rf"\1://{REDACTED}", text)
     text = _WEBHOOK_PATH_RE.sub(rf"\1{REDACTED}", text)
     text = _SECRET_QUERY_RE.sub(rf"\1{REDACTED}", text)
@@ -129,10 +175,12 @@ def contains_secret(text: str) -> bool:
     if not text:
         return False
     return bool(
-        _AUTH_SCHEME_RE.search(text)
+        _PRIVATE_KEY_RE.search(text)
+        or _AUTH_SCHEME_RE.search(text)
         or _DSN_CREDENTIALS_RE.search(text)
         or _TOKEN_SHAPES_RE.search(text)
         or _SECRET_ASSIGNMENT_RE.search(text)
+        or _JOINED_NAME_ASSIGNMENT_RE.search(text)
     )
 
 

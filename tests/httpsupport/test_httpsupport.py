@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 
@@ -164,6 +165,97 @@ def test_capture_keeps_last_snapshot_across_empty_responses():
 )
 def test_redact_text_hides_credential_shapes(text, secret):
     assert secret not in redact_text(text)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R975")
+@pytest.mark.parametrize(
+    "line",
+    [
+        "DB_PASSWORD={}",
+        "MYSQL_ROOT_PASSWORD={}",
+        "PGPASSWORD={}",
+        "AWS_SECRET_ACCESS_KEY={}",
+        "SECRET_KEY='{}'",
+        "AccountKey={};EndpointSuffix=net",
+        "ENCRYPTION_KEY: {}",
+        '{{"signing_key": "{}"}}',
+        "redis://:{}@cache.example:6379/0",
+        "postgres://svc:p/{}@db.example/kg",
+        "postgres://svc:p" + "@{}@db.example/kg",
+        '"accessToken": "{}"',
+        '"clientSecret":"{}"',
+        "dbPassword={}",
+        "awsSecretAccessKey={}",
+        r"{{\"password\": \"{}\", \"user\": \"a\"}}",
+        'password="a, {}" next',
+        "password='a b;c&{}'",
+        "password='{} and no closing quote",
+        "-----BEGIN PRIVATE" + " KEY-----\n{0}\n{0}\n-----END PRIVATE" + " KEY-----",
+        "private_key: -----BEGIN RSA PRIVATE" + " KEY----- MII {} MII",
+    ],
+)
+@pytest.mark.parametrize("made_up", ["aB3" + "xYz9" * 4, "Abcdefgh0"])
+def test_redact_text_hides_what_a_log_line_carries(line, made_up):
+    masked = redact_text(line.format(made_up))
+    assert made_up not in masked
+    assert REDACTED in masked
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R975")
+@pytest.mark.parametrize(
+    "line",
+    [
+        "primary_key=customer_id",
+        "partition_key=2026-12",
+        "sort_key: created_at",
+        "access_key_id=abcdefgh",
+        "http://web.example:8080/a@b",
+        "login failed: wrong password for user admin",
+        "the secret key was rotated, the encryption key is unchanged",
+        "password= is empty",
+        "image sha256:" + "9f86d081884c7d65" * 4 + " pulled",
+        "commit " + "4b825dc642cb6eb9" * 2 + "a060e54b is new",
+        "GET https://web.example/api/items?page=2&sort=name returned 200",
+        "redis://cache.example:6379/0 connected",
+        "http://[::1]:8080/a@b",
+        "nextPageToken: abcdefgh",
+        '"syncToken": "abcdefgh"',
+        "continuationToken=abcdefgh",
+        "maxTokens=100000",
+        "primaryKey=customer",
+        '{"token": "", "name": "abcdefgh"}',
+    ],
+)
+def test_redact_text_keeps_ordinary_lines_readable(line):
+    assert redact_text(line) == line
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R975")
+def test_redact_text_keeps_what_stands_around_a_secret():
+    made_up = "aB3" + "xYz9" * 4
+    line = r"{\"password\": \"" + made_up + r"\", \"user\": \"a\"}"
+    assert redact_text(line) == line.replace(made_up, REDACTED)
+    block = (
+        "-----BEGIN PRIVATE" + f" KEY-----\n{made_up}\n-----END PRIVATE" + " KEY-----"
+    )
+    assert redact_text(f"before {block} after") == f"before {REDACTED} after"
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R975")
+@pytest.mark.parametrize(
+    "line",
+    [
+        "token=" + "\\" * 50_000,
+        "Token" * 40_000 + "=",
+        "x://" + "a@" * 50_000,
+        "x://:a/" * 40_000,
+    ],
+    ids=["backslashes", "names", "addresses", "address starts"],
+)
+def test_redact_text_takes_linear_time_on_a_long_line(line):
+    started = time.perf_counter()
+    redact_text(line)
+    assert time.perf_counter() - started < 5
 
 
 def test_redact_text_literals_and_passthrough():
