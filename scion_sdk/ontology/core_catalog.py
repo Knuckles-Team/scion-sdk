@@ -29,6 +29,7 @@ __all__ = [
     "classes_by_namespace",
     "declared_classes",
     "declared_properties",
+    "disjoint_classes",
     "resolve_property",
 ]
 
@@ -47,12 +48,44 @@ class CoreProperty:
         return self.iri.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
 
 
+@dataclass(frozen=True)
+class Disjointness:
+    """Which core classes exclude each other, and which class is under which."""
+
+    members: tuple[str, ...]
+    groups: tuple[tuple[int, ...], ...]
+    under: dict[str, tuple[int, ...]]
+
+
 class _Document(TypedDict):
     medulla_version: str
     source: str
     source_commit: str | None
     classes: list[str]
     properties: list[CoreProperty]
+    disjoint: Disjointness
+
+
+def _disjointness(raw: object) -> Disjointness:
+    try:
+        assert isinstance(raw, dict)
+        return Disjointness(
+            members=tuple(str(item) for item in raw["members"]),
+            groups=tuple(tuple(int(i) for i in group) for group in raw["groups"]),
+            under={
+                str(iri): tuple(int(i) for i in found)
+                for iri, found in raw["under"].items()
+            },
+        )
+    except (AssertionError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError(
+            "the core catalog document has no disjointness; run scripts/gen_core_catalog.py"
+        ) from exc
+
+
+def disjoint_classes() -> Disjointness:
+    """The disjoint classes of the engine's core ontologies."""
+    return _document()["disjoint"]
 
 
 @cache
@@ -86,6 +119,7 @@ def _document() -> _Document:
         "source_commit": _commit(raw.get("source_commit")),
         "classes": classes,
         "properties": _properties(raw.get("properties")),
+        "disjoint": _disjointness(raw.get("disjoint")),
     }
 
 

@@ -248,11 +248,77 @@ def declared_properties(
     ]
 
 
+def _direct_parents(graph) -> dict[str, set[str]]:
+    """The named parents of each named class: subclass, equivalence, intersection."""
+    from rdflib import URIRef
+    from rdflib.collection import Collection
+    from rdflib.namespace import OWL, RDFS
+
+    parents: dict[str, set[str]] = {}
+    for predicate in (RDFS.subClassOf, OWL.equivalentClass):
+        for child, parent in graph.subject_objects(predicate):
+            if not isinstance(child, URIRef):
+                continue
+            if isinstance(parent, URIRef):
+                parents.setdefault(str(child), set()).add(str(parent))
+                if predicate == OWL.equivalentClass:
+                    parents.setdefault(str(parent), set()).add(str(child))
+                continue
+            members = graph.value(parent, OWL.intersectionOf)
+            if members is not None:
+                parents.setdefault(str(child), set()).update(
+                    str(m) for m in Collection(graph, members) if isinstance(m, URIRef)
+                )
+    return parents
+
+
+def disjointness(specs: list[dict], read: Callable[[str], str]) -> dict:
+    """The disjoint classes of the core ontologies and which class is under which.
+
+    ``members`` lists every class named in a disjointness axiom, ``groups`` the
+    pairwise disjoint sets as indexes into it, and ``under`` the indexes each
+    class reaches through its parents, itself included.
+    """
+    from rdflib import Graph, URIRef
+    from rdflib.namespace import OWL, RDF
+
+    graph = Graph()
+    for part in _core_graphs(specs, read):
+        graph += part
+    sets = [
+        {str(a), str(b)}
+        for a, b in graph.subject_objects(OWL.disjointWith)
+        if isinstance(a, URIRef) and isinstance(b, URIRef)
+    ]
+    for node in graph.subjects(RDF.type, OWL.AllDisjointClasses):
+        head = graph.value(node, OWL.members)
+        sets.append({str(m) for m in graph.items(head) if isinstance(m, URIRef)})
+    members = sorted(set().union(*sets)) if sets else []
+    index = {iri: number for number, iri in enumerate(members)}
+    parents = _direct_parents(graph)
+    under: dict[str, list[int]] = {}
+    for start in sorted({*parents, *members}):
+        seen, queue = {start}, [start]
+        while queue:
+            found = parents.get(queue.pop(), set()) - seen
+            seen |= found
+            queue.extend(found)
+        reached = sorted(index[iri] for iri in seen if iri in index)
+        if reached:
+            under[start] = reached
+    return {
+        "members": members,
+        "groups": sorted(sorted(index[m] for m in group) for group in sets),
+        "under": under,
+    }
+
+
 def build_catalog(
     version: str,
     classes: frozenset[str],
     properties: list[dict[str, object]],
     source_commit: str | None = None,
+    disjoint: dict | None = None,
 ) -> dict:
     """The shipped document: deterministic, no date, user or host name.
 
@@ -270,6 +336,8 @@ def build_catalog(
         document["source_commit"] = source_commit
     document["classes"] = sorted(classes)
     document["properties"] = properties
+    if disjoint is not None:
+        document["disjoint"] = disjoint
     return document
 
 
@@ -305,6 +373,7 @@ def _generate(version: str, read, source_commit: str | None = None) -> dict:
         declared_classes(specs, read, decision),
         declared_properties(specs, read),
         source_commit,
+        disjointness(specs, read),
     )
 
 

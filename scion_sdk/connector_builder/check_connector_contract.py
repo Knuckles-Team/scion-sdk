@@ -16,6 +16,8 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from scion_sdk.artifacts.contradictions import contradictory_parents
+
 __all__ = [
     "CORE_NAMESPACE",
     "check_project",
@@ -511,6 +513,10 @@ def _ontology_violations(package_root: Path) -> list[str]:
     out.extend(
         f"{package_root.name}/ontology: class {cls} has no rdfs:subClassOf path to a core class [SCION-CONNECTOR-BUILDER-R010]"
         for cls in sorted(ontology_orphans(texts))
+    )
+    out.extend(
+        f"{package_root.name}/ontology: {finding} [SCION-CONNECTOR-CONTROL-R993]"
+        for finding in contradictory_parents(texts)
     )
     return out
 

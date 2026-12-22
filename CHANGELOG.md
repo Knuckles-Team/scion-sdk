@@ -48,6 +48,10 @@
 
 ### Fixed
 
+- `scion-connector check` reports, and `connector-release-digest` refuses, a
+  class whose parents the engine holds disjoint (`CONTRADICTORY_PARENTS`). A
+  released connector that starts is not checked.
+
 - The A2A client reads a task whose optional fields are `null`.
 
 - An A2A send is reported as refused only for answers that prove nothing was

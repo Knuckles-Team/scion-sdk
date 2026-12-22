@@ -791,3 +791,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Refusal triggers: KEEPABLE_FIELD_UNKNOWN, KEEPABLE_FIELD_SECRET.
   - Accept: `pytest tests/test_keepable_result.py::test_only_known_fields_without_a_secret_can_be_declared -q`.
 - [ ] T491 [US1] SCION-CONNECTOR-CONTROL-R993 Refuse a class with contradictory parents at the pack build.
+- [ ] T491 [US1] SCION-CONNECTOR-CONTROL-R993 Refuse a class with contradictory parents at the connector check and release.

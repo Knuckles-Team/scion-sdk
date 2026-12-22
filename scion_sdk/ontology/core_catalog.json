@@ -9180,5 +9180,6151 @@
     "https://knuckles-team.github.io/ontology/virtual-graph#SourceConnection"
    ]
   }
- ]
+ ],
+ "disjoint": {
+  "members": [
+   "http://purl.obolibrary.org/obo/BFO_0000002",
+   "http://purl.obolibrary.org/obo/BFO_0000003",
+   "http://purl.obolibrary.org/obo/BFO_0000004",
+   "http://purl.obolibrary.org/obo/BFO_0000008",
+   "http://purl.obolibrary.org/obo/BFO_0000015",
+   "http://purl.obolibrary.org/obo/BFO_0000031",
+   "https://knuckles-team.github.io/ontology/core#AIFConflictApplicationNode",
+   "https://knuckles-team.github.io/ontology/core#AIFConflictScheme",
+   "https://knuckles-team.github.io/ontology/core#AIFIllocutionaryApplicationNode",
+   "https://knuckles-team.github.io/ontology/core#AIFInferenceScheme",
+   "https://knuckles-team.github.io/ontology/core#AIFPreferenceApplicationNode",
+   "https://knuckles-team.github.io/ontology/core#AIFPreferenceScheme",
+   "https://knuckles-team.github.io/ontology/core#AIFRuleApplicationNode",
+   "https://knuckles-team.github.io/ontology/core#AIFTransitionApplicationNode",
+   "https://knuckles-team.github.io/ontology/core#AuthenticationCapability",
+   "https://knuckles-team.github.io/ontology/core#CICDCapability",
+   "https://knuckles-team.github.io/ontology/core#CRMCapability",
+   "https://knuckles-team.github.io/ontology/core#Code",
+   "https://knuckles-team.github.io/ontology/core#DNSCapability",
+   "https://knuckles-team.github.io/ontology/core#Document",
+   "https://knuckles-team.github.io/ontology/core#EncryptedTransport",
+   "https://knuckles-team.github.io/ontology/core#Event",
+   "https://knuckles-team.github.io/ontology/core#MonitoringCapability",
+   "https://knuckles-team.github.io/ontology/core#Organization",
+   "https://knuckles-team.github.io/ontology/core#Person",
+   "https://knuckles-team.github.io/ontology/core#PlaintextTransport",
+   "https://knuckles-team.github.io/ontology/core#Server",
+   "https://knuckles-team.github.io/ontology/core#VPNCapability"
+  ],
+  "groups": [
+   [
+    0,
+    1
+   ],
+   [
+    2,
+    3,
+    4,
+    5
+   ],
+   [
+    6,
+    8,
+    10,
+    12,
+    13
+   ],
+   [
+    7,
+    9,
+    11
+   ],
+   [
+    14,
+    15,
+    16,
+    18,
+    22,
+    27
+   ],
+   [
+    17,
+    24
+   ],
+   [
+    19,
+    24
+   ],
+   [
+    20,
+    25
+   ],
+   [
+    21,
+    23,
+    24,
+    26
+   ]
+  ],
+  "under": {
+   "http://purl.obolibrary.org/obo/BFO_0000002": [
+    0
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000003": [
+    1
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000004": [
+    0,
+    2
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000008": [
+    1,
+    3
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000015": [
+    1,
+    4
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000016": [
+    0
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000017": [
+    0
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000020": [
+    0
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000030": [
+    0,
+    2
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000031": [
+    0,
+    5
+   ],
+   "http://purl.obolibrary.org/obo/BFO_0000040": [
+    0,
+    2
+   ],
+   "http://schema.org/CreativeWork": [
+    0,
+    5
+   ],
+   "http://schema.org/Dataset": [
+    0,
+    5
+   ],
+   "http://schema.org/Event": [
+    1,
+    4,
+    21
+   ],
+   "http://www.w3.org/ns/prov#SoftwareAgent": [
+    0,
+    2
+   ],
+   "http://xmlns.com/foaf/0.1/Organization": [
+    0,
+    2,
+    23
+   ],
+   "http://xmlns.com/foaf/0.1/Person": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#A2AAgentAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#AgentAsset": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#AgentTemplateAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#AgentVersion": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#Annotation": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ArticleAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#Asset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#BusinessDomain": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#Catalog": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#CatalogChangeRequest": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#CatalogGlossaryTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#Certification": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ConfidentialityClassification": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#CriticalityClassification": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#DashboardAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#DataResource": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#Field": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#Glossary": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#IndexAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#IngestRun": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#KeyAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#KnowledgeGraph": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#LineageEdge": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#MetricAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ModelAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#OrgUnit": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#PersonAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ProductAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#PromptAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ProviderAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ReportAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ReportTemplate": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#RoleAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#SavedQueryAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#SchemaAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ServiceAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#SkillAsset": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#SpecialistPackage": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#StewardshipAssignment": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#StewardshipRole": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#TeamAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ToolAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#ViewAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#WorkflowDefinitionAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#WorkflowRun": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/catalog#WorkflowStepAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#Connector": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#CursorPolicy": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#FieldMapping": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#IngestAccessPolicy": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#IngestContract": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#KeyRule": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#PrivacyClass": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#ProvenanceRequirement": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#SourceObjectMapping": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#SurfaceFeature": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#SurfacePrompt": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#SurfaceSkill": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/connector-pack#SurfaceTool": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-seed#SeedImportReceipt": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-seed#SeedRevision": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/connector-seed#SeedSubject": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#A2AAgentCard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ADAAccommodation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFConflictApplicationNode": [
+    0,
+    5,
+    6
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFConflictScheme": [
+    0,
+    5,
+    7
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFIllocutionaryApplicationNode": [
+    0,
+    5,
+    8
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFInferenceScheme": [
+    0,
+    5,
+    9
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFInformationNode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFNode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFPreferenceApplicationNode": [
+    0,
+    5,
+    10
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFPreferenceScheme": [
+    0,
+    5,
+    11
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFRuleApplicationNode": [
+    0,
+    5,
+    12
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFScheme": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFSchemeNode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AIFTransitionApplicationNode": [
+    0,
+    5,
+    13
+   ],
+   "https://knuckles-team.github.io/ontology/core#APIContract": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Accelerator": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AcceptanceCriteria": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AccessRequestEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AccessRequestGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AccessRequestState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AccessRequestTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AccessRequestTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Account": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Action": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ActionInvocation": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ActionParameter": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ActionRecord": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Activity": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AdminAuditEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#AdmissionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AdmissionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AdmissionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AdmissionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AdmissionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Agent": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentDepartment": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentGoalEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentGoalGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentGoalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentGoalTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentGoalTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLibraryEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLibraryGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLibraryState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLibraryTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLibraryTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLifecycleEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLifecycleGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLifecycleState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLifecycleTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentLifecycleTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentManagerDRI": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentRole": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#AgentTemplate": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Agreement": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Aircraft": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Airport": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Airspace": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Album": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Alert": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Alliance": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnalysisSnapshot": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnalysisType": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnalyticsJobEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnalyticsJobGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnalyticsJobState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnalyticsJobTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnalyticsJobTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnatomicalEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AnatomyTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AncientWitnessTestimony": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#Application": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApplicationAdmissionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApplicationAdmissionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApplicationAdmissionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApplicationAdmissionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApplicationAdmissionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Approval": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovalRequest": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovalRequestEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovalRequestGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovalRequestState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovalRequestTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovalRequestTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovalRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ApprovedPhrase": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ArchiveResult": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Article": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#Artifact": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Artist": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AssetInstance": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AssetOccurrence": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AssetStack": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AssignmentGroup": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#AudioTrack": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Audiobook": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuditEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuditGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuditState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuditTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuditTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuthenticatedTool": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuthenticationCapability": [
+    0,
+    5,
+    14
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuthenticationEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Author": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#AuthorizationToOperate": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Backlog": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BacktestResult": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BacktestRun": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BarEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BarGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BarSeries": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BarState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BarTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BarTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Belief": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#BeliefInterval": [
+    1,
+    3
+   ],
+   "https://knuckles-team.github.io/ontology/core#BenefitsPlan": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BestPractice": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BiasAudit": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BiblicalPlace": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#BiologicalProcess": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#BiologicalProcessTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BlindSpot": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Blob": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Book": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BookSeries": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Bookmark": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#BootstrapCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BoundTest": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnActivity": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnBoundaryEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnBusinessRuleTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnCallActivity": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnCompensateEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnComplexGateway": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnConditionalEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnEndEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnErrorEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnEscalationEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnEventBasedGateway": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnExclusiveGateway": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnFlowElement": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnFlowNode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnGateway": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnInclusiveGateway": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnIntermediateCatchEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnIntermediateThrowEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnLane": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnManualTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnMessageEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnParallelGateway": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnReceiveTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnScriptTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnSendTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnSequenceFlow": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnServiceTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnSignalEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnStartEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnSubProcess": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnTerminateEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnTimerEventDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BpmnUserTask": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Branch": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Brand": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#BroadcastChannel": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BroadcastStream": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#BrokerMessageEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BrokerMessageGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BrokerMessageState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BrokerMessageTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#BrokerMessageTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Budget": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Build": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#BuildPackage": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Building": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#BusinessApplication": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#BusinessObject": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#BusinessObjectType": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#BusinessProfile": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#BusinessService": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#CICDCapability": [
+    0,
+    5,
+    15
+   ],
+   "https://knuckles-team.github.io/ontology/core#COBRAEligibility": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CRMCapability": [
+    0,
+    5,
+    16
+   ],
+   "https://knuckles-team.github.io/ontology/core#CalendarEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Camera": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#CanonTextProvenance": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapabilityEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapabilityGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapabilityState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapabilityTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapabilityTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapacityLeaseEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapacityLeaseGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapacityLeaseState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapacityLeaseTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapacityLeaseTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CapacityLeaseTransitionRecord": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#CarePathway": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#CatalogProbeEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CatalogProbeGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CatalogProbeState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CatalogProbeTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CatalogProbeTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Category": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CdcConnector": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CentralProcessor": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Change": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChangeDataCapture": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChangeRequest": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChangeRequestEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChangeRequestGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChangeRequestState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChangeRequestTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChangeRequestTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChannelLineup": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChatMessage": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#CheckRun": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChemicalEntityTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Chokepoint": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChristologicalTitle": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ChronologicalEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Chunk": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#CircuitBreakerEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CircuitBreakerGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CircuitBreakerState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CircuitBreakerTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CircuitBreakerTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Citation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CitizenService": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#CityPresence": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClaimEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClaimGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClaimPolicy": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClaimState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClaimTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClaimTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClassifiedDocument": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClimateSystem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClinicalCondition": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClinicalTrial": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClusterRunEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClusterRunGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClusterRunState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClusterRunTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ClusterRunTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Code": [
+    0,
+    2,
+    17
+   ],
+   "https://knuckles-team.github.io/ontology/core#CodeChange": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#CodeChangeProposal": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#CodeExplanation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CodeExplanationNote": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CollaborationCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Collection": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Column": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Commit": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Commodity": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Company": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#CompanyLicense": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CompanySoftware": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#CompensationBand": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Competency": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CompiledProgram": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ComplianceConstraint": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ComplianceObligation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ComponentVersion": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ComputerUseCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ComputerUseSession": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Concept": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConfigurationItem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConfigurationItemCollection": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConfluencePage": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConformanceEvidenceEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConformanceEvidenceGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConformanceEvidenceState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConformanceEvidenceTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConformanceEvidenceTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConformanceRun": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConnectorRunEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConnectorRunGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConnectorRunState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConnectorRunTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConnectorRunTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ConsentRecord": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ContainerOrchestrationCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ContextFile": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Contractor1099": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#Contradiction": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ContradictionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ContradictionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ContradictionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ContradictionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ContradictionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ControlFamily": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ControlGate": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ControlLeaseEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ControlLeaseGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ControlLeaseState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ControlLeaseTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ControlLeaseTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Corpus": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Correction": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Correspondent": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#Corridor": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Country": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#CoverageVolume": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CreativeWork": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Credential": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CriticalCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Critique": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Customer": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#CustomerContract": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#CycloneAdvisoryEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#DNSCapability": [
+    0,
+    5,
+    18
+   ],
+   "https://knuckles-team.github.io/ontology/core#Dam": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Dashboard": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#DataAsset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DataCatalog": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DataClassification": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DataPipeline": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Database": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Datacenter": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Dataset": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DatasetSplit": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DatasetVersion": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DebateRound": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Decision": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#DecisionLogic": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DecisionRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Defect": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DefectEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DefectGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DefectState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DefectTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DefectTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Delivery": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryAssignment": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryMandate": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryProposalEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryProposalGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryProposalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryProposalTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryProposalTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeliveryReport": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DemandForecast": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Department": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeployRecord": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Deployment": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeploymentBlueprint": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DeploymentRun": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#DesignArtifact": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DesignGuideline": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DevelopmentDomain": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DevelopmentStandard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Deviation": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#DiagnosisCode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DirectStateInstallEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DirectStateInstallGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DirectStateInstallState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DirectStateInstallTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DirectStateInstallTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DisruptionEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Distribution": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#District": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#DmnDecision": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DmnDecisionRequirements": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DmnDecisionTable": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DmnInputClause": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DmnInputData": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DmnOutputClause": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DmnRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Document": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentCollection": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentManagementCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentTextEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentTextGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentTextState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentTextTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentTextTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentationEvidence": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentationPage": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#DocumentationRevision": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DomainEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#DownloadJob": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#DownloadRequest": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#DownloadTransfer": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DurableUnitEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DurableUnitGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DurableUnitState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DurableUnitTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#DurableUnitTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EEOCategory": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ERPCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EarthquakeEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#EconomicIndicator": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Ecosystem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#EcosystemPackage": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EditEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EditGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EditState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EditTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EditTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EmailCampaign": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Embedding": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EmbeddingModel": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Employee": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#EncryptedTransport": [
+    0,
+    5,
+    20
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnergyEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnergyReserve": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#EngagementMetric": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentWorkEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentWorkGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentWorkState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentWorkTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnrichmentWorkTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnterpriseArchitectureCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EntityResolutionProposal": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnumerationRunEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnumerationRunGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnumerationRunState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnumerationRunTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnumerationRunTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Environment": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnvironmentTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EnvironmentalSystem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#EpcFunction": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#EpcRuleOperator": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Episode": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ErpNextIssue": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#EscalationRequest": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EthiopianCanonBook": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#EvalCase": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Event": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#EventObjectParticipation": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#Evidence": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EvidenceItem": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#EvolutionProgress": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExactRetirementEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExactRetirementGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExactRetirementState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExactRetirementTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExactRetirementTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExchangeBackend": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Exercise": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Experiment": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExperimentRun": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExternalGraphReference": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ExtractionRun": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#FLSAClassification": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FMLALeave": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Fact": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FactUse": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Factor": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Family": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#Feature": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeatureLedgerEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeatureLedgerState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeatureLedgerTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeatureLedgerTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Fee": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Feed": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeedItem": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeedSource": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeedSubscription": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#FeedbackEvent": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#FieldProfile": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#File": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#FileShare": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Film": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinanceAlgorithm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinanceReceipt": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinanceReceiptEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinanceReceiptGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinanceReceiptState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinanceReceiptTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinanceReceiptTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinancialExchangeCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FinancialInstrument": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Fix": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Folder": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Follower": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#Food": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#FoodCompositionRecord": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FoodTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ForbiddenPhrase": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ForecastCone": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ForecastSample": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Fragment": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Framework": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FrictionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FrictionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FrictionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FrictionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#FrictionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Function": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#FunctionInvocation": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Game": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GamePlatform": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#GameSave": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GameState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GameSystem": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GameTitle": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapTopicEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapTopicGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapTopicState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapTopicTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapTopicTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapViewEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapViewGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapViewState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapViewTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GapViewTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GateDecision": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#GenealogicalLineage": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GenerationCycleEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GenerationCycleGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GenerationCycleState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GenerationCycleTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GenerationCycleTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Genre": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GeoTaskEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GeoTaskGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GeoTaskState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GeoTaskTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GeoTaskTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GeopoliticalEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#GeopoliticalRisk": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GlossaryTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GlossaryTermEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GlossaryTermGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GlossaryTermState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GlossaryTermTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GlossaryTermTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Goal": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GoodsReceipt": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernanceRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernanceWorkingGroup": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernedChangeEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernedChangeGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernedChangeState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernedChangeTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernedChangeTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GovernedConcept": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#GrabEvent": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#GroundStation": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#GuiAction": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Habitat": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#HardwareJobEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HardwareJobGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HardwareJobState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HardwareJobTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HardwareJobTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HardwareSample": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Harness": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HarnessDimension": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HarnessEdit": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HarnessExtensionPoint": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HarnessHook": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HarnessPathology": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HarnessVariant": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Hashtag": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Heartbeat": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#HighAvailabilityService": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#HiringPipeline": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#HolidayCalendar": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Hook": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#HyperParameterSetting": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Hypothesis": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#I9Verification": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ITSMCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IdentityGroup": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#IdentityRole": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#IdentityUser": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#ImplementationPlan": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Incident": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentRecordEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentRecordGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentRecordState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentRecordTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentRecordTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IncidentTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexAlias": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexFileEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexFileGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexFileState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexFileTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexFileTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexRefEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexRefGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexRefState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexRefTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexRefTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Indexer": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndexingRun": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#IndicatorSpec": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InformationSource": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InfrastructureEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#IngestEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IngestGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IngestState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IngestTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IngestTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InnovationShiftEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InnovationShiftGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InnovationShiftState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InnovationShiftTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InnovationShiftTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Insight": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InstanceEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InstanceGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InstanceState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InstanceTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InstanceTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Interface": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InterfaceLinkConstraint": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InterfaceProperty": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#InterfaithReference": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#IntrusionDecision": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#InventoryLot": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Issue": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Iteration": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#IterationCycle": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#JiraIssue": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Job": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#JunctionLink": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Jurisdiction": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#KeyPerformanceIndicator": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#KnowledgeFlagEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#KnowledgeFlagGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#KnowledgeFlagState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#KnowledgeFlagTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#KnowledgeFlagTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#KnownError": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#LSPServer": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LabResult": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#LandedStatus": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LaneHoldEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LaneHoldGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LaneHoldState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LaneHoldTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LaneHoldTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LanguageModel": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Leader": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#LedgerTransaction": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LegalEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#LeverageTerms": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LibraryItem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#LifecycleEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LifecycleGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LifecycleState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LifecycleStep": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#LifecycleTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LifecycleTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LinkKey": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LinkType": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Listing": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LiveStream": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LoopEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LoopGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LoopState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LoopTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#LoopTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Lot": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MCPServer": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MLFeature": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Machine": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineComponent": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineKey": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineLifecycleEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineLifecycleGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineLifecycleState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineLifecycleTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineLifecycleTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineLifecycleTransitionRecord": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#MachineObservation": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#MacroEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#MailingCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MailingList": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ManagementController": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Marking": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationStatusEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationStatusGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationStatusState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationStatusTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationStatusTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MaterializationTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MealPlanEntry": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaCollection": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaDerivation": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaEpisode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaFile": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaIndexer": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaItem": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaLibrary": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaRequest": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaTag": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#MediaWork": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MedicalEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Medication": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MembershipShrinkEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MembershipShrinkGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MembershipShrinkState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MembershipShrinkTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MembershipShrinkTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Memory": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MemoryModule": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Mention": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MergeArming": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#MergeRequest": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Message": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MessageChannel": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Metric": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Milestone": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ModelArtifact": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ModelEvaluation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ModelVersion": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Module": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Monitor": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#MonitoringCapability": [
+    0,
+    5,
+    22
+   ],
+   "https://knuckles-team.github.io/ontology/core#MovePhaseEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MovePhaseGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MovePhaseState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MovePhaseTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MovePhaseTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MoveStageEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MoveStageGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MoveStageState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MoveStageTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MoveStageTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MusicAlbum": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MusicArtist": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#MusicTrack": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MutationBatchEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MutationBatchGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MutationBatchState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MutationBatchTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#MutationBatchTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#NamedGraph": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#NetworkBond": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#NetworkInterface": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#NeuralRelationPrediction": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#NeuralRepresentation": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Notebook": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#Nutrient": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#NutrientAmount": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#NutrientReferenceIntake": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#NutritionalRequirement": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#OKR": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObjectCentricEventLog": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObjectEdit": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObjectRelationship": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObjectState": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Objective": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObligationInstance": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObligationInstanceEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObligationInstanceGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObligationInstanceState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObligationInstanceTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObligationInstanceTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Observation": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveReadinessEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveReadinessGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveReadinessState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveReadinessTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveReadinessTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveRequestEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveRequestGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveRequestState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveRequestTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveRequestTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveTaskEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveTaskGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveTaskState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveTaskTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ObserveTaskTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OidcClient": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#OntologyAction": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#OntologyProposalEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OntologyProposalGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OntologyProposalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OntologyProposalTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OntologyProposalTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OpaqueSourceReference": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Opportunity": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OptimizationPattern": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Order": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OrderLine": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Organism": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#OrganismObservation": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Organization": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#OutboxDeliveryEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OutboxDeliveryGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OutboxDeliveryState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OutboxDeliveryTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OutboxDeliveryTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#OutcomeEvaluation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackProjectionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackProjectionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackProjectionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackProjectionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackProjectionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackReleaseEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackReleaseState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackReleaseTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PackReleaseTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Panel": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#PaperSource": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParentTransactionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParentTransactionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParentTransactionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParentTransactionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParentTransactionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Participant": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParticipantTransactionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParticipantTransactionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParticipantTransactionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParticipantTransactionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ParticipantTransactionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Partition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PartitionMoveEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PartitionMoveGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PartitionMoveState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PartitionMoveTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PartitionMoveTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PathologicalProcess": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Patient": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#Pattern": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Payment": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Payout": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#PayrollRecord": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PeerReview": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PerformanceReview": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Person": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#PersonalTask": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Perspective": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Phase": [
+    1,
+    3
+   ],
+   "https://knuckles-team.github.io/ontology/core#Photo": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Pillar": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PipelineJob": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PipelineRun": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#PipelineRunEvent": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Place": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#PlaintextTransport": [
+    0,
+    5,
+    25
+   ],
+   "https://knuckles-team.github.io/ontology/core#PlannerScopeEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PlannerScopeState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PlannerScopeTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PlatformGoal": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PlaybackProgress": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#PlaybackSession": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Playbook": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Playlist": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Plugin": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Podcast": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PodcastEpisode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PodcastShow": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Policy": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PortfolioBacklogItem": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#PortfolioGroup": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PortfolioPosition": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Position": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PositionRole": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#Prediction": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Preference": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PriceTable": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Principle": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PrivacyAssessment": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProbeSnapshot": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Problem": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Procedure": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessEventType": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessInstance": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessLane": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessModelVersion": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessPerspective": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessSequenceFlow": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProcessingActivity": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Processor": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Product": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProductVariant": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProductionBatch": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProductionFacility": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProfileGrantEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProfileGrantState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProfileGrantTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProfileGrantTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Prompt": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PromptCandidate": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ProphecyConnection": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PublicationSource": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PublishingChannel": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PullRequest": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#PurchaseInvoice": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PurchaseOrder": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#PurchaseOrderLine": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#QualityProfile": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#QualityRuleEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#QualityRuleGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#QualityRuleState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#QualityRuleTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#QualityRuleTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#QualityTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RbacElevationEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RbacElevationGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RbacElevationState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RbacElevationTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RbacElevationTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RdfGraph": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReasoningTrace": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Recipe": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReconstructionTrajectory": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Recording": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RecordingRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RecurrenceRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RecurringEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#RedundantCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReferenceTerm": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Reflection": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#Refund": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#RefusalCode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RegimeModel": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Region": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Regulation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Release": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Rendition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReorderPolicy": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Repository": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Requirement": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResearchCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResearchCategory": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResearchInquiry": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResearchPaper": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReservationEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReservationState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReservationTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReservationTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Resource": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResourceGroup": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResourceRegistry": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResourceReservationEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResourceReservationGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResourceReservationState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResourceReservationTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ResourceReservationTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReverseProxyCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Review": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ReviewThread": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RevisionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RevisionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RevisionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RevisionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RevisionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RiskIndex": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RiskScenario": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RiskSnapshot": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Role": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#RoleAssignment": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#RomFile": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Room": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Route": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#RowStatus": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RuleSpec": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#RuleUse": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#RunScopePolicy": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Runner": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#SanctionEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#SandboxExecutionCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScheduleEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScheduleGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScheduleState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScheduleTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScheduleTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Schema": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SchemaVersion": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScholarlyPaper": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScientificEntity": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Score": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScoreDefinition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScreenObservation": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ScriptureTranslation": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#SeamSide": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SearchEngine": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#SearchHit": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#SearchIndex": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SearchQuery": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SearchResult": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#Season": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SecretAccessEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#SecretManagementCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SecurityAuditEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#SecurityClearance": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SecurityControl": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticIndexUpgradeEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticIndexUpgradeGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticIndexUpgradeState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticIndexUpgradeTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticIndexUpgradeTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticSourceReconciliationEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticSourceReconciliationGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticSourceReconciliationState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticSourceReconciliationTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticSourceReconciliationTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SemanticTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SentimentFusion": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Series": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SeriesProjectionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SeriesProjectionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SeriesProjectionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SeriesProjectionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SeriesProjectionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SeriesWork": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Server": [
+    0,
+    2,
+    26
+   ],
+   "https://knuckles-team.github.io/ontology/core#ServiceCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ServiceCatalogEntry": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ServiceLevelTarget": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ServiceRequest": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#SessionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SessionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SessionState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SessionTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SessionTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShapeStatement": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardDrainEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardDrainGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardDrainState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardDrainTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardDrainTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardMonitorEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardMonitorGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardMonitorState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardMonitorTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardMonitorTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardPlacementEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardPlacementGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardPlacementState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardPlacementTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShardPlacementTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ShoppingListItem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#SignalDataEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SignalDataGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SignalDataState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SignalDataTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SignalDataTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SignalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Skill": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#SkillSequence": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Snapshot": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SocialMediaCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SocialPost": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#SoftwareComponent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SoftwareFeature": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SoftwareProject": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceBackend": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceContainer": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceControlCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceDocument": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceMappingEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceMappingGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceMappingState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceMappingTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceMappingTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceObject": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceRecord": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SourceRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpaceLaunchEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpaceObject": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Span": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Spec": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecGoal": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecMemory": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecPolicy": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecProposal": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecTask": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Specification": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SpecifiedStatus": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SqlFormEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SqlFormGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SqlFormState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SqlFormTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SqlFormTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#State": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StateMachine": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StateWithholding": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StatechartInstanceEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StatechartInstanceGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StatechartInstanceState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StatechartInstanceTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StatechartInstanceTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StatusPage": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#StockLevel": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#StorageContainer": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#StorageDevice": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#StrategicGoal": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#StrategyCard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StrategyRun": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StrategySpec": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#StreamSubscription": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Street": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#SubagentConfig": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SubmarineCable": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Subscriber": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#Subscription": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Supplier": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#SupplyChainItem": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#SupplyRoute": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Symbol": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#System": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#TRMPhase": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TRMStandard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Table": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Tag": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Task": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaskEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaskGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaskState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaskTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaskTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaxRate": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaxRegistration": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaxReturn": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Taxon": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TaxonRank": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Team": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#TeamMember": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#TeamTask": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#TeamTaskEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TeamTaskState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TeamTaskTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TeamTaskTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TelevisionEpisode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TelevisionSeason": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TelevisionSeries": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Template": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TemporalFact": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Test": [
+    0,
+    2,
+    17
+   ],
+   "https://knuckles-team.github.io/ontology/core#TestCase": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#ThroughputEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ThroughputGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ThroughputState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ThroughputTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ThroughputTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Ticket": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Tool": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#ToolCall": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Topic": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Torrent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TraceOutcomeEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TraceOutcomeGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TraceOutcomeState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TraceOutcomeTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TraceOutcomeTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Track": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Tracker": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#TradeJournalEntry": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TradingDebate": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#TradingPolicy": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TradingSignal": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TradingStrategy": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Transcript": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#TranscriptSegment": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TransferSpeedSample": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#Transformation": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#TransformationRun": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#Transition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TransitionEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TransitionGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TransitionRefused": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TransportCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#TrendFlip": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#UIElement": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#UnemploymentInsurance": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UptimeMonitoringCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UqlEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UqlGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UqlState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UqlTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UqlTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UserStatusEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UserStatusGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UserStatusState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UserStatusTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UserStatusTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#UserStory": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VPNCapability": [
+    0,
+    5,
+    27
+   ],
+   "https://knuckles-team.github.io/ontology/core#VPNPurpose": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Validation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#ValidityInterval": [
+    1,
+    3
+   ],
+   "https://knuckles-team.github.io/ontology/core#ValueType": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VectorIndex": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Vendor": [
+    0,
+    2,
+    23
+   ],
+   "https://knuckles-team.github.io/ontology/core#Venue": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#VerifiedStatus": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VerifierCaseEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VerifierCaseGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VerifierCaseState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VerifierCaseTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VerifierCaseTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VersionedOrder": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Vessel": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Video": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Viewer": [
+    0
+   ],
+   "https://knuckles-team.github.io/ontology/core#ViewerSample": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#VoiceMessage": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#VoiceRule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Vulnerability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#W2Employee": [
+    0,
+    2,
+    24
+   ],
+   "https://knuckles-team.github.io/ontology/core#W4Form": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#Warehouse": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#WarmForkFanoutCapability": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WarmSnapshot": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#WeatherEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#WeatherObservation": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#WeatherSystem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#WebCapture": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WebResource": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#WebSnapshot": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/core#WildfireEvent": [
+    1,
+    4,
+    21
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkItem": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkItemEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkItemGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkItemState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkItemTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkItemTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkModule": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkersCompensation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkflowDefinition": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkflowEvent": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkflowGuard": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkflowState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkflowStep": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkflowTerminalState": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkflowTransition": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkoutRoutine": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkoutSession": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkspaceAction": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorkspaceObservation": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#Worktree": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/core#WorldViewDomain": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#AnalyticsSite": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#BehaviorMetric": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#Bucket": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#ConsumerGroup": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#DataStore": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#DocumentField": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#EmbeddingSpace": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#EvaluationResult": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#ForeignKey": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#NamedAccessPolicy": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#PartitionLag": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#PolicyPathGrant": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#RotationState": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#SecretEngine": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#SecretPath": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#StoreMapping": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#StoredObject": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#StreamTopic": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#TopicPartition": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#TrainedModel": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#TrainingRun": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#VectorCollection": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/data-platform#View": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/downtime-work#JobType": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/downtime-work#Precondition": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/downtime-work#ResourceBudget": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/downtime-work#Selection": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/downtime-work#SelectionEntry": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/downtime-work#Window": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/identity-metadata#ClientMetadata": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/identity-metadata#InteractionNetwork": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/identity-metadata#ScopedPreference": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#AutomationJob": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#AutomationJobTemplate": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#BehaviourObservation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#BladeServer": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Chassis": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ConformanceViolation": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Container": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ContainerImage": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ContainerRegistry": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ContainerStack": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#CoolingUnit": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DDClient": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DNSRewrite": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DNSService": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DeploymentManifest": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPhase": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DeploymentPrerequisite": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DeploymentProfile": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DeploymentWorkload": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Device": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DnsRecord": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#DnsZone": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Endpoint": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Entity": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#FabricSwitch": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#HealthAnomaly": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#HealthBaseline": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#HealthTrend": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#HostLimit": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#K8sService": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#MCPServerDeployment": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ManagementEnvironment": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#MetricsExporter": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Namespace": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Network": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#NetworkPath": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#NetworkSubnet": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Node": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ObservabilityStack": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#OperatingSystem": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#PlatformService": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Pod": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#PowerDistribution": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ProxyRoute": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Rack": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ReverseProxy": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ScaleAuthorityRevision": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ScaleControllerRegistration": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ScaleFailureDomain": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ScaleResourcePool": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ScaleUnit": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#ScaleWorkloadClass": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Service": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#SourceRepository": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#StorageArray": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#SwarmService": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Tunnel": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#VPNTunnel": [
+    1,
+    4
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Volume": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/infrastructure#Workload": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/placement#Host": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/placement#Target": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#ChecklistItem": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#ConstitutionPrinciple": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#Contract": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#DeliveryGoal": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#DeliveryPhase": [
+    1,
+    3
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#PlanSection": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#PlanUnknown": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#ProjectMode": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#Proposal": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#ReleaseBundle": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#RequirementRow": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#SpecFolder": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/sdd-spec#TaskLine": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Aggregator": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#BudgetStop": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Child": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Council": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#CritiqueLoop": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#DeadlineStop": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Debate": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#DecomposableTask": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#FanOutJoin": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Hierarchy": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#IndependentSubtasks": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#LeaseDemand": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#MaxRoundsStop": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#NeedsIndependentCheck": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#NeedsNegotiation": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Parent": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Peer": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#PeerTeam": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Pipeline": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#QuorumStop": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#SequentialDependency": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Single": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Slot": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#SlotRole": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#StopRule": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#SupervisorWorkers": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#TaskShape": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Topology": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#TopologyTemplate": [
+    0,
+    5
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#Verifier": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/swarm#VerifierPassStop": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#EndpointRef": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#MetadataContract": [
+    0,
+    5,
+    19
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#PredicateFieldPair": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#SourceAuthority": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#SourceConnection": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#SyncConflict": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#SyncState": [
+    0,
+    2
+   ],
+   "https://knuckles-team.github.io/ontology/virtual-graph#VirtualMapping": [
+    0,
+    2
+   ]
+  }
+ }
 }
