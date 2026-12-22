@@ -15,3 +15,28 @@ This spec adds no new persisted type. Its rows describe the following in-memory 
 - Circuit breaker (`scion_sdk/resilience.py`, SCION-CONNECTOR-CONTROL-R918.1): `CircuitBreaker` with the one field `state: BreakerState` (`Closed`, `Open`, `HalfOpen`), in memory. `BreakerTransitionRefused{machine, from_state, event}` carries the code `BREAKER_TRANSITION_REFUSED`.
 - Effect exception table (`scion_sdk/mcp/effect_table.py`, SCION-CONNECTOR-CONTROL-R960.2, new): `EffectTable{table_version, sdk_version, entries}` and `EffectEntry{operation, effect, why, test, output_model}`, read from `<package>/effect_table.yml`. The file is data in the connector wheel; the SDK stores nothing.
 - Agent coverage (`scion_sdk/surface_contracts/coverage.py`, SCION-CONNECTOR-CONTROL-R961.1, new): frozen `AgentCoverage{coverage_version, tools, agents}`, `ToolCoverage{tool, effect, group, actions, agents, acts}` and `AgentEntry{name, kind, business_role, read_only, source, sha256}`. The packed form is `<package>/prompts/derived/_coverage.json`, which is in the wheel and never in the repository; the served form is `connector://agents`. The table has no state machine: it is recomputed, never edited. In the ontology the existing predicate `sc:usesTool` carries each listed tool, and the new predicate `sc:actsWithTool` carries the acting agent (SCION-CONNECTOR-CONTROL-R961.9). Both roll up to core properties. `sc:ToolAction` is one gated action of a condensed tool. `sc:AgentCoverage` holds the live and the packed digest.
+- Channel declaration (`scion_sdk/channel/spec.py`, SCION-CONNECTOR-CONTROL-R962.1): frozen `ChannelSpec` listed under `channels` in `connector://resources`. It is built from server code at read time and stored nowhere.
+- Channel session (`scion_sdk/channel/session.py`, SCION-CONNECTOR-CONTROL-R962.2): in-memory `ChannelSession` with a replay ring and a queue of 256 frames. A restart ends every session.
+
+## State machine: channel-session
+
+Owner: `session_transition` in `scion_sdk/channel/session.py` (SCION-CONNECTOR-CONTROL-R962.2). Stored field: the in-memory `ChannelSession.state`.
+
+| From | Event | To |
+|---|---|---|
+| Opening | Attached | Open |
+| Opening | AdmitFailed | Closed |
+| Open | ConnectionLost | Detached |
+| Open | IdleTimeout | Closed |
+| Open | CloseRequested | Closed |
+| Detached | Resumed | Open |
+| Detached | IdleTimeout | Closed |
+| Detached | ReplayExpired | Closed |
+| Detached | CloseRequested | Closed |
+
+Initial: Opening
+Terminal: Closed
+Refusal: CHANNEL_STATE_ILLEGAL
+Illegal pairs: Opening+ConnectionLost, Opening+Resumed, Opening+IdleTimeout, Opening+CloseRequested, Open+Attached, Open+Resumed, Open+ReplayExpired, Detached+Attached, Detached+ConnectionLost, Closed+any event
+
+A `Resumed` event from a sequence number outside the ring is a `ReplayExpired` event and refuses `CHANNEL_RESUME_EXPIRED` to the client.

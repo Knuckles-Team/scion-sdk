@@ -1060,6 +1060,17 @@ The verb trace (R960.6), the check (R960.8) and the library entries (R960.9) lan
 - Environment: the start needs no setting and no network.
 The order of the work follows the risk: `R963.1`, `R963.2`, `R963.6` and `R963.13` first, because every other row uses their shape. The fixture connector with two small made-up interfaces is the first proof. The comparison of `R964` comes before the first real connector moves.
 A connector that has no `connector.yml` keeps its present form. The change that adds the file removes the former files, so no connector has two forms.
+### Connector channels (SCION-CONNECTOR-CONTROL-R962)
+
+Pre-untangled design for the rollup `SCION-CONNECTOR-CONTROL-R962`.
+
+- Owner. The SDK owns the channel declaration, the server runtime and the client adapter. Connectors own their handlers. Arbora owns admission and relay.
+- Cohesion. The package `scion_sdk/channel/` holds the spec, the session, the replay ring and the client. The handshake builder stays in `scion_sdk/mcp/declaration_resource.py`.
+- Dependency direction. The channel package imports the scope registry of `SCION-CONNECTOR-CONTROL-R045.12`. It imports no connector and no arbora module.
+- Interface depth. A connector calls `declare_channel` and writes one handler. The runtime owns numbering, replay, limits and heartbeats.
+- Special cases. None. Every kind uses the same framing, resume and limits.
+- State. The session machine is `channel-session` in `data-model.md`. The SDK stores nothing durable.
+- Environment. Limits are fields of the `ChannelSpec`, not settings.
 
 ## Phase 2: Task approach
 
