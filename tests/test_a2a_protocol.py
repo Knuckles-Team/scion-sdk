@@ -971,3 +971,204 @@ async def test_send_blocks_unsupported_schemes():
     result = await A2AClient(poll_interval=0.01).send("file:///etc/passwd", "read me")
     assert not result.ok
     assert "egress" in result.error.lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21")
+async def test_a_peer_that_refuses_a_waiting_send_answers_with_an_artifact() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        params = body["params"]
+        if body["method"] == "message/send":
+            waiting = params.get("configuration") != {"blocking": False}
+            key = request.headers.get("Idempotency-Key")
+            if waiting or key != params["message"]["messageId"]:
+                return httpx.Response(
+                    200,
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": body["id"],
+                        "error": {"code": -32004, "message": "refused"},
+                    },
+                )
+            result = {"id": "t1", "status": {"state": "working"}}
+        else:
+            result = {
+                "id": "t1",
+                "status": {"state": "completed"},
+                "artifacts": [
+                    {
+                        "artifactId": "a1",
+                        "parts": [
+                            {"kind": "data", "data": {}},
+                            {"kind": "text", "text": "from the artifact"},
+                        ],
+                    }
+                ],
+            }
+        return httpx.Response(
+            200, json={"jsonrpc": "2.0", "id": body["id"], "result": result}
+        )
+
+    client = A2AClient(poll_interval=0.01, transport=_transport(handler))
+    result = await client.send("https://peer.example.test/", "do it")
+    assert result.ok and result.content == "from the artifact"
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21")
+@pytest.mark.parametrize(
+    ("status", "content"),
+    [
+        (
+            {
+                "state": "completed",
+                "message": {"parts": [{"kind": "text", "text": "at once"}]},
+            },
+            "at once",
+        ),
+        ({"state": "completed"}, ""),
+    ],
+)
+async def test_a_task_finished_at_once_is_taken_and_one_without_text_is_an_error(
+    status: dict[str, object], content: str
+) -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append(body["method"])
+        result = {"id": "t1", "status": status}
+        return httpx.Response(
+            200, json={"jsonrpc": "2.0", "id": body["id"], "result": result}
+        )
+
+    client = A2AClient(poll_interval=0.01, transport=_transport(handler))
+    result = await client.send("https://peer.example.test/", "do it")
+    assert calls == ["message/send"]
+    assert (result.content, result.ok) == (content, bool(content))
+
+
+def _peer(on_send, on_poll=None):
+    """A client whose peer answers each method with what the callable gives."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        answer = on_send if body["method"] == "message/send" else on_poll
+        result = answer(request, body)
+        if isinstance(result, httpx.Response):
+            return result
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], **result})
+
+    return A2AClient(poll_interval=0.01, timeout=1.0, transport=_transport(handler))
+
+
+def _raises(kind):
+    def answer(request, _body):
+        raise kind("made up", request=request)
+
+    return answer
+
+
+def _accepted(_request, _body):
+    return {"result": {"id": "t1", "status": {"state": "working"}}}
+
+
+def _state(name):
+    return lambda _request, _body: {"result": {"id": "t1", "status": {"state": name}}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21")
+async def test_a_given_message_id_is_the_id_and_the_idempotency_key() -> None:
+    seen: list[tuple[str, str]] = []
+
+    def on_send(request, body):
+        key = request.headers["Idempotency-Key"]
+        seen.append((body["params"]["message"]["messageId"], key))
+        return {
+            "result": {
+                "id": "t1",
+                "status": {"state": "completed"},
+                "artifacts": [{"parts": [{"text": "done"}]}],
+            }
+        }
+
+    result = await _peer(on_send).send(
+        "https://peer.example.test/", "do it", message_id="m-7"
+    )
+    assert result.failure is None and seen == [("m-7", "m-7")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21")
+@pytest.mark.parametrize(
+    ("on_send", "on_poll", "failure"),
+    [
+        (_raises(httpx.ConnectError), None, "not_sent"),
+        (_raises(httpx.ConnectTimeout), None, "not_sent"),
+        (_raises(httpx.ReadError), None, "unknown"),
+        (lambda *_: httpx.Response(403), None, "refused"),
+        (lambda *_: httpx.Response(502), None, "unknown"),
+        (lambda *_: {"error": {"code": -32602}}, None, "refused"),
+        (lambda *_: {"error": {"code": -32603}}, None, "unknown"),
+        (_raises(httpx.ReadTimeout), None, "unknown"),
+        (lambda *_: httpx.Response(429), None, "refused"),
+        (lambda *_: httpx.Response(408), None, "unknown"),
+        (lambda *_: httpx.Response(409), None, "unknown"),
+        (lambda *_: httpx.Response(425), None, "unknown"),
+        (lambda *_: {"error": {"code": -32004}}, None, "unknown"),
+        (lambda *_: {"error": {"code": -32700}}, None, "refused"),
+        (lambda *_: {"error": {"code": -32600}}, None, "refused"),
+        (lambda *_: {"error": {"code": -32601}}, None, "refused"),
+        (lambda *_: httpx.Response(422), None, "unknown"),
+        (lambda *_: httpx.Response(400), None, "refused"),
+        (lambda *_: httpx.Response(401), None, "refused"),
+        (lambda *_: httpx.Response(404), None, "refused"),
+        (lambda *_: httpx.Response(405), None, "refused"),
+        (lambda *_: httpx.Response(413), None, "refused"),
+        (lambda *_: httpx.Response(415), None, "refused"),
+        (lambda *_: {"error": {"code": -32000}}, None, "unknown"),
+        (lambda *_: {"error": {}}, None, "unknown"),
+        (lambda *_: {"error": {"code": [1]}}, None, "unknown"),
+        (lambda *_: {"error": None}, None, "unknown"),
+        (lambda *_: {"error": "nope"}, None, "unknown"),
+        (lambda *_: httpx.Response(200, content=b"not json"), None, "unknown"),
+        (_state("failed"), None, "ended"),
+        (_state("input-required"), None, "ended"),
+        (_accepted, _raises(httpx.ConnectError), "unknown"),
+        (_accepted, lambda *_: {"error": {"code": -32000}}, "unknown"),
+        (_accepted, lambda *_: httpx.Response(404), "unknown"),
+        (_accepted, _state("working"), "unknown"),
+    ],
+)
+async def test_a_failure_says_what_is_known_about_the_message(
+    on_send, on_poll, failure: str
+) -> None:
+    result = await _peer(on_send, on_poll).send("https://peer.example.test/", "do it")
+    assert not result.ok and result.failure == failure
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21")
+async def test_a_blocked_address_is_not_sent() -> None:
+    result = await A2AClient().send("http://127.0.0.1:1/", "do it")
+    assert result.failure == "not_sent"
+
+
+@pytest.mark.asyncio
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.21")
+async def test_a_task_with_null_fields_is_polled_and_its_reply_read() -> None:
+    nulls = {"artifacts": None, "history": None, "contextId": None}
+
+    def on_send(*_):  # type: ignore[no-untyped-def]
+        status = {"state": "submitted", "message": None}
+        return {"result": {"id": "t1", "status": status, **nulls}}
+
+    def on_poll(*_):  # type: ignore[no-untyped-def]
+        reply = {"role": "agent", "parts": [{"text": "done"}], "metadata": None}
+        status = {"state": "completed", "message": None}
+        return {"result": {"id": "t1", "status": status, "history": [reply]}}
+
+    result = await _peer(on_send, on_poll).send("https://peer.example.test/", "do it")
+    assert result.failure is None and result.content == "done"

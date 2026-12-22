@@ -2,7 +2,7 @@
 
 CONCEPT:SCION-CONNECTOR-CONTROL-R014.21
 
-``message/send`` then ``tasks/get`` polling until the task leaves a pending
+``message/send`` without waiting, then ``tasks/get`` polling until the task leaves a pending
 state or the deadline passes. Failures come back as an :class:`A2AResult` with
 a fixed message; remote error bodies are never echoed. Card and RPC responses
 use identity encoding and are read incrementally under a 4 MiB limit.
@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from pydantic import ValidationError
@@ -64,8 +64,36 @@ def _matching_task(data: Any, task_id: str) -> A2ATask:
     return task
 
 
+#: What is known about a failed send: the peer certainly did not receive the
+#: message, refused it, ended its task without an answer, or none of those.
+SendFailure = Literal["not_sent", "refused", "ended", "unknown"]
+
+#: The only answers to a send that prove nothing was started.
+_REFUSED_STATUSES = frozenset({400, 401, 403, 404, 405, 413, 415, 429})
+_REFUSED_CODES = frozenset({-32700, -32600, -32601, -32602})
+
+
 class _PeerRejected(Exception):
     """A peer rejected a request without exposing its error body."""
+
+    def __init__(self, text: str, failure: SendFailure = "unknown") -> None:
+        super().__init__(text)
+        self.failure = failure
+
+
+class _SendFailed(Exception):
+    """``message/send`` itself failed on the way, with what that says."""
+
+    def __init__(self, cause: httpx.HTTPError) -> None:
+        super().__init__(type(cause).__name__)
+        self.failure: SendFailure = "unknown"
+        if isinstance(cause, httpx.ConnectError | httpx.ConnectTimeout):
+            self.failure = "not_sent"
+        elif (
+            isinstance(cause, httpx.HTTPStatusError)
+            and cause.response.status_code in _REFUSED_STATUSES
+        ):
+            self.failure = "refused"
 
 
 @dataclass(frozen=True)
@@ -73,6 +101,9 @@ class A2AResult:
     content: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
+    #: ``None`` on success. Every failure after the peer accepted the task is
+    #: ``unknown``, except a task that ended without an answer.
+    failure: SendFailure | None = None
 
     @property
     def ok(self) -> bool:
@@ -165,10 +196,14 @@ class A2AClient:
         method: str,
         params: dict[str, Any],
         rid: int,
+        extra_headers: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         payload = {"jsonrpc": "2.0", "method": method, "params": params, "id": rid}
         async with client.stream(
-            "POST", url, json=payload, headers={"Accept-Encoding": "identity"}
+            "POST",
+            url,
+            json=payload,
+            headers={"Accept-Encoding": "identity", **(extra_headers or {})},
         ) as response:
             data = await self._json(response)
         return _validate_rpc_response(data, rid)
@@ -176,11 +211,24 @@ class A2AClient:
     async def _exchange(
         self, client: httpx.AsyncClient, url: str, message: A2AMessage
     ) -> A2ATask:
-        sent = await self._rpc(
-            client, url, "message/send", {"message": message.wire()}, 1
-        )
+        # A peer may refuse a send that waits, and a send without a key.
+        try:
+            sent = await self._rpc(
+                client,
+                url,
+                "message/send",
+                {"message": message.wire(), "configuration": {"blocking": False}},
+                1,
+                {"Idempotency-Key": message.message_id},
+            )
+        except httpx.HTTPError as exc:
+            raise _SendFailed(exc) from exc
         if "error" in sent:
-            raise _PeerRejected("A2A peer rejected the request")
+            code = sent["error"].get("code")
+            proven = isinstance(code, int) and code in _REFUSED_CODES
+            raise _PeerRejected(
+                "A2A peer rejected the request", "refused" if proven else "unknown"
+            )
         task = A2ATask.model_validate(sent.get("result"))
         task_id = task.id
         while task.pending:
@@ -191,23 +239,45 @@ class A2AClient:
             task = _matching_task(polled.get("result"), task_id)
         return task
 
-    async def send(self, url: str, text: str) -> A2AResult:
-        """Send one user text message and wait for the task's agent reply."""
+    async def send(
+        self, url: str, text: str, *, message_id: str | None = None
+    ) -> A2AResult:
+        """Send one user text message and wait for the task's agent reply.
+
+        ``message_id`` names the message and is its idempotency key; give the
+        same one when the same message is sent again.
+        """
         try:
             url = await self._ensure_allowed(url)
         except ValueError as exc:
-            return A2AResult(error=f"A2A egress blocked ({exc})")
+            return A2AResult(error=f"A2A egress blocked ({exc})", failure="not_sent")
         message = A2AMessage.user_text(text)
+        if message_id is not None:
+            message = message.model_copy(update={"message_id": message_id})
         try:
             async with asyncio.timeout(self.timeout), self._client() as client:
                 task = await self._exchange(client, url, message)
         except TimeoutError:
-            return A2AResult(error="A2A execution deadline exceeded")
+            return A2AResult(error="A2A execution deadline exceeded", failure="unknown")
         except _PeerRejected as exc:
-            return A2AResult(error=str(exc))
+            return A2AResult(error=str(exc), failure=exc.failure)
+        except _SendFailed as exc:
+            return A2AResult(
+                error=f"A2A communication failed ({exc})", failure=exc.failure
+            )
         except (httpx.HTTPError, httpx.StreamError, ValueError, ValidationError) as exc:
-            return A2AResult(error=f"A2A communication failed ({type(exc).__name__})")
+            return A2AResult(
+                error=f"A2A communication failed ({type(exc).__name__})",
+                failure="unknown",
+            )
+        content = task.reply_text()
+        if task.status.state != "completed" or not content:
+            state = task.status.state
+            return A2AResult(
+                error=f"A2A task ended {state}",
+                failure="unknown" if state == "unknown" else "ended",
+            )
         reply = task.last_agent_message()
-        if task.status.state != "completed" or reply is None:
-            return A2AResult(error=f"A2A task ended {task.status.state}")
-        return A2AResult(content=reply.text(), metadata=dict(reply.metadata))
+        return A2AResult(
+            content=content, metadata=dict(reply.metadata) if reply else {}
+        )

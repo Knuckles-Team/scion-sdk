@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 TaskState = Literal[
     "submitted",
@@ -29,6 +29,14 @@ PENDING_STATES: frozenset[str] = frozenset({"submitted", "working"})
 
 class _Wire(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _null_is_absent(cls, data: Any) -> Any:
+        """A peer may send ``null`` for a field it leaves out."""
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if value is not None}
 
 
 class AgentSkill(_Wire):
@@ -90,8 +98,21 @@ class A2AMessage(_Wire):
         return self.model_dump(by_alias=True, exclude_defaults=False)
 
 
+def _part_text(holder: Any) -> str:
+    """The text parts of one artifact or message object; other parts are not text."""
+    parts = holder.get("parts") if isinstance(holder, dict) else None
+    return "".join(
+        part["text"]
+        for part in (parts if isinstance(parts, list) else [])
+        if isinstance(part, dict)
+        and part.get("kind", "text") == "text"
+        and isinstance(part.get("text"), str)
+    )
+
+
 class A2ATaskStatus(_Wire):
     state: TaskState = "unknown"
+    message: dict[str, Any] | None = None
 
 
 class A2ATask(_Wire):
@@ -100,6 +121,16 @@ class A2ATask(_Wire):
     context_id: str | None = Field(default=None, alias="contextId")
     status: A2ATaskStatus = Field(default_factory=A2ATaskStatus)
     history: list[A2AMessage] = Field(default_factory=list)
+    artifacts: list[dict[str, Any]] = Field(default_factory=list)
+
+    def reply_text(self) -> str:
+        """The answer: of the artifacts, else the history, else the status."""
+        message = self.last_agent_message()
+        return (
+            "".join(_part_text(artifact) for artifact in self.artifacts)
+            or (message.text() if message else "")
+            or _part_text(self.status.message)
+        )
 
     @property
     def pending(self) -> bool:
