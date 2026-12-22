@@ -682,3 +682,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T443 [US1] SCION-CONNECTOR-CONTROL-R996 A connector verifies a live alert case through one SDK port that reads the engine case lookup and fails closed.
 - [ ] T483 [US1] SCION-CONNECTOR-CONTROL-R991 Serve the first request within one second.
 - [ ] T454 [US1] SCION-CONNECTOR-CONTROL-R045.14 Bind the shipped bounded schema disclosure transport to its row: the manifest and fragment builders, the resource registration, the search serializer and the refusal tests.
+- [ ] T484 [US1] SCION-CONNECTOR-CONTROL-R025.7.5 Declare the keepable fields.
+  - Files: `scion_sdk/mcp/secret_redaction.py`, new: `tests/test_keepable_result.py`.
+  - Outcome: The test must declare a known field, an unknown one, a secret-bearing one, the whole result of a model with a secret field, and nothing.
+  - Refusal triggers: KEEPABLE_FIELD_UNKNOWN, KEEPABLE_FIELD_SECRET.
+  - Accept: `pytest tests/test_keepable_result.py::test_only_known_fields_without_a_secret_can_be_declared -q`.
