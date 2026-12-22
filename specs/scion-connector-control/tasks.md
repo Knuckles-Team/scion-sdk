@@ -679,3 +679,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T451 [US1] SCION-CONNECTOR-CONTROL-R962.3 add `open_channel` and `ChannelClient`, and bind the client test. Bound test: `tests/channel/test_channel_client.py::test_client_relays_resumes_once_and_refuses_undeclared_kinds`.
 - [ ] T452 [US1] SCION-CONNECTOR-CONTROL-R962.4 write the channel vectors, the fake connector and the hot-path proof. Bound test: `tests/channel/test_channel_conformance.py::test_vectors_and_hot_path_with_a_fake_connector`.
 - [ ] T453 [US1] SCION-CONNECTOR-CONTROL-R025.10 Add the refusal registry and its lookup in the typed refusal middleware. Add the conformance command and bind the registry tests. Bound test: `tests/test_refusal_registry.py::test_every_spec_refusal_code_is_registered_with_one_owner`.
+- [ ] T443 [US1] SCION-CONNECTOR-CONTROL-R996 A connector verifies a live alert case through one SDK port that reads the engine case lookup and fails closed.
