@@ -4,6 +4,13 @@ Seam between the connector SDK and every repository that emits a refusal for the
 
 Provider: scion-sdk SCION-CONNECTOR-CONTROL-R025.10
 Consumer: arbora-ide IDE-PACKAGE-R002.4
+Consumer: arbora ARBORA-OPS-R946.1
+Consumer: repository-manager RM-WORKSPACE-HOST-R001
+Consumer: repository-manager RM-WORKSPACE-PROCESSES-R001
+Consumer: repository-manager RM-GOVERNANCE-R040.1
+Consumer: understory UNDERSTORY-SURFACES-R020.1
+Consumer: axil AXIL-CLIENT-R030.2
+Consumer: overstory OVERSTORY-IDE-R001.3
 
 ## Wire shape
 

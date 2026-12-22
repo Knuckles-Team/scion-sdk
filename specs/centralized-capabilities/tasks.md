@@ -139,3 +139,8 @@ Generated from the active rows of [requirements.md](requirements.md); one line p
   - Out of scope: the registry entry kind and capacity bounds (`ARBORA-CAPACITY-R757`), the engine's digest comparison and signature checks (`MEDULLA-MODEL-SERVING-R007`), the endpoint service itself, and the served operation (`ARBORA-OPS-R943`).
   - Accept: `uv run --frozen python -m pytest -q tests/test_tensor_client.py`.
   - Docs: `specs/centralized-capabilities/plan.md` (index table row and the seam line).
+- [ ] T122 [US1] SCION-CENTRALIZED-CAPABILITIES-R063.1 build FaultTransport: the scripted McpSession applying error, timeout, rate_limit and schema_invalid faults with the recorded call log; add FAULT_SCRIPT_INVALID.
+- [ ] T123 [US1] SCION-CENTRALIZED-CAPABILITIES-R063.2 build MockTransport over the golden corpus and the tool_caller_facade; add MOCK_CORPUS_INVALID.
+- [ ] T124 [US1] SCION-CENTRALIZED-CAPABILITIES-R063.3 commit the golden wire vectors per connector tool with the digest-pinned corpus loader; add FIXTURE_SCHEMA_VIOLATION.
+- [ ] T125 [US1] SCION-CENTRALIZED-CAPABILITIES-R063.4 export fault_transport, mock_transport, tool_caller_facade and load_corpus from scion_sdk.connector with fail-closed factories.
+- [ ] T126 [US1] SCION-CENTRALIZED-CAPABILITIES-R063.5 write the scripted journey over the fault transport, the mock and the facade.

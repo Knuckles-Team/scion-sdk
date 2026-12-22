@@ -145,3 +145,8 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T113 SCION-CONNECTOR-BUILDER-R063.1 Draft a connector declaration from one or more descriptions; bind `tests/connector_builder/test_declaration_draft.py::test_two_systems_give_one_connector_without_client_code` (planned).
 - [ ] T114 SCION-CONNECTOR-BUILDER-R063.2 Check a connector by calling every tool once; bind `tests/connector_builder/test_declaration_check.py::test_the_check_finds_a_connector_that_does_not_work` (planned).
 - [ ] T115 SCION-CONNECTOR-BUILDER-R063.3 Prove the shape with the fixture and two real connectors; bind `tests/connector_builder/test_declaration_draft.py::test_the_fixture_with_two_systems_has_no_hand_written_line` (planned).
+- [ ] T137 [US1] SCION-CONNECTOR-BUILDER-R064 Check the links of a brief.
+  - Files: new: `tests/test_builder_link_edges.py`.
+  - Outcome: The test must build a brief with three good links and load one brief for each refusal.
+  - Refusal triggers: LINK_CONTRACT_UNKNOWN, LINK_ROLE_CLASS_MISMATCH, LINK_EDGE_TARGET_INVALID.
+  - Accept: `pytest tests/test_builder_link_edges.py::test_a_link_outside_the_registry_is_refused_at_load -q`.

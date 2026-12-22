@@ -45,3 +45,13 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T038 [US1] SCION-FINANCE-SOURCES-R902 Compute adapter binds quant analyses to NumericEvaluate.
 - [x] T039 [US1] SCION-FINANCE-SOURCES-R903 Strategy research record sink.
 - [x] T040 [US1] SCION-FINANCE-SOURCES-R904 Typed finance compute facade.
+- [ ] T041 [US1] SCION-FINANCE-SOURCES-R004.7 List every issue of a CSV preview.
+  - Files: `scion_sdk/finance/csv_import.py`, `tests/test_finance_csv_import.py`.
+  - Outcome: The test must preview a file with three bad rows and find three issues and all good rows.
+  - Refusal triggers: n/a: the row states no refusal.
+  - Accept: `pytest tests/test_finance_csv_import.py::test_preview_lists_every_issue_and_keeps_good_rows -q`.
+- [ ] T042 [US1] SCION-FINANCE-SOURCES-R901.1 Add the provider adapter.
+  - Files: `scion_sdk/finance/forecast.py`, new: `tests/test_finance_forecast_provider.py`.
+  - Outcome: The test must ask a fixture tool for three series and build the ingest request.
+  - Refusal triggers: FORECAST_INVALID.
+  - Accept: `pytest tests/test_finance_forecast_provider.py::test_an_answer_keeps_its_order_seed_and_model -q`.

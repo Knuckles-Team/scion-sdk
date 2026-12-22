@@ -681,3 +681,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T453 [US1] SCION-CONNECTOR-CONTROL-R025.10 Add the refusal registry and its lookup in the typed refusal middleware. Add the conformance command and bind the registry tests. Bound test: `tests/test_refusal_registry.py::test_every_spec_refusal_code_is_registered_with_one_owner`.
 - [ ] T443 [US1] SCION-CONNECTOR-CONTROL-R996 A connector verifies a live alert case through one SDK port that reads the engine case lookup and fails closed.
 - [ ] T483 [US1] SCION-CONNECTOR-CONTROL-R991 Serve the first request within one second.
+- [ ] T454 [US1] SCION-CONNECTOR-CONTROL-R045.14 Bind the shipped bounded schema disclosure transport to its row: the manifest and fragment builders, the resource registration, the search serializer and the refusal tests.

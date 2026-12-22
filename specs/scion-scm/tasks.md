@@ -23,3 +23,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T016 [US2] SCION-SCM-R003.3 Behavior: owner-approval flag on merge tools.
 - [x] T017 [US2] SCION-SCM-R003.4 Wiring: connectors register their normalizer.
 - [x] T018 [US2] SCION-SCM-R003.5 Hot-path proof: two fixture connectors.
+- [ ] T019 [US1] SCION-SCM-R003.6 Add the event listing.
+  - Files: new: `scion_sdk/scm/events.py`, new: `tests/test_scm_event_listing.py`.
+  - Outcome: The test must read two pages from a fixture host and send a made-up cursor.
+  - Refusal triggers: INVALID_CURSOR.
+  - Accept: `pytest tests/test_scm_event_listing.py::test_two_pages_are_ordered_and_disjoint -q`.

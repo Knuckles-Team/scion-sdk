@@ -400,3 +400,21 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: capture from the device, the transport to the gateway (the connector of the device), the episode record, aligned reads and stores in the engine (`MEDULLA-ROBOTICS-MODALITIES-R018`) and the engine-side refusals `PANO_PROJECTION_UNSUPPORTED`, `PANO_ASPECT_INVALID`, `EPISODE_CHANNEL_UNDECLARED` and `STREAM_CHANNEL_POLICY_UNDECLARED`.
   - Accept: `uv run --frozen python -m pytest -q tests/ingest/test_episode_source.py tests/test_source_stage_runner.py`.
   - Docs: `specs/scion-source-ingest/plan.md` (cross-repo seams line).
+- [ ] T325 [US1] SCION-SOURCE-INGEST-R600.7 Bind the shipped process-intelligence write-back sink to its row: the gather, the hash-idempotent push, the dry-run proposal and the sink wiring, with the proving tests.
+- [ ] T326 [US1] SCION-SOURCE-INGEST-R004.54 Bind the shipped typed-record ingest path to its row: the document and media entity builders and the blob-first media store, with the proving tests.
+- [ ] T327 [US1] SCION-SOURCE-INGEST-R004.55 Bind the shipped runner configuration and endpoint surface to its row: the validated config load, the config registry, the endpoint rules and the credential endpoints, with the proving tests.
+- [ ] T329 [US1] SCION-SOURCE-INGEST-R014.7 Read the revision through the sender.
+  - Files: `scion_sdk/engine_capability.py`, new: `tests/test_meeting_transcript_service.py`.
+  - Outcome: The test must read the call and its identity from a recorded engine.
+  - Refusal triggers: UNAVAILABLE.
+  - Accept: `pytest tests/test_meeting_transcript_service.py::test_the_revision_read_uses_the_generated_sender -q`.
+- [ ] T330 [US1] SCION-SOURCE-INGEST-R006.21.1 Read the service entries.
+  - Files: new: `tests/test_infra_service_entries.py`.
+  - Outcome: The test must read a host with two full entries, one with a name only and one without a name.
+  - Refusal triggers: n/a: the row states no refusal.
+  - Accept: `pytest tests/test_infra_service_entries.py::test_each_named_service_is_linked_to_its_host -q`.
+- [ ] T331 [US1] SCION-SOURCE-INGEST-R926.13.1 Accept a computed key.
+  - Files: new: `tests/test_person_key_passthrough.py`.
+  - Outcome: The test must link an address and its key, and send an upper-case key, a short key and an address behind the prefix.
+  - Refusal triggers: LINK_KEY_INVALID.
+  - Accept: `pytest tests/test_person_key_passthrough.py::test_a_key_and_its_address_give_the_same_link -q`.
