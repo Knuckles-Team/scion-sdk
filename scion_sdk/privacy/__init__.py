@@ -28,8 +28,8 @@ from scion_sdk.privacy_rules import (
     STRUCTURAL_ID_FIELDS,
     field_name,
     field_redaction,
+    holds_secret,
     infrastructure_value_field,
-    is_secret_field,
     runtime_deny_terms,
     usable_terms,
 )
@@ -202,7 +202,7 @@ def sanitize_tool_response(value: Any) -> Any:
     if isinstance(value, dict):
         return {
             key: "[REDACTED_SECRET]"
-            if is_secret_field(field_name(str(key))) and item not in (None, "")
+            if holds_secret(field_name(str(key)), item, value)
             else sanitize_tool_response(item)
             for key, item in value.items()
         }

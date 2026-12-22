@@ -7,7 +7,7 @@
    "tool": "homeassistant_get_registry",
    "record_type": "Device",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasDeviceKey",
    "field": "connections.0",
    "records": [
     {
@@ -28,7 +28,7 @@
    "tool": "firmwright_board_list",
    "record_type": "BoardInventory",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasDeviceKey",
    "field": "serial",
    "records": [
     {

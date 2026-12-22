@@ -7,6 +7,10 @@ in its ``pyproject.toml``, the plugin adds one test per
 copies none of them (SCION-QUALITY-RELEASE-R005.1). A repository without the
 declaration, the SDK's own content-only declaration, and a run that names explicit
 test node ids, get nothing added.
+
+pytest loads this module in every run of an environment that has the SDK, so it
+must import with the base install alone: what needs an extra is imported in the
+fixture or hook that uses it.
 Disable with ``-p no:scion_sdk``.
 """
 
@@ -15,17 +19,16 @@ from __future__ import annotations
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from scion_sdk.connector import ResolvedConnector, resolve_connector
 from scion_sdk.connector_identity import CONNECTOR_ENTRY_POINT_GROUP
-from scion_sdk.testing.approval import (
-    ApprovalTestVerifier,
-    installed_approval_verifier,
-)
 from scion_sdk.testing.conformance import CHECKS, Check
+
+if TYPE_CHECKING:
+    from scion_sdk.testing.approval import ApprovalTestVerifier
 
 __all__ = ["ConformanceItem", "approval_verifier", "declared_package"]
 
@@ -42,8 +45,31 @@ def approval_verifier() -> Iterator[ApprovalTestVerifier]:
     fixture and pass ``approval_verifier.issue(tool, arguments)`` as the call's
     ``approval_ref``; the call then redeems through the production checks.
     """
+    # Without the mcp extra this import says which extra to install.
+    from scion_sdk.testing.approval import installed_approval_verifier
+
     with installed_approval_verifier() as verifier:
         yield verifier
+
+
+@pytest.fixture(autouse=True)
+def _every_sent_field_is_declared(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Fail a connector's test that ingests a field its pack does not declare."""
+    if declared_package(request.config.rootpath) in (None, _SDK_PACKAGE):
+        yield
+        return
+    try:  # ingest needs its extra; without it nothing is ingested
+        from scion_sdk.ingest.unmapped import recording_unmapped
+    except ImportError:
+        yield
+        return
+    with recording_unmapped() as found:
+        yield
+    if found:
+        pytest.fail(
+            "the pack does not declare these ingested fields: "
+            + ", ".join(sorted(found))
+        )
 
 
 def declared_package(root: Path) -> str | None:

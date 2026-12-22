@@ -33,7 +33,8 @@ from __future__ import annotations
 import inspect
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import Any
+from types import UnionType
+from typing import Any, Union, get_args, get_origin, get_type_hints
 
 from mcp.types import ToolAnnotations
 
@@ -54,6 +55,8 @@ from scion_sdk.mcp._method_params import (
 )
 from scion_sdk.mcp.action_dispatch import is_destructive_action
 from scion_sdk.mcp.destructive import is_declared_destructive
+from scion_sdk.mcp.secret_arguments import secret_arguments_meta
+from scion_sdk.mcp.secret_redaction import VENDOR_OUTPUT_META_KEY
 
 __all__ = [
     "GATED_TAG",
@@ -194,6 +197,7 @@ def _build_tool(
         returns=returns,
         instances=instances,
         approval_required=approval_required,
+        method=method,
     )
     return typed, untyped
 
@@ -221,6 +225,59 @@ def _register_tool(
     return True
 
 
+def _declared_read(
+    tool_name: str,
+    verb: str | None,
+    operation: Mapping[str, Any],
+    dangerous: bool,
+) -> bool:
+    """Whether the entry declares a POST that only reads, naming where the vendor says so."""
+    source = operation.get("read_operation")
+    if source is None:
+        return False
+    stated = isinstance(source, str) and bool(source.strip())
+    if not stated or verb != "POST" or dangerous or operation.get("destructive"):
+        raise ValueError(
+            f"operation tool {tool_name!r}: read_operation takes the vendor source "
+            "of a POST that only reads, on a tool not declared destructive or "
+            "owner-approved"
+        )
+    return True
+
+
+def _vendor_output(
+    tool_name: str,
+    method: Callable[..., Any],
+    operation: Mapping[str, Any],
+    typed_returns: bool,
+) -> bool:
+    """Whether the entry declares the answer as the vendor's own, without a schema."""
+    output = operation.get("output")
+    if output is None:
+        return False
+    if output != "vendor" or not typed_returns or not _returns_plain_json(method):
+        raise ValueError(
+            f"operation tool {tool_name!r}: output takes only 'vendor', on a method "
+            "that returns plain JSON and a connector without a result_coercer"
+        )
+    return True
+
+
+def _returns_plain_json(method: Callable[..., Any]) -> bool:
+    try:
+        returns = get_type_hints(method, include_extras=True).get("return", Any)
+    except (NameError, TypeError):
+        return False
+    return _is_plain_json(returns)
+
+
+def _is_plain_json(annotation: Any) -> bool:
+    origin = get_origin(annotation)
+    if origin in (dict, list, Union, UnionType):
+        return all(_is_plain_json(each) for each in get_args(annotation))
+    return annotation in (Any, object, str, int, float, bool, dict, list, type(None))
+
+
 def _register_operation(
     mcp: Any,
     *,
@@ -237,6 +294,7 @@ def _register_operation(
     verb = operation_verb(method, operation)
     declared = is_declared_destructive(method)
     approval_required = bool(operation.get("owner_approval_required"))
+    reads = _declared_read(tool_name, verb, operation, declared or approval_required)
     effective_name = str(operation.get("name") or method_name)
     if _needs_owner_approval(effective_name, verb) and not approval_required:
         raise ValueError(
@@ -255,20 +313,39 @@ def _register_operation(
             approval_required=approval_required,
         ),
     }
+    if reads:
+        options["annotations"] = ToolAnnotations(
+            title=options["annotations"].title,
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=True,
+        )
     annotations = options["annotations"]
     options["meta"] = {"effect": operation_effect(annotations, verb)}
+    if reads:
+        # A reviewer of the pack sees why a POST is a read.
+        options["meta"]["scion/readOperation"] = operation["read_operation"]
     if approval_required:
         options["meta"]["owner_approval_required"] = True
+    vendor = _vendor_output(tool_name, method, operation, typed_returns)
+    if vendor:
+        options["meta"][VENDOR_OUTPUT_META_KEY] = "vendor"
+    if secret := operation.get("secret_arguments"):
+        options["meta"] |= secret_arguments_meta(*secret)
     tools = _build_tool(
         method_name=method_name,
         method=method,
         get_client=get_client,
         operation=operation,
-        destructive=declared
-        or verb == "DELETE"
-        or is_destructive_action(method_name, operation),
+        destructive=not reads
+        and (
+            declared
+            or verb == "DELETE"
+            or is_destructive_action(method_name, operation)
+        ),
         coercer=coercer,
-        returns=_json_return(method) if typed_returns else Any,
+        returns=_json_return(method) if typed_returns and not vendor else Any,
         instances=instances,
         approval_required=approval_required,
     )

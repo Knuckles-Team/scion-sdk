@@ -7,7 +7,7 @@ connector-specific files. Project-owned files stay unchanged on rerun.
 |---|---|
 | `pyproject.toml` | Connector. The only place the version, the fleet name entry point and the SDK floor are spelled. |
 | `<pkg>/__init__.py`, `__main__.py` | Connector. The `Connector` value and the two-line `run()` entry. |
-| `<pkg>/api_client.py`, `auth.py` | Connector. One method per operation; one `client_factory` declaration. |
+| `<pkg>/api/`, `<pkg>/api_client.py`, `auth.py` | Connector. One method per operation; one `client_factory` declaration. |
 | `<pkg>/connector_sources.py` | Connector. Declared data sources as data. |
 | `<pkg>/prompts/`, `skills/`, `ontology/` | Connector content, served by convention over MCP. |
 | `.specify/memory/constitution.md` | Connector. Inherits the pipelines organization constitution and adds the connector articles. |

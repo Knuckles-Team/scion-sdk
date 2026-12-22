@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from medulla.client import EngineResponseError
 from medulla.connector_pack import (
     ConnectorPackArchiveBuilder,
     ConnectorPackEntryContent,
@@ -38,6 +39,7 @@ from scion_sdk.ports.sink import CapturedConnectorPack, Sink
 from scion_sdk.sinks.medulla import (
     MedullaSink,
     PackImportAuthorityResolver,
+    read_pack_status,
 )
 from scion_sdk.testing.results import assert_conformant
 from scion_sdk.testing.sinks import InMemorySink, run_sink_suite
@@ -169,11 +171,13 @@ class _PackClient:
         mismatch: bool = False,
         head_digest: str | None = None,
         conflict_once: bool = False,
+        status_error: str | None = None,
     ) -> None:
         self.reject = reject
         self.mismatch = mismatch
         self.head_digest = head_digest
         self.conflict_once = conflict_once
+        self.status_error = status_error
         self.calls: list[tuple[str, dict[str, object] | None, str | None]] = []
 
     async def _send(
@@ -197,6 +201,8 @@ class _PackClient:
         )
 
     def _status(self) -> dict[str, object]:
+        if self.status_error is not None:
+            raise EngineResponseError(self.status_error, "a row does not decode")
         response: dict[str, object] = {
             "schema_version": 2,
             "tenant_id": "tenant-a",
@@ -602,3 +608,39 @@ async def test_sink_passes_the_mass_withdrawal_decision_to_the_engine(
     )
     (request,) = _import_requests(client)
     assert request["allow_mass_withdrawal"] is allow
+
+
+async def _live_authority(
+    connector: str,
+) -> tuple[McpCatalogSnapshotBinding, AgentLibraryMutationContext]:
+    return _catalog(), _mutation_context()
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R989")
+async def test_a_head_an_older_engine_wrote_is_replaced_by_a_fresh_import() -> None:
+    client = _PackClient(status_error="PACK_RECORD_UNDECODABLE")
+    await MedullaSink(client, _live_authority).import_pack(_pack())
+    operation = client.calls[-1][1]["op"]
+    assert operation["op"] == "import"
+    assert operation["request"].get("expected_head") is None
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R989")
+async def test_every_other_status_error_stops_the_import() -> None:
+    client = _PackClient(status_error="ACCESS_DENIED")
+    with pytest.raises(EngineResponseError, match="ACCESS_DENIED"):
+        await MedullaSink(client, _live_authority).import_pack(_pack())
+    assert len(client.calls) == 1
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R989")
+async def test_read_pack_status_answers_no_head_only_for_an_unreadable_one() -> None:
+    async def answer(code: str | None) -> str:
+        if code:
+            raise EngineResponseError(code, "detail")
+        return "status"
+
+    assert await read_pack_status(answer(None), "demo-agent") == "status"
+    assert await read_pack_status(answer("PACK_RECORD_UNDECODABLE"), "d") is None
+    with pytest.raises(EngineResponseError, match="ACCESS_DENIED"):
+        await read_pack_status(answer("ACCESS_DENIED"), "d")

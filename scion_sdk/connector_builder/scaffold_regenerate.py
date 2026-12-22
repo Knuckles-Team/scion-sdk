@@ -13,7 +13,9 @@ whole tree again and writes it into the existing checkout.
   A regeneration never drops a row.
 * A file an earlier generation wrote and this one no longer renders is removed; the files it
   wrote are listed in `connector/generated.json`, so a hand-filed file is never removed (R036).
-* A `data-model.md` filed by hand before any generation listed it is left as filed (R037).
+* A `data-model.md` filed by hand before any generation listed it is left as filed (R037), and
+  so is an `api/__init__.py`. A hand-filed module where a generated client module goes, or a
+  hand-filed `api.py` the `api/` package would hide, refuses by name (R036).
 * A section the generator does not render (a hand-filed `## ` heading and its lines) is kept
   whole after the generated text.
 """
@@ -25,7 +27,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import scaffold_brief
+from . import scaffold_brief, scaffold_surface
 from .scaffold_brief import BriefError
 
 __all__ = ["merge_rows", "regenerate"]
@@ -161,21 +163,67 @@ def _authored(rel: str, path: Path) -> bool:
     )
 
 
+def _held_by_hand(repo: Path, files: dict[str, str]) -> set[str]:
+    """The rendered paths that hold a hand-filed file and stay as filed (R036, R037).
+
+    A file no earlier generation listed is hand-filed. A data model and the `__init__.py` of the
+    `api` package are kept. A client module cannot be kept, since the client imports the classes
+    it declares, and an `api.py` module would be hidden by the package: both refuse, naming the
+    file, before anything is written or removed."""
+    tracked = _tracked(repo)
+    held: set[str] = set()
+    blocking: list[str] = []
+    modules = {f"/api/{m}.py" for m in scaffold_surface.CLIENT_MODULES.values()}
+    for rel, text in files.items():
+        path = repo / rel
+        if rel.endswith("/api/__init__.py"):
+            shadowed = rel.removesuffix("/__init__.py") + ".py"
+            if shadowed not in tracked and (repo / shadowed).is_file():
+                blocking.append(shadowed)
+        if rel in tracked or not path.is_file():
+            continue
+        if rel.endswith("/data-model.md"):
+            held.add(rel)
+        elif path.read_text(encoding="utf-8") == text:
+            continue
+        elif rel.endswith("/api/__init__.py"):
+            held.add(rel)
+        elif any(rel.endswith(module) for module in modules):
+            blocking.append(rel)
+    if blocking:
+        raise BriefError(
+            "REGENERATE_HAND_FILED",
+            f"{repo}: move these hand-filed files first; the generated api package "
+            f"takes their place: {', '.join(sorted(blocking))}",
+        )
+    return held
+
+
+def _without(manifest: str, held: set[str]) -> str:
+    """The manifest without the files that stay hand-filed."""
+    return json.dumps(sorted(set(json.loads(manifest)) - held), indent=2) + "\n"
+
+
 def check_regenerate(repo: Path, catalog: Path | None = None) -> None:
     """Refuse a repository whose tree is not what its committed brief renders (SCION-CONNECTOR-BUILDER-R023)."""
     brief = _brief_of(None, repo)
     drifted = []
-    for rel, text in scaffold_brief.tree(brief, catalog, None, regenerate=True).items():
+    files = scaffold_brief.tree(brief, catalog, None, regenerate=True)
+    held_by_hand = _held_by_hand(repo, files)
+    files[scaffold_brief.MANIFEST_PATH] = _without(
+        files[scaffold_brief.MANIFEST_PATH], held_by_hand
+    )
+    for rel, text in files.items():
         path = repo / rel
-        if _authored(rel, path):
+        if _authored(rel, path) or rel in held_by_hand:
             continue
-        held = path.read_text(encoding="utf-8") if path.is_file() else None
+        current = path.read_text(encoding="utf-8") if path.is_file() else None
         wanted = (
-            merge_rows(held, text)
-            if held is not None and rel.startswith("specs/")
+            merge_rows(current, text)
+            if current is not None and rel.startswith("specs/")
             else text
         )
-        if held != wanted:
+        if current != wanted:
             drifted.append(rel)
     if drifted:
         raise BriefError(
@@ -231,6 +279,7 @@ def regenerate(
     fleet = str(brief["name"]) + "-connector"
     _require_held(fleet, repo)
     files = scaffold_brief.tree(brief, catalog, None, regenerate=True)
+    held = _held_by_hand(repo, files)
     changed: list[Path] = []
     for rel in _stale(repo, files):
         (repo / rel).unlink()
@@ -239,27 +288,15 @@ def regenerate(
         while parent != repo and parent.is_dir() and not any(parent.iterdir()):
             parent.rmdir()
             parent = parent.parent
-    tracked = _tracked(repo)
-    held = {
-        rel
-        for rel in files
-        if rel.endswith("/data-model.md")
-        and (repo / rel).is_file()
-        and rel not in tracked
-    }
-    files[scaffold_brief.MANIFEST_PATH] = (
-        json.dumps(
-            sorted(set(json.loads(files[scaffold_brief.MANIFEST_PATH])) - held),
-            indent=2,
-        )
-        + "\n"
+    files[scaffold_brief.MANIFEST_PATH] = _without(
+        files[scaffold_brief.MANIFEST_PATH], held
     )
     for rel, text in files.items():
         path = repo / rel
         if _authored(rel, path):
             continue  # the profile and the README the author owns are never rewritten
         if rel in held:
-            continue  # a data model filed by hand before the generator wrote one stays as filed
+            continue  # filed by hand before the generator wrote one: stays as filed
         if rel.startswith("specs/") and path.is_file():
             text = merge_rows(path.read_text(encoding="utf-8"), text)
         if path.is_file() and path.read_text(encoding="utf-8") == text:

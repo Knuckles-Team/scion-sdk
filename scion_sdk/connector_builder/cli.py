@@ -17,6 +17,8 @@ Every refusal prints `refused: <CODE>: <detail>` and exits 2; a failed check exi
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import os
 import sys
 import tomllib
 from collections.abc import Callable
@@ -80,13 +82,56 @@ def _regenerate(args: argparse.Namespace) -> int:
     return scaffold_connector.main(argv)
 
 
+_EFFECT_GATE = (
+    "import sys; from pipelines_hooks.connector import effects; "
+    "sys.exit(effects.main([]))"
+)
+_GATE_MISSING = (
+    "pipelines-hooks is not installed, so the effect gate did not run: uv pip install "
+    '"pipelines-hooks @ git+https://github.com/Knuckles-Team/pipelines@main"'
+)
+
+
+def check_commands(repo: Path, python: Path) -> list[tuple[str, str]]:
+    """Run the repository's tests and the fleet effect gate (SCION-CONNECTOR-BUILDER-R054).
+
+    ``python`` is the interpreter that holds the connector. Returns the name and
+    the output of each that did not pass; a gate that cannot run did not pass.
+    """
+    runs = {
+        "tests": [str(python), "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+        "effects": [sys.executable, "-c", _EFFECT_GATE],
+    }
+    failed: list[tuple[str, str]] = []
+    for name, command in runs.items():
+        if name == "effects" and importlib.util.find_spec("pipelines_hooks") is None:
+            failed.append((name, _GATE_MISSING))
+            continue
+        done = scaffold_brief.run_fixed(
+            command,
+            cwd=repo,
+            timeout=1800,
+            env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(python)},
+        )
+        if done.returncode != 0:
+            failed.append((name, (done.stdout + done.stderr)[-4000:]))
+    return failed
+
+
+def _connector_python(repo: Path) -> Path:
+    """The interpreter of the repository's own environment, else this one."""
+    own = repo / ".venv" / "bin" / "python"
+    return own if own.is_file() else Path(sys.executable)
+
+
 def _check(args: argparse.Namespace) -> int:
     """Validate a connector repository with every validator the builder has.
 
     The SDK connector contract (dependencies, sources, identity, delivery files,
     version and hooks), the regeneration drift when the repository commits its
-    brief, and a current lock. Generated and hand-written repositories are held
-    to the same contract.
+    brief, a current lock, the README, the repository's tests and the fleet
+    effect gate. Generated and hand-written repositories are held to the same
+    contract.
     """
     repo: Path = args.repo
     package = args.package or _package_of(repo)
@@ -112,7 +157,11 @@ def _check(args: argparse.Namespace) -> int:
     _importable(repo)
     readme_check.check_readme(repo, package)
     print("readme: it is the one the declared profile and the served tools render")
-    return 0
+    failed = check_commands(repo.resolve(), _connector_python(repo.resolve()))
+    for name in ("tests", "effects"):
+        output = dict(failed).get(name)
+        print(f"{name}: passed" if output is None else f"{name}: FAILED\n{output}")
+    return 1 if failed else 0
 
 
 def _importable(repo: Path) -> None:

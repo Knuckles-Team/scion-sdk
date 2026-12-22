@@ -101,6 +101,20 @@ class ConnectorPackDeclaration(_Frozen):
         source_names = [s.name for s in self.sources]
         if len(set(source_names)) != len(source_names):
             raise ValueError("source names must be unique")
+        # The engine reads back one privacy class and one cursor kind for a
+        # connector, so two are refused rather than one picked.
+        classes = sorted({p for s in self.sources for p in s.privacy_classes})
+        if len(classes) > 1:
+            raise ValueError(
+                "a declaration states at most one privacy class, so that its "
+                f"contract can be read back; this one states {classes}"
+            )
+        kinds = sorted({s.cursor.mode for s in self.sources} - {"none"})
+        if len(kinds) > 1:
+            raise ValueError(
+                "a declaration states at most one cursor kind, so that its "
+                f"contract can be read back; this one states {kinds}"
+            )
         known = set(names)
         for source in self.sources:
             unknown = [n for n in source.served_by if n not in known]
@@ -109,3 +123,16 @@ class ConnectorPackDeclaration(_Frozen):
                     f"source {source.name!r} references undeclared nodes {unknown}"
                 )
         return self
+
+    @property
+    def unreadable_by_query(self) -> tuple[str, ...]:
+        """What of this declaration a query of the engine cannot answer with.
+
+        Neither a ``feature`` node nor its ``realizedBy`` links are projected;
+        tools and skills are, from the pack's own entries. A contract with no
+        privacy class cannot be projected at all, and none is picked for it.
+        """
+        features = tuple(f"feature:{n.name}" for n in self.nodes if n.kind == "feature")
+        if self.sources and not any(s.privacy_classes for s in self.sources):
+            return (*features, "contract: no privacy class is stated")
+        return features

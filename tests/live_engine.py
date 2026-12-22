@@ -155,7 +155,7 @@ def live_ingest(
             {
                 PRINCIPAL: {
                     "key": _SIGNER_KEY,
-                    "allowed_roles": [],
+                    "allowed_roles": ["pack-admin", "pack-import"],
                     "may_grant_system": True,
                 }
             }

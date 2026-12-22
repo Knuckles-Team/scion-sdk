@@ -24,6 +24,8 @@ from scion_sdk.env_scan import (
 __all__ = ["EnvironmentRead", "census"]
 
 _READER_FUNCTIONS = frozenset({"_setting", "setting", "getenv"})
+#: Every read or forwarding site has one of these words in its text.
+_READER_WORDS = ("environ", *sorted(_READER_FUNCTIONS))
 
 
 @dataclass(frozen=True)
@@ -116,12 +118,22 @@ def _reads_in(tree: ast.AST, path: str) -> list[EnvironmentRead]:
     return found
 
 
+def _may_read(py: Path) -> bool:
+    """Whether the file needs a parse. A start of the host runs the census, and most
+    files name no reader at all. An unreadable file is left to the parser."""
+    try:
+        text = py.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return True
+    return any(word in text for word in _READER_WORDS)
+
+
 def census(root: Path | None = None) -> tuple[EnvironmentRead, ...]:
     """Every read and forwarding site under ``root`` (default: this package), sorted."""
     package = root or Path(__file__).resolve().parent
     out: list[EnvironmentRead] = []
     for py in walk_files(package, suffix=".py"):
-        if skip_runtime_file(package, py):
+        if skip_runtime_file(package, py) or not _may_read(py):
             continue
         tree = parse_python(py)
         if tree is not None:

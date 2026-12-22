@@ -12,6 +12,7 @@ from scion_sdk.links import (
     LINK_CONTRACTS,
     LINK_KEY_NODE_TYPE,
     MAX_KEY_LENGTH,
+    PEER_KEY_RELATIONSHIPS,
     KeyNormalizer,
     LinkContract,
     LinkContractError,
@@ -91,6 +92,42 @@ def test_a_contract_checks_its_mode_roles_and_template() -> None:
         LinkContract.model_validate({**base, "peer_classes": ("Node",)})
     with pytest.raises(ValidationError):
         LinkContract.model_validate({**base, "name": "Bad Name"})
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.1")
+def test_each_deriving_peer_contract_emits_its_own_key_relationship() -> None:
+    peers = {
+        name: contract.key_relationship
+        for name, contract in LINK_CONTRACTS.items()
+        if contract.mode == "peer"
+    }
+    assert peers == {
+        "workload-inventory-link": "hasHostKey",
+        "network-edge-link": "hasHostnameKey",
+        "identity-alias-links": "hasAliasKey",
+        "media-library-link": "hasMediaKey",
+        "robot-device-link": "hasDeviceKey",
+        "meal-nutrition-link": HAS_LINK_KEY,
+    }
+    assert set(peers.values()) - {HAS_LINK_KEY} == PEER_KEY_RELATIONSHIPS
+    for name, contract in LINK_CONTRACTS.items():
+        if contract.mode == "anchor_reference":
+            assert contract.key_relationship == HAS_LINK_KEY, name
+
+    host = get_contract("workload-inventory-link")
+    assert host.role_problem("peer", "Host", "hasHostKey") is None
+    for wrong in (HAS_LINK_KEY, "hasDeviceKey"):
+        problem = declaration_problem(host.name, "peer", "Host", wrong)
+        assert problem is not None and problem.code == "LINK_ROLE_CLASS_MISMATCH"
+        assert "hasHostKey" in str(problem)
+    with pytest.raises(ValidationError, match="key_relationship"):
+        LinkContract.model_validate(
+            {**ticket_contract().model_dump(), "key_relationship": "hasHostKey"}
+        )
+    with pytest.raises(ValidationError, match="key_relationship"):
+        LinkContract.model_validate(
+            {**peer_contract().model_dump(), "key_relationship": "refersTo"}
+        )
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R926.1")

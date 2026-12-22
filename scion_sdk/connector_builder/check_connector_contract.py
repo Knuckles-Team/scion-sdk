@@ -562,7 +562,27 @@ def check_sdk_rules(root: Path, package: str) -> list[str]:
         *_declaration_violations(package_root),
         *_ontology_violations(package_root),
         *_skill_violations(package_root),
+        *_content_violations(package_root),
     ]
+
+
+def _content_violations(package_root: Path) -> list[str]:
+    """A server built without ``content=`` serves no packaged content (R019.1)."""
+    out = []
+    for path in sorted(package_root.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", getattr(node.func, "attr", ""))
+            if name == "create_mcp_server" and not any(
+                keyword.arg in ("content", None) for keyword in node.keywords
+            ):
+                out.append(
+                    f"{path.relative_to(package_root.parent)}:{node.lineno}: "
+                    "create_mcp_server without content= serves no release report, "
+                    "no skill and no prompt [CONNECTOR_CONTENT_MISSING]"
+                )
+    return out
 
 
 def main() -> int:

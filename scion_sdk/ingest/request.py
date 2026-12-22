@@ -33,6 +33,7 @@ from scion_sdk.ingest.model import (
     Relationship,
 )
 from scion_sdk.ingest.records import document_entity
+from scion_sdk.ingest.unmapped import relation_domain
 from scion_sdk.privacy import PersistencePrivacyGuard
 
 __all__ = ["build_request"]
@@ -129,7 +130,8 @@ def _relationship(
         source=source,
         target=target,
         relation_reference=(
-            f"connector:{binding.connector}#relations/{source_type}"
+            f"connector:{binding.connector}#relations/"
+            f"{relation_domain(binding.connector, source_type)}"
             f"/{relationship.relationship}"
         ),
         properties=(

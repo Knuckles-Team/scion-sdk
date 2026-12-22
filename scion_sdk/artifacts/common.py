@@ -4,13 +4,21 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import quote
 
 import yaml
 
-from scion_sdk.contracts import CapturedArtifact
+from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.ports.errors import MalformedArtifactError
 
-__all__ = ["canonical_json", "front_matter", "json_object", "mime_type", "require_kind"]
+__all__ = [
+    "canonical_json",
+    "front_matter",
+    "json_object",
+    "mime_type",
+    "require_kind",
+    "server_uri",
+]
 
 
 def canonical_json(value: Any) -> str:
@@ -55,3 +63,13 @@ def front_matter(body: str) -> dict[str, Any] | None:
     except yaml.YAMLError:
         return None
     return document if isinstance(document, dict) else None
+
+
+def server_uri(scheme: str, server: ServerIdentity, name: str) -> str:
+    """The pack address of ``name`` on ``server``.
+
+    The server's name is percent-encoded, so that a space, a slash or a letter
+    outside ASCII does not make an address the engine refuses; a plain name is
+    written as it is.
+    """
+    return f"{scheme}://{quote(server.name, safe='')}/{name}"

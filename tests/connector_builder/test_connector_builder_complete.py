@@ -437,11 +437,14 @@ def test_the_static_tools_equal_the_served_tools_and_the_profile_round_trips(
         static = {
             tool.name: tool.effect
             for tool in readme_tools.static_api_tools(
-                (root / package / "api_client.py").read_text(encoding="utf-8"), prefix
+                (root / package / "api/api_client_operations.py").read_text(
+                    encoding="utf-8"
+                ),
+                prefix,
             )
         }
         live = {tool.name: tool.effect for tool in readme_tools.live_tools(package)}
-        assert static == live and set(live.values()) == {"read", "write", "destructive"}
+        assert static == live and set(live.values()) == {"read", "destructive"}
         names = scaffold_connector._names("demo-recipe-connector")
         names["short_snake"] = names["short"].replace("-", "_")
         readme, declaration = scaffold_readme.front_page(
@@ -479,3 +482,42 @@ def test_the_static_tools_equal_the_served_tools_and_the_profile_round_trips(
     finally:
         for name in [m for m in sys.modules if m.split(".")[0] == package]:
             sys.modules.pop(name)
+
+
+# spec: SCION-CONNECTOR-BUILDER-R047
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R047")
+def test_the_install_line_names_the_package_only_once_it_is_published(tmp_path):
+    from scion_sdk.connector_builder import readme_check
+    from scion_sdk.connector_builder.readme_render import ToolRecord, render_readme
+    from scion_sdk.manifest.connector_profile import (
+        ConnectorProfile,
+        ProfileExample,
+        ProfilePurpose,
+    )
+
+    source = 'pip install "git+https://github.com/Knuckles-Team/demo-recipe-connector"'
+    by_name = "pip install demo-recipe-connector\n"
+    files = _recipe_tree()
+    assert source in files["README.md"] and by_name not in files["README.md"]
+    record = tmp_path / "CHANGELOG.md"
+    assert not readme_check._published(tmp_path)
+    record.write_text("## [Unreleased]\n", encoding="utf-8")
+    assert not readme_check._published(tmp_path)
+    record.write_text("## [1.0.0] - 2026-01-02\n", encoding="utf-8")
+    assert readme_check._published(tmp_path)
+    profile = ConnectorProfile(
+        sentence="Demo.",
+        asks=("a?", "b?", "c?"),
+        example=ProfileExample(tool="demo_get", text="Show it."),
+        purposes=(
+            ProfilePurpose(purpose="All", can_do="Everything.", tools=("demo_*",)),
+        ),
+    )
+    published = render_readme(
+        title="Demo",
+        dist="demo-recipe-connector",
+        profile=profile,
+        tools=[ToolRecord("demo_get", "Get", "read")],
+        published=True,
+    )
+    assert by_name in published and source not in published

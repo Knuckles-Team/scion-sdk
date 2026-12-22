@@ -15,7 +15,6 @@ wheels/
 .venv/
 .venv-*
 .ci/
-.pipeline-theme/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/

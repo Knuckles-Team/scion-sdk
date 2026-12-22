@@ -11,6 +11,7 @@ from scion_sdk.artifacts.common import (
     canonical_json,
     json_object,
     require_kind,
+    server_uri,
 )
 from scion_sdk.artifacts.tool_facts import (
     ToolContractFacts,
@@ -19,6 +20,7 @@ from scion_sdk.artifacts.tool_facts import (
 )
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.fingerprints import tool_fingerprint
+from scion_sdk.manifest.tool_schema import read_field
 from scion_sdk.ports.errors import MalformedArtifactError
 from scion_sdk.ports.session import McpSession
 
@@ -47,10 +49,22 @@ def _tool_entry(tool: Any, server: ServerIdentity) -> CapturedArtifact:
             "max_chars": facts.readable_form.max_chars,
             "question_set_ref": facts.readable_form.question_set_ref,
         }
+    meta = read_field(tool, "_meta", "meta", attr_names=("meta", "_meta")) or {}
+    # Absent means unknown, so an empty list is kept.
+    if isinstance(meta.get("scion/consequences"), list):
+        body["consequences"] = meta["scion/consequences"]
+    if isinstance(meta.get("scion/secretArguments"), list):
+        body["secret_arguments"] = meta["scion/secretArguments"]
+    if isinstance(meta.get("scion/readOperation"), str):
+        body["read_operation"] = meta["scion/readOperation"]
+    if meta.get("scion/output") == "vendor":
+        body["output"] = "vendor"
+    if meta.get("scion/effect_by_call") is True:
+        body["effect_by_call"] = True
     name = body["name"]
     return CapturedArtifact(
         kind=ToolArtifactKind.kind,
-        uri=f"tool://{server.name}/{name}",
+        uri=server_uri("tool", server, name),
         name=name,
         media_type="application/json",
         body=canonical_json(body),

@@ -231,7 +231,7 @@ async def test_connector_content_is_served(package_root: Path) -> None:
         prompt = await client.get_prompt("demo_agent")
     assert {
         "connector://resources",
-        "seed://demo-agent/seed.ttl",
+        "seed://demo-agent/identity.ttl",
         "ontology://demo-agent/demo.ttl",
         "shapes://demo-agent/demo.shapes.ttl",
         "skill://demo-reader/SKILL.md",

@@ -416,7 +416,7 @@ def client_factory(
 
     The client raises the typed refusal for a final response with status 400 or
     above, after its retries (``RATE_LIMITED``, ``INVALID_ARGUMENT``,
-    ``UNAUTHORIZED``, otherwise ``UPSTREAM_UNAVAILABLE`` naming the status; a
+    ``UNAUTHORIZED``, ``CONFLICT``, otherwise ``UPSTREAM_UNAVAILABLE`` naming the status; a
     timeout is ``TIMEOUT``). A connector never reads a failed reply as data
     (SCION-CONNECTOR-CONTROL-R940).
 

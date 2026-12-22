@@ -16,13 +16,19 @@ A client method served as one tool declares itself with
 :func:`destructive_actions`. Operations the SDK derives from a client class are
 classified by :func:`scion_sdk.mcp.action_dispatch.is_destructive_action` and
 need no declaration.
+
+A ``dry_run`` argument waives nothing by itself: a method may take it and ignore
+it. The same two declarations say which operations honour it
+(``honours_dry_run``), and only those preview without approval or confirmation.
+A tool proxied from another server cannot carry the declaration.
 """
 
 from __future__ import annotations
 
+import dis
 import functools
 import inspect
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 from mcp.types import InputRequiredResult
@@ -37,11 +43,15 @@ __all__ = [
     "destructive_actions",
     "destructive_operation",
     "guard_destructive",
+    "honoured_previews",
     "is_declared_destructive",
+    "is_declared_preview",
     "is_dry_run",
     "operator_allows_destructive",
 ]
 
+#: The argument names that ask for a preview.
+PREVIEW_PARAMETERS = ("dry_run", "dryRun")
 #: The one operator setting. Unset or false means a destructive call needs a
 #: live confirmation; true lets unattended operation proceed.
 ALLOW_DESTRUCTIVE_SETTING = "SCION_ALLOW_DESTRUCTIVE"
@@ -49,19 +59,56 @@ ALLOW_DESTRUCTIVE_SETTING = "SCION_ALLOW_DESTRUCTIVE"
 CONFIRM_PARAMETER = "confirm"
 _DECLARATION = "__scion_destructive_actions__"
 _OPERATION_DECLARATION = "__scion_destructive__"
+#: ``True`` on a function that honours a dry run, or the honouring actions of a
+#: routed one.
+_HONOURS = "__scion_honours_dry_run__"
 
 
 def is_dry_run(arguments: Mapping[str, Any] | None) -> bool:
     """True only when the call explicitly asks for a dry-run preview.
 
-    A dry run changes nothing, so it needs no owner approval and no
-    destructive confirmation. The argument must be the boolean ``True`` under
-    ``dry_run`` or ``dryRun``; a string, a number or an absent argument is a
-    real execution.
+    The argument must be the boolean ``True`` under ``dry_run`` or ``dryRun``;
+    a string, a number or an absent argument is a real execution. Asking is not
+    enough to skip a gate: see :func:`is_declared_preview`.
     """
     if not arguments:
         return False
     return arguments.get("dry_run") is True or arguments.get("dryRun") is True
+
+
+def honoured_previews(
+    fn: Callable[..., Any], parameters: Collection[str], action: Any = None
+) -> frozenset[str]:
+    """The preview arguments ``fn`` declares it honours, among its ``parameters``.
+
+    Empty unless ``fn`` carries ``honours_dry_run`` (for a routed function, for
+    this ``action``). A function that takes further arguments in ``params_json``
+    honours none.
+    """
+    mark = getattr(fn, _HONOURS, False)
+    honoured = action in mark if isinstance(mark, frozenset) else mark is True
+    if not honoured or "params_json" in parameters:
+        return frozenset()
+    return frozenset(PREVIEW_PARAMETERS).intersection(parameters)
+
+
+def is_declared_preview(
+    arguments: Mapping[str, Any] | None, declared: Collection[str]
+) -> bool:
+    """True when the call is a dry run that the called operation honours.
+
+    ``declared`` is :func:`honoured_previews`. Every preview argument of the call
+    must be in it and be the boolean ``True``; only such a call changes nothing,
+    so only it needs no owner approval and no destructive confirmation
+    (SCION-CONNECTOR-CONTROL-R935).
+    """
+    if arguments is None or not is_dry_run(arguments):
+        return False
+    return all(
+        arguments[name] is True and name in declared
+        for name in PREVIEW_PARAMETERS
+        if name in arguments
+    )
 
 
 def operator_allows_destructive() -> bool:
@@ -94,14 +141,60 @@ async def guard_destructive(
     return None
 
 
-def destructive_operation(method: Callable[..., Any]) -> Callable[..., Any]:
+def _reads(code: Any, name: str) -> bool:
+    for instruction in dis.get_instructions(code):
+        value = instruction.argval
+        names = value if isinstance(value, tuple) else (value,)
+        if instruction.opname.startswith("LOAD") and name in names:
+            return True
+    return any(
+        _reads(nested, name) for nested in code.co_consts if inspect.iscode(nested)
+    )
+
+
+def _require_dry_run_use(fn: Callable[..., Any]) -> None:
+    """Refuse a declaration on a function that cannot be honouring it."""
+    target = inspect.unwrap(fn)
+    parameters = inspect.signature(target).parameters
+    if not any(
+        name in parameters and _reads(target.__code__, name)
+        for name in PREVIEW_PARAMETERS
+    ):
+        raise ValueError(
+            f"{target.__qualname__}: honours_dry_run needs a dry_run or dryRun "
+            "parameter that the body uses"
+        )
+
+
+def _carry_honours(served: Callable[..., Any]) -> None:
+    """Mark a function the SDK built to serve an operation that honours a dry run.
+
+    The served function only forwards its arguments, so it cannot pass the
+    declaration check itself; the caller reads the operation's own declaration.
+    """
+    setattr(served, _HONOURS, True)
+
+
+def destructive_operation(
+    method: Callable[..., Any] | None = None, *, honours_dry_run: bool = False
+) -> Any:
     """Declare a client method destructive; its served tool then asks first.
 
     Use it for an operation whose name or HTTP verb the SDK would not
     classify (for example ``suspend_user`` or a POST that revokes access).
+    ``honours_dry_run=True`` says that a call with ``dry_run=True`` changes
+    nothing, so it runs without approval or confirmation. The method must have
+    that parameter and use it.
     """
-    setattr(method, _OPERATION_DECLARATION, True)
-    return method
+
+    def declare(target: Callable[..., Any]) -> Callable[..., Any]:
+        setattr(target, _OPERATION_DECLARATION, True)
+        if honours_dry_run:
+            _require_dry_run_use(target)
+            setattr(target, _HONOURS, True)
+        return target
+
+    return declare if method is None else declare(method)
 
 
 def is_declared_destructive(method: Callable[..., Any]) -> bool:
@@ -110,26 +203,34 @@ def is_declared_destructive(method: Callable[..., Any]) -> bool:
 
 
 def destructive_actions(
-    *actions: str,
+    *actions: str, honours_dry_run: Collection[str] = ()
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Declare the destructive actions of an action-routed tool function.
 
     The tool function takes ``action``, optional ``ctx`` (the MCP context) and
     optional ``confirm`` arguments. A call naming a declared action runs
     :func:`guard_destructive` first; every other call passes through.
+    ``honours_dry_run`` names the declared actions for which ``dry_run=True``
+    changes nothing; such a call passes through too.
     """
     declared = frozenset(actions)
     if not declared:
         raise ValueError("declare at least one destructive action")
+    honouring = frozenset(honours_dry_run)
+    if not honouring <= declared:
+        raise ValueError("honours_dry_run names only declared destructive actions")
 
     def decorate(fn: Callable[..., Any]) -> Callable[..., Any]:
         signature = inspect.signature(fn)
+        if honouring:
+            _require_dry_run_use(fn)
 
         @functools.wraps(fn)
         async def guarded(*args: Any, **kwargs: Any) -> Any:
             bound = signature.bind_partial(*args, **kwargs).arguments
             action = bound.get("action")
-            if action in declared:
+            previews = honoured_previews(guarded, signature.parameters, action)
+            if action in declared and not is_declared_preview(bound, previews):
                 refused = await guard_destructive(
                     bound.get("ctx"),
                     str(action),
@@ -142,6 +243,7 @@ def destructive_actions(
             return await result if inspect.isawaitable(result) else result
 
         setattr(guarded, _DECLARATION, declared | declared_destructive_actions(fn))
+        setattr(guarded, _HONOURS, honouring)
         return guarded
 
     return decorate

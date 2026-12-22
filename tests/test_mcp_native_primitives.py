@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -13,7 +12,6 @@ from scion_sdk.artifacts.resources import ResourceArtifactKind
 from scion_sdk.artifacts.skills import SkillArtifactKind
 from scion_sdk.mcp.content import ConnectorContent
 from scion_sdk.mcp.server import create_mcp_server
-from scion_sdk.ports.errors import MalformedArtifactError
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.transports.mcp import McpTransport
 
@@ -69,11 +67,13 @@ async def test_native_status_does_not_block_packaged_content_capture(
     assert pack.resource_uris == {
         "connector://resources",
         "ontology://demo-agent/demo.ttl",
-        "seed://demo-agent/seed.ttl",
+        "seed://demo-agent/identity.ttl",
         "shapes://demo-agent/demo.shapes.ttl",
         "skill://demo-reader/SKILL.md",
     }
-    assert {entry.uri for entry in pack.archive.entries} == pack.resource_uris
+    assert {entry.uri for entry in pack.archive.entries} == (
+        pack.resource_uris - {"seed://demo-agent/identity.ttl"}
+    ) | {"seed://identity"}
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R005")
@@ -86,19 +86,31 @@ async def test_native_status_does_not_block_packaged_content_capture(
         "connector://status?variant=1",
     ],
 )
-async def test_native_status_exclusion_keeps_unknown_resources_rejected(
+async def test_a_resource_that_is_no_packaged_content_is_named_and_never_read(
     uri: str,
 ) -> None:
-    _, mcp, _ = create_mcp_server("native-mcp", version="1.0.0", command_args=[])
+    async def pack_of(live: bool):  # type: ignore[no-untyped-def]
+        _, mcp, _ = create_mcp_server("native-mcp", version="1.0.0", command_args=[])
 
-    @mcp.resource(uri)
-    def unknown_resource() -> str:
-        return "unrecognized content"
+        @mcp.resource("ontology://demo-agent/demo.ttl", mime_type="text/turtle")
+        def vocabulary() -> str:
+            return "<urn:demo:Item> a <http://www.w3.org/2002/07/owl#Class> ."
 
-    async with McpTransport().session(TransportEndpoint(in_process=mcp)) as session:
-        with pytest.raises(
-            MalformedArtifactError, match=re.escape(uri) + ".*unknown scheme"
-        ):
-            await build_content_pack(
+        if live:
+
+            @mcp.resource(uri)
+            def live_resource() -> str:
+                reads.append(uri)
+                raise RuntimeError("a build must not read live content")
+
+        async with McpTransport().session(TransportEndpoint(in_process=mcp)) as session:
+            return await build_content_pack(
                 session, connector="demo-agent", kinds=(ResourceArtifactKind(),)
             )
+
+    reads: list[str] = []
+    without, with_live = await pack_of(False), await pack_of(True)
+    assert reads == []
+    assert with_live.unread_resources == (uri,)
+    assert with_live.archive.data == without.archive.data
+    assert with_live.resource_uris == without.resource_uris

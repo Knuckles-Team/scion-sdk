@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import sys
+from dataclasses import replace
 from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
@@ -37,9 +38,15 @@ def _tools_module(resolved: ResolvedConnector) -> ModuleType | None:
 
 
 def build_server(
-    package: str, *, command_args: list[str] | None = None
+    package: str,
+    *,
+    command_args: list[str] | None = None,
+    get_client: Any = None,
 ) -> tuple[Any, Any]:
     """Build the connector's FastMCP server; return ``(args, mcp)``.
+
+    ``get_client`` stands in for the declared client factory of every tool
+    source; the conformance kit uses it so that no backend is called.
 
     Raises:
         SystemExit: on ``--help``, a bad flag value or unsafe exposure.
@@ -56,6 +63,14 @@ def build_server(
     load_config()
     resolved = resolve_connector(package)
     connector = resolved.connector
+    if get_client is not None:
+        targets = [
+            {**target, "get_client": get_client} for target in connector.verbose_targets
+        ]
+        # A connector with no client of its own, such as a wrapper, declares none.
+        own = None if connector.get_client is None else get_client
+        connector = replace(connector, get_client=own, verbose_targets=tuple(targets))
+        resolved = replace(resolved, connector=connector)
     args, mcp, middlewares = create_mcp_server(
         resolved.name,
         version=resolved.version,

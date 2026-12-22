@@ -168,17 +168,19 @@ async def test_ctx_confirm_destructive_modern_round_trip_is_bound_and_strict() -
         "destructive_action_confirmation"
     ].params.requested_schema["required"] == ["confirmed"]
 
-    def resumed(
-        response: object, *, state: str | None = request.request_state
-    ) -> SimpleNamespace:
+    async def resumed(response: object, *, state: str | None = None) -> SimpleNamespace:
+        # Each answer needs its own question: a value counts once.
+        asked = await ctx_confirm_destructive(
+            initial, action, confirmation_arguments=arguments
+        )
         return SimpleNamespace(
             request_context=SimpleNamespace(protocol_version="2026-07-28"),
             input_responses={"destructive_action_confirmation": response},
-            request_state=state,
+            request_state=state or asked.request_state,
         )
 
     assert await ctx_confirm_destructive(
-        resumed(ElicitResult(action="accept", content={"confirmed": True})),
+        await resumed(ElicitResult(action="accept", content={"confirmed": True})),
         action,
         confirmation_arguments=arguments,
     )
@@ -191,17 +193,17 @@ async def test_ctx_confirm_destructive_modern_round_trip_is_bound_and_strict() -
         SimpleNamespace(action="accept", content=None),
     ):
         assert not await ctx_confirm_destructive(
-            resumed(response), action, confirmation_arguments=arguments
+            await resumed(response), action, confirmation_arguments=arguments
         )
     assert not await ctx_confirm_destructive(
-        resumed(
+        await resumed(
             ElicitResult(action="accept", content={"confirmed": True}), state="wrong"
         ),
         action,
         confirmation_arguments=arguments,
     )
     assert not await ctx_confirm_destructive(
-        resumed(ElicitResult(action="accept", content={"confirmed": True})),
+        await resumed(ElicitResult(action="accept", content={"confirmed": True})),
         action,
         confirmation_arguments={"item_id": "different-item"},
     )

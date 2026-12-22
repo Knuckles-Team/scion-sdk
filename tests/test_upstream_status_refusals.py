@@ -8,11 +8,13 @@ import pytest
 from scion_sdk.auth.declare import NoAuth, client_factory
 from scion_sdk.http.client import build_http_client
 from scion_sdk.http.errors import (
+    REASON_CONFLICT,
     REASON_INVALID_ARGUMENT,
     REASON_RATE_LIMITED,
     REASON_TIMEOUT,
     REASON_UNAUTHORIZED,
     REASON_UPSTREAM_UNAVAILABLE,
+    HttpConflictError,
     HttpInvalidArgumentError,
     HttpProblemError,
     HttpRateLimitedError,
@@ -45,6 +47,8 @@ def _factory(monkeypatch: pytest.MonkeyPatch, server: ScriptedHttpServer):
         (422, {}, HttpInvalidArgumentError, REASON_INVALID_ARGUMENT),
         (401, {}, HttpUnauthorizedError, REASON_UNAUTHORIZED),
         (404, {}, HttpStatusError, REASON_UPSTREAM_UNAVAILABLE),
+        (409, {}, HttpConflictError, REASON_CONFLICT),
+        (412, {}, HttpConflictError, REASON_CONFLICT),
     ],
 )
 def test_the_factory_client_raises_a_stable_refusal_instead_of_a_reply(

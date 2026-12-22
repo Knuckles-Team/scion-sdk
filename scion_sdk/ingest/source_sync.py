@@ -274,6 +274,7 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
         records = _budget._pending_records(run)
         receipt = await self._submit_pending(run, binding, records)
         run.batches.append(str(receipt.batch_digest))
+        run.unmapped.update(getattr(receipt, "unmapped_fields", {}))
         digests = dict(run.state.digests)
         digests.update({entity.id: digest for entity, digest in run.pending})
         if len(digests) > _MAX_DIGESTS:
@@ -309,4 +310,5 @@ class SourceSyncRunner(_budget._SourceBudgetMixin, _SourceCalls):
             reason=reason,
             link_refusals=run.link_refusals,
             link_refusal_samples=tuple(run.link_refusal_samples),
+            unmapped_fields=dict(run.unmapped),
         )

@@ -136,18 +136,20 @@ def assert_passes_gates(python: Path, connector: Path, base: Path) -> None:
     ):
         done = subprocess.run([*hooks, *gate], cwd=repo, capture_output=True, text=True)
         assert done.returncode == 0, gate[0] + done.stdout + done.stderr
-    standard = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from pipelines_hooks.connector import standard; sys.exit(standard.main([]))",
-        ],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(python)},
-    )
-    assert standard.returncode == 0, standard.stdout + standard.stderr
+    for module in ("standard", "effects"):
+        # Both build the served server in the connector's own interpreter.
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                f"import sys; from pipelines_hooks.connector import {module}; sys.exit({module}.main([]))",
+            ],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(python)},
+        )
+        assert done.returncode == 0, module + done.stdout + done.stderr
 
 
 def load_template(path: Path, name: str):

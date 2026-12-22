@@ -12,6 +12,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from importlib.metadata import packages_distributions, version
 from typing import Any
 
 from medulla.generated.source_ingestion import SourceIngestionMode
@@ -45,31 +46,35 @@ class NestedMapping:
     relationship: str
 
 
+def _package_version(package: str) -> str:
+    """The version of the distribution that provides ``package``, else empty."""
+    for distribution in packages_distributions().get(package, ()):
+        return version(distribution)
+    return ""
+
+
 @dataclass(frozen=True)
 class ContractSource:
     """The accepted ingest contract a connector's bindings run under.
 
     The one place a connector names its contract: every binding built from it
-    carries ``contract:<connector>`` and the same digest, so a runner or a
-    lineage writer cannot submit without one.
+    carries ``contract:<connector>``, so a runner or a lineage writer cannot
+    submit without one.
 
     Attributes:
-        digest: Digest of the local declaration the engine must have accepted.
+        digest: Not taken since 0.18.0. A value is refused at the first
+            submit, with the reason.
         revision: The accepted revision named in run evidence.
         cursor_policy_iri: The declared cursor policy named in the checkpoint.
         nested: ``"<node_type>.<field>"`` to its nested mapping.
     """
 
-    digest: str
+    digest: str = ""
     revision: str = ""
     cursor_policy_iri: str = ""
     nested: Mapping[str, NestedMapping] = field(
         default_factory=dict, hash=False, compare=False
     )
-
-    def __post_init__(self) -> None:
-        if not self.digest.strip():
-            raise ValueError("a contract source needs its digest")
 
     def bind(self, connector: str, stream: str, **fields: Any) -> IngestBinding:
         """The binding of ``stream`` under this contract."""
@@ -111,9 +116,10 @@ class IngestBinding:
             records reference ``connector:<connector>#mappings/<record type>``
             (the imported pack's mapping) and a submit is
             refused with ``contract_not_accepted`` unless the engine's accepted
-            digest equals ``contract_digest``.
-        contract_digest: Required. Digest of the local declaration, compared
-            with the engine's accepted digest before the first batch.
+            pack head fits.
+        contract_digest: Not taken since 0.18.0; a value is refused at submit.
+        connector_version: The version the accepted pack must be of; set by
+            :meth:`for_package` from the installed distribution.
         contract_revision: The accepted revision named in run evidence.
         cursor_policy_iri: The declared cursor policy named in the checkpoint.
         nested: ``"<node_type>.<field>"`` to the mapping that turns a nested
@@ -124,7 +130,7 @@ class IngestBinding:
     connector: str
     stream: str
     contract_iri: str
-    contract_digest: str
+    contract_digest: str = ""
     server: str = ""
     tool: str = "knowledge-ingest"
     document_type: str = "Document"
@@ -137,6 +143,7 @@ class IngestBinding:
     nested: Mapping[str, NestedMapping] = field(
         default_factory=dict, hash=False, compare=False
     )
+    connector_version: str = ""
 
     def __post_init__(self) -> None:
         for name in (
@@ -146,7 +153,6 @@ class IngestBinding:
             "document_type",
             "media_type",
             "contract_iri",
-            "contract_digest",
         ):
             if not str(getattr(self, name)).strip():
                 raise ValueError(f"ingest binding {name} is required")
@@ -165,6 +171,7 @@ class IngestBinding:
         """
         from scion_sdk.connector_identity import connector_name
 
+        fields.setdefault("connector_version", _package_version(package))
         return contract.bind(connector_name(package), stream, **fields)
 
     def mapping_reference(self, node_type: str) -> str:

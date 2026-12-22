@@ -12,6 +12,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+import connector_builder_support
 import pytest
 import yaml
 from test_connector_builder_brief import (
@@ -26,6 +27,7 @@ from scion_sdk.connector_builder import (
     scaffold_brief,
     scaffold_connector,
     scaffold_regenerate,
+    scaffold_surface,
 )
 from scion_sdk.connector_builder.scaffold_brief import BriefError
 
@@ -441,7 +443,7 @@ def _load_client(repo: Path):
     """The generated `api_client.py`, imported on its own (it needs only httpx and the SDK)."""
     import importlib.util
 
-    path = repo / "noaa_hazards_connector/api_client.py"
+    path = repo / "noaa_hazards_connector/api/api_client_operations.py"
     spec = importlib.util.spec_from_file_location(
         f"generated_client_{abs(hash(repo))}", path
     )
@@ -544,7 +546,9 @@ def test_a_constant_on_a_get_rides_the_query_string_and_one_on_a_post_rides_the_
 # spec: SCION-CONNECTOR-BUILDER-R025
 def test_generated_constants_and_calls_are_format_clean_as_emitted(tmp_path):
     repo = _generate(tmp_path, _wire_brief())
-    source = (repo / "noaa_hazards_connector/api_client.py").read_text(encoding="utf-8")
+    source = (repo / "noaa_hazards_connector/api/api_client_operations.py").read_text(
+        encoding="utf-8"
+    )
     assert '"f": "json"' in source
     assert '"inline": "it\'s"' in source
     assert "'a\"b'" in source
@@ -716,12 +720,18 @@ def _runner_brief() -> dict[str, object]:
     return brief
 
 
+_CLIENT_MODULES = {
+    "api_client": "api_client_operations",
+    "cli_client": "api_client_cli",
+}
+
+
 def _cli_module(repo: Path, name: str = "api_client"):
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
         f"generated_cli_{name}_{abs(hash(repo))}",
-        repo / f"noaa_hazards_connector/{name}.py",
+        repo / f"noaa_hazards_connector/api/{_CLIENT_MODULES[name]}.py",
     )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -1267,3 +1277,126 @@ def test_a_data_model_filed_by_hand_before_any_generation_stays_as_filed(
     assert "## Record classes" not in model.read_text(encoding="utf-8")
     scaffold_regenerate.regenerate(None, repo, CATALOG)
     assert model.read_text(encoding="utf-8").startswith("# Data model\n\n| Class")
+
+
+def _old_layout_repo(tmp_path: Path, brief: dict[str, object]) -> Path:
+    """A repository as the builder wrote it before the `<pkg>/api/` package: the client
+    classes sit directly in the client modules and the manifest lists those files. The
+    builder moves each client body verbatim, so moving it back is that earlier tree."""
+    repo = _generate(tmp_path, brief)
+    package = next(p.parent for p in repo.glob("*/api_client.py"))
+    for stem, module in scaffold_surface.CLIENT_MODULES.items():
+        body = package / "api" / f"{module}.py"
+        if body.is_file():
+            body.replace(package / f"{stem}.py")
+    (package / "api/__init__.py").unlink()
+    (package / "api").rmdir()
+    manifest = repo / scaffold_brief.MANIFEST_PATH
+    listed = json.loads(manifest.read_text(encoding="utf-8"))
+    manifest.write_text(
+        json.dumps(
+            [r for r in listed if not r.startswith(f"{package.name}/api/")], indent=2
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return repo
+
+
+# spec: SCION-CONNECTOR-BUILDER-R036
+@pytest.mark.timeout(900)
+def test_regenerating_a_repository_of_the_earlier_layout_moves_the_classes_and_passes_the_effect_gate(
+    tmp_path, monkeypatch
+):
+    pytest.importorskip("pipelines_hooks")
+    repo = _old_layout_repo(tmp_path, _mixed_brief())
+    package = next(p.parent for p in repo.glob("*/api_client.py"))
+    listed = json.loads((repo / "connector/generated.json").read_text(encoding="utf-8"))
+    assert not (package / "api").exists()
+    assert f"{package.name}/api_client.py" in listed
+    assert not [rel for rel in listed if rel.startswith(f"{package.name}/api/")]
+    assert "class " in (package / "api_client.py").read_text(encoding="utf-8")
+    _held(monkeypatch)
+
+    scaffold_regenerate.regenerate(None, repo, CATALOG)
+
+    for stem, module in scaffold_surface.CLIENT_MODULES.items():
+        composed = (package / f"{stem}.py").read_text(encoding="utf-8")
+        assert f"from .api.{module} import" in composed and "class " not in composed
+        assert "class " in (package / "api" / f"{module}.py").read_text(
+            encoding="utf-8"
+        )
+    snapshot = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+    assert scaffold_regenerate.regenerate(None, repo, CATALOG)[1] == []
+    assert snapshot == {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+    scaffold_regenerate.check_regenerate(repo, CATALOG)
+    python = connector_builder_support.install_connector(repo, tmp_path)
+    subprocess.run(
+        [
+            str(python),
+            "-c",
+            f"import {package.name}.api_client, {package.name}.cli_client",
+        ],
+        cwd=repo,
+        check=True,
+    )
+    _run_generated_tests(repo)
+    committed = connector_builder_support.committed_copy(repo, tmp_path, "gated")
+    effects = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from pipelines_hooks.connector import effects; sys.exit(effects.main([]))",
+        ],
+        cwd=committed,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(python)},
+    )
+    assert effects.returncode == 0, effects.stdout + effects.stderr
+
+
+# spec: SCION-CONNECTOR-BUILDER-R036
+def test_a_hand_written_api_package_file_is_kept_through_regeneration(
+    tmp_path, monkeypatch
+):
+    repo = _old_layout_repo(tmp_path, _rest_brief())
+    package = next(p.parent for p in repo.glob("*/api_client.py"))
+    init = package / "api" / "__init__.py"
+    init.parent.mkdir()
+    hand = '"""Hand-written."""\n\nHELPER = 1\n'
+    init.write_text(hand, encoding="utf-8")
+    _held(monkeypatch)
+
+    scaffold_regenerate.regenerate(None, repo, CATALOG)
+    scaffold_regenerate.regenerate(None, repo, CATALOG)
+    scaffold_regenerate.check_regenerate(repo, CATALOG)
+
+    assert init.read_text(encoding="utf-8") == hand
+    listed = json.loads((repo / "connector/generated.json").read_text(encoding="utf-8"))
+    assert f"{package.name}/api/__init__.py" not in listed
+    assert f"{package.name}/api/api_client_operations.py" in listed
+
+
+# spec: SCION-CONNECTOR-BUILDER-R036
+@pytest.mark.parametrize("hand_filed", ["api/api_client_operations.py", "api.py"])
+def test_a_hand_written_file_where_the_api_package_goes_refuses_and_nothing_changes(
+    tmp_path, monkeypatch, hand_filed
+):
+    repo = _old_layout_repo(tmp_path, _rest_brief())
+    package = next(p.parent for p in repo.glob("*/api_client.py"))
+    mine = package / hand_filed
+    mine.parent.mkdir(exist_ok=True)
+    mine.write_text("HELPER = 1\n", encoding="utf-8")
+    _held(monkeypatch)
+    before = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+
+    for attempt in (
+        lambda: scaffold_regenerate.regenerate(None, repo, CATALOG),
+        lambda: scaffold_regenerate.check_regenerate(repo, CATALOG),
+    ):
+        with pytest.raises(BriefError) as refused:
+            attempt()
+        assert refused.value.code == "REGENERATE_HAND_FILED"
+        assert f"{package.name}/{hand_filed}" in str(refused.value)
+    assert before == {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}

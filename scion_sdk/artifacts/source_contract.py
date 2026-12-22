@@ -25,7 +25,8 @@ def render_source_contract(
     """
     lines = [f"@prefix ac: <{AC}> ."]
     expected = []
-    for value in sorted(values, key=lambda item: str(item.get("uri", ""))):
+    declared = [value for value in values if not _is_unmapped(value)]
+    for value in sorted(declared, key=lambda item: str(item.get("uri", ""))):
         expected.append(_render_descriptor(connector, value, lines))
     rendered = "\n".join(lines) + "\n"
     parsed = parse_access_contracts(rendered)
@@ -34,6 +35,19 @@ def render_source_contract(
     for contract, descriptor in zip(parsed, expected, strict=True):
         _verify_round_trip(connector, contract, descriptor)
     return rendered
+
+
+def _is_unmapped(descriptor: Mapping[str, object]) -> bool:
+    """True for a descriptor derived from a tool that matches no ontology class.
+
+    It stays in ``connector://resources`` and has no access contract. A declared
+    descriptor is never skipped: a wrong class in one still refuses the pack.
+    """
+    return (
+        descriptor.get("origin") == "derived"
+        and descriptor.get("mapping_status") == "unmapped"
+        and not descriptor.get("ontology_class")
+    )
 
 
 def _render_descriptor(

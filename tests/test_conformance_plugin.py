@@ -6,10 +6,11 @@ import sys
 from pathlib import Path
 
 import pytest
-from connector_dist import ORPHAN, build
+from connector_dist import CLIENT, ORPHAN, build
 
 from scion_sdk.connector import resolve_connector
 from scion_sdk.testing._conformance_static import check_error_redaction
+from scion_sdk.testing.approval_path import check_approval_path
 from scion_sdk.testing.conformance import (
     CHECKS,
     REMOVED_PROVIDER_GROUPS,
@@ -86,6 +87,26 @@ def test_breaking_one_property_fails_its_named_check(
     with pytest.raises((AssertionError, ValueError)) as failure:
         run_check(check, resolved)
     assert message in str(failure.value)
+    for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+        sys.modules.pop(name)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.5")
+def test_a_package_ontology_with_an_individual_is_reported_by_schema_vocabulary_only(
+    tmp_path, monkeypatch, caplog
+) -> None:
+    from tests.connector_dist import ONTOLOGY
+
+    resolved = _install(
+        tmp_path,
+        monkeypatch,
+        ontology=ONTOLOGY + "demo:item1 a demo:DemoItem .\n",
+    )
+    from scion_sdk.testing._conformance_declared import check_schema_vocabulary_only
+
+    check_schema_vocabulary_only(resolved)
+    assert "ATTACH_PACK_SCHEMA_INSTANCE_DATA" in caplog.text
+    assert "item1" in caplog.text
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)
 
@@ -205,5 +226,27 @@ def test_startup_check_requires_the_health_route_to_answer(
     monkeypatch.setattr(conformance, "_health_status", lambda mcp: 503)
     with pytest.raises(conformance.ConformanceFailure, match="/health"):
         run_check("startup", resolved)
+    for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+        sys.modules.pop(name)
+
+
+_DELETING_CLIENT = CLIENT.replace(
+    "    def list_items",
+    '''    def delete_item(self, item_id: str) -> dict[str, str]:
+        """Delete one demo item."""
+        return {"id": item_id}
+
+    def list_items''',
+)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
+def test_a_served_connector_runs_a_destructive_tool_only_under_an_approval(
+    tmp_path, monkeypatch
+) -> None:
+    resolved = _install(
+        tmp_path, monkeypatch, extra_files={"client.py": _DELETING_CLIENT}
+    )
+    check_approval_path(resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)

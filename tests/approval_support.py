@@ -19,4 +19,6 @@ def issue(
     tool: str, arguments: Mapping[str, Any] | None, caller: str, **options: Any
 ) -> str:
     """The reference for one call by ``caller``, from the installed test verifier."""
+    if caller in {"alice", "system"}:
+        options.setdefault("tenant", "t1")  # the tenant of this repo's test actor
     return issue_approval(tool, arguments, caller=caller, **options)

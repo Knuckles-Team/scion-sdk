@@ -7,7 +7,7 @@
    "tool": "jellyfin_get_items",
    "record_type": "MediaItem",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasMediaKey",
    "field": "identity",
    "records": [
     {
@@ -26,7 +26,7 @@
    "tool": "hdhomerun_get_recording_rules",
    "record_type": "Recording",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasMediaKey",
    "field": "identity",
    "records": [
     {

@@ -15,7 +15,7 @@ from scion_sdk.manifest.seed_graph import (
     SeedTurtle,
     emit_seed_turtle,
 )
-from scion_sdk.mcp.content import SEED_RESOURCE_URI
+from scion_sdk.mcp.content import SEED_PART_URI
 
 NS = "https://example.test/"
 
@@ -36,7 +36,10 @@ def _declaration() -> SeedGraphDeclaration:
 def test_seed_declaration_round_trips() -> None:
     declaration = _declaration()
     assert declaration.instance_iri.endswith("/1")
-    assert SEED_RESOURCE_URI.format(connector="demo") == "seed://demo/seed.ttl"
+    assert (
+        SEED_PART_URI.format(connector="demo", part="catalog")
+        == "seed://demo/catalog.ttl"
+    )
     with pytest.raises(SeedGraphError) as blank:
         SeedGraphDeclaration(instance_iri="  ")
     assert blank.value.code == "seed_instance_iri_blank"
@@ -123,10 +126,11 @@ async def test_server_registers_seed_and_notifies(tmp_path) -> None:  # type: ig
 
     _, server, _ = _served(tmp_path)
     serve_change_subscriptions(server)
-    uri = "seed://widget-mcp/seed.ttl"
+    uri = "seed://widget-mcp/identity.ttl"
+    catalog = "seed://widget-mcp/catalog.ttl"
     async with Client(server) as client:
-        before = (await client.read_resource(uri))[0].text
-    assert "hasResource" not in before
+        before = {str(r.uri) for r in await client.list_resources()}
+    assert uri in before and catalog not in before
     async with McpTransport().session(TransportEndpoint(in_process=server)) as session:
         assert isinstance(session, ChangeSource)
         assert await session.watch([uri])
@@ -138,7 +142,7 @@ async def test_server_registers_seed_and_notifies(tmp_path) -> None:  # type: ig
             while ChangeEvent("resources") not in seen:
                 seen |= await session.next_changes()
     async with Client(server) as client:
-        after = (await client.read_resource(uri))[0].text
+        after = (await client.read_resource(catalog))[0].text
     assert "urn:scion:seed:hasResource" in after
 
 
@@ -153,8 +157,8 @@ async def test_resource_metadata_carries_digest(tmp_path) -> None:  # type: igno
         listed = [
             r for r in await client.list_resources() if str(r.uri).startswith("seed://")
         ]
-        body = (await client.read_resource("seed://widget-mcp/seed.ttl"))[0].text
-    (resource,) = listed
+        (resource,) = [r for r in listed if str(r.uri).endswith("/identity.ttl")]
+        body = (await client.read_resource(str(resource.uri)))[0].text
     meta = resource.meta or {}
     assert meta["scion/digest"] == hashlib.sha256(body.encode()).hexdigest()
 
@@ -183,7 +187,7 @@ async def test_seed_building_blocks_compose(tmp_path) -> None:  # type: ignore[n
     assert len(declaration.catalog) == 1 and len(declaration.references) == 1
     mcp: FastMCP = FastMCP("seed")
     assert register_seed_resource(mcp, content, lambda: []) is True
-    resource = await mcp.get_resource("seed://widget-mcp/seed.ttl")
+    resource = await mcp.get_resource("seed://widget-mcp/identity.ttl")
     assert DIGEST_META_KEY in (resource.meta or {})
     assert resource_descriptor_source(mcp, content) is None  # no ontology, no sources
     serve_change_subscriptions(mcp)
@@ -213,5 +217,5 @@ async def test_the_seed_waits_for_a_declared_tool_then_is_served(tmp_path) -> No
     assert install_pending_seed(mcp) is False  # the tool is still not registered
     registered.append({"name": "widgets", "ontology_class": NS + "W"})
     assert install_pending_seed(mcp) is True
-    assert await mcp.get_resource("seed://late-mcp/seed.ttl") is not None
+    assert await mcp.get_resource("seed://late-mcp/identity.ttl") is not None
     assert install_pending_seed(mcp) is False  # already served

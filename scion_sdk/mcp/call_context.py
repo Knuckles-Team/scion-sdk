@@ -5,10 +5,19 @@ the actor binding and builds one :class:`ToolExecutionContext` per ``tools/call`
 from the bound actor, the server name and the tool name. Each call owns one
 :class:`OrderedProgress` and one :class:`RequestCache`. A call refuses before
 any backend effect on a blank identity, a destructive operation without an
-approval reference, or a repeated request id. Each call writes one
+approval reference, or a repeated request id. A tool lookup that fails counts
+as destructive, and a call whose tool the gate did not find is answered as
+unknown instead of being dispatched. Each call writes one
 ``tool_call_receipt`` and carries it in ``_meta["scion/receipt"]``; the receipt
 holds no cached value, credential or raw argument. Arbora verifies approvals
 and stores receipts; the SDK keeps no durable store.
+
+A tool may call tools of its own server while it serves a request. Such an
+inner call belongs to the client's call (SCION-CONNECTOR-CONTROL-R969): it is
+not a repeated request, its effects and progress are the client call's, and it
+runs under the client call's approval and confirmation without asking again. An
+inner tool that declares more than the client's tool does (destructive, or an
+owner approval) is refused before it runs.
 """
 
 from __future__ import annotations
@@ -18,25 +27,37 @@ import json
 import logging
 import uuid
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NamedTuple, NoReturn
 
+from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware, MiddlewareContext
+from fastmcp.tools.base import ToolResult
+from fastmcp.tools.function_tool import FunctionTool
 from mcp.shared.exceptions import MCPError
+from mcp.types import TextContent
 
 from scion_sdk.config import setting
 from scion_sdk.identity import ActorType, current_actor
 from scion_sdk.mcp.approval import (
     APPROVAL_CODES,
+    CONFIGURE_HINT,
     ApprovalRefused,
+    approval_id_of,
     gate_scope,
     hold_continuation,
     redeem,
     take_continuation,
+)
+from scion_sdk.mcp.confirmation import (
+    _asked_question,
+    _asker,
+    _judged_below,
+    covered_by_client_call,
 )
 from scion_sdk.mcp.context import (
     ToolExecutionContext,
@@ -44,12 +65,34 @@ from scion_sdk.mcp.context import (
     ToolProgress,
     ctx_log,
 )
-from scion_sdk.mcp.destructive import is_dry_run
+from scion_sdk.mcp.declared_effects import (
+    CONSEQUENCE_VALUES,
+    CONSEQUENCES_META_KEY,
+)
+from scion_sdk.mcp.destructive import (
+    honoured_previews,
+    is_declared_preview,
+)
+from scion_sdk.mcp.dispatch_effect import (
+    EFFECT_BY_CALL_META_KEY,
+    DispatchEffect,
+    _class_of_call,
+    _declared_by_call,
+    _judged_as,
+)
+from scion_sdk.mcp.dispatch_lookup import (
+    dispatched_tool,
+    repeated_typed_arguments,
+    unknown_tool,
+)
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
+from scion_sdk.privacy import sanitize_tool_response
 
 __all__ = [
     "APPROVAL_META_KEY",
+    "APPROVAL_STATE_META_KEY",
+    "EFFECT_META_KEY",
     "RECEIPT_META_KEY",
     "REFUSAL_CODES",
     "ToolContextMiddleware",
@@ -57,10 +100,17 @@ __all__ = [
     "current_tool_context",
     "current_tool_progress",
     "record_effect",
+    "refuse_untouched",
 ]
 
 APPROVAL_META_KEY = "arbora/approval_ref"
 RECEIPT_META_KEY = "scion/receipt"
+#: Request meta by which a caller states that no approval is present.
+APPROVAL_STATE_META_KEY = "scion/approval"
+#: ``stage`` of a refusal that promises that nothing happened.
+_STAGE = "before_effect"
+#: Result meta of a tool whose class depends on the call: the class that ran.
+EFFECT_META_KEY = "scion/effect"
 REFUSAL_CODES = frozenset(
     {
         "invalid_context",
@@ -74,6 +124,8 @@ REFUSAL_CODES = frozenset(
 )
 _LEDGER_ENTRIES = 1024
 _REFUSAL_RPC_CODE = -32000
+#: Tool metadata flags that name a consequence a class alone does not state.
+_CONSEQUENCES = ("owner_approval_required",)
 _logger = logging.getLogger(__name__)
 
 
@@ -90,6 +142,30 @@ class ToolRefusal(Exception):
         return MCPError(_REFUSAL_RPC_CODE, self.code, {"reason": self.code})
 
 
+class _Ceiling(NamedTuple):
+    """What the client's call declares; no call made inside it may declare more."""
+
+    tool: str
+    effect: str
+    consequences: frozenset[str]
+
+
+#: The ceiling of a state that admits nothing stronger than a read.
+_NOTHING = _Ceiling("", "read", frozenset())
+
+
+class _InnerRefusal(MCPError):
+    """An inner call was refused; the client's tool gets it as a plain error.
+
+    An approval of the client's call would not lift it, so it is not passed on
+    as the refusal of that call.
+    """
+
+
+class _Untouched(MCPError):
+    """A tool's own statement that it refused before any effect."""
+
+
 @dataclass
 class _CallState:
     context: ToolExecutionContext
@@ -97,6 +173,12 @@ class _CallState:
     cache: RequestCache[Any]
     effect_receipt_ref: str | None = None
     effect_started: bool = False
+    #: The middleware serving the call, and whether it is still being served.
+    gate: object = None
+    running: bool = True
+    #: The client call's declaration, and the approver of its approval.
+    ceiling: _Ceiling = _NOTHING
+    approver: str | None = None
     counters: dict[str, int] = field(
         default_factory=lambda: {"cache_hits": 0, "notification_loss": 0}
     )
@@ -131,10 +213,6 @@ def _deadline_seconds() -> int:
     return value if isinstance(value, int) and 1 <= value <= 3600 else 300
 
 
-def _approval_reference(meta: dict[str, Any], arguments: dict[str, Any] | None) -> Any:
-    return meta.get(APPROVAL_META_KEY) or (arguments or {}).get("approval_ref")
-
-
 def _asks_for_input(result: Any) -> bool:
     """The call stopped to ask the client for input and will be sent again to continue."""
     return getattr(result, "input_required", None) is not None
@@ -153,26 +231,107 @@ class ToolContextMiddleware(Middleware):
         self._clock = clock or (lambda: datetime.now(UTC))
         self._ledger: OrderedDict[str, str] = OrderedDict()
 
+    async def on_list_tools(
+        self, context: MiddlewareContext[Any], call_next: Any
+    ) -> Any:
+        return [_mark_by_call(tool) for tool in await call_next(context)]
+
     async def on_call_tool(
         self, context: MiddlewareContext[Any], call_next: Any
     ) -> Any:
         fast_ctx = context.fastmcp_context
         tool = str(getattr(context.message, "name", ""))
         meta = _message_meta(fast_ctx)
+        _withhold_meta(fast_ctx)
+        resumed = (_asker(fast_ctx), getattr(fast_ctx, "request_state", None))
+        judged = await _judge(fast_ctx, context.message)
+        if not judged.found:
+            call_next = _refuse_unknown
+        if judged.repeated:
+            # Before the approval, so that a refused call spends none.
+            raise MCPError(
+                _REFUSAL_RPC_CODE,
+                "INVALID_ARGUMENT: params_json repeats a typed argument: "
+                + ", ".join(judged.repeated),
+                {"reason": "INVALID_ARGUMENT"},
+            )
         try:
             execution = self._execution(fast_ctx, tool, meta)
+            outer = self._outer(execution)
             approver = await self._admit(
-                fast_ctx, tool, execution, meta, context.message.arguments
+                tool, execution, meta, judged, context.message.arguments, outer, resumed
             )
         except ToolRefusal as refusal:
-            raise refusal.to_error() from None
-        with gate_scope(approver) if approver else nullcontext():
-            result = await self._serve(
-                fast_ctx, tool, execution, meta, context, call_next
-            )
-        if approver and _asks_for_input(result):
+            raise _gate_refusal(refusal.code, judged, _state.get()) from None
+        state = self._state_for(execution, fast_ctx, outer)
+        preview = is_declared_preview(context.message.arguments, judged.previews)
+        ceiling = outer.ceiling if outer else _ceiling(tool, judged)
+        if preview:
+            # A dry run changes nothing, so nothing inside it may change anything.
+            state.ceiling = _Ceiling(tool, "dry run", frozenset())
+        else:
+            state.ceiling = ceiling
+            state.approver = approver or (outer.approver if outer else None)
+        # A call its own declaration puts below destructive is not asked about.
+        lowered = bool(judged.because) and not judged.destructive
+        covered = not preview and bool(outer and outer.approver)
+        if outer is not None and not preview and not judged.read_only:
+            # Once an inner call above read is entered, the outer call may no
+            # longer say that nothing happened.
+            outer.effect_started = True
+        with (
+            gate_scope(approver) if approver else nullcontext(),
+            covered_by_client_call() if covered else nullcontext(),
+            _judged_below() if lowered and not covered else nullcontext(),
+            _judged_as(judged.state),
+        ):
+            try:
+                result = await self._serve(
+                    fast_ctx, tool, state, meta, context, call_next
+                )
+            except MCPError as raised:
+                entered = _refusal_after_entry(raised)
+                if outer is not None:
+                    raise _inner(entered) from None
+                # Only the gate, and a tool through refuse_untouched, can say that
+                # nothing happened. Above a read, any other refusal may follow an
+                # effect, so it is an answer and not a request to send again.
+                untouched = isinstance(entered, _Untouched) and not state.effect_started
+                if entered is None or not judged.found or judged.read_only or untouched:
+                    raise (entered or raised) from None
+                result = _failed_after_possible_write(entered)
+            except Exception as exc:
+                if not judged.because or judged.read_only:
+                    raise
+                result = _failed_after_possible_write(exc)
+        if judged.because or (result.meta or {}).get("reason") in REFUSAL_CODES:
+            # A preview changes nothing. Written last: a tool cannot state its own.
+            stated = "read" if preview else _effect(judged)
+            # A question for more input is sent as its own object, with its meta.
+            asked = getattr(result, "input_required", None)
+            target = result if asked is None else asked
+            target.meta = {**(target.meta or {}), EFFECT_META_KEY: stated}
+        if outer is None and approver and _asks_for_input(result):
+            question = _asked_question(result)
+            if question is None or state.effect_started:
+                answer = _failed_after_possible_write(
+                    ToolRefusal("approval_continuation_refused").to_error()
+                )
+                # The effect and receipt of the call that asked stay on the answer.
+                asked = getattr(result, "input_required", None)
+                told = result if asked is None else asked
+                answer.meta = {
+                    **(told.meta or {}),
+                    **(answer.meta or {}),
+                    EFFECT_META_KEY: _effect(judged),
+                }
+                return answer
             hold_continuation(
-                _approval_reference(meta, context.message.arguments), approver
+                str(meta[APPROVAL_META_KEY]),
+                approver,
+                asker=resumed[0],
+                question=question,
+                now=self._clock(),
             )
         return result
 
@@ -180,12 +339,12 @@ class ToolContextMiddleware(Middleware):
         self,
         fast_ctx: Any,
         tool: str,
-        execution: ToolExecutionContext,
+        state: _CallState,
         meta: dict[str, Any],
         context: MiddlewareContext[Any],
         call_next: Any,
     ) -> Any:
-        state = self._state_for(execution, fast_ctx)
+        outer = self._outer(state.context)
         token = _state.set(state)
         reason, outcome = "succeeded", "succeeded"
         try:
@@ -193,6 +352,13 @@ class ToolContextMiddleware(Middleware):
         except ToolRefusal as refusal:
             reason = outcome = refusal.code
             raise refusal.to_error() from None
+        except ToolError as error:
+            refused = _refusal_of(error)
+            reason = str((refused.error.data or {})["reason"]) if refused else "failed"
+            outcome = "uncertain" if state.effect_started else "failed"
+            if refused is None:
+                raise
+            raise refused from None
         except TimeoutError:
             reason = outcome = "deadline_exceeded"
             raise ToolRefusal("deadline_exceeded").to_error() from None
@@ -202,7 +368,14 @@ class ToolContextMiddleware(Middleware):
             raise
         finally:
             _state.reset(token)
-            self._remember(_ledger_key(execution), outcome)
+            state.running = False
+            if outer is None:
+                self._remember(_ledger_key(state.context), outcome)
+            elif state.effect_started:
+                outer.effect_started = True
+                outer.effect_receipt_ref = (
+                    state.effect_receipt_ref or outer.effect_receipt_ref
+                )
             await self._receipt(fast_ctx, state, tool, reason, outcome, meta)
         return _with_receipt(
             result, state, tool, reason, outcome, meta, self._connector
@@ -234,26 +407,50 @@ class ToolContextMiddleware(Middleware):
         except ValueError:
             raise ToolRefusal("invalid_context") from None
 
+    def _outer(self, execution: ToolExecutionContext) -> _CallState | None:
+        """The running call of this server, for this request, that makes this one.
+
+        The state is bound in this process only, so a client cannot claim it. A
+        call made after the client's call ended is not part of it.
+        """
+        state = _state.get()
+        if state is None or state.gate is not self or not state.running:
+            return None
+        same = _ledger_key(state.context) == _ledger_key(execution)
+        return state if same else None
+
     async def _admit(
         self,
-        fast_ctx: Any,
         tool: str,
         execution: ToolExecutionContext,
         meta: dict[str, Any],
+        judged: _Judgement,
         arguments: dict[str, Any] | None = None,
+        outer: _CallState | None = None,
+        resumed: tuple[tuple[str, ...], object] = ((), None),
     ) -> str | None:
         """Admit the call; the approver when an approval was redeemed for it (SCION-CONNECTOR-CONTROL-R944)."""
-        if _ledger_key(execution) in self._ledger:
+        if outer is None and _ledger_key(execution) in self._ledger:
             raise ToolRefusal("recovery_unavailable")
-        if is_dry_run(arguments) or not await _is_destructive(fast_ctx, tool):
+        preview = is_declared_preview(arguments, judged.previews)
+        if outer is not None:
+            if not preview:
+                _require_within(outer.ceiling, tool, judged)
+            return outer.approver if judged.destructive and not preview else None
+        if not judged.destructive or preview:
             return None
-        reference = _approval_reference(meta, arguments)
+        if meta.get(APPROVAL_STATE_META_KEY) == "absent":
+            # The caller says it has not asked anyone: nothing else is consent.
+            raise ToolRefusal("approval_required")
+        reference = meta.get(APPROVAL_META_KEY)
         continued = take_continuation(
             reference,
             tool=tool,
             arguments=arguments,
-            caller=execution.actor_id,
+            asker=resumed[0],
+            question=resumed[1],
             now=self._clock(),
+            default_false_previews=judged.default_false_previews,
         )
         if continued:
             return continued
@@ -263,13 +460,28 @@ class ToolContextMiddleware(Middleware):
                 tool=tool,
                 arguments=arguments,
                 caller=execution.actor_id,
+                tenant=execution.tenant_id,
                 now=self._clock(),
+                default_false_previews=judged.default_false_previews,
             )
         except ApprovalRefused as refused:
             raise ToolRefusal(refused.code) from None
         return redemption.approver
 
-    def _state_for(self, execution: ToolExecutionContext, fast_ctx: Any) -> _CallState:
+    def _state_for(
+        self,
+        execution: ToolExecutionContext,
+        fast_ctx: Any,
+        outer: _CallState | None,
+    ) -> _CallState:
+        if outer is not None:
+            return _CallState(
+                context=execution,
+                progress=outer.progress,
+                cache=outer.cache,
+                gate=self,
+                counters=outer.counters,
+            )
         counters = {"cache_hits": 0, "notification_loss": 0}
 
         async def send(token: str | int, progress: ToolProgress) -> None:
@@ -287,6 +499,7 @@ class ToolContextMiddleware(Middleware):
             context=execution,
             progress=OrderedProgress(execution, send, lambda text: text),
             cache=RequestCache(execution, lambda value: True),
+            gate=self,
         )
         state.counters = counters
         return state
@@ -322,6 +535,22 @@ def _message_meta(fast_ctx: Any) -> dict[str, Any]:
     return {k: v for k, v in dump.items() if v is not None}
 
 
+def _withhold_meta(fast_ctx: Any) -> None:
+    """Take the approval's request meta away from everything the call reaches.
+
+    A proxied tool forwards the request meta to its upstream server, which must
+    never receive an approval proof.
+    """
+    raw = getattr(getattr(fast_ctx, "request_context", None), "meta", None)
+    if not isinstance(raw, dict):
+        return
+    # Only these: the run id (``scion/run``) is read further down the call.
+    for key in [
+        k for k in raw if str(k).startswith("arbora/") or k == APPROVAL_STATE_META_KEY
+    ]:
+        del raw[key]
+
+
 def _ledger_key(execution: ToolExecutionContext) -> str:
     """A request id is only unique within one client's session, so key the ledger by both."""
     return f"{execution.tenant_id}\x00{execution.session_id}\x00{execution.request_id}"
@@ -334,13 +563,247 @@ def _session(fast_ctx: Any) -> str:
         return "local"
 
 
-async def _is_destructive(fast_ctx: Any, tool: str) -> bool:
+class _Judgement(NamedTuple):
+    """What the gate learned about the called tool."""
+
+    found: bool
+    destructive: bool
+    previews: frozenset[str] = frozenset()
+    default_false_previews: frozenset[str] = frozenset()
+    #: Keys of ``params_json`` that name a typed argument of the tool.
+    repeated: tuple[str, ...] = ()
+    read_only: bool = False
+    #: Consequences the tool declares beyond its class.
+    consequences: frozenset[str] = frozenset()
+    #: Why a tool whose class depends on the call has this class; else empty.
+    because: str = ""
+    #: What its class function judged the call by.
+    state: Any = None
+
+
+def _default_false(tool: Any, names: frozenset[str]) -> frozenset[str]:
+    """The declared previews for which ``False`` and no argument are one call."""
+    return frozenset(
+        name
+        for name in names
+        if tool.parameters["properties"][name].get("default") is False
+    )
+
+
+def _previews(tool: Any, arguments: Mapping[str, Any]) -> frozenset[str]:
+    """The preview arguments the called tool declares it honours.
+
+    Only a function of this server can carry the declaration: a proxied, mounted
+    or rewritten tool, and a tool that takes further arguments, has none.
+    """
+    if type(tool) is not FunctionTool:
+        return frozenset()
+    schema = tool.parameters
+    properties = schema.get("properties", {})
+    if schema.get("additionalProperties") is not False:
+        return frozenset()
+    return honoured_previews(tool.fn, properties, arguments.get("action"))
+
+
+async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
+    """Whether the call's tool was found, and whether it must be approved.
+
+    A lookup that fails says nothing about the tool, so it counts as
+    destructive (SCION-CONNECTOR-CONTROL-R944.2).
+    """
     try:
-        found = await fast_ctx.fastmcp.get_tool(tool)
+        tool = await dispatched_tool(fast_ctx.fastmcp, message)
     except Exception:
-        return False
-    annotations = getattr(found, "annotations", None)
-    return bool(getattr(annotations, "destructive_hint", False))
+        _logger.warning(
+            "tool lookup failed; the call is treated as destructive", exc_info=True
+        )
+        return _Judgement(True, True)
+    annotations = getattr(tool, "annotations", None)
+    destructive = bool(getattr(annotations, "destructive_hint", False))
+    read_only = bool(getattr(annotations, "read_only_hint", False))
+    because, state = "", None
+    classify = _declared_by_call(getattr(tool, "fn", None))
+    if classify is not None:
+        _require_flaggable(tool)
+        effect, because, state = await _class_of_call(classify, message.arguments)
+        destructive = effect is DispatchEffect.DESTRUCTIVE
+        read_only = effect is DispatchEffect.READ
+    previews = _previews(tool, message.arguments or {})
+    return _Judgement(
+        tool is not None,
+        destructive,
+        previews,
+        _default_false(tool, previews),
+        repeated_typed_arguments(getattr(tool, "fn", None), message.arguments),
+        read_only,
+        frozenset(
+            name
+            for name in _CONSEQUENCES
+            if (getattr(tool, "meta", None) or {}).get(name) is True
+        ),
+        because,
+        state,
+    )
+
+
+def _require_flaggable(tool: Any) -> None:
+    """A per-call class only lowers a destructive tool with no further consequence."""
+    meta = getattr(tool, "meta", None) or {}
+    named = [name for name in _CONSEQUENCES if meta.get(name) is True]
+    destructive = getattr(tool.annotations, "destructive_hint", False)
+    if not destructive or named:
+        raise ValueError(
+            f"{tool.name}: effect_by_call needs a destructive tool without "
+            "an owner approval"
+        )
+    declared = meta.get(CONSEQUENCES_META_KEY)
+    if not isinstance(declared, list) or not all(
+        isinstance(value, str) and value in CONSEQUENCE_VALUES for value in declared
+    ):
+        raise ValueError(
+            f"{tool.name}: effect_by_call needs declared consequences, a list of "
+            f"{sorted(CONSEQUENCE_VALUES)}"
+        )
+
+
+def _mark_by_call(tool: Any) -> Any:
+    """``tool`` as listed: its meta says when its class depends on the call."""
+    if _declared_by_call(getattr(tool, "fn", None)) is None:
+        # Only a class function makes the flag true; a copied one is dropped.
+        if EFFECT_BY_CALL_META_KEY not in (tool.meta or {}):
+            return tool
+        meta = {k: v for k, v in tool.meta.items() if k != EFFECT_BY_CALL_META_KEY}
+        return tool.model_copy(update={"meta": meta})
+    _require_flaggable(tool)
+    meta = {**(tool.meta or {}), EFFECT_BY_CALL_META_KEY: True}
+    return tool.model_copy(update={"meta": meta})
+
+
+def _refusal_of(error: BaseException) -> MCPError | None:
+    """The refusal a tool raised, which FastMCP wrapped in a plain error."""
+    cause = error.__cause__ if isinstance(error, ToolError) else error
+    if isinstance(cause, ToolRefusal):
+        return cause.to_error()
+    if isinstance(cause, _InnerRefusal):
+        return None
+    if isinstance(cause, MCPError) and _reason_of(cause):
+        return cause
+    return None
+
+
+def _reason_of(error: MCPError) -> str:
+    """The closed refusal code of ``error``, else empty."""
+    data = error.error.data
+    reason = data.get("reason") if isinstance(data, dict) else None
+    return reason if isinstance(reason, str) and reason in REFUSAL_CODES else ""
+
+
+def _refusal_after_entry(error: MCPError) -> MCPError | None:
+    """``error`` as a refusal from inside a tool: its closed code and nothing else.
+
+    A downstream server's ``effect``, ``stage`` or ``because`` is not taken.
+    """
+    if isinstance(error, _Untouched):
+        return error
+    reason = _reason_of(error)
+    if not reason:
+        return None
+    return MCPError(error.error.code, error.error.message, {"reason": reason})
+
+
+def _inner(refusal: MCPError | None) -> MCPError:
+    """An inner call's refusal, which the client's tool gets as a plain error."""
+    error = refusal.error if refusal else None
+    return _InnerRefusal(
+        error.code if error else _REFUSAL_RPC_CODE,
+        error.message if error else "refused",
+        error.data if error else None,
+    )
+
+
+def refuse_untouched(code: str = "approval_required") -> NoReturn:
+    """Refuse from inside a tool that has done nothing yet.
+
+    The caller is told that nothing happened, and may ask for the approval and
+    send the call again. Call it only before the first effect.
+
+    Raises:
+        RuntimeError: an effect of this call was already recorded.
+    """
+    state = _state.get()
+    if state is None or state.effect_started:
+        raise RuntimeError("refuse_untouched: only in a tool that has had no effect")
+    if code not in REFUSAL_CODES:
+        raise ValueError("unknown refusal code")
+    data = {"reason": code, "stage": _STAGE}
+    if code == "approval_required":
+        data["effect"] = "destructive"
+    raise _Untouched(_REFUSAL_RPC_CODE, code, data)
+
+
+def _failed_after_possible_write(error: Exception) -> ToolResult:
+    """The error answer of a tool that ran and may have written, as a result.
+
+    A raised error carries no meta, and the caller must learn the effect. A
+    refusal keeps its code and data there. The text is redacted like that of a
+    raised error.
+    """
+    meta: dict[str, Any] = {}
+    if isinstance(error, MCPError):
+        meta = {"scion/code": error.error.code, **(error.error.data or {})}
+    text = str(sanitize_tool_response(str(error)))
+    return ToolResult(
+        content=[TextContent(type="text", text=text)],
+        meta=meta or None,
+        is_error=True,
+    )
+
+
+def _gate_refusal(code: str, judged: _Judgement, running: object) -> MCPError:
+    """A refusal before the tool is entered; only it promises that nothing happened.
+
+    A call made inside a running call gets the plain inner refusal instead.
+    """
+    data = {"reason": code, "stage": _STAGE}
+    if code == "approval_required":
+        data |= {"effect": "destructive", "because": judged.because or "declared"}
+    if code == "approval_verifier_unconfigured":
+        data["configure"] = CONFIGURE_HINT
+    if getattr(running, "running", False):
+        return _InnerRefusal(_REFUSAL_RPC_CODE, code, {"reason": code})
+    return MCPError(_REFUSAL_RPC_CODE, code, data)
+
+
+def _effect(judged: _Judgement) -> str:
+    if judged.destructive:
+        return "destructive"
+    return "read" if judged.read_only else "write"
+
+
+def _ceiling(tool: str, judged: _Judgement) -> _Ceiling:
+    return _Ceiling(tool, _effect(judged), judged.consequences)
+
+
+def _declared(effect: str, consequences: frozenset[str]) -> str:
+    return ", ".join([effect, *sorted(consequences)])
+
+
+def _require_within(ceiling: _Ceiling, tool: str, judged: _Judgement) -> None:
+    """Refuse an inner tool that declares more than the client's tool does."""
+    hidden = judged.destructive and ceiling.effect != "destructive"
+    if not hidden and judged.consequences <= ceiling.consequences:
+        return
+    raise _InnerRefusal(
+        _REFUSAL_RPC_CODE,
+        f"approval_required: {ceiling.tool} "
+        f"({_declared(ceiling.effect, ceiling.consequences)}) may not call {tool} "
+        f"({_declared(_effect(judged), judged.consequences)})",
+        {"reason": "approval_required"},
+    )
+
+
+async def _refuse_unknown(context: MiddlewareContext[Any]) -> Any:
+    raise unknown_tool(context.message.name)
 
 
 def _receipt_body(
@@ -371,7 +834,7 @@ def _receipt_body(
         "last_sequence": result.last_sequence,
         "terminal_reason": reason,
         "state": result.state,
-        "approval_ref": meta.get(APPROVAL_META_KEY),
+        "approval_ref": approval_id_of(meta.get(APPROVAL_META_KEY)),
         "effect_receipt_ref": result.effect_receipt_ref,
         "counters": dict(state.counters),
     }

@@ -100,6 +100,11 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T095 SCION-CONNECTOR-BUILDER-R046 A generated connector declares what it provides.
 - [ ] T096 SCION-CONNECTOR-BUILDER-R047 The README is rendered from a typed profile and the served tools: the profile model, the render, the `readme` command, the drift check and the generated README test.
 - [ ] T097 SCION-CONNECTOR-BUILDER-R040.1 A previous-release tool is covered only by a declared successor, never by a name prefix.
+- [ ] T137 SCION-CONNECTOR-BUILDER-R051 A generated path argument is one escaped segment.
+- [ ] T138 SCION-CONNECTOR-BUILDER-R052 Every answer of a generated operation is an object.
+- [ ] T139 SCION-CONNECTOR-BUILDER-R053 A generated client produces the refusals its contracts declare.
+- [ ] T140 SCION-CONNECTOR-BUILDER-R054 Run the connector's tests and the effect gate in `check`.
+- [ ] T141 SCION-CONNECTOR-BUILDER-R055 An API key can be sent in a header.
 - [ ] T128 [US3] SCION-CONNECTOR-BUILDER-R015.6 Every generated operation that is not a read states it, where the fleet effect gate reads it.
 - [ ] T129 [US7] SCION-CONNECTOR-BUILDER-R048.1 The SDK derives three roles from the effects of the served tools.
 - [ ] T099 [US7] SCION-CONNECTOR-BUILDER-R048.2 A brief can declare domain roles as data.
@@ -150,3 +155,8 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
   - Outcome: The test must build a brief with three good links and load one brief for each refusal.
   - Refusal triggers: LINK_CONTRACT_UNKNOWN, LINK_ROLE_CLASS_MISMATCH, LINK_EDGE_TARGET_INVALID.
   - Accept: `pytest tests/test_builder_link_edges.py::test_a_link_outside_the_registry_is_refused_at_load -q`.
+- [ ] T137 [US7] SCION-CONNECTOR-BUILDER-R048.10 Replace written prompts by roles with a checked plan.
+  - Files: `scion_sdk/connector_builder/agents.py`, new: `tests/connector_builder/test_agent_replacement.py`.
+  - Outcome: The command must remove a prompt only when its tools, its callers and its text each have a named place.
+  - Refusal triggers: AGENT_TOOL_UNCOVERED, AGENT_REPLACEMENT_MISSING, AGENT_TEXT_UNPLACED, AGENT_MIXED_WITHOUT_REASON.
+  - Accept: `pytest tests/connector_builder/test_agent_replacement.py::test_a_written_prompt_goes_only_with_a_named_replacement -q`.

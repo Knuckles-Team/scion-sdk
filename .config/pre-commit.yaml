@@ -122,7 +122,7 @@ repos:
     stages: [manual]
   - id: mkdocs-build
     name: documentation build (strict)
-    entry: bash -c 'bash scripts/bootstrap_pipeline_theme.sh && uv run --frozen --no-sync --group docs mkdocs build --strict -d "$(mktemp -d)"'
+    entry: bash -c 'uv run --frozen --no-sync --group docs mkdocs build --strict -d "$(mktemp -d)"'
     language: system
     pass_filenames: false
     always_run: true

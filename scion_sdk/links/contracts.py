@@ -17,6 +17,7 @@ from scion_sdk.links.model import LinkContract, LinkContractError, LinkMode
 from scion_sdk.manifest.link_vocabulary import (
     HAS_LINK_KEY,
     LINK_KEY_NODE_TYPE,
+    PEER_KEY_RELATIONSHIPS,
     LinkRole,
 )
 
@@ -24,6 +25,7 @@ __all__ = [
     "HAS_LINK_KEY",
     "LINK_CONTRACTS",
     "LINK_KEY_NODE_TYPE",
+    "PEER_KEY_RELATIONSHIPS",
     "LinkContract",
     "LinkContractError",
     "LinkMode",

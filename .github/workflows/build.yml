@@ -33,22 +33,21 @@ jobs:
       - name: Set up the pinned Python toolchain
         uses: ./.github/actions/setup-uv
         id: wheel_toolchain
-      - name: Build the wheel twice
-        run: |
-          uv build --wheel --out-dir dist-primary
-          uv build --wheel --out-dir dist-reproduction
-      - name: Require byte-identical wheels
-        run: |
-          python3 -c "from hashlib import sha256; from pathlib import Path; a=sorted(Path('dist-primary').glob('*.whl')); b=sorted(Path('dist-reproduction').glob('*.whl')); assert len(a)==len(b)==1 and a[0].name==b[0].name; assert sha256(a[0].read_bytes()).digest()==sha256(b[0].read_bytes()).digest(), 'wheel is not reproducible'; print('reproducible', a[0].name)"
-          mkdir dist
-          cp dist-primary/*.whl dist/
-      # A release publishes the wheel and the source distribution together, so
-      # PyPI never shows a half-published version.
-      - name: Build the source distribution
+      # SCION-QUALITY-RELEASE-R008: one canonical build path for the candidate
+      # and the published artifact. The script exports the checked-out commit
+      # with git archive (a working-tree build packs whatever sits there),
+      # builds the wheel and the sdist twice each, requires the two wheels
+      # byte-identical, normalizes both sdists — the backend stamps build time
+      # and the builder into them, so a raw sdist never reproduces — and
+      # refuses any file the commit does not track. The local candidate is
+      # built by the same script, so the smoke-tested bytes and the published
+      # bytes are the same bytes. A release publishes the wheel and the source
+      # distribution together, so PyPI never shows a half-published version.
+      - name: Build the wheel and the sdist twice, reproducibly
         run: |
           set -euo pipefail
-          uv build --sdist --out-dir dist
-          python3 -c "from pathlib import Path; w=sorted(Path('dist').glob('*.whl')); s=sorted(Path('dist').glob('*.tar.gz')); assert len(w)==1 and len(s)==1, (w, s); ver=w[0].name.split('-')[1]; assert s[0].name.endswith(f'-{ver}.tar.gz'), (w, s); print('sdist', s[0].name)"
+          bash scripts/release_build.sh "$(git rev-parse HEAD)" dist
+          python3 -c "from pathlib import Path; w=sorted(Path('dist').glob('*.whl')); s=sorted(Path('dist').glob('*.tar.gz')); assert len(w)==len(s)==1, (w, s); ver=w[0].name.split('-')[1]; assert s[0].name.endswith(f'-{ver}.tar.gz'), (w, s); print('pair', w[0].name, s[0].name)"
       # The pinned engine wheel from PyPI (scripts/engine_release.json). The
       # rolling engine-main release replaces its asset on every engine main build.
       - name: Download the pinned medulla engine wheel (PyPI)

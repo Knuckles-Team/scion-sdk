@@ -18,8 +18,10 @@ from typing import TypeVar
 
 from medulla.generated.source_ingestion import (
     SourceIngestionReceipt,
+    SourceIngestionRequest,
     SourceIngestStatus,
 )
+from pydantic import Field
 
 from scion_sdk.ingest._service_support import (
     _guard,
@@ -27,7 +29,7 @@ from scion_sdk.ingest._service_support import (
     _running_loop,
     _validate_status,
 )
-from scion_sdk.ingest.contract import require_accepted
+from scion_sdk.ingest.contract import _write_refusal, require_accepted
 from scion_sdk.ingest.errors import (
     IngestConflictError,
     IngestError,
@@ -37,13 +39,29 @@ from scion_sdk.ingest.model import ChangeSet, Entity, IngestBinding
 from scion_sdk.ingest.records import media_entity
 from scion_sdk.ingest.request import build_request
 from scion_sdk.ingest.transport import IngestTransport
+from scion_sdk.ingest.unmapped import count_unmapped
 
-__all__ = ["DEFAULT_ATTEMPTS", "DEFAULT_SYNC_TIMEOUT_S", "KnowledgeIngest"]
+__all__ = [
+    "DEFAULT_ATTEMPTS",
+    "DEFAULT_SYNC_TIMEOUT_S",
+    "IngestReceipt",
+    "KnowledgeIngest",
+]
 
 DEFAULT_ATTEMPTS = 3
 DEFAULT_SYNC_TIMEOUT_S = 30.0
 _MESSAGE_LIMIT = 300
 _T = TypeVar("_T")
+
+
+class IngestReceipt(SourceIngestionReceipt):
+    """A receipt of a batch that sent fields the pack does not declare.
+
+    ``unmapped_fields`` counts records by ``Type.field``; it is not part of the
+    engine's receipt and is left out of a dump.
+    """
+
+    unmapped_fields: dict[str, int] = Field(default_factory=dict, exclude=True)
 
 
 class KnowledgeIngest:
@@ -183,7 +201,28 @@ class KnowledgeIngest:
             previous=status.accepted_checkpoint,
             extra_entities=media,
         )
-        return await _guard(self._transport.submit(request))
+        unmapped = count_unmapped(
+            binding.connector,
+            (
+                (record.mapping_reference.rsplit("/", 1)[-1], record.payload)
+                for record in request.records
+            ),
+        )
+        receipt = await _guard(self._write(binding, request))
+        if not unmapped:
+            return receipt
+        return IngestReceipt.model_construct(**dict(receipt), unmapped_fields=unmapped)
+
+    async def _write(
+        self, binding: IngestBinding, request: SourceIngestionRequest
+    ) -> SourceIngestionReceipt:
+        try:
+            return await self._transport.submit(request)
+        except RuntimeError as error:
+            refusal = _write_refusal(binding, error)
+            if refusal is None:
+                raise
+            raise refusal from error
 
     async def _store_media(
         self, binding: IngestBinding, changes: ChangeSet

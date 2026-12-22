@@ -1,7 +1,7 @@
 {
  "medulla_version": "3.3.6",
  "source": "the non-optional CoreSpec ontologies of crates/medulla-graph-schema-sources/src/lib.rs plus the contract classes of crates/medulla-decision-run-types/src/ontology.rs",
- "source_commit": "a9da049fb194d4c3fce778d2f44dcac6cbede765",
+ "source_commit": "6cb1183486aa297ecf61867822adb7fd1ab76d47",
  "classes": [
   "http://purl.obolibrary.org/obo/BFO_0000001",
   "http://purl.obolibrary.org/obo/BFO_0000002",
@@ -2392,6 +2392,11 @@
    ]
   },
   {
+   "iri": "https://knuckles-team.github.io/ontology/core#aliasKeyRecord",
+   "domain": [],
+   "range": []
+  },
+  {
    "iri": "https://knuckles-team.github.io/ontology/core#aliasOf",
    "domain": [
     "http://purl.obolibrary.org/obo/BFO_0000001"
@@ -3659,6 +3664,11 @@
    ]
   },
   {
+   "iri": "https://knuckles-team.github.io/ontology/core#deviceKeyRecord",
+   "domain": [],
+   "range": []
+  },
+  {
    "iri": "https://knuckles-team.github.io/ontology/core#diagnosedWith",
    "domain": [
     "https://knuckles-team.github.io/ontology/core#Patient"
@@ -4305,6 +4315,13 @@
    ]
   },
   {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasAliasKey",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LinkKey"
+   ]
+  },
+  {
    "iri": "https://knuckles-team.github.io/ontology/core#hasAncestor",
    "domain": [
     "http://purl.obolibrary.org/obo/BFO_0000001"
@@ -4483,6 +4500,13 @@
    ]
   },
   {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasDeviceKey",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LinkKey"
+   ]
+  },
+  {
    "iri": "https://knuckles-team.github.io/ontology/core#hasDistribution",
    "domain": [
     "https://knuckles-team.github.io/ontology/core#Dataset"
@@ -4596,6 +4620,20 @@
    ]
   },
   {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasHostKey",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LinkKey"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasHostnameKey",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LinkKey"
+   ]
+  },
+  {
    "iri": "https://knuckles-team.github.io/ontology/core#hasI9",
    "domain": [
     "https://knuckles-team.github.io/ontology/core#Employee"
@@ -4675,6 +4713,13 @@
    ],
    "range": [
     "https://knuckles-team.github.io/ontology/core#Marking"
+   ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hasMediaKey",
+   "domain": [],
+   "range": [
+    "https://knuckles-team.github.io/ontology/core#LinkKey"
    ]
   },
   {
@@ -5114,11 +5159,21 @@
    ]
   },
   {
+   "iri": "https://knuckles-team.github.io/ontology/core#hostKeyRecord",
+   "domain": [],
+   "range": []
+  },
+  {
    "iri": "https://knuckles-team.github.io/ontology/core#hostedOn",
    "domain": [],
    "range": [
     "https://knuckles-team.github.io/ontology/core#Server"
    ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#hostnameKeyRecord",
+   "domain": [],
+   "range": []
   },
   {
    "iri": "https://knuckles-team.github.io/ontology/core#hostsSoftware",
@@ -5790,6 +5845,11 @@
    "range": [
     "https://knuckles-team.github.io/ontology/core#StrategicGoal"
    ]
+  },
+  {
+   "iri": "https://knuckles-team.github.io/ontology/core#mediaKeyRecord",
+   "domain": [],
+   "range": []
   },
   {
    "iri": "https://knuckles-team.github.io/ontology/core#medicalEnrolledIn",

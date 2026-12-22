@@ -221,13 +221,25 @@ def _module_level_bindings(
             yield f"{where}:{node.lineno} aliases old name {name}"
 
 
+def _last_release() -> str:
+    """The newest release tag; without tags, the commit of the version before this one.
+
+    The second rule reaches at least as far back as the first, so a clone
+    without tags never checks less.
+    """
+    if tags := _git("tag", "--sort=-creatordate").split():
+        return tags[0]
+    bumps = _git("log", "--format=%H", "-G^version = ", "--", "pyproject.toml")
+    versions = bumps.split()
+    assert len(versions) > 1, "the clone holds no earlier release: fetch its history"
+    return versions[1]
+
+
 @pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R046.1")
 def test_table_covers_every_renamed_file_since_the_last_tag() -> None:
     """Every consumer-visible rename since the last tag is in the table, and
     every module row of the table is a rename the history shows."""
-    tags = _git("tag", "--sort=-creatordate").split()
-    assert tags, "no release tag to measure renames against"
-    last_tag = tags[0]
+    last_tag = _last_release()
     table_pairs = {(entry["old"], entry["new"]) for entry in _table()}
     for old, new in _renames([f"{last_tag}..HEAD"]):
         old_dotted, new_dotted = _dotted(old), _dotted(new)

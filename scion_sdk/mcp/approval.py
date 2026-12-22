@@ -3,10 +3,12 @@
 A tool whose effect is destructive or owner-approved runs only after its approval
 reference redeems. The reference is the JSON text of an :class:`ApprovalProof`
 naming the tool, the digest of the call's arguments, the caller and an expiry; a
-reference for any other call, caller or time is refused. The proof is checked and
-spent by the verifier port the host supplies (:func:`set_approval_verifier`), so
-the SDK holds no approval secret and records nothing durable. With no verifier
-configured every approved call refuses ``approval_verifier_unconfigured``.
+reference for any other call, caller or time is refused. The verifier port
+(:func:`set_approval_verifier`) redeems it in one step, so the SDK holds no
+approval secret and records nothing durable. A connector process gets the
+standard verifier (:mod:`scion_sdk.mcp.approval_redeem`) from its deployment
+configuration. With no verifier every approved call refuses
+``approval_verifier_unconfigured``.
 
 One explicit machine, changed only by :func:`transition`::
 
@@ -16,34 +18,39 @@ One explicit machine, changed only by :func:`transition`::
 
 ``SPENT``, ``REFUSED`` and ``EXPIRED`` are terminal; every other pair refuses
 ``approval_transition_refused``. ``SPENT`` is entered only after the verifier
-accepted the proof and then atomically spent its identifier, so the call
-executes at most once per approval.
+answered that it consumed the proof, so the call executes at most once per
+approval. Redemption proves that the issuer said yes once; it cannot stop a
+connector that acts without asking.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterator, Mapping
+import logging
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, NamedTuple, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
-from scion_sdk.identity import ANONYMOUS_ACTOR
+from scion_sdk.identity import ANONYMOUS_ACTOR, current_actor
 
 __all__ = [
     "APPROVAL_CODES",
-    "DIGEST_EXCLUDED",
+    "CONFIGURE_HINT",
     "ApprovalProof",
     "ApprovalRefused",
     "ApprovalState",
+    "ApprovalVerdict",
     "ApprovalVerifier",
+    "Dispatcher",
     "Redemption",
     "approval_gated_tools",
+    "approval_id_of",
     "approval_verifier",
     "call_digest",
     "current_approver",
@@ -56,6 +63,8 @@ __all__ = [
     "transition",
 ]
 
+_logger = logging.getLogger(__name__)
+
 #: The typed codes an approval refuses with.
 APPROVAL_CODES = frozenset(
     {
@@ -63,6 +72,9 @@ APPROVAL_CODES = frozenset(
         "approval_unbound",
         "approval_expired",
         "approval_spent",
+        "approval_unconfirmed",
+        "approval_not_a_person",
+        "approval_continuation_refused",
         "approval_verifier_unconfigured",
         "approval_transition_refused",
         "approval_self_approved",
@@ -71,9 +83,24 @@ APPROVAL_CODES = frozenset(
     }
 )
 
-#: Arguments that are not part of what an approval binds: the reference itself,
-#: the confirmation flag, and the preview flag (a preview needs no approval).
-DIGEST_EXCLUDED = frozenset({"approval_ref", "confirm", "dry_run", "dryRun"})
+#: What a refusal for a missing verifier tells the operator.
+CONFIGURE_HINT = (
+    "destructive tools need an approval issuer: set CONNECTOR_APPROVAL_URL, "
+    "CONNECTOR_APPROVAL_CONNECTOR and CONNECTOR_APPROVAL_TOKEN_FILE (or "
+    "CONNECTOR_APPROVAL_TOKEN_URL, _CLIENT_ID, _CLIENT_SECRET_REF and "
+    "_AUDIENCE) in the connector's deployment"
+)
+
+#: Longer than any proof; a longer reference is not parsed at all.
+_MAX_REFERENCE = 16_384
+
+
+class Dispatcher(NamedTuple):
+    """The one principal that may make a call for another caller."""
+
+    issuer: str
+    tenant: str
+    actor_id: str
 
 
 class ApprovalState(StrEnum):
@@ -121,27 +148,46 @@ class ApprovalProof(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     approval_id: str = Field(min_length=1, max_length=128)
+    tenant: str = Field(min_length=1, max_length=256)
+    #: The server registration the proof was issued for.
+    connector: str = Field(min_length=1, max_length=256)
     tool: str = Field(min_length=1, max_length=256)
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    #: The person or agent that started the call.
     caller: str = Field(min_length=1, max_length=256)
-    expires_at: datetime
+    expires_at: AwareDatetime
     evidence: str = Field(min_length=1, max_length=8192)
+
+
+class ApprovalVerdict(BaseModel):
+    """The issuer's yes: who approved, and the facts an own approval turns on."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore", strict=True)
+
+    approver: str = Field(min_length=1, max_length=512)
+    #: The approving person's directory id; empty when no person approved.
+    person: str = Field(max_length=512)
+    #: The issuer's own answer: the approver is the person who started the call.
+    own_approval: bool
+    sole_approver_in_person: bool
 
 
 @runtime_checkable
 class ApprovalVerifier(Protocol):
-    """The port the host supplies; arbora owns the one implementation.
+    """The port that redeems a proof.
 
-    ``verify`` returns the principal that approved when ``evidence`` is genuine for
-    exactly the bound fields of the proof (identifier, tool, digest, caller,
-    expiry), and ``None`` when it is not or no approval was granted. ``spend``
-    atomically marks the identifier spent and returns ``False`` when it already
-    was, so two calls racing on one approval cannot both execute.
+    ``redeem`` consumes the approval for exactly the fields of the proof and
+    answers the verdict, or ``None`` when the issuer refuses. It consumes before
+    it answers, never answers yes twice and may raise :class:`ApprovalRefused`.
+    ``connector`` is the registration this process is; without one nothing is
+    redeemed. ``dispatch_principal`` is the one principal allowed to make a call
+    for another caller, or ``None``.
     """
 
-    async def verify(self, proof: ApprovalProof) -> str | None: ...
+    connector: str | None
+    dispatch_principal: Dispatcher | None
 
-    async def spend(self, approval_id: str) -> bool: ...
+    async def redeem(self, proof: ApprovalProof) -> ApprovalVerdict | None: ...
 
 
 _verifier: ApprovalVerifier | None = None
@@ -183,18 +229,39 @@ def gate_scope(approver: str) -> Iterator[None]:
         _gate_approver.reset(token)
 
 
-def call_digest(tool: str, arguments: Mapping[str, Any] | None) -> str:
-    """The sha256 of the tool name and the canonical arguments an approval binds."""
+def call_digest(
+    tool: str,
+    arguments: Mapping[str, Any] | None,
+    *,
+    default_false_previews: Collection[str] = (),
+) -> str:
+    """The sha256 of the tool name and the canonical arguments an approval binds.
+
+    The issuer of an approval and the gate both use this function. ``dry_run``
+    and ``dryRun`` are ordinary arguments, so an approval for a preview cannot
+    be spent on the real change, nor the reverse.
+
+    ``default_false_previews`` is what the issuer needs to know about the call:
+    the names among ``dry_run``/``dryRun`` that the operation declares it honours
+    (``honours_dry_run``, for this ``action`` of a routed tool) and that default
+    to ``False``. For exactly those, ``False`` and an absent argument are the
+    same call. Only a function of the serving process can honour one (not
+    proxied, mounted or rewritten), with no further arguments and no
+    ``params_json``. An issuer that does not know this leaves it empty; the
+    digest then differs only for a call that spells the ``False`` out, and that
+    call is refused.
+    """
     bound = {
         key: value
         for key, value in (arguments or {}).items()
-        if key not in DIGEST_EXCLUDED
+        if not (key in default_false_previews and value is False)
     }
+    # Plain JSON only: two different values must never give one text.
     text = json.dumps(
         {"tool": tool, "arguments": bound},
         sort_keys=True,
         separators=(",", ":"),
-        default=str,
+        allow_nan=False,
     )
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -213,23 +280,85 @@ async def approval_gated_tools(server: Any) -> list[str]:
     return sorted(gated)
 
 
+def approval_id_of(reference: Any) -> str | None:
+    """The identifier a reference names: all of a reference that may be logged."""
+    if not isinstance(reference, str) or not reference:
+        return None
+    try:
+        return _parse(reference).approval_id
+    except ApprovalRefused:
+        return None
+
+
+def _speaks_for(proof: ApprovalProof, caller: str, tenant: str) -> bool:
+    """The transport actor is the proof's caller, or the configured dispatcher."""
+    if proof.caller == ANONYMOUS_ACTOR.actor_id:
+        return False
+    if proof.caller == caller and proof.tenant == tenant:
+        return True
+    dispatcher = getattr(_verifier, "dispatch_principal", None)
+    actor = current_actor()
+    return (
+        dispatcher is not None
+        and actor.authenticated
+        and caller == actor.actor_id
+        and dispatcher == (actor.issuer, actor.tenant_id, actor.actor_id)
+    )
+
+
+def _digest_matches(
+    proof: ApprovalProof,
+    tool: str,
+    arguments: Mapping[str, Any] | None,
+    default_false_previews: Collection[str],
+) -> bool:
+    try:
+        digest = call_digest(
+            tool, arguments, default_false_previews=default_false_previews
+        )
+    except (TypeError, ValueError):
+        return False
+    return proof.tool == tool and proof.digest == digest
+
+
 def _parse(reference: str) -> ApprovalProof:
     try:
+        if len(reference) > _MAX_REFERENCE:
+            raise ValueError("the reference is too long")
         return ApprovalProof.model_validate(json.loads(reference))
-    except (ValueError, ValidationError, TypeError):
+    except (ValueError, ValidationError, TypeError, RecursionError):
         raise ApprovalRefused("approval_unbound", ApprovalState.REFUSED) from None
 
 
-#: Approvals whose call stopped to ask the client for input and will be sent again
-#: to continue (id -> proof). The continuation is the same call, so it runs without
-#: a second spend, once; nothing is held for a call that ran.
-_continuations: dict[str, tuple[ApprovalProof, str]] = {}
+class _Held(NamedTuple):
+    """One admitted call that stopped at the SDK's own question, before its tool ran."""
+
+    proof: ApprovalProof
+    approver: str
+    asker: tuple[str, ...]
+    #: The one-use value of the question: the identity of the call to continue.
+    question: str
 
 
-def hold_continuation(reference: str, approver: str) -> None:
-    """Remember that the call this redeemed reference admitted is awaiting its continuation."""
+#: Calls waiting for the client's answer (approval id -> held). The answer is the
+#: same execution, so it runs without a second redemption, once.
+_continuations: dict[str, _Held] = {}
+
+
+def hold_continuation(
+    reference: str,
+    approver: str,
+    *,
+    asker: tuple[str, ...],
+    question: str,
+    now: datetime,
+) -> None:
+    """Remember that the call this reference admitted awaits its answer."""
+    for key, held in list(_continuations.items()):
+        if held.proof.expires_at <= now:
+            del _continuations[key]
     proof = _parse(reference)
-    _continuations[proof.approval_id] = (proof, approver)
+    _continuations[proof.approval_id] = _Held(proof, approver, asker, question)
 
 
 def take_continuation(
@@ -237,13 +366,15 @@ def take_continuation(
     *,
     tool: str,
     arguments: Mapping[str, Any] | None,
-    caller: str,
+    asker: tuple[str, ...],
+    question: object,
     now: datetime,
+    default_false_previews: Collection[str] = (),
 ) -> str | None:
-    """The approver, once, when ``reference`` continues a call that stopped for input.
+    """The approver, once, when this is the answer to the held question.
 
-    The held proof must equal the one the call was admitted on (same tool,
-    argument digest and caller) and be in date; it is removed as it is taken.
+    The reference, tool and argument digest must be those the call was admitted
+    on, asked by the same asker with the same one-use value, and in date.
     """
     if not isinstance(reference, str) or not reference:
         return None
@@ -251,17 +382,15 @@ def take_continuation(
         proof = _parse(reference)
     except ApprovalRefused:
         return None
-    entry = _continuations.get(proof.approval_id)
+    held = _continuations.get(proof.approval_id)
     if (
-        entry is None
-        or entry[0] != proof
-        or proof.tool != tool
-        or proof.caller != caller
-        or proof.digest != call_digest(tool, arguments)
+        held is None
+        or (held.proof, held.asker, held.question) != (proof, asker, question)
+        or not _digest_matches(proof, tool, arguments, default_false_previews)
     ):
         return None
     del _continuations[proof.approval_id]
-    return entry[1] if now < proof.expires_at else None
+    return held.approver if now < proof.expires_at else None
 
 
 class Redemption(NamedTuple):
@@ -277,13 +406,15 @@ async def redeem(
     tool: str,
     arguments: Mapping[str, Any] | None,
     caller: str,
+    tenant: str,
     now: datetime,
+    default_false_previews: Collection[str] = (),
 ) -> Redemption:
     """Redeem ``reference`` for this exact call; return ``SPENT`` or raise :class:`ApprovalRefused`.
 
-    ``now`` must be timezone-aware. The verifier is consulted only for a proof
-    already bound to this call and still in date, and the identifier is spent
-    only after the verifier accepted it.
+    ``now`` must be timezone-aware. ``caller`` and ``tenant`` are the
+    authenticated transport actor. The verifier is asked once, and only for a
+    proof already bound to this call and still in date.
     """
     state = ApprovalState.REQUESTED
     if not isinstance(reference, str) or not reference:
@@ -296,21 +427,46 @@ async def redeem(
             "approval_verifier_unconfigured", transition(state, "reject")
         )
     proof = _parse(reference)
+    registration = verifier.connector
     if (
-        proof.tool != tool
-        or proof.caller != caller
-        or not caller
-        or proof.digest != call_digest(tool, arguments)
+        not _speaks_for(proof, caller, tenant)
+        or not registration
+        or proof.connector != registration
+        or not _digest_matches(proof, tool, arguments, default_false_previews)
     ):
         raise ApprovalRefused("approval_unbound", transition(state, "reject"))
     if now >= proof.expires_at:
         raise ApprovalRefused("approval_expired", transition(state, "lapse"))
-    approver = await verifier.verify(proof)
-    if not isinstance(approver, str) or not approver:
-        raise ApprovalRefused("approval_unbound", transition(state, "reject"))
-    if approver == caller:
+    verdict = await _ask(verifier, proof, state)
+    if not verdict.person:
+        raise ApprovalRefused("approval_not_a_person", transition(state, "reject"))
+    own = verdict.own_approval or proof.caller in (verdict.approver, verdict.person)
+    if own and not verdict.sole_approver_in_person:
         raise ApprovalRefused("approval_self_approved", transition(state, "reject"))
     state = transition(state, "verify")
-    if not await verifier.spend(proof.approval_id):
-        raise ApprovalRefused("approval_spent", transition(state, "refuse_spend"))
-    return Redemption(transition(state, "spend"), approver)
+    return Redemption(transition(state, "spend"), verdict.approver)
+
+
+async def _ask(
+    verifier: ApprovalVerifier, proof: ApprovalProof, state: ApprovalState
+) -> ApprovalVerdict:
+    """The issuer's verdict; anything but a clear yes refuses."""
+    try:
+        verdict = await verifier.redeem(proof)
+    except ApprovalRefused:
+        raise
+    except Exception as error:
+        # The kind only: an error's text can hold the token or the answer.
+        _logger.warning(
+            "approval_unconfirmed: %s for approval %s",
+            type(error).__name__,
+            proof.approval_id,
+        )
+        raise ApprovalRefused(
+            "approval_unconfirmed", transition(state, "reject")
+        ) from None
+    if verdict is None:
+        raise ApprovalRefused("approval_unbound", transition(state, "reject"))
+    if not isinstance(verdict, ApprovalVerdict):
+        raise ApprovalRefused("approval_unconfirmed", transition(state, "reject"))
+    return verdict

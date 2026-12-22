@@ -47,7 +47,7 @@ import subprocess  # nosec B404 - fixed argv, no shell
 import sys
 import urllib.error
 import urllib.request
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -92,7 +92,16 @@ from .scaffold_standard import (
     license_text,
     refusal_fields,
 )
-from .scaffold_surface import LINE_LIMIT, _clean, _field, _method, py_literal, tool_name
+from .scaffold_surface import (
+    HOSTILE_VALUES,
+    LINE_LIMIT,
+    RESULT_HELPER,
+    _clean,
+    _field,
+    _method,
+    py_literal,
+    tool_name,
+)
 from .sdk_pin import sdk_pin
 
 __all__ = [
@@ -160,6 +169,7 @@ _REST_REFUSAL_WHEN = {
     "AUTH_FAILED": "the upstream refused the credential",
     "INVALID_ARGUMENT": "the upstream refused the arguments",
     "NOT_FOUND": "no record has the id",
+    "CONFLICT": "the request conflicts with the current state",
     "RATE_LIMITED": "the upstream rate limited the call",
     "TIMEOUT": "the call exceeded its bound",
     "UPSTREAM_UNAVAILABLE": "the upstream is unreachable",
@@ -352,6 +362,7 @@ _UPSTREAM = {
         "base_url_env": {"type": "string"},
         "token_env": {"type": "string"},
         "key_param": {"type": "string"},
+        "key_header": {"type": "string", "pattern": "^[A-Za-z0-9-]+$"},
         "record": _RECORD,
         "sources": {"type": "array", "minItems": 1, "items": _SOURCE},
         "operations": {"type": "array", "minItems": 1, "items": _OPERATION},
@@ -627,6 +638,7 @@ class _Upstream:
     token_env: str
     auth: str
     key_param: str | None
+    key_header: str | None
     record: _Record
     operations: list[Operation]
 
@@ -913,10 +925,12 @@ def _model(
                 "BRIEF_INVALID", f"{where}/auth: a bearer upstream needs a token_env"
             )
         key_param = str(raw.get("key_param") or "")
-        if raw["auth"] == "api_key" and not key_param:
+        key_header = str(raw.get("key_header") or "")
+        if raw["auth"] == "api_key" and bool(key_param) == bool(key_header):
             raise BriefError(
                 "BRIEF_INVALID",
-                f"{where}/key_param: an api_key upstream needs the query parameter its key rides in",
+                f"{where}/key_param: an api_key upstream needs exactly one of key_param "
+                "and key_header",
             )
         try:
             operations = extract_recorded(raw["operations"])
@@ -946,6 +960,7 @@ def _model(
                 token_env=token_env,
                 auth=str(raw["auth"]),
                 key_param=key_param or None,
+                key_header=key_header or None,
                 record=record,
                 operations=operations,
             )
@@ -1328,8 +1343,8 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         for operation in upstream.operations
         for param in operation.params
     )
-    destructive = any(
-        operation.risk == "destructive"
+    writes = any(
+        operation.risk != "read"
         for upstream in upstreams
         for operation in upstream.operations
     )
@@ -1356,21 +1371,28 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         f'"""The {n["Display"]} API operations, generated from the connector brief.',
         "",
         "The SDK serves one MCP tool per public method, one prefix per upstream. The HTTP",
-        "verb in each docstring sets the tool's risk class: GET is read-only, PUT and POST",
-        "write, DELETE is destructive and asks the caller to confirm.",
+        "verb in each docstring sets the tool's risk class: GET is read-only; every other",
+        "operation is declared destructive and asks the caller to confirm.",
         '"""',
         "",
         *[
             f"import {module}"
-            for module in ("csv", "io", "re")
-            if csv_used and (module != "re" or header_used)
+            for module, used in (
+                ("csv", csv_used),
+                ("io", csv_used),
+                ("json", True),
+                ("re", csv_used and header_used),
+            )
+            if used
         ],
         "from typing import Any",
         "",
         "import httpx",
         "from scion_sdk.exceptions import RefusalError",
+        "from scion_sdk.http.errors import HttpProblemError",
+        *(["from scion_sdk.http.paths import build_path"] if guarded else []),
     ]
-    if destructive:
+    if writes:
         parts.append("from scion_sdk.mcp.destructive import destructive_operation")
     parts += [
         "",
@@ -1380,9 +1402,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         "    return {key: value for key, value in values.items() if value is not None}",
         "",
         "",
-        "def _result(response: Any) -> dict[str, Any]:",
-        '    """The decoded body, or an empty object for a reply with no body."""',
-        '    return response.json() if getattr(response, "content", b"") else {}',
+        *RESULT_HELPER,
         "",
         "",
         *_decoders(csv_used, text_used, header_used),
@@ -1392,6 +1412,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         '    """One request: transport failures and error replies become the typed refusals."""',
         "    try:",
         "        response = call(*args, **kwargs)",
+        "        status = response.status_code",
         "    except httpx.TimeoutException:",
     ]
     parts += _raise_refusal(
@@ -1404,25 +1425,53 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         _REST_REFUSAL_WHEN["UPSTREAM_UNAVAILABLE"],
         chained=True,
     )
-    parts += ["    if response.status_code == 429:"]
+    # The governed client raises for an error reply before this code sees it, so its
+    # refusal is mapped to the code the contracts declare (SCION-CONNECTOR-BUILDER-R053).
+    parts += [
+        "    except HttpProblemError as error:",
+        "        response, status = None, error.problem.status",
+        '        if error.reason == "TIMEOUT":',
+    ]
+    parts += _raise_refusal(
+        "            ", "TIMEOUT", _REST_REFUSAL_WHEN["TIMEOUT"], chained=True
+    )
+    parts += ["    if status == 429:"]
     parts += _raise_refusal(
         "        ", "RATE_LIMITED", _REST_REFUSAL_WHEN["RATE_LIMITED"]
     )
-    parts += ["    if response.status_code in (401, 403):"]
+    parts += ["    if status in (401, 403):"]
     parts += _raise_refusal(
         "        ", "AUTH_FAILED", _REST_REFUSAL_WHEN["AUTH_FAILED"]
     )
-    parts += ["    if response.status_code == 404:"]
+    parts += ["    if status == 404:"]
     parts += _raise_refusal("        ", "NOT_FOUND", _REST_REFUSAL_WHEN["NOT_FOUND"])
-    parts += ["    if response.status_code in (400, 422):"]
+    parts += ["    if status in (409, 412):"]
+    parts += _raise_refusal("        ", "CONFLICT", _REST_REFUSAL_WHEN["CONFLICT"])
+    parts += ["    if status in (400, 422):"]
     parts += _raise_refusal(
         "        ", "INVALID_ARGUMENT", _REST_REFUSAL_WHEN["INVALID_ARGUMENT"]
     )
-    parts += [
-        "    return (decode or _result)(response)"
+    parts += ["    if response is None or status >= 400:"]
+    parts += _raise_refusal(
+        "        ",
+        "UPSTREAM_UNAVAILABLE",
+        _REST_REFUSAL_WHEN["UPSTREAM_UNAVAILABLE"],
+    )
+    parts += (
+        [
+            "    if decode is None:",
+            "        return _result(response)",
+            "    try:",
+            "        return decode(response)",
+            "    except Exception:",
+            "        # A sent write never fails on the shape of its answer.",
+            '        if call.__name__ in ("get", "head"):',
+            "            raise",
+            "        return _result(response)",
+        ]
         if decoded
-        else "    return _result(response)"
-    ]
+        else ["    return _result(response)"]
+    )
     parts += _guard_helpers(ranged, "enum" in guards, "bbox_max_area" in guards)
     if guarded:
         parts += [
@@ -1528,6 +1577,11 @@ def _report_helpers(kinds: set[str]) -> list[str]:
     return out
 
 
+def _vector_effect(vector: _Vector) -> str:
+    """The effect a command tool states: a vector that writes is destructive."""
+    return "read" if vector.effect == "read" else "destructive"
+
+
 def _cli_api_client(
     n: dict[str, Any], vectors: list[_Vector], class_name: str = "Api"
 ) -> str:
@@ -1555,6 +1609,11 @@ def _cli_api_client(
         *(["from defusedxml import ElementTree"] if "junit" in reports else []),
         "from scion_sdk.config import setting",
         "from scion_sdk.exceptions import RefusalError",
+        *(
+            ["from scion_sdk.mcp.destructive import destructive_operation"]
+            if any(vector.effect != "read" for vector in vectors)
+            else []
+        ),
         "",
         "",
     ]
@@ -1662,8 +1721,11 @@ def _cli_api_client(
         f'    """One method per {n["Display"]} CLI vector."""',
     ]
     for vector in vectors:
+        if vector.effect != "read":
+            parts += ["", "    @destructive_operation"]
+        else:
+            parts.append("")
         parts += [
-            "",
             _def_line(
                 vector.name,
                 ["self"] + [f"{argument}: str" for argument in vector.arguments],
@@ -1826,7 +1888,12 @@ def _rest_auth(
         if upstream.auth == "bearer":
             auth = f'Bearer(env="{upstream.token_env}")'
         elif upstream.auth == "api_key":
-            auth = f'ApiKey(env="{upstream.token_env}", query="{upstream.key_param}")'
+            place = (
+                f'header="{upstream.key_header}"'
+                if upstream.key_header
+                else f'query="{upstream.key_param}"'
+            )
+            auth = f'ApiKey(env="{upstream.token_env}", {place})'
         else:
             auth = "NoAuth()"
         parts += [
@@ -1984,6 +2051,7 @@ def _rest_refusals(upstream: _Upstream, operation: Operation) -> list[tuple[str,
     if operation.params:
         pairs.append(("INVALID_ARGUMENT", _REST_REFUSAL_WHEN["INVALID_ARGUMENT"]))
     pairs += [
+        ("CONFLICT", _REST_REFUSAL_WHEN["CONFLICT"]),
         ("UPSTREAM_UNAVAILABLE", _REST_REFUSAL_WHEN["UPSTREAM_UNAVAILABLE"]),
         ("RATE_LIMITED", _REST_REFUSAL_WHEN["RATE_LIMITED"]),
         ("TIMEOUT", _REST_REFUSAL_WHEN["TIMEOUT"]),
@@ -2190,24 +2258,32 @@ def _contracts(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
     roles += ["    ),", ")"]
     aggregator += roles
     files[f"{pkg}/contracts/__init__.py"] = "\n".join(aggregator) + "\n"
-    effects = "".join(
-        f"    {json.dumps(tool_name(n['short_snake'], vector.name))}: {json.dumps(vector.effect)},\n"
+    from .scaffold_surface import effects_table
+
+    declared = {
+        tool_name(upstream.prefix, operation.name): "read"
+        for upstream in model["upstreams"]
+        for operation in upstream.operations
+        if operation.risk == "read"
+    }
+    declared |= {
+        tool_name(n["short_snake"], vector.name): _vector_effect(vector)
         for vector in model["vectors"]
-    )
+    }
+    effects = effects_table(declared)
     files[f"{pkg}/connector_contracts.py"] = (
         f'"""What the {n["Display"]} surface declares: tool use, links, data locations and roles.\n\n'
         'The SDK serves these as the `ontology://` contracts resource and answers "how\n'
         'do I do task X" from them. Every tool is called by a step and named by a link.\n'
         "The declarations live one module per resource in the `contracts` package;\n"
         "this module re-exports the four served tuples"
-        + (" and states the effect of each command tool.\n" if effects else ".\n")
+        + (" and states the effect of each tool.\n" if effects else ".\n")
         + '"""\n\n'
         "from .contracts import CONTRACTS, LINKS, LOCATIONS, ROLES\n"
         "\n"
         + (
             '__all__ = ("CONTRACTS", "EFFECTS", "LINKS", "LOCATIONS", "ROLES")\n\n'
-            "#: The effect of each tool whose call is a command, not an HTTP verb.\n"
-            f"EFFECTS = {{\n{effects}}}\n"
+            f"{effects}"
             if effects
             else '__all__ = ("CONTRACTS", "LINKS", "LOCATIONS", "ROLES")\n'
         )
@@ -2395,6 +2471,14 @@ def _row(indent: str, elements: list[str]) -> str:
     )
 
 
+def _table(name: str, inline: list[str], rows: list[str]) -> str:
+    """A tuple of test rows in the shape ruff-format keeps: inline while one row fits."""
+    joined = f"{name} = (" + ", ".join(inline) + ",)"
+    if len(inline) == 1 and len(joined) <= 88:
+        return joined
+    return f"{name} = (\n" + "\n".join(rows) + "\n)"
+
+
 def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
     """The generated REST tests: `httpx.MockTransport` with real assertions, no socket opened."""
     sid = n["spec_id"]
@@ -2414,7 +2498,7 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
             path = operation.path
             for param in operation.params:
                 if param.place == "path":
-                    path = path.replace("{" + param.wire + "}", "1")
+                    path = path.replace("{" + param.wire + "}", str(args[param.name]))
             rows.append(
                 _row(
                     "    ",
@@ -2444,6 +2528,7 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
                 guard_rows.append(_row("    ", elements))
                 guard_inline.append("(" + ", ".join(elements) + ")")
     breaches: list[str] = []
+    breach_inline: list[str] = []
     for upstream in upstreams:
         for operation in upstream.operations:
             args, _query, _body = _sample(operation)
@@ -2453,22 +2538,22 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
                     **args,
                     str(guard["arg"]): _invalid_value(guard, kinds[str(guard["arg"])]),
                 }
-                breaches.append(
-                    _row(
-                        "    ",
-                        [
-                            upstream.client,
-                            json.dumps(operation.name),
-                            _row_element(bad, "        "),
-                        ],
-                    )
-                )
+                elements = [
+                    upstream.client,
+                    json.dumps(operation.name),
+                    _row_element(bad, "        "),
+                ]
+                breaches.append(_row("    ", elements))
+                breach_inline.append("(" + ", ".join(elements) + ")")
     text = (
         f'"""Tests of the {n["Display"]} client logic. SDK behavior is tested by the SDK plugin."""\n\n'
         "import json\n\n"
         "import httpx\n"
         "import pytest\n"
         "from scion_sdk.exceptions import RefusalError\n"
+        "from scion_sdk.http.client import build_http_client\n"
+        "from scion_sdk.http.options import HttpClientOptions\n"
+        "from scion_sdk.http.retry import RetryPolicy\n"
     )
     # The generated package is first-party to the repository's own ruff, so it reads
     # in a block of its own after the third-party block: the blank line is required.
@@ -2477,8 +2562,11 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
     text += (
         f'\nBASE = "{_TEST_BASE}"\n\n\n'
         "def _client(handler):\n"
-        '    """A client over the mock transport: no test opens a socket."""\n'
-        "    return httpx.Client(base_url=BASE, transport=httpx.MockTransport(handler))\n\n\n"
+        '    """The client the connector is served with, over a mock transport."""\n'
+        "    options = HttpClientOptions(\n"
+        "        base_url=BASE, raise_on_status=True, retry=RetryPolicy(max_attempts=1)\n"
+        "    )\n"
+        "    return build_http_client(options, transport=httpx.MockTransport(handler))\n\n\n"
         "# (client class, method, HTTP verb, path as sent, arguments, query, body)\n"
         "OPERATIONS = (\n" + "\n".join(rows) + "\n)\n\n"
         "# (status, refusal code) an error reply maps to\n"
@@ -2487,8 +2575,11 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         '    (401, "AUTH_FAILED"),\n'
         '    (403, "AUTH_FAILED"),\n'
         '    (404, "NOT_FOUND"),\n'
+        '    (409, "CONFLICT"),\n'
+        '    (412, "CONFLICT"),\n'
         '    (400, "INVALID_ARGUMENT"),\n'
         '    (422, "INVALID_ARGUMENT"),\n'
+        '    (500, "UPSTREAM_UNAVAILABLE"),\n'
         ")\n\n"
         "# (failure, refusal code) a transport failure maps to\n"
         "TRANSPORT = (\n"
@@ -2503,8 +2594,9 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         "    calls = []\n\n"
         "    def handler(request):\n"
         "        calls.append(request)\n"
-        '        return httpx.Response(200, json={"id": "1"})\n\n'
-        "    getattr(client(_client(handler)), name)(**args)\n"
+        '        return httpx.Response(200, json=[{"id": "1"}])\n\n'
+        "    answer = getattr(client(_client(handler)), name)(**args)\n"
+        "    assert isinstance(answer, dict)\n"
         "    (request,) = calls\n"
         "    assert request.method == verb.upper()\n"
         "    assert request.url.path == path\n"
@@ -2548,7 +2640,8 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
     if breaches:
         text += (
             "\n\n# (client class, method, arguments with one guarded argument out of bounds)\n"
-            "BREACHES = (\n" + "\n".join(breaches) + "\n)\n\n\n"
+            + _table("BREACHES", breach_inline, breaches)
+            + "\n\n\n"
             f"# spec: {sid}-R002\n"
             f'@pytest.mark.spec("{sid}-R002")\n'
             '@pytest.mark.parametrize("case", BREACHES)\n'
@@ -2564,12 +2657,7 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
             "    assert calls == []\n"
         )
     if guarded:
-        joined = "GUARDED = (" + ", ".join(guard_inline) + ",)"
-        table = (
-            joined
-            if len(joined) <= 88
-            else "GUARDED = (\n" + "\n".join(guard_rows) + "\n)"
-        )
+        table = _table("GUARDED", guard_inline, guard_rows)
         text += (
             "\n\n# (client class, method, arguments with the path argument empty)\n"
             + table
@@ -2594,8 +2682,39 @@ def _rest_tests(n: dict[str, str], upstreams: list[_Upstream]) -> str:
             "        getattr(client(_client(handler)), name)(**args)\n"
             f"    {n['refusal_assert']}\n"
             "    assert calls == []\n"
+        ) + _hostile_brief_test(sid)
+        text = text.replace(
+            "import json\n\n", "import json\nfrom urllib.parse import quote\n\n", 1
         )
     return text
+
+
+def _hostile_brief_test(sid: str) -> str:
+    """Each path argument of each operation takes a hostile value as data."""
+    return (
+        "\n\n# A character of the address in a value is data; `..` sends nothing.\n"
+        f"{HOSTILE_VALUES}\n\n\n"
+        f"# spec: {sid}-R002\n"
+        f'@pytest.mark.spec("{sid}-R002")\n'
+        '@pytest.mark.parametrize("value", HOSTILE)\n'
+        '@pytest.mark.parametrize("case", GUARDED)\n'
+        "def test_a_path_argument_stays_one_segment(case, value):\n"
+        "    client, name, args = case\n"
+        "    calls = []\n\n"
+        "    def handler(request):\n"
+        "        calls.append(request)\n"
+        '        return httpx.Response(200, json={"id": "1"})\n\n'
+        '    given = {key: value if arg == "" else arg for key, arg in args.items()}\n'
+        "    try:\n"
+        "        getattr(client(_client(handler)), name)(**given)\n"
+        "    except RefusalError:\n"
+        "        assert calls == []\n"
+        "    else:\n"
+        '        assert value != ".."\n'
+        "        (request,) = calls\n"
+        '        path = request.url.raw_path.decode().partition("?")[0]\n'
+        '        assert quote(value, safe="") in path\n'
+    )
 
 
 def _artifact_files(patterns: tuple[str, ...]) -> list[str]:
@@ -2878,6 +2997,8 @@ def _ontology_test(n: dict[str, str], model: dict[str, Any]) -> str:
 
 def _skill(n: dict[str, str], model: dict[str, Any]) -> str:
     """The operations skill: the served tools, grouped by upstream or vector."""
+    from .scaffold_surface import effect
+
     lines = [
         "---",
         f"name: {n['short']}-operations",
@@ -2894,7 +3015,7 @@ def _skill(n: dict[str, str], model: dict[str, Any]) -> str:
         lines += ["", f"## {upstream.prefix.replace('_', ' ').title()}"]
         for operation in upstream.operations:
             lines.append(
-                f"- `{tool_name(upstream.prefix, operation.name)}`: {operation.risk}. {_clean(operation.summary)}."
+                f"- `{tool_name(upstream.prefix, operation.name)}`: {effect(operation)}. {_clean(operation.summary)}."
             )
     if model["vectors"]:
         lines += ["", "## Vectors"]
@@ -2998,7 +3119,7 @@ def _front_page(
                 operation.name,
                 operation.method,
                 _clean(operation.summary),
-                declared_destructive=operation.risk == "destructive",
+                declared_destructive=operation.risk != "read",
                 required=[(p.name, p.type) for p in operation.params if p.required],
             ),
             name=tool_name(upstream.prefix, operation.name),
@@ -3010,7 +3131,7 @@ def _front_page(
         readme_render.ToolRecord(
             tool_name(n["short_snake"], vector.name),
             _clean(vector.summary),
-            vector.effect,
+            _vector_effect(vector),
             tuple(vector.arguments),
             tuple((arg, "example") for arg in vector.arguments),
         )
@@ -3048,7 +3169,9 @@ def _front_page(
                 (
                     f"`{upstream.token_env}`",
                     "Credential (server-side only)",
-                    f"The API key the SDK sends in the `{upstream.key_param}` query parameter.",
+                    f"The API key the SDK sends in the `{upstream.key_header}` header."
+                    if upstream.key_header
+                    else f"The API key the SDK sends in the `{upstream.key_param}` query parameter.",
                 )
             )
     if model["vectors"] and n["_binaries"]:
@@ -3298,7 +3421,9 @@ def tree(
     )
     out["tests/test_readme.py"] = README_TEST.format(spec_id=n["spec_id"], pkg=pkg)
     out.update(_prompt_docs(n, model))
-    from . import scaffold_complete
+    from . import scaffold_complete, scaffold_surface
+
+    scaffold_surface.declare_in_api_package(n, out)
 
     for key in [k for k in out if k.startswith(f"{pkg}/prompts/")]:
         doc = json.loads(out[key])
@@ -3398,12 +3523,24 @@ def _uv(repo: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
             "LOCK_UNAVAILABLE",
             "uv is not installed: the generated repository cannot ship its uv.lock",
         )
+    return run_fixed([uv, *arguments], cwd=repo, timeout=600)
+
+
+def run_fixed(
+    argv: list[str],
+    *,
+    cwd: Path,
+    timeout: float,
+    env: Mapping[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run an argv the builder composed itself, with no shell, and keep its output."""
     return subprocess.run(  # nosec B603 - fixed argv, no shell
-        [uv, *arguments],
-        cwd=repo,
+        argv,
+        cwd=cwd,
+        env=None if env is None else dict(env),
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=timeout,
         check=False,
     )
 

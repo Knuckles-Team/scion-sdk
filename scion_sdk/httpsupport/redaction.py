@@ -32,6 +32,35 @@ REDACTED = "***REDACTED***"
 #: ``Bearer <jwt>`` / ``SSWS <token>`` / ``Basic <b64>`` / ``Token <token>``.
 _AUTH_SCHEME_RE = re.compile(r"\b(Bearer|SSWS|Basic|Token)\s+[A-Za-z0-9._~+/=-]{6,}")
 
+#: Notification addresses of the common notifier schemes: everything after the
+#: scheme is the credential.
+_NOTIFIER_RE = re.compile(
+    r"\b(apprise|apprises|bark|barks|chanify|discord|flock|form|forms|gchat|gotify"
+    r"|gotifys|guilded|hassio|hassios|ifttt|join|json|jsons|kodi|lametric|mailgun"
+    r"|mailto|mailtos|mastodon|mastodons|matrix|matrixs|mmost|mmosts|msteams|nctalk"
+    r"|ncloud|notica|notifico|ntfy|ntfys|o365|opsgenie|pagerduty|pagertree|pbul|pover"
+    r"|prowl|pushdeer|pushed|pushme|pushsafer|revolt|rocket|rockets|ryver|sendgrid"
+    r"|ses|signal|signals|simplepush|slack|smtp2go|sns|sparkpost|spush|strmlabs"
+    r"|synology|teams|tgram|toot|toots|twilio|vapid|webex|whatsapp|wxteams|xml|xmls"
+    r"|zulip)://[^\s\"'<>]+",
+    re.IGNORECASE,
+)
+
+#: Web addresses of known webhook forms, where the path is the credential.
+_WEBHOOK_PATH_RE = re.compile(
+    r"(https?://(?:hooks\.slack\.com/services/"
+    r"|(?:discord|discordapp)\.com/api/webhooks/"
+    r"|[^\s\"'<>?]+/hooks/(?=[a-z0-9]{26}(?![a-z0-9]))))[^\s\"'<>?]+",
+    re.IGNORECASE,
+)
+
+#: A query value whose name says that it is a credential.
+_SECRET_QUERY_RE = re.compile(
+    r"([?&](?:[a-z0-9]+[_-])*(?<!page_)(?<!sync_)(?:token|apikey|api_key|secret"
+    r"|password|passwd|pass|psk|sig|signature|auth)=)[^&#\s\"'<>]+",
+    re.IGNORECASE,
+)
+
 #: DSN credentials embedded in URL authority components (postgres/amqp/redis/...).
 _DSN_CREDENTIALS_RE = re.compile(r"\b([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]+):([^@/\s]+)@")
 
@@ -46,7 +75,14 @@ _TOKEN_SHAPES_RE = re.compile(
 #: as the value (``Authorization: Bearer <tok>``) is left to the scheme
 #: pattern above so the redacted output keeps its readable structure.
 _SECRET_ASSIGNMENT_RE = re.compile(
-    r"(?P<key>\b(?:api[_-]?key|token|secret|password|passwd|authorization)\b"
+    # A cursor token holds no secret.
+    r"(?P<key>\b(?!(?:[A-Za-z0-9]+[_-])*(?:continuation|page|fencing|cancellation"
+    r"|next|sync|cursor)[_-]token)"
+    # The word, also as the end of a longer name (``DB_PASSWORD``); ``pass``
+    # only as the end of one, so that a test report stays readable.
+    r"(?:(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|token|secret|password|passwd"
+    r"|authorization|webhook[_-]?url|passphrase|psk|private[_-]?key)"
+    r"|(?:[A-Za-z0-9]+[_-])+pass)\b"
     r"['\"]?\s*[:=]\s*['\"]?)"
     r"(?P<value>(?!(?:Bearer|Basic|SSWS|Token)\b)[^\s'\",;&]{6,})",
     re.IGNORECASE,
@@ -73,6 +109,9 @@ def redact_text(text: str, secrets: Iterable[str] | None = None) -> str:
     text = _DSN_CREDENTIALS_RE.sub(rf"\1:{REDACTED}@", text)
     text = _TOKEN_SHAPES_RE.sub(REDACTED, text)
     text = _SECRET_ASSIGNMENT_RE.sub(lambda m: m.group("key") + REDACTED, text)
+    text = _NOTIFIER_RE.sub(rf"\1://{REDACTED}", text)
+    text = _WEBHOOK_PATH_RE.sub(rf"\1{REDACTED}", text)
+    text = _SECRET_QUERY_RE.sub(rf"\1{REDACTED}", text)
     return text
 
 

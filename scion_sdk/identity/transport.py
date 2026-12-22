@@ -101,6 +101,7 @@ def token_actor(token: Any) -> ActorContext:
         ),
         groups=tuple(dict.fromkeys(group for group in groups if group)),
         authenticated=True,
+        issuer=str(claims.get("iss") or ""),
     )
 
 

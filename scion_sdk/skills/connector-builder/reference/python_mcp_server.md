@@ -9,7 +9,8 @@ console script) serves it. Read the maintained SDK source
 
 ## What the connector holds
 
-- `<pkg>/api_client.py`: class `Api`, one public method per API operation. The
+- `<pkg>/api/api_client_operations.py` (composed by `<pkg>/api_client.py`):
+  class `Api`, one public method per API operation. The
   HTTP verb in the method docstring (`GET /items/{id}: ...`) sets the risk class.
 - `<pkg>/auth.py`: `client_factory(url_env=, auth=, tls=, delegation=)` from
   `scion_sdk.auth.declare`, with one of `Bearer`, `ApiKey`, `Basic`,

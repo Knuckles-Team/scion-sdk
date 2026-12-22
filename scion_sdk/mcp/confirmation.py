@@ -5,9 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+import secrets
+import time
+from collections.abc import Awaitable, Callable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
+from mcp.shared.exceptions import MCPError
 from mcp.types import (
     ClientCapabilities,
     ElicitationCapability,
@@ -17,10 +22,93 @@ from mcp.types import (
 )
 from pydantic import BaseModel, StrictBool
 
+from scion_sdk.identity import current_actor
+
 _logger = logging.getLogger(__name__)
 
 _MODERN_MCP_PROTOCOL = "2026-07-28"
 _CONFIRMATION_INPUT_KEY = "destructive_action_confirmation"
+
+#: How long a question may wait for its answer.
+_ANSWER_SECONDS = 300.0
+#: The most questions waiting at once; the oldest is forgotten first.
+_MAX_PENDING = 1024
+#: One-use value of a question -> (digest of the call, asker, deadline). It stays
+#: in this process: after a restart the person is asked again.
+_pending: dict[str, tuple[str, tuple[str, ...], float]] = {}
+
+
+#: Set while an inner call runs under a client's call that a person approved.
+_covered: ContextVar[bool] = ContextVar("scion_confirmation_covered", default=False)
+
+
+#: Set while a call runs that its class function put below destructive.
+_below: ContextVar[bool] = ContextVar("scion_judged_below", default=False)
+
+
+@contextmanager
+def _judged_below() -> Iterator[None]:
+    """Within the block nothing destructive was judged, so nothing answers for it."""
+    token = _below.set(True)
+    try:
+        yield
+    finally:
+        _below.reset(token)
+
+
+def _is_judged_below() -> bool:
+    return _below.get()
+
+
+@contextmanager
+def covered_by_client_call() -> Iterator[None]:
+    """Within the block, the client's approved call already answered the question."""
+    token = _covered.set(True)
+    try:
+        yield
+    finally:
+        _covered.reset(token)
+
+
+def is_covered() -> bool:
+    """True inside an inner call of a client's approved call."""
+    return _covered.get()
+
+
+def _open_question(digest: str, who: tuple[str, ...]) -> str:
+    """Remember a question and return its random one-use value."""
+    while len(_pending) >= _MAX_PENDING:
+        del _pending[next(iter(_pending))]
+    value = secrets.token_urlsafe(32)
+    _pending[value] = (digest, who, time.monotonic() + _ANSWER_SECONDS)
+    return value
+
+
+def _take_question(value: object, digest: str, who: tuple[str, ...]) -> bool:
+    """True once, for the same call by the same asker, before the deadline."""
+    held = _pending.pop(value, None) if isinstance(value, str) else None
+    return held is not None and held[:2] == (digest, who) and time.monotonic() < held[2]
+
+
+def _asked_question(result: Any) -> str | None:
+    """The one-use value when ``result`` asks the SDK's own confirmation question.
+
+    That question is asked before the tool's effect, so the answered call is the
+    same execution; a question of the tool's own says nothing about what it did.
+    """
+    # Never `or`: a question is falsy, so that a boolean guard stays closed.
+    asked = getattr(result, "input_required", None)
+    asked = result if asked is None else asked
+    value = getattr(asked, "request_state", None)
+    return value if isinstance(value, str) and value in _pending else None
+
+
+def _asker(ctx: Any) -> tuple[str, ...]:
+    """Who is asking: the principal, and the transport session when it has one."""
+    actor = current_actor()
+    request = getattr(getattr(ctx, "request_context", None), "request", None)
+    headers = getattr(request, "headers", None) or {}
+    return (actor.tenant_id, actor.actor_id, headers.get("mcp-session-id", ""))
 
 
 class _DestructiveActionConfirmation(BaseModel):
@@ -52,7 +140,7 @@ def _confirmation_binding(
 
 
 def _input_required_result(
-    action_description: str, binding: str
+    action_description: str, question: str
 ) -> InputRequiredResult:
     """Ask for an explicit boolean confirmation in a modern MCP round trip."""
     return _FailClosedInputRequiredResult(
@@ -75,7 +163,7 @@ def _input_required_result(
                 ),
             )
         },
-        request_state=binding,
+        request_state=question,
     )
 
 
@@ -101,8 +189,10 @@ def _confirm_modern_destructive(
     responses = getattr(ctx, "input_responses", None)
     request_state = getattr(ctx, "request_state", None)
     if responses is None and request_state is None:
-        return _input_required_result(action_description, binding)
-    if request_state != binding or not isinstance(responses, Mapping):
+        question = _open_question(binding, _asker(ctx))
+        return _input_required_result(action_description, question)
+    answered = _take_question(request_state, binding, _asker(ctx))
+    if not answered or not isinstance(responses, Mapping):
         return False
     return _accepted_modern_response(responses.get(_CONFIRMATION_INPUT_KEY))
 
@@ -165,8 +255,13 @@ async def ctx_confirm_destructive(
 ) -> bool | InputRequiredResult:
     """Require explicit confirmation in the live negotiated MCP era.
 
+    Ask before the tool's first effect: an answered question starts the tool
+    again from the beginning, on the same approval.
+
     Modern MCP returns an input request and only continues when the client
-    retries with an accepted response bound to the same action and arguments.
+    retries with an accepted response. The request carries a random one-use
+    value; the digest of the action and arguments stays in this process, so the
+    answer counts once, for that call, from that caller, within five minutes.
     Earlier protocol versions use FastMCP's elicitation request. Any missing
     context, response, or protocol identity denies by default.
 
@@ -176,8 +271,29 @@ async def ctx_confirm_destructive(
     that cannot elicit and did not confirm explicitly is refused, never sent an
     input request it cannot answer.
     """
+    if _covered.get():
+        return True
+    if _below.get():
+        # The class of this call was judged lower, so nobody was asked. A
+        # destructive step now needs the approval, not the caller's own word.
+        raise MCPError(
+            -32000,
+            "approval_required",
+            {
+                "reason": "approval_required",
+                "effect": "destructive",
+                "because": "step",
+            },
+        )
     if explicit_confirm is True:
         return True
+    return await _ask_destructive(ctx, action_description, confirmation_arguments)
+
+
+async def _ask_destructive(
+    ctx: Any, action_description: str, arguments: Mapping[str, Any] | None
+) -> bool | InputRequiredResult:
+    """Put the question to the person behind the live client; deny by default."""
     if not ctx:
         return False
     if elicitation_unavailable(ctx):
@@ -188,9 +304,7 @@ async def ctx_confirm_destructive(
     if not isinstance(protocol_version, str):
         return False
     if protocol_version >= _MODERN_MCP_PROTOCOL:
-        return _confirm_modern_destructive(
-            ctx, action_description, confirmation_arguments
-        )
+        return _confirm_modern_destructive(ctx, action_description, arguments)
     return await _confirm_legacy_destructive(ctx, action_description)
 
 
@@ -205,6 +319,7 @@ def ctx_payment_approver(ctx: Any) -> Callable[[Any], Awaitable[bool]]:
         description = (
             f"pay {challenge.amount} {challenge.currency} to {challenge.payee}"
         )
-        return await ctx_confirm_destructive(ctx, description) is True
+        # Money is asked every time: no other approval covers a payment.
+        return await _ask_destructive(ctx, description, None) is True
 
     return approve

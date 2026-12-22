@@ -24,6 +24,14 @@ class CapturedConnectorPack:
     server_package_version: str
     archive: ConnectorPackArchive
     resource_uris: frozenset[str]
+    #: ``(prompt name, code)`` of each served prompt the capture left out.
+    refused_prompts: tuple[tuple[str, str], ...] = ()
+    #: Resources served with no ontology class; they have no access contract.
+    unmapped_resources: tuple[str, ...] = ()
+    #: Individuals in ontology or shapes members, by file and name; reported only.
+    schema_individuals: tuple[str, ...] = ()
+    #: Resources of the server that are no packaged content; never read.
+    unread_resources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

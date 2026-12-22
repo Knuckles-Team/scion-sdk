@@ -271,7 +271,7 @@ async def test_content_pack_is_complete_and_stable(sessions: SessionFactory) -> 
         "connector://resources",
         "ontology://demo-agent/demo.ttl",
         "prompt://demo-mcp/demo_agent",
-        "seed://demo-agent/seed.ttl",
+        "seed://identity",
         "shapes://demo-agent/demo.shapes.ttl",
         "skill://demo-reader/SKILL.md",
         "tool://demo-mcp/demo_reader",
@@ -316,12 +316,12 @@ async def test_declared_content_providers_import_as_separate_pack_heads(
         (
             "meristem",
             "governance.shapes.ttl",
-            b"@prefix sh: <urn:sh:> .\n<urn:au> a sh:NodeShape .\n",
+            b"@prefix sh: <http://www.w3.org/ns/shacl#> .\n<urn:au> a sh:NodeShape .\n",
         ),
         (
             "arbora",
             "runtime.shapes.ttl",
-            b"@prefix sh: <urn:sh:> .\n<urn:os> a sh:NodeShape .\n",
+            b"@prefix sh: <http://www.w3.org/ns/shacl#> .\n<urn:os> a sh:NodeShape .\n",
         ),
     ):
         root = tmp_path / connector

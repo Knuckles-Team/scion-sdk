@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
 from fastmcp.prompts import Prompt
 
-from scion_sdk.manifest.prompt_source import composed_text, prompt_document
+from scion_sdk.manifest.prompt_source import (
+    BLUEPRINT_META_KEY,
+    composed_text,
+    prompt_document,
+    served_blueprint,
+)
 from scion_sdk.mcp.prompt_pack_meta import _prompt_pack_metadata
+
+_logger = logging.getLogger(__name__)
 
 #: Reverse-DNS ``_meta`` key carrying a prompt's role, topic, version and target.
 PROMPT_META_KEY = "team.knuckles/prompt"
@@ -98,6 +106,13 @@ def _register_prompt(mcp: Any, path: Path) -> None:
     def render() -> str:
         return text
 
+    meta = _prompt_pack_metadata(document, _prompt_meta(document))
+    blueprint = served_blueprint(path, connector=mcp.name)
+    if blueprint:
+        meta[BLUEPRINT_META_KEY] = blueprint
+    else:
+        _logger.warning("prompt %s: blueprint over the size limit", path.stem)
+
     mcp.add_prompt(
         Prompt.from_function(
             render,
@@ -105,6 +120,6 @@ def _register_prompt(mcp: Any, path: Path) -> None:
             title=_prompt_title(document),
             description=str(document.get("description") or ""),
             tags=_prompt_tags(document),
-            meta=_prompt_pack_metadata(document, _prompt_meta(document)),
+            meta=meta,
         )
     )

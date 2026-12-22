@@ -190,7 +190,7 @@ def test_an_incident_id_of_another_system_is_namespaced_by_that_system() -> None
 def _edge_sources() -> list[dict[str, Any]]:
     edges = {
         "Client": ("hasLinkKey", "clientId", "workload-identity-link", "anchor"),
-        "Host": ("hasLinkKey", "name", "workload-inventory-link", "peer"),
+        "Host": ("hasHostKey", "name", "workload-inventory-link", "peer"),
         "Stack": (
             "protectedByApp",
             "Env[name=CLIENT_ID].value",

@@ -13,8 +13,6 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from scion_sdk.mcp.method_tools import operation_annotations, operation_effect
-
 from .readme_render import ToolRecord
 
 __all__ = ["live_tools", "static_api_tools", "static_operation_tool"]
@@ -40,6 +38,9 @@ def static_operation_tool(
     prefix: str = "",
 ) -> ToolRecord:
     """One operation tool as the SDK serves it: the effect follows the verb and the name tokens."""
+    # Needs the mcp extra; the command line itself loads without it.
+    from scion_sdk.mcp.method_tools import operation_annotations, operation_effect
+
     annotations = operation_annotations(
         name, verb, declared_destructive=declared_destructive
     )
@@ -76,7 +77,9 @@ def static_api_tools(api_source: str, prefix: str) -> list[ToolRecord]:
                     match.group(1) if match else None,
                     first,
                     declared_destructive=any(
-                        ast.unparse(d).endswith("destructive_operation")
+                        ast.unparse(d.func if isinstance(d, ast.Call) else d).endswith(
+                            "destructive_operation"
+                        )
                         for d in item.decorator_list
                     ),
                     required=required,

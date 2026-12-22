@@ -6,6 +6,7 @@ __all__ = [
     "MalformedArtifactError",
     "MalformedSourceDataError",
     "McpTransportError",
+    "SchemaTooLargeError",
     "SourceContractError",
 ]
 
@@ -20,6 +21,12 @@ class MalformedSourceDataError(ValueError):
 
 class MalformedArtifactError(ValueError):
     """An MCP-served content entry is malformed for its kind."""
+
+
+class SchemaTooLargeError(MalformedArtifactError):
+    """The composed schema members of a connector pack exceed the engine bound (SCION-CONNECTOR-CONTROL-R999.4)."""
+
+    code = "ATTACH_PACK_SCHEMA_TOO_LARGE"
 
 
 class McpTransportError(RuntimeError):

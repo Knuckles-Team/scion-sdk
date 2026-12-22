@@ -10,6 +10,7 @@ Every client built here:
   set, and logs a warning when it is;
 * never reads proxies from the ambient environment (the TLS profile decides);
 * does not follow redirects;
+* refuses a request path with a dot segment (:mod:`scion_sdk.http.paths`);
 * isolates cookies for API-key authenticated clients;
 * retries under its :class:`~scion_sdk.http.retry.RetryPolicy` and logs
   each attempt to the ``scion_sdk.http`` logger with secrets redacted;
@@ -41,6 +42,7 @@ from scion_sdk.http.egress import (
 )
 from scion_sdk.http.egress_resolution import _check_pinned_base_host
 from scion_sdk.http.options import HttpClientOptions
+from scion_sdk.http.paths import AsyncPathCheckedClient, PathCheckedClient
 from scion_sdk.http.payments import AsyncPaymentTransport, PaymentTransport
 from scion_sdk.http.redaction import redact_origin
 from scion_sdk.http.responses import aensure_success, ensure_success
@@ -84,7 +86,7 @@ def _session_auth(auth: httpx.Auth | None) -> _SessionGuardedAuth | None:
     return candidate if isinstance(candidate, _SessionGuardedAuth) else None
 
 
-class _SessionClient(httpx.Client):
+class _SessionClient(PathCheckedClient):
     def __init__(self, session_auth: _SessionGuardedAuth, **kwargs: Any) -> None:
         self._session_auth = session_auth
         super().__init__(**kwargs)
@@ -97,7 +99,7 @@ class _SessionClient(httpx.Client):
             request.extensions.pop("scion_session_guard", None)
 
 
-class _AsyncSessionClient(httpx.AsyncClient):
+class _AsyncSessionClient(AsyncPathCheckedClient):
     def __init__(self, session_auth: _SessionGuardedAuth, **kwargs: Any) -> None:
         self._session_auth = session_auth
         super().__init__(**kwargs)
@@ -128,7 +130,7 @@ async def _arefuse(response: httpx.Response) -> None:
         raise
 
 
-class _RaisingClient(httpx.Client):
+class _RaisingClient(PathCheckedClient):
     def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
         response = super().send(request, **kwargs)
         _refuse(response)
@@ -142,7 +144,7 @@ class _RaisingSessionClient(_SessionClient):
         return response
 
 
-class _AsyncRaisingClient(httpx.AsyncClient):
+class _AsyncRaisingClient(AsyncPathCheckedClient):
     async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
         response = await super().send(request, **kwargs)
         await _arefuse(response)
@@ -352,7 +354,7 @@ def build_http_client(
         session_transport_type: Any = _AsyncSessionTransport
         session_client_type: Any = _AsyncSessionClient
         client_type: Any = (
-            _AsyncRaisingClient if options.raise_on_status else httpx.AsyncClient
+            _AsyncRaisingClient if options.raise_on_status else AsyncPathCheckedClient
         )
         if options.raise_on_status:
             session_client_type = _AsyncRaisingSessionClient
@@ -363,7 +365,7 @@ def build_http_client(
         airgap_type = _AirgapTransport
         session_transport_type = _SessionTransport
         session_client_type = _SessionClient
-        client_type = _RaisingClient if options.raise_on_status else httpx.Client
+        client_type = _RaisingClient if options.raise_on_status else PathCheckedClient
         if options.raise_on_status:
             session_client_type = _RaisingSessionClient
     inner = transport or base(**_transport_kwargs(options))

@@ -17,16 +17,25 @@ path is the same as for a plain destructive tool.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+import asyncio
+import inspect
+import logging
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from enum import IntEnum
-from typing import Any
+from typing import Any, NamedTuple
 
+from scion_sdk.mcp.declared_effects import CONSEQUENCE_VALUES
 from scion_sdk.mcp.destructive import guard_destructive
 
 __all__ = [
+    "CallClass",
     "DispatchEffect",
     "dispatch_effect",
+    "effect_by_call",
     "guard_dispatch",
+    "judged_state",
     "table_classifier",
 ]
 
@@ -39,7 +48,99 @@ class DispatchEffect(IntEnum):
     DESTRUCTIVE = 2
 
 
+_logger = logging.getLogger(__name__)
+
 Classifier = Callable[[Any], DispatchEffect | None]
+
+
+#: Tool meta that says the class of this tool depends on the call.
+EFFECT_BY_CALL_META_KEY = "scion/effect_by_call"
+_BY_CALL = "__scion_effect_by_call__"
+
+
+class CallClass(NamedTuple):
+    """The class of one call, and the consequences this call can have."""
+
+    effect: DispatchEffect
+    consequences: tuple[str, ...] = ()
+    #: What the function saw and judged by; the tool reads it with
+    #: :func:`judged_state` and refuses when it no longer holds.
+    state: Any = None
+
+
+#: How long an async class function may take; after it the call is destructive.
+_JUDGE_SECONDS = 2.0
+_judged: ContextVar[Any] = ContextVar("scion_judged_state", default=None)
+
+
+def judged_state() -> Any:
+    """The ``state`` the class of this call was judged by, or ``None``."""
+    return _judged.get()
+
+
+@contextmanager
+def _judged_as(state: Any) -> Iterator[None]:
+    token = _judged.set(state)
+    try:
+        yield
+    finally:
+        _judged.reset(token)
+
+
+ByCall = Callable[[Mapping[str, Any]], Awaitable[CallClass | None] | CallClass | None]
+
+
+def effect_by_call(classify: ByCall) -> Callable[[Any], Any]:
+    """Declare that the class of one call of this tool follows from its arguments.
+
+    The tool must itself be declared destructive and declare its consequences;
+    ``classify`` can only lower the class of a call, to ``READ`` or ``WRITE``.
+    It gets every argument of the call and runs before the tool does, so it must
+    change nothing; it may be async, to ask the application, and then has two
+    seconds. What it saw can change before the tool runs: where the
+    application cannot check the condition in the action itself, return it as
+    ``state`` and compare :func:`judged_state` directly before the effect.
+    A consequence of this call, ``None``, any other answer or an
+    exception leaves the call destructive. The serving gate uses it for a
+    client's call and for an inner call alike.
+    """
+
+    def declare(target: Any) -> Any:
+        setattr(target, _BY_CALL, classify)
+        return target
+
+    return declare
+
+
+def _declared_by_call(fn: Any) -> ByCall | None:
+    return getattr(fn, _BY_CALL, None)
+
+
+async def _class_of_call(
+    classify: ByCall, arguments: Mapping[str, Any] | None
+) -> tuple[DispatchEffect, str, Any]:
+    """The class of this call, why it is what it is, and what it was judged by."""
+    try:
+        answer = classify(dict(arguments or {}))
+        if inspect.isawaitable(answer):
+            answer = await asyncio.wait_for(answer, _JUDGE_SECONDS)
+        if not isinstance(answer, CallClass) or not isinstance(
+            answer.effect, DispatchEffect
+        ):
+            return DispatchEffect.DESTRUCTIVE, "unknown", None
+        consequences = tuple(answer.consequences)
+        named = set(consequences)
+        if len(named) != len(consequences) or not named <= CONSEQUENCE_VALUES:
+            return DispatchEffect.DESTRUCTIVE, "unknown", answer.state
+    except Exception as error:
+        # The kind only: the text can hold an argument of the call.
+        _logger.warning(
+            "effect_by_call failed (%s); the call is destructive", type(error).__name__
+        )
+        return DispatchEffect.DESTRUCTIVE, "error", None
+    if consequences:
+        return DispatchEffect.DESTRUCTIVE, "consequence", answer.state
+    return answer.effect, "declared", answer.state
 
 
 def table_classifier(

@@ -154,6 +154,26 @@ def test_refusal_diagnostics_redact_secret_values(
         assert "vault://" not in text
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R053.2")
+def test_the_census_parses_only_files_that_name_a_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full = census()
+    with monkeypatch.context() as patch:
+        patch.setattr(census_module, "_may_read", lambda _py: True)
+        assert census() == full  # the check of the text loses no read
+
+    (tmp_path / "plain.py").write_text("x = 1\n")
+    (tmp_path / "reads.py").write_text("import os\ny = os.getenv('HOME')\n")
+    parsed: list[str] = []
+    parse = census_module.parse_python
+    monkeypatch.setattr(
+        census_module, "parse_python", lambda py: parsed.append(py.name) or parse(py)
+    )
+    assert [read.name for read in census(tmp_path)] == ["HOME"]
+    assert parsed == ["reads.py"]
+
+
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R053.5")
 def test_digests_reproduce_from_pinned_inputs(
     monkeypatch: pytest.MonkeyPatch,

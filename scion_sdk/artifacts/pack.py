@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -13,20 +15,33 @@ from medulla.connector_pack import (
 from medulla.generated.connector_pack import PackEntryKind
 
 from scion_sdk.artifacts.common import json_object
+from scion_sdk.artifacts.declared_contract import with_readable_contract
 from scion_sdk.artifacts.ontology_imports import scope_ontology_imports
 from scion_sdk.artifacts.pack_sources import (
     _check_contract_transports,
     _source_contract_entries,
+    _unmapped_resources,
     _validate_resource_descriptors,
 )
+from scion_sdk.artifacts.schema_individuals import schema_member_findings
+from scion_sdk.artifacts.schema_size import (
+    MAX_SCHEMA_DOCUMENT_BYTES,
+    composed_schema_bytes,
+    oversized_member,
+)
+from scion_sdk.artifacts.seed_shape import check_seed_tools
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.pack_declaration import ConnectorPackDeclaration
 from scion_sdk.manifest.resource_descriptor import (
     RESOURCES_URI,
 )
+from scion_sdk.manifest.seed_graph import SEED_MAX_TOTAL_BYTES_ENV, seed_max_total_bytes
 from scion_sdk.manifest.sources import IngestSourceDeclaration
 from scion_sdk.ports.artifact_kind import ArtifactKind
-from scion_sdk.ports.errors import MalformedArtifactError
+from scion_sdk.ports.errors import (
+    MalformedArtifactError,
+    SchemaTooLargeError,
+)
 from scion_sdk.ports.session import McpSession, TransportEndpoint
 from scion_sdk.ports.sink import CapturedConnectorPack
 
@@ -34,6 +49,66 @@ if TYPE_CHECKING:
     from scion_sdk.mcp.content import ConnectorContent
 
 __all__ = ["build_content_pack"]
+
+
+_SEED_PART_PATH = re.compile(
+    r"^seed://[^/]+/(?P<part>identity|catalog|references)(?:/(?P<n>0|[1-9][0-9]*))?\.ttl$"
+)
+
+
+_logger = logging.getLogger(__name__)
+
+
+def _pack_uri(entry: CapturedArtifact) -> str:
+    """The pack URI of an entry: a served seed part is ``seed://<part>`` (R936.3)."""
+    match = _SEED_PART_PATH.match(entry.uri)
+    if match is None:
+        return entry.uri
+    number = match.group("n")
+    return f"seed://{match.group('part')}" + (f"/{number}" if number else "")
+
+
+def _check_schema_members(entries: Sequence[CapturedArtifact]) -> tuple[str, ...]:
+    """Report the individuals of the schema members and refuse a schema too large.
+
+    An individual stops nothing: the states of a state machine are individuals
+    and still vocabulary (SCION-CONNECTOR-CONTROL-R999.4).
+    """
+    by_scheme: dict[str, list[tuple[str, str]]] = {"ontology": [], "shapes": []}
+    for entry in entries:
+        scheme = entry.uri.partition("://")[0]
+        if entry.kind == "resource" and scheme in by_scheme:
+            by_scheme[scheme].append((entry.uri, entry.body))
+    findings = schema_member_findings([m for ms in by_scheme.values() for m in ms])
+    for finding in findings:
+        _logger.warning("%s", finding)
+    for scheme, members in by_scheme.items():
+        member = oversized_member(members)
+        if member is not None:
+            raise SchemaTooLargeError(
+                f"ATTACH_PACK_SCHEMA_TOO_LARGE: {scheme} member '{member}' exceeds "
+                f"{MAX_SCHEMA_DOCUMENT_BYTES} bytes"
+            )
+        if composed_schema_bytes(members) > MAX_SCHEMA_DOCUMENT_BYTES:
+            raise SchemaTooLargeError(
+                f"ATTACH_PACK_SCHEMA_TOO_LARGE: composed {scheme} projection exceeds "
+                f"{MAX_SCHEMA_DOCUMENT_BYTES} bytes"
+            )
+    return tuple(findings)
+
+
+def _check_seed_total(entries: Sequence[CapturedArtifact]) -> None:
+    """Refuse a pack whose seed parts together exceed the total knob (R936.7)."""
+    total = sum(
+        len(entry.body.encode())
+        for entry in entries
+        if entry.kind == "resource" and entry.uri.startswith("seed://")
+    )
+    if total > seed_max_total_bytes():
+        raise MalformedArtifactError(
+            f"SEED_TOO_LARGE: the seed parts total {total} bytes, over {SEED_MAX_TOTAL_BYTES_ENV}"
+        )
+
 
 _RESOURCE_KINDS = {
     # MCP Apps are an extension of the generic resource entry, not a new
@@ -44,7 +119,7 @@ _RESOURCE_KINDS = {
     "model-profile": PackEntryKind.MODEL_PROFILE,
     "a2a-card": PackEntryKind.A2A_CARD,
     "data": PackEntryKind.RESOURCE,
-    "seed": PackEntryKind.RESOURCE,
+    "seed": PackEntryKind.SEED_PART,
 }
 _KINDS = {
     "tool": PackEntryKind.TOOL,
@@ -85,7 +160,7 @@ def _entry_kind(entry: CapturedArtifact) -> PackEntryKind:
 
 
 def _entry_content(entry: CapturedArtifact) -> ConnectorPackEntryContent:
-    uri = entry.uri
+    uri = _pack_uri(entry)
     pack_kind = _entry_kind(entry)
     body = entry.body
     input_schema = output_schema = None
@@ -96,7 +171,7 @@ def _entry_content(entry: CapturedArtifact) -> ConnectorPackEntryContent:
             output_schema = _canonical_json_bytes(document["output_schema"])
     elif pack_kind is PackEntryKind.RESOURCE and uri == RESOURCES_URI:
         output_schema = declaration_content_schema()
-    elif pack_kind is PackEntryKind.RESOURCE and uri.startswith("seed://"):
+    elif uri.startswith("seed://"):
         output_schema = _canonical_json_bytes(
             {"type": "string", "contentMediaType": "text/turtle"}
         )
@@ -168,6 +243,9 @@ async def build_content_pack(
     _require_unique_uris(entries)
     _validate_resource_descriptors(entries)
     entries = _scope_imports(entries)
+    individuals = _check_schema_members(entries)
+    _check_seed_total(entries)
+    check_seed_tools(entries)
     contract_entries = _source_contract_entries(entries, connector, declaration)
     if declaration is None:
         _check_contract_transports(contract_entries)
@@ -178,14 +256,25 @@ async def build_content_pack(
         media_type="application/json",
         body=_canonical_json_bytes({"name": server.name, "version": server.version}),
     )
+    members = tuple(_entry_content(entry) for entry in entries) + contract_entries
+    if declaration is not None:
+        members = with_readable_contract(members, declaration)
     archive = ConnectorPackArchiveBuilder.build(
         server_entry,
-        tuple(_entry_content(entry) for entry in entries) + contract_entries,
+        members,
     )
     return CapturedConnectorPack(
         connector=connector,
         server_package_version=server.version,
         archive=archive,
+        refused_prompts=tuple(
+            item for kind in kinds for item in getattr(kind, "refused", ())
+        ),
+        unmapped_resources=_unmapped_resources(entries),
+        schema_individuals=individuals,
+        unread_resources=tuple(
+            item for kind in kinds for item in getattr(kind, "unread", ())
+        ),
         resource_uris=frozenset(
             entry.uri for entry in entries if entry.kind in {"skill", "resource"}
         )

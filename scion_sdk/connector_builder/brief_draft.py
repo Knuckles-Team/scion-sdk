@@ -126,8 +126,8 @@ def _sentence(text: str, fallback: str) -> str:
     return first
 
 
-def _authentication(document: dict[str, Any]) -> tuple[str, str | None, str]:
-    """The `auth`, `key_param` and a note for the first security scheme the SDK client supports."""
+def _authentication(document: dict[str, Any]) -> tuple[str, dict[str, str], str]:
+    """The `auth`, its `key_param` or `key_header`, and a note for the first security scheme the SDK client supports."""
     schemes = (document.get("components") or {}).get("securitySchemes") or {}
     for name, scheme in schemes.items():
         if not isinstance(scheme, dict):
@@ -138,21 +138,24 @@ def _authentication(document: dict[str, Any]) -> tuple[str, str | None, str]:
         ) or kind in ("oauth2", "openIdConnect"):
             return (
                 "bearer",
-                None,
+                {},
                 f"authentication: the `{name}` scheme, sent as a bearer token",
             )
-        if kind == "apiKey" and scheme.get("in") == "query" and scheme.get("name"):
+        place = scheme.get("in")
+        if kind == "apiKey" and place in ("query", "header") and scheme.get("name"):
+            key = "key_param" if place == "query" else "key_header"
+            where = "query parameter" if place == "query" else "header"
             return (
                 "api_key",
-                str(scheme["name"]),
-                f"authentication: the `{name}` scheme, sent in the `{scheme['name']}` query parameter",
+                {key: str(scheme["name"])},
+                f"authentication: the `{name}` scheme, sent in the `{scheme['name']}` {where}",
             )
     note = (
         "authentication: none declared"
         if not schemes
-        else "authentication: none of the declared schemes is a bearer token or a query key; declare it by hand"
+        else "authentication: none of the declared schemes is a bearer token or an API key; declare it by hand"
     )
-    return "none", None, note
+    return "none", {}, note
 
 
 def _row(operation: Operation) -> dict[str, Any]:
@@ -214,7 +217,7 @@ def draft(
     )
     title = str(info.get("title") or "api")
     creative = name or _creative_name(title)
-    auth, key_param, note = _authentication(document)
+    auth, key, note = _authentication(document)
     declared = scaffold_catalog.load(catalog)
     thing = creative.replace("-", " ")
     klass = "".join(part.title() for part in creative.split("-")) + "Record"
@@ -253,9 +256,7 @@ def draft(
                 "properties": [{"name": prop, "domain": klass, "range": target}],
             }
         )
-    upstream: dict[str, Any] = {"prefix": prefix, "auth": auth}
-    if key_param:
-        upstream["key_param"] = key_param
+    upstream: dict[str, Any] = {"prefix": prefix, "auth": auth, **key}
     upstream.update(
         {
             "record": {"class": klass, "parent": "Concept"},

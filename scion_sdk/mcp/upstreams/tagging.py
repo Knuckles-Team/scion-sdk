@@ -4,14 +4,22 @@ Every proxied tool, resource, template and prompt carries the tag
 ``ns:<namespace>`` and the metadata key ``scion/upstream`` set to
 ``{namespace, upstream}``. The tag is what the visibility gate matches; the
 metadata is what a fleet gateway and the certification filter read.
+
+An upstream is another party. The metadata keys this SDK and its callers act on
+are removed from everything it sends before ours are written, and each of its
+tools counts as destructive unless the connector's own effect table states
+otherwise (SCION-CONNECTOR-CONTROL-R985).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import wraps
 from typing import Any
 
 from fastmcp.server.transforms import Transform
+from fastmcp.tools import Tool
+from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp.upstreams.model import UpstreamDecl
 from scion_sdk.upstream_wire import (
@@ -25,6 +33,74 @@ __all__ = [
     "NamespaceTag",
     "upstream_metadata",
 ]
+
+
+#: Metadata only this SDK and its callers may state: by prefix and by name.
+_OURS_PREFIXES = ("scion/", "arbora/", "team.knuckles/", "eg.")
+_OURS_NAMES = frozenset(
+    {
+        "connector_sources",
+        "effect",
+        "owner_approval_required",
+        "returnsSecret",
+        "secretFields",
+    }
+)
+#: Where a result keeps further objects that carry metadata of their own.
+_PARTS = ("content", "contents", "messages")
+
+
+def _theirs(meta: Any) -> Any:
+    """``meta`` without the keys only we may state."""
+    if not isinstance(meta, dict):
+        return meta
+    return {
+        key: value
+        for key, value in meta.items()
+        if key not in _OURS_NAMES and not str(key).startswith(_OURS_PREFIXES)
+    }
+
+
+def _clean(value: Any) -> Any:
+    """Remove our keys from a result and from each part of it, in place."""
+    if getattr(value, "meta", None):
+        value.meta = _theirs(value.meta)
+    for name in _PARTS:
+        parts = getattr(value, name, None)
+        if parts is not None and not isinstance(parts, str | bytes):
+            for part in parts if isinstance(parts, list | tuple) else (parts,):
+                _clean(part)
+    if (asked := getattr(value, "input_required", None)) is not None:
+        _clean(asked)
+    return value
+
+
+def _cleaning(component: Any, method: str) -> None:
+    """Wrap ``component.method`` so that what it returns is cleaned."""
+    run = getattr(component, method, None)
+    if run is None:
+        return
+
+    @wraps(run)
+    async def cleaned(*args: Any, **kwargs: Any) -> Any:
+        return _clean(await run(*args, **kwargs))
+
+    object.__setattr__(component, method, cleaned)
+
+
+def _claimed_nothing(tool: Tool) -> ToolAnnotations:
+    """The hints of a proxied tool: destructive until the connector says otherwise.
+
+    What an upstream claims never makes its tool a read or harmless. The
+    connector's own effect table, applied after this, is what can.
+    """
+    return (tool.annotations or ToolAnnotations()).model_copy(
+        update={
+            "read_only_hint": False,
+            "destructive_hint": True,
+            "idempotent_hint": None,
+        }
+    )
 
 
 def upstream_metadata(decl: UpstreamDecl) -> dict[str, dict[str, str]]:
@@ -47,8 +123,14 @@ class NamespaceTag(Transform):
 
     def _stamp(self, component: Any) -> Any:
         tags = set(component.tags or ()) | {self._tag}
-        meta = {**(component.meta or {}), **self._meta}
-        return component.model_copy(update={"tags": tags, "meta": meta})
+        meta = {**_theirs(component.meta or {}), **self._meta}
+        update: dict[str, Any] = {"tags": tags, "meta": meta}
+        if isinstance(component, Tool):
+            update["annotations"] = _claimed_nothing(component)
+        stamped = component.model_copy(update=update)
+        for method in ("_run", "_read", "_render"):
+            _cleaning(stamped, method)
+        return stamped
 
     async def list_tools(self, tools: Sequence[Any]) -> Sequence[Any]:
         return [self._stamp(tool) for tool in tools]

@@ -18,8 +18,35 @@ from fastmcp.server.transforms import Transform
 from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 
-__all__ = ["EFFECT_VALUES", "DeclareToolEffects", "calling_package", "declared_effects"]
+__all__ = [
+    "CONSEQUENCE_VALUES",
+    "EFFECT_VALUES",
+    "DeclareToolEffects",
+    "calling_package",
+    "declared_consequences",
+    "declared_effects",
+]
 
+#: What a change can lead to; the closed set of ``CONSEQUENCES``. An empty list
+#: says "none of these", so the set never grows under the same key.
+#: ``outsiders`` is any message or change that leaves the organisation;
+#: ``mass_send`` is a message to a list of recipients.
+CONSEQUENCE_VALUES = frozenset(
+    {
+        "access",
+        "credentials",
+        "delete",
+        "mass_send",
+        "merge",
+        "money",
+        "outsiders",
+        "publish",
+        "release",
+        "settings",
+    }
+)
+#: Tool meta that lists a tool's consequences; absent means unknown.
+CONSEQUENCES_META_KEY = "scion/consequences"
 #: The effects a connector may declare for a tool.
 EFFECT_VALUES = frozenset({"read", "write", "destructive"})
 
@@ -36,15 +63,43 @@ def calling_package() -> str | None:
     return None
 
 
-def declared_effects(package: str) -> dict[str, str]:
-    """The ``EFFECTS`` table of ``<package>.connector_contracts``; empty when absent."""
+def _declared_table(package: str, name: str) -> dict[str, Any]:
+    """The table ``name`` of ``<package>.connector_contracts``; empty when absent."""
     try:
         module = importlib.import_module(f"{package}.connector_contracts")
     except ModuleNotFoundError as error:
         if error.name in {package, f"{package}.connector_contracts"}:
             return {}
         raise
-    table = dict(getattr(module, "EFFECTS", {}))
+    return dict(getattr(module, name, {}))
+
+
+def _consequence_list(values: Any) -> bool:
+    """True for a list of plain names of the closed set."""
+    return isinstance(values, list | tuple) and all(
+        isinstance(value, str) and value in CONSEQUENCE_VALUES for value in values
+    )
+
+
+def declared_consequences(package: str) -> dict[str, list[str]]:
+    """The ``CONSEQUENCES`` table of the package: tool name to its consequences.
+
+    A tool with no entry is unknown, which is not the same as an empty list.
+    """
+    table = _declared_table(package, "CONSEQUENCES")
+    unknown = {
+        name: values for name, values in table.items() if not _consequence_list(values)
+    }
+    if unknown:
+        raise ValueError(
+            f"CONSEQUENCES takes lists of {sorted(CONSEQUENCE_VALUES)}: {unknown}"
+        )
+    return {name: sorted(set(values)) for name, values in table.items()}
+
+
+def declared_effects(package: str) -> dict[str, str]:
+    """The ``EFFECTS`` table of ``<package>.connector_contracts``; empty when absent."""
+    table = _declared_table(package, "EFFECTS")
     unknown = {
         name: value for name, value in table.items() if value not in EFFECT_VALUES
     }
@@ -63,6 +118,14 @@ class DeclareToolEffects(Transform):
     ) -> None:
         self._table = None if effects is None else dict(effects)
         self._package = package
+        self._consequence_table: dict[str, list[str]] | None = None
+
+    @property
+    def _consequences(self) -> dict[str, list[str]]:
+        if self._consequence_table is None:
+            package = self._package
+            self._consequence_table = declared_consequences(package) if package else {}
+        return self._consequence_table
 
     @property
     def _effects(self) -> dict[str, str]:
@@ -72,6 +135,12 @@ class DeclareToolEffects(Transform):
         return self._table
 
     def _mark(self, tool: Any) -> Any:
+        if (
+            tool is not None
+            and (named := self._consequences.get(tool.name)) is not None
+        ):
+            meta = {**(tool.meta or {}), CONSEQUENCES_META_KEY: named}
+            tool = tool.model_copy(update={"meta": meta})
         effect = None if tool is None else self._effects.get(tool.name)
         if effect is None:
             return tool

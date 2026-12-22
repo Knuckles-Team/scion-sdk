@@ -22,10 +22,26 @@ from fastmcp.tools import InputRequiredToolResult, ToolResult
 from mcp import types as mt
 from pydantic import Field, PlainSerializer
 
+from scion_sdk.mcp.call_context import _refusal_of
+from scion_sdk.mcp.dispatch_lookup import dispatched_tool
+from scion_sdk.mcp.secret_arguments import (
+    SECRET_ARGUMENTS_META_KEY,
+    mask_arguments,
+    mask_values,
+    masking,
+    secret_values,
+)
 from scion_sdk.privacy import sanitize_tool_response
+from scion_sdk.privacy_rules import (
+    RETURNS_SECRET_META_KEY,
+    SECRET_FIELDS_META_KEY,
+    declared_secret_fields,
+    schema_properties,
+)
 
 __all__ = [
     "REDACTED",
+    "VENDOR_OUTPUT_META_KEY",
     "Redacted",
     "SecretBearing",
     "SecretBearingDeclarationError",
@@ -35,8 +51,10 @@ __all__ = [
 ]
 
 REDACTED = "[REDACTED_SECRET]"
-_META_RETURNS = "returnsSecret"
-_META_FIELDS = "secretFields"
+#: Metadata of a tool that hands on its vendor's answer, which has no schema.
+VENDOR_OUTPUT_META_KEY = "scion/output"
+#: Longest answer of such a tool, in bytes, measured after secret filtering.
+_VENDOR_LIMIT = 1024 * 1024
 _logger = logging.getLogger("scion_sdk.mcp.tool_call")
 
 type SecretBearing[T] = Annotated[
@@ -65,32 +83,20 @@ def secret_bearing_meta(*fields: str) -> dict[str, Any]:
     """Tool metadata declaring the fields of a newly minted secret."""
     if not fields:
         raise ValueError("name at least one secret-bearing field")
-    return {_META_RETURNS: True, _META_FIELDS: list(fields)}
-
-
-def _properties(schema: Any) -> dict[str, Any]:
-    props = schema.get("properties") if isinstance(schema, dict) else None
-    return props if isinstance(props, dict) else {}
-
-
-def _declared_fields(tool: Any) -> tuple[str, ...]:
-    meta = getattr(tool, "meta", None) or {}
-    declared = list(meta.get(_META_FIELDS, ())) if meta.get(_META_RETURNS) else []
-    for name, prop in _properties(getattr(tool, "output_schema", None)).items():
-        if (
-            isinstance(prop, dict)
-            and prop.get("x-secret-bearing")
-            and name not in declared
-        ):
-            declared.append(name)
-    return tuple(declared)
+    return {RETURNS_SECRET_META_KEY: True, SECRET_FIELDS_META_KEY: list(fields)}
 
 
 def stamp_secret_bearing(tools: Iterable[Any]) -> None:
     """Check each declaration against its output schema and stamp the properties."""
     for tool in tools:
-        for field in _declared_fields(tool):
-            props = _properties(getattr(tool, "output_schema", None))
+        fields = declared_secret_fields(tool)
+        if fields and (getattr(tool, "meta", None) or {}).get(VENDOR_OUTPUT_META_KEY):
+            raise ValueError(
+                f"tool {tool.name!r}: an answer without a schema can declare no "
+                "secret_bearing field"
+            )
+        for field in fields:
+            props = schema_properties(getattr(tool, "output_schema", None))
             if field not in props:
                 raise SecretBearingDeclarationError(tool.name, field)
             props[field]["x-secret-bearing"] = True
@@ -115,39 +121,77 @@ class SecretRedactionMiddleware(Middleware):
     ) -> ToolResult:
         name = context.message.name
         arguments = context.message.arguments or {}
+        server = context.fastmcp_context.fastmcp if context.fastmcp_context else None
+        tool = (
+            await dispatched_tool(server, context.message)
+            if server is not None
+            else None
+        )
+        meta = getattr(tool, "meta", None) or {}
+        paths = meta.get(SECRET_ARGUMENTS_META_KEY) or ()
+        secrets = secret_values(arguments, paths)
+        shown = mask_arguments(arguments, paths, secrets)
         try:
-            result = await call_next(context)
+            with masking(secrets):
+                result = await call_next(context)
         except Exception as error:
-            message = sanitize_tool_response(str(error))
+            message = sanitize_tool_response(mask_values(str(error), secrets))
+            refused = _refusal_of(error)
             _logger.warning(
                 "tool_call_failed",
                 extra={
                     "tool": name,
-                    "arguments": sanitize_tool_response(arguments),
+                    "arguments": sanitize_tool_response(shown),
                     "error": message,
                 },
             )
-            raise ToolError(message) from None
+            if refused is None:
+                raise ToolError(message) from None
+            # A refusal keeps its code and data; its words are redacted too.
+            raise type(refused)(
+                refused.error.code,
+                str(
+                    sanitize_tool_response(mask_values(refused.error.message, secrets))
+                ),
+                sanitize_tool_response(mask_values(refused.error.data, secrets)),
+            ) from None
         if not isinstance(result, ToolResult) or isinstance(
             result, InputRequiredToolResult
         ):
-            # An input-required round trip carries no tool output to redact.
+            # A question carries no tool output, but it can name an argument.
+            _mask_questions(result, secrets)
             return result
-        server = context.fastmcp_context.fastmcp if context.fastmcp_context else None
-        tool = await server.get_tool(name) if server is not None else None
-        fields = _declared_fields(tool) if tool is not None else ()
-        structured = result.structured_content
+        fields = declared_secret_fields(tool) if tool is not None else ()
+        structured = mask_values(result.structured_content, secrets)
         content = [
-            block.model_copy(update={"text": _text(block.text, fields)})
+            block.model_copy(
+                update={"text": mask_values(_text(block.text, fields), secrets)}
+            )
             if isinstance(block, mt.TextContent)
             else block
             for block in result.content
         ]
+        if meta.get(VENDOR_OUTPUT_META_KEY) == "vendor" and not result.is_error:
+            clean = _bounded(content, structured, fields)
+            if clean is not None:
+                _logger.info(
+                    "tool_call",
+                    extra={
+                        "tool": name,
+                        "arguments": sanitize_tool_response(shown),
+                        "result": clean,
+                    },
+                )
+                return ToolResult(
+                    content=[mt.TextContent(type="text", text=clean)],
+                    meta={**(result.meta or {}), "reason": "answer_over_limit"},
+                    is_error=True,
+                )
         _logger.info(
             "tool_call",
             extra={
                 "tool": name,
-                "arguments": sanitize_tool_response(arguments),
+                "arguments": sanitize_tool_response(shown),
                 "result": sanitize_tool_response(structured),
             },
         )
@@ -159,6 +203,37 @@ class SecretRedactionMiddleware(Middleware):
             meta=result.meta,
             is_error=result.is_error,
         )
+
+
+def _bounded(
+    content: list[Any], structured: Any, fields: tuple[str, ...]
+) -> str | None:
+    """The error text of an answer over the limit; ``None`` within it."""
+    text = sum(
+        len(block.text.encode("utf-8"))
+        for block in content
+        if isinstance(block, mt.TextContent)
+    )
+    shaped = 0
+    if structured is not None:
+        shaped = len(json.dumps(_keep(structured, fields)).encode("utf-8"))
+    size = max(text, shaped)
+    if size <= _VENDOR_LIMIT:
+        return None
+    return (
+        f"the call ran; its answer of {size} bytes is over the limit of "
+        f"{_VENDOR_LIMIT}; do not repeat it"
+    )
+
+
+def _mask_questions(result: Any, secrets: frozenset[str]) -> None:
+    """Mask the words of each question; the ``request_state`` stays as it is."""
+    asked = getattr(result, "input_required", None)
+    asked = result if asked is None else asked
+    for request in (getattr(asked, "input_requests", None) or {}).values():
+        params: Any = getattr(request, "params", None)
+        if message := getattr(params, "message", None):
+            params.message = mask_values(message, secrets)
 
 
 def _text(text: str, fields: tuple[str, ...]) -> str:

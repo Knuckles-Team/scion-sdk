@@ -72,11 +72,10 @@ def test_pages_uses_the_same_pipelines_revision_as_the_hooks() -> None:
     assert workflow == "Knuckles-Team/pipelines/.github/workflows/pages_pipeline.yml"
     assert rev == _pipelines_rev()
     assert "steps" not in pages
-    assert pages["with"] == {
-        "content_source": "docs",
-        "shared_theme_enabled": True,
-        "spec_dashboard_enabled": True,
-    }
+    # The shared pages workflow's current contract: it takes the content
+    # source and nothing else; passing an input it no longer declares fails
+    # the hosted Pages run.
+    assert pages["with"] == {"content_source": "docs"}
     assert pages["permissions"] == {
         "contents": "read",
         "pages": "write",
@@ -397,6 +396,27 @@ def test_publish_requires_the_dependency_floor_on_the_public_index() -> None:
     # The one package pair publishes only after the dependency lock check.
     assert len(publishes) == 1
     assert commands.index("uv lock --check") < min(index for index, _ in publishes)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R018")
+def test_documentation_build_stands_alone() -> None:
+    mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    assert "\ntheme:\n  name: material\n" in mkdocs
+    assert "\nstrict: true\n" in mkdocs
+    # The build reads nothing that is checked out from another repository.
+    assert "INHERIT:" not in mkdocs
+    assert ".pipeline-theme" not in mkdocs
+    hooks = [
+        hook
+        for repo in _yaml(PRE_COMMIT)["repos"]
+        for hook in repo["hooks"]
+        if hook["id"] == "mkdocs-build"
+    ]
+    assert len(hooks) == 1
+    assert "mkdocs build --strict" in hooks[0]["entry"]
+    assert "scripts/" not in hooks[0]["entry"]
+    # The front site renders the pages and loads no project stylesheet.
+    assert not list((ROOT / "docs").rglob("*.css"))
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R018")

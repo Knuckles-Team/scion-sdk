@@ -7,7 +7,7 @@
    "tool": "keycloak_list_users",
    "record_type": "User",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasAliasKey",
    "field": "email",
    "records": [
     {
@@ -26,7 +26,7 @@
    "tool": "nextcloud_list_contacts",
    "record_type": "ContactCard",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasAliasKey",
    "field": "emails.0",
    "records": [
     {

@@ -9,7 +9,8 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from ingest_fakes import CONTRACT_DIGEST, SinkBackedEngine, bind
+from ingest_fakes import SinkBackedEngine, bind
+from medulla.client import EngineResponseError
 from medulla.generated.source_ingestion import (
     SourceCheckpoint,
     SourceIngestionMode,
@@ -41,6 +42,7 @@ from scion_sdk.ingest.engine import (
     EngineSettings,
     connect_ingest,
 )
+from scion_sdk.ingest.errors import ContractNotAcceptedError
 from scion_sdk.ingest.records import document_entity, media_entity
 from scion_sdk.ingest.request import build_request
 from scion_sdk.ingest.service import DEFAULT_ATTEMPTS, DEFAULT_SYNC_TIMEOUT_S
@@ -406,7 +408,7 @@ class _AcceptingTransport(MedullaIngestTransport):
     """The generated transport whose engine accepted the test contract."""
 
     async def accepted_contract(self, connector: str) -> AcceptedContract | None:
-        return AcceptedContract(CONTRACT_DIGEST)
+        return AcceptedContract(version="1")
 
 
 async def test_medulla_transport_uses_the_generated_contract() -> None:
@@ -792,3 +794,17 @@ async def test_a_quarantined_batch_raises_and_returns_no_receipt() -> None:
     assert caught.value.rule_id == "DOCUMENT_NORMALIZATION_FAILED"
     assert caught.value.replayable is True
     assert "evidence:1" not in str(caught.value)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R989")
+async def test_an_unreadable_accepted_pack_refuses_and_says_how_to_repair() -> None:
+    transport = MedullaIngestTransport(
+        _GeneratedClient("PACK_RECORD_UNDECODABLE"), tenant_id="tenant-a"
+    )
+
+    async def refuse(*args: object, **kwargs: object) -> object:
+        raise EngineResponseError("PACK_RECORD_UNDECODABLE", "a row does not decode")
+
+    transport._client._send = refuse
+    with pytest.raises(ContractNotAcceptedError, match="connector-sync --config"):
+        await transport.accepted_contract("demo-agent")

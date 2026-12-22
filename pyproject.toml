@@ -32,6 +32,7 @@ dependencies = [
     "cryptography>=50.0.2",
     "defusedxml>=0.7.1,<1",
     "rdflib>=7.6.0",
+    "pyoxigraph>=0.5.11,<0.6",
 ]
 
 [project.optional-dependencies]
@@ -49,7 +50,7 @@ integrity = [
     "rdflib>=7.6.0",
 ]
 mcp = [
-    "fastmcp>=4.2.6,<5",
+    "fastmcp>=4.2.9,<5",
     "mcp>=2.3.0,<3",
 ]
 # The ASGI server stack: the web framework, its server and form parsing.
@@ -390,6 +391,7 @@ exclude_dirs = ["tests", "scripts"]
 # The documented public surface. scripts/check_wiring.py orphans treats these and
 # every entry-point target as roots; every other module must be imported by one.
 public_modules = [
+    "scion_sdk.surface_contracts.reading",
     "scion_sdk.testing.approval_launch",
     "scion_sdk.mcp.dispatch_effect",
     "scion_sdk.mcp.declared_effects",
@@ -825,6 +827,7 @@ units = [
     "privacy_reference",
     "privacy_rules",
     "progress",
+    "request_paths",
     "scm",
     "schema_contract",
     "schema_drift",

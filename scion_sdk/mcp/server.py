@@ -28,7 +28,10 @@ if TYPE_CHECKING:
     )
 
 from scion_sdk.config import setting
+from scion_sdk.connector_identity import ConnectorIdentityError, connector_point
 from scion_sdk.credentials.resolver import CredentialResolver
+from scion_sdk.mcp.approval_redeem import install_configured_verifier
+from scion_sdk.mcp.argument_errors import SafeArgumentErrors
 from scion_sdk.mcp.auth.factory import configure_auth
 from scion_sdk.mcp.auth.policy import AuthConfigurationError
 from scion_sdk.mcp.change_events import serve_change_subscriptions
@@ -106,6 +109,20 @@ def _health_for(fixture_mode: bool) -> Callable[[Request], Any]:
     return _health
 
 
+def _require_content(package: str) -> None:
+    """Refuse a declared connector that would serve none of its packaged content."""
+    try:
+        connector_point(package)
+    except ConnectorIdentityError:
+        return
+    raise ValueError(
+        f"CONNECTOR_CONTENT_MISSING: {package} declares a connector and builds its "
+        "server without content=, so it would serve no release report, no skill "
+        "and no prompt. Pass content=ConnectorContent(...), or build the server "
+        "with scion_sdk.connector.build_server."
+    )
+
+
 def create_mcp_server(
     name: str,
     *,
@@ -178,6 +195,8 @@ def create_mcp_server(
         )
     )
     install_tool_paging(mcp)
+    mcp.add_transform(SafeArgumentErrors())
+    install_configured_verifier()
     _register_native_primitives(mcp, name)
     serve_change_subscriptions(mcp)
     if platform_fallback is not None:
@@ -193,6 +212,8 @@ def create_mcp_server(
     from scion_sdk.mcp.declared_effects import DeclareToolEffects, calling_package
 
     package = content.package_root.name if content is not None else calling_package()
+    if content is None and package:
+        _require_content(package)
     if package:
         mcp.add_transform(DeclareToolEffects(package=package))
     middlewares = build_middleware(no_auth=no_auth, connector_id=name)

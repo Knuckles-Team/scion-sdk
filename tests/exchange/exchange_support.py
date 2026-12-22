@@ -121,7 +121,7 @@ def build_served_connector(
     """Build package ``democonn`` with one fixture upstream, bound or not."""
     import sys
 
-    from tests.connector_dist import build
+    from tests.connector_dist import CONTRACTS, build
     from tests.upstreams.upstream_fixtures import FIXTURE_SCRIPT, clean_upstream_env
 
     clean_upstream_env(monkeypatch)
@@ -137,7 +137,9 @@ def build_served_connector(
     )
     pkg_root = tmp_path / "pkg"
     pkg_root.mkdir(exist_ok=True)
-    build(pkg_root, init=init, sources=None)
+    # A foreign tool needs an approval unless the connector's own table lowers it.
+    effects = 'EFFECTS = {"alpha_echo": "read", "alpha_copy": "write"}\n'
+    build(pkg_root, init=init, sources=None, contracts=CONTRACTS + effects)
     monkeypatch.syspath_prepend(str(pkg_root))
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         monkeypatch.delitem(sys.modules, name)

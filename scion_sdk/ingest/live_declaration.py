@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from scion_sdk.ingest.record_classes import complete_mappings
 from scion_sdk.ingest.source_metadata import (
     META_KEY,
     SOURCES_MODULE,
@@ -22,7 +24,10 @@ from scion_sdk.ingest.source_metadata import (
     source_meta,
 )
 from scion_sdk.links.contracts import declaration_problem
+from scion_sdk.links.pack_vocabulary import link_mapping, link_relations
+from scion_sdk.manifest.link_vocabulary import LINK_KEY_NODE_TYPE
 from scion_sdk.manifest.model import ResourceSpec, SchemaMapping
+from scion_sdk.manifest.resource_derivation import scan_ontology
 from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
 from scion_sdk.manifest.sources import (
     IngestSourceDeclaration,
@@ -112,7 +117,18 @@ def declared_module(package_root: Path | str | None) -> Mapping[str, Any]:
     return {
         **(load_sources_module(package_root) or {}),
         "DECLARATION": load_connector_declaration(package_root),
+        "ONTOLOGY_CLASSES": _ontology_classes(package_root),
     }
+
+
+def _ontology_classes(package_root: Path | str | None) -> dict[str, str]:
+    """The classes the connector's own ontology declares, by local name."""
+    if package_root is None:
+        return {}
+    folder = Path(package_root) / "ontology"
+    texts = [p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.ttl"))]
+    found = scan_ontology(texts).class_iris
+    return {re.split(r"[#/]", iri)[-1]: iri for iri in sorted(found)}
 
 
 def load_sources_module(package_root: Path | str | None) -> Mapping[str, Any] | None:
@@ -239,6 +255,20 @@ def _check_link_edges(sources: Iterable[IngestSourceSpec]) -> None:
                 raise DeclarationError(f"source {spec.source_id!r}: {refusal}")
 
 
+def _add_link_mapping(
+    mappings: dict[str, SchemaMapping], sources: Iterable[IngestSourceSpec]
+) -> None:
+    """Declare the key node's mapping when a source declares a link edge."""
+    if not link_relations(sources):
+        return
+    derived = link_mapping()
+    if mappings.setdefault(LINK_KEY_NODE_TYPE, derived) != derived:
+        raise DeclarationError(
+            f"the connector declares its own {LINK_KEY_NODE_TYPE} mapping; remove it, "
+            "the SDK derives it from the link edges"
+        )
+
+
 def load_declaration(package: str) -> IngestSourceDeclaration:
     """Build ``package``'s ingest declaration from its ``connector_sources`` data.
 
@@ -266,6 +296,15 @@ def load_declaration(package: str) -> IngestSourceDeclaration:
     for key, mapping in declared["SCHEMA_MAPPINGS"].items():
         mappings[key] = SchemaMapping.model_validate(mapping)
     _check_link_edges(sources.values())
+    _add_link_mapping(mappings, sources.values())
+    complete_mappings(
+        connector_name(top),
+        sources,
+        mappings,
+        own,
+        own_classes=_ontology_classes(locations[0]),
+        tools={},
+    )
     return IngestSourceDeclaration(
         connector=connector_name(top),
         sources=tuple(sources.values()),
@@ -289,7 +328,8 @@ def build_declaration(
             declares in the connector's ``UPSTREAM_TOOLS``.
     """
     declared = declared or {}
-    pairs = _declared_pairs(list(tools), declared)
+    tool_list = list(tools)
+    pairs = _declared_pairs(tool_list, declared)
     sources: dict[str, IngestSourceSpec] = {}
     own: dict[str, SchemaMapping] = {}
     for name, entry in pairs:
@@ -302,6 +342,15 @@ def build_declaration(
     mappings = _by_record_type(sources, own)
     for key, mapping in declared.get("SCHEMA_MAPPINGS", {}).items():
         mappings.setdefault(key, SchemaMapping.model_validate(mapping))
+    _add_link_mapping(mappings, sources.values())
+    complete_mappings(
+        connector,
+        sources,
+        mappings,
+        own,
+        own_classes=declared.get("ONTOLOGY_CLASSES", {}),
+        tools={str(getattr(t, "name", "")): t for t in tool_list},
+    )
     claim = declared.get("DECLARATION")
     provided = claim.served_fields() if claim is not None else {}
     return IngestSourceDeclaration.model_validate(

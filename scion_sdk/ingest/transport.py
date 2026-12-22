@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol, cast, runtime_checkable
 
+from medulla.client import EngineResponseError
 from medulla.generated.source_ingestion import (
     SourceIngestionReceipt,
     SourceIngestionRequest,
@@ -19,11 +20,21 @@ from medulla.generated.source_ingestion import (
 
 from scion_sdk.ingest.channel import SourceIngestChannel
 from scion_sdk.ingest.contract import AcceptedContract
-from scion_sdk.ingest.errors import IngestConflictError, IngestError
+from scion_sdk.ingest.errors import (
+    ContractNotAcceptedError,
+    IngestConflictError,
+    IngestError,
+)
 
 __all__ = ["IngestTransport", "MedullaIngestTransport"]
 
 _CONFLICT_MARKER = "CONFLICT"
+#: The one refusal of ``ConnectorPack.Status`` that leaves the check undone: the
+#: plain ingest identity does not hold this scope. Any other refusal is an error.
+_NO_PACK_READ = (
+    "ACCESS_DENIED",
+    "verified request context lacks required scope 'agent:pack-read'",
+)
 
 
 @runtime_checkable
@@ -64,13 +75,25 @@ class MedullaIngestTransport:
 
         if not self._tenant_id:
             raise IngestError("a contract check needs the transport's tenant_id")
-        status = await ConnectorPackClient(self._client).status(
-            tenant_id=self._tenant_id, connector=connector
-        )
+        try:
+            status = await ConnectorPackClient(self._client).status(
+                tenant_id=self._tenant_id, connector=connector
+            )
+        except EngineResponseError as refusal:
+            if refusal.code == "PACK_RECORD_UNDECODABLE":
+                raise ContractNotAcceptedError(
+                    f"contract_not_accepted: {refusal.code}: an older engine stored "
+                    f"the accepted pack of {connector}; import the pack again after "
+                    "the upgrade with `connector-sync --config <runner.yaml> --once`, "
+                    "or let arbora onboard the connector again"
+                ) from refusal
+            if (refusal.code, refusal.detail) != _NO_PACK_READ:
+                raise
+            return AcceptedContract(version="", not_checked=str(refusal))
         if status.head is None:
             return None
         return AcceptedContract(
-            digest=str(status.head.pack_digest),
+            version=str(status.head.server_package_version),
             revision=str(status.head.binding_revision),
         )
 

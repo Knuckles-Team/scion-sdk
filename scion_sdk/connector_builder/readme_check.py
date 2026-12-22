@@ -7,6 +7,7 @@ reads the tools and the effect each declares, and renders the README the profile
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -17,6 +18,15 @@ from .readme_tools import live_tools
 __all__ = ["check_readme", "rendered_readme"]
 
 BRIEF = Path("connector/brief.yml")
+_RELEASED = re.compile(r"^## \[?v?\d+\.\d+", re.MULTILINE)
+
+
+def _published(root: Path) -> bool:
+    """Whether the connector's own record holds a released version; no network."""
+    changelog = root / "CHANGELOG.md"
+    return changelog.is_file() and bool(
+        _RELEASED.search(changelog.read_text(encoding="utf-8"))
+    )
 
 
 def rendered_readme(root: Path, package: str) -> str:
@@ -50,6 +60,7 @@ def rendered_readme(root: Path, package: str) -> str:
         tools=tools,
         license_name=str(licence).split(" ")[0] or "MIT",
         regenerate=(root / BRIEF).is_file(),
+        published=_published(root),
     )
 
 

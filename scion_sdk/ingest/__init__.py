@@ -28,63 +28,127 @@ raises :class:`IngestUnavailableError`.
 from __future__ import annotations
 
 import threading
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
 
 import anyio
-from medulla.generated.source_ingestion import SourceIngestionReceipt
 
-from scion_sdk.ingest.contract import (
-    AcceptedContract,
-    ContractEvidence,
-    contract_evidence,
-)
-from scion_sdk.ingest.engine import EngineSettings, connect_ingest
-from scion_sdk.ingest.errors import (
-    ContractNotAcceptedError,
-    IngestConflictError,
-    IngestError,
-    IngestUnavailableError,
-    UndeclaredNestedValueError,
-)
-from scion_sdk.ingest.live_declaration import (
-    DeclarationError,
-    load_declaration,
-)
-from scion_sdk.ingest.mapping import (
-    EdgeMap,
-    Mapped,
-    Mapper,
-    RecordMap,
-    document_from_record,
-    entity_from_record,
-    ext_id,
-    read_field,
-    records_of,
-    relationship_from_record,
-    slug,
-)
-from scion_sdk.ingest.model import (
-    ChangeSet,
-    ContractSource,
-    Document,
-    Entity,
-    EntityRef,
-    IngestBinding,
-    MediaAsset,
-    NestedMapping,
-    Relationship,
-    Withdrawal,
-)
-from scion_sdk.ingest.paging import (
-    CursorStrategy,
-    HighWaterCursor,
-    KeysetCursor,
-    OffsetCursor,
-    TimeWindowCursor,
-)
-from scion_sdk.ingest.privacy import Pseudonymizer
-from scion_sdk.ingest.service import KnowledgeIngest
-from scion_sdk.ingest.stream import FetchPage, SourceStream, open_client
-from scion_sdk.ingest.tools import IngestTool, ingest_registration
+if TYPE_CHECKING:
+    from medulla.generated.source_ingestion import SourceIngestionReceipt
+
+    from scion_sdk.ingest.contract import (
+        AcceptedContract,
+        ContractEvidence,
+        contract_evidence,
+    )
+    from scion_sdk.ingest.errors import (
+        ContractNotAcceptedError,
+        IngestConflictError,
+        IngestError,
+        IngestUnavailableError,
+        UndeclaredNestedValueError,
+    )
+    from scion_sdk.ingest.live_declaration import (
+        DeclarationError,
+        load_declaration,
+    )
+    from scion_sdk.ingest.mapping import (
+        EdgeMap,
+        Mapped,
+        Mapper,
+        RecordMap,
+        document_from_record,
+        entity_from_record,
+        ext_id,
+        read_field,
+        records_of,
+        relationship_from_record,
+        slug,
+    )
+    from scion_sdk.ingest.model import (
+        ChangeSet,
+        ContractSource,
+        Document,
+        Entity,
+        EntityRef,
+        IngestBinding,
+        MediaAsset,
+        NestedMapping,
+        Relationship,
+        Withdrawal,
+    )
+    from scion_sdk.ingest.paging import (
+        CursorStrategy,
+        HighWaterCursor,
+        KeysetCursor,
+        OffsetCursor,
+        TimeWindowCursor,
+    )
+    from scion_sdk.ingest.privacy import Pseudonymizer
+    from scion_sdk.ingest.service import IngestReceipt, KnowledgeIngest
+    from scion_sdk.ingest.stream import FetchPage, SourceStream, open_client
+    from scion_sdk.ingest.tools import IngestTool, ingest_registration
+
+# Every name loads on first use: a connector answers its handshake before it
+# needs the engine client's generated models.
+_HOMES = {
+    "AcceptedContract": "scion_sdk.ingest.contract",
+    "ChangeSet": "scion_sdk.ingest.model",
+    "ContractEvidence": "scion_sdk.ingest.contract",
+    "ContractNotAcceptedError": "scion_sdk.ingest.errors",
+    "ContractSource": "scion_sdk.ingest.model",
+    "CursorStrategy": "scion_sdk.ingest.paging",
+    "DeclarationError": "scion_sdk.ingest.live_declaration",
+    "Document": "scion_sdk.ingest.model",
+    "EdgeMap": "scion_sdk.ingest.mapping",
+    "EngineSettings": "scion_sdk.ingest.engine",
+    "Entity": "scion_sdk.ingest.model",
+    "EntityRef": "scion_sdk.ingest.model",
+    "FetchPage": "scion_sdk.ingest.stream",
+    "HighWaterCursor": "scion_sdk.ingest.paging",
+    "IngestBinding": "scion_sdk.ingest.model",
+    "IngestConflictError": "scion_sdk.ingest.errors",
+    "IngestError": "scion_sdk.ingest.errors",
+    "IngestReceipt": "scion_sdk.ingest.service",
+    "IngestTool": "scion_sdk.ingest.tools",
+    "IngestUnavailableError": "scion_sdk.ingest.errors",
+    "KeysetCursor": "scion_sdk.ingest.paging",
+    "KnowledgeIngest": "scion_sdk.ingest.service",
+    "Mapped": "scion_sdk.ingest.mapping",
+    "Mapper": "scion_sdk.ingest.mapping",
+    "MediaAsset": "scion_sdk.ingest.model",
+    "NestedMapping": "scion_sdk.ingest.model",
+    "OffsetCursor": "scion_sdk.ingest.paging",
+    "Pseudonymizer": "scion_sdk.ingest.privacy",
+    "RecordMap": "scion_sdk.ingest.mapping",
+    "Relationship": "scion_sdk.ingest.model",
+    "SourceIngestionReceipt": "medulla.generated.source_ingestion",
+    "SourceStream": "scion_sdk.ingest.stream",
+    "TimeWindowCursor": "scion_sdk.ingest.paging",
+    "UndeclaredNestedValueError": "scion_sdk.ingest.errors",
+    "Withdrawal": "scion_sdk.ingest.model",
+    "connect_ingest": "scion_sdk.ingest.engine",
+    "contract_evidence": "scion_sdk.ingest.contract",
+    "document_from_record": "scion_sdk.ingest.mapping",
+    "entity_from_record": "scion_sdk.ingest.mapping",
+    "ext_id": "scion_sdk.ingest.mapping",
+    "ingest_registration": "scion_sdk.ingest.tools",
+    "load_declaration": "scion_sdk.ingest.live_declaration",
+    "open_client": "scion_sdk.ingest.stream",
+    "read_field": "scion_sdk.ingest.mapping",
+    "records_of": "scion_sdk.ingest.mapping",
+    "relationship_from_record": "scion_sdk.ingest.mapping",
+    "slug": "scion_sdk.ingest.mapping",
+}
+
+
+def __getattr__(name: str) -> Any:
+    home = _HOMES.get(name)
+    if home is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = globals()[name] = getattr(import_module(home), name)
+    return value
+
 
 __all__ = [
     "AcceptedContract",
@@ -103,6 +167,7 @@ __all__ = [
     "IngestBinding",
     "IngestConflictError",
     "IngestError",
+    "IngestReceipt",
     "IngestTool",
     "IngestUnavailableError",
     "KeysetCursor",
@@ -156,6 +221,8 @@ def current_ingest() -> KnowledgeIngest:
     with _LOCK:
         installed = _PROCESS[0]
         if installed is None:
+            from scion_sdk.ingest.engine import EngineSettings, connect_ingest
+
             settings = EngineSettings.from_settings()
             if settings is None:
                 raise IngestUnavailableError(

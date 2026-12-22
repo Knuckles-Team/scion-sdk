@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from scion_sdk.manifest.prompt_source import (
+    BLUEPRINT_SCHEMA_VERSION,
     ContentError,
-    composed_text,
-    prompt_document,
+    completed_blueprint,
 )
 from scion_sdk.ports.errors import MalformedArtifactError
 
@@ -27,8 +27,6 @@ __all__ = [
     "validate_prompt_blueprint",
 ]
 
-#: The only blueprint schema version.
-BLUEPRINT_SCHEMA_VERSION = "1.0"
 _COMPOSE = ("append", "prepend", "replace")
 _MAX_SLUG = 128
 
@@ -119,14 +117,9 @@ def blueprint_from_source(
         MalformedArtifactError: the file is unreadable or is not a blueprint.
     """
     try:
-        document = dict(prompt_document(path))
-        composed_text(path, document)
+        document = completed_blueprint(name, path, connector=connector)
     except ContentError as exc:
         raise MalformedArtifactError(f"prompt {name!r}: {exc}") from exc
-    document.setdefault("schema_version", BLUEPRINT_SCHEMA_VERSION)
-    document.setdefault("task", name)
-    document.setdefault("type", "prompt")
-    document.setdefault("source", f"{connector}/prompts/{path.name}")
     violations = validate_prompt_blueprint(document, existing)
     if violations:
         raise refusal(name, violations)

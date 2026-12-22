@@ -131,8 +131,15 @@ def test_the_console_script_is_declared_and_lists_every_command():
 
 # spec: SCION-CONNECTOR-BUILDER-R040
 def test_new_generates_the_whole_repository_and_check_passes_on_it(
-    tmp_path, fake_uv, openapi, capsys
+    tmp_path, fake_uv, openapi, capsys, monkeypatch
 ):
+    # The generated project is not installed here; running its tests and the effect
+    # gate is proven by test_a_generated_connector_passes_check_and_its_gates.
+    failures: list[tuple[str, str]] = []
+    checked: list[Path] = []
+    monkeypatch.setattr(
+        cli, "check_commands", lambda repo, python: checked.append(repo) or failures
+    )
     brief = tmp_path / "brief.yml"
     assert (
         cli.main(
@@ -169,6 +176,11 @@ def test_new_generates_the_whole_repository_and_check_passes_on_it(
     assert "regeneration: the committed brief renders the tree unchanged" in printed
     assert "lock: uv.lock is present and current" in printed
     assert "contract: passed" in printed
+    assert "tests: passed" in printed and "effects: passed" in printed
+    assert checked == [repo.resolve()]
+    failures.append(("effects", "WRITE_UNDECLARED"))
+    assert cli.main(["check", str(repo), "--catalog", str(CATALOG)]) == 1
+    assert "effects: FAILED\nWRITE_UNDECLARED" in capsys.readouterr().out
     # A checkout the organization does not hold yet is refused, not rendered over.
     assert cli.main(["regenerate", str(repo), "--catalog", str(CATALOG)]) == 2
     assert "REGENERATE_NOT_HELD" in capsys.readouterr().err

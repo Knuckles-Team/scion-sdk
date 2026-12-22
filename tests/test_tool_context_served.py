@@ -23,7 +23,11 @@ from scion_sdk.mcp.call_context import (
     current_tool_progress,
     record_effect,
 )
-from scion_sdk.mcp.destructive import is_dry_run
+from scion_sdk.mcp.destructive import (
+    destructive_operation,
+    is_declared_preview,
+    is_dry_run,
+)
 from scion_sdk.mcp.tool_surface import register_tool_surface
 from tests.approval_support import issue, verifier_installed
 
@@ -229,6 +233,7 @@ async def test_a_dry_run_preview_of_a_destructive_tool_needs_no_approval() -> No
     mcp.add_middleware(ToolContextMiddleware("dry"))
 
     @mcp.tool(annotations=ToolAnnotations(destructiveHint=True))
+    @destructive_operation(honours_dry_run=True)
     async def prune(dry_run: bool = False) -> str:
         if not dry_run:
             backend.effects += 1
@@ -254,6 +259,7 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
     calls: list[tuple[int, bool]] = []
 
     class Client_:
+        @destructive_operation(honours_dry_run=True)
         def merge_pull_request(self, number: int = 1, dry_run: bool = False) -> str:
             """Merge the pull request.
 
@@ -289,9 +295,15 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
                 "opdry_merge_pull_request",
                 {
                     "number": 3,
-                    "approval_ref": issue(
-                        "opdry_merge_pull_request", {"number": 3}, "alice"
-                    ),
+                    # A declared operation is destructive, so it also confirms.
+                    "confirm": True,
+                },
+                meta={
+                    APPROVAL_META_KEY: issue(
+                        "opdry_merge_pull_request",
+                        {"number": 3, "confirm": True},
+                        "alice",
+                    )
                 },
             )
     assert "preview" in str(preview.content)
@@ -310,3 +322,11 @@ def test_only_a_boolean_true_is_a_dry_run() -> None:
         {"dry_run": 1},
     ):
         assert not is_dry_run(arguments)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R935")
+def test_a_preview_counts_only_under_a_declared_name() -> None:
+    assert is_declared_preview({"dry_run": True}, {"dry_run"})
+    for arguments in ({}, {"dry_run": False}, {"dryRun": True}):
+        assert not is_declared_preview(arguments, {"dry_run"})
+    assert not is_declared_preview({"dry_run": True}, ())

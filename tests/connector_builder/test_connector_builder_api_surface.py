@@ -315,7 +315,9 @@ def _api(tmp_path: Path):
     """The generated `Api` class, imported from a generated repository, and its operations."""
     out = tmp_path / "gen"
     _generate(out, "--openapi", str(_document(tmp_path)))
-    source = (out / FLEET / PKG / "api_client.py").read_text(encoding="utf-8")
+    source = (out / FLEET / PKG / "api/api_client_operations.py").read_text(
+        encoding="utf-8"
+    )
     namespace: dict = {}
     exec(compile(source, "api_client.py", "exec"), namespace)
     return namespace["Api"], source, out
@@ -347,9 +349,9 @@ def test_generated_api_sends_each_operation_and_is_deterministic(tmp_path):
         assert docstring.startswith(f"{operation.method} {operation.path}: "), docstring
         assert '"' not in docstring and "{braces}" not in docstring
         decorated = [d.id for d in method.decorator_list if isinstance(d, ast.Name)]
-        assert (decorated == ["destructive_operation"]) == (
-            operation.risk == "destructive"
-        ), method.name
+        assert (decorated == ["destructive_operation"]) == (operation.risk != "read"), (
+            method.name
+        )
     http = MagicMock()
     client = api(http)
     client.list_orders(limit=5)
@@ -361,7 +363,7 @@ def test_generated_api_sends_each_operation_and_is_deterministic(tmp_path):
     )  # the unset optional is not sent
     http.reset_mock()
     client.get_order("o 1")
-    assert http.get.call_args.args == ("/orders/o 1",)
+    assert http.get.call_args.args == ("/orders/o%201",)
     http.reset_mock()
     client.delete_orders_by_order_id("o-1")
     assert http.delete.call_args.args == ("/orders/o-1",)
@@ -398,7 +400,7 @@ def test_openapi_connector_serves_one_tool_per_operation_and_passes_the_gates(tm
     files = set(_files(connector))
     # Every file that named the sample operations now names the extracted ones.
     for rel in (
-        f"{PKG}/api_client.py",
+        f"{PKG}/api/api_client_operations.py",
         f"{PKG}/connector_contracts.py",
         f"{PKG}/connector_sources.py",
         "tests/test_api_client.py",
@@ -421,7 +423,7 @@ def test_openapi_connector_serves_one_tool_per_operation_and_passes_the_gates(tm
             operation.name
         )
         assert tool["read"] == (operation.risk == "read"), operation.name
-        assert tool["destructive"] == (operation.risk == "destructive"), operation.name
+        assert tool["destructive"] == (operation.risk != "read"), operation.name
     connector_builder_support.assert_passes_gates(python, connector, tmp_path)
 
 
@@ -502,7 +504,9 @@ def test_upstream_proxy_is_off_by_default_and_switches_per_connector(
     # The proxy only adds an upstream to the API tools; it never replaces the client.
     assert [
         m.name
-        for m in _methods((repo / PKG / "api_client.py").read_text(encoding="utf-8"))
+        for m in _methods(
+            (repo / PKG / "api/api_client_operations.py").read_text(encoding="utf-8")
+        )
     ] == NAMES
 
     both = _generate(

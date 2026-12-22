@@ -33,6 +33,7 @@ from scion_sdk.exceptions import (
     UnauthorizedError,
 )
 from scion_sdk.http.options import _route_host_problem
+from scion_sdk.http.paths import PathCheckedClient
 from scion_sdk.httpsupport.api_client_mixins import _ResponseDecoding, _VerbMethods
 from scion_sdk.httpsupport.api_client_rate import (
     RateLimitSnapshot,
@@ -163,7 +164,7 @@ class BaseApiClient(_ResponseDecoding, _VerbMethods):
             tls_service, profile_name=tls_profile, profile_ref=tls_profile_ref
         )
         self._trust = trust
-        self._client = httpx.Client(
+        self._client = PathCheckedClient(
             base_url=self.base_url,
             timeout=timeout,
             **trust.httpx_kwargs(),

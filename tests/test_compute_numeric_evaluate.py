@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from medulla.client import EngineResponseError
+from medulla.generated.models import SparqlResult
 
 from scion_sdk.compute import (
     AlgorithmBinding,
@@ -75,12 +76,23 @@ class _Rdf:
         self.bindings = bindings
         self.queries: list[str] = []
 
-    def sparql(self, *, query: str) -> list[dict[str, Any]]:
+    def sparql(self, *, query: str) -> SparqlResult:
+        """The engine's typed result: one typed term per variable and solution."""
         self.queries.append(query)
-        for analysis, rows in self.bindings.items():
-            if f"<{analysis}>" in query:
-                return rows
-        return []
+        names = ["algorithm", "method", "op"]
+        rows = next(
+            (rows for key, rows in self.bindings.items() if f"<{key}>" in query), []
+        )
+        return SparqlResult.model_validate(
+            {
+                "vars": names,
+                "proofs": [],
+                "rows": [
+                    [{"kind": "literal", "value": row[name]} for name in names]
+                    for row in rows
+                ],
+            }
+        )
 
 
 class _Client:

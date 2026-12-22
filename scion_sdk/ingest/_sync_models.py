@@ -155,6 +155,9 @@ class SourceSyncReport(BaseModel):
     link_refusals: int = 0
     #: The first records refused, at most ``MAX_REFUSAL_SAMPLES``.
     link_refusal_samples: tuple[LinkRefusalSample, ...] = ()
+    #: Records by ``Type.field`` that sent a field the pack does not declare; the
+    #: engine did not store it.
+    unmapped_fields: dict[str, int] = Field(default_factory=dict)
 
 
 @dataclass(frozen=True)

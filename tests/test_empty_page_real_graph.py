@@ -30,9 +30,7 @@ def test_empty_page_checkpoint_on_real_graph(live_ingest: Any) -> None:  # noqa:
                 tenant_id=TENANT, connector=CONNECTOR
             )
             assert status.head is not None
-            binding = ContractSource(digest=str(status.head.pack_digest)).bind(
-                CONNECTOR, "empty-window"
-            )
+            binding = ContractSource().bind(CONNECTOR, "empty-window")
             stream = SourceStream(binding, {"item": RecordMap("Item", "demo:{_id}")})
             service = KnowledgeIngest(MedullaIngestTransport(client, tenant_id=TENANT))
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from scion_sdk.request_paths import check_session_paths
 from scion_sdk.tls.errors import TransportSecurityError
 from scion_sdk.tls.material import MaterialStore
 
@@ -71,7 +72,12 @@ class ResolvedTLSProfile:
         return kwargs
 
     def configure_requests_session(self, session: Any) -> Any:
-        """Apply trust, client certificate and proxy settings to a Requests session."""
+        """Apply trust, client certificate and proxy settings to a Requests session.
+
+        The session also refuses a request path with a dot segment
+        (:mod:`scion_sdk.request_paths`).
+        """
+        check_session_paths(session)
         kwargs = self.requests_kwargs()
         session.trust_env = self.trust_env
         session.verify = kwargs["verify"]

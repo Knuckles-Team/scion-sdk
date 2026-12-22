@@ -164,7 +164,9 @@ def front_page(
     else:
         tools = [
             replace(tool, summary=tool.summary.split(": ", 1)[-1].rstrip("."))
-            for tool in static_api_tools(out[f"{pkg}/api_client.py"], prefix)
+            for tool in static_api_tools(
+                out[f"{pkg}/api/api_client_operations.py"], prefix
+            )
         ]
         settings = API_SETTINGS + (PROXY_SETTINGS if proxy else ())
         summary = f"MCP connector for {n['Display']}."

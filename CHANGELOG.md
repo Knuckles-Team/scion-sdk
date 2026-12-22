@@ -2,19 +2,183 @@
 
 ## 0.18.0
 
+### Changed
+
+- The README of a connector that has no released version installs it from the
+  repository, not by a package name that is not published yet.
+
+- Tool-use contracts and other instance data ship as the seed graph of a
+  connector pack (`seed://<part>`), no longer as `contracts.ttl` in the ontology.
+  An individual in an ontology or shapes member is named by the build and the
+  release check.
+  The served engine must be medulla 3.3.6 or later: a shape that names a node
+  with `sh:targetNode` judges a seed part only when the part describes that node
+  as a subject.
+
+- A connector starts faster: the engine client and the OAuth proxies load on first
+  use.
+
+- An approval now admits one execution only. The SDK's own confirmation question
+  is answered on the same proof; a tool's own request for more input after an
+  approved call is refused with `approval_continuation_refused`.
+- A tool's own argument named `confirm` is covered by the approval like any other.
+- The approval issuer's answer must carry `own_approval`. The dispatcher is named
+  by `CONNECTOR_APPROVAL_DISPATCHER_ISSUER`, `_TENANT` and
+  `CONNECTOR_APPROVAL_DISPATCHER`, and the client-credentials grant needs
+  `CONNECTOR_APPROVAL_AUDIENCE`.
+- Request metadata under `arbora/`, and `scion/approval`, is no longer visible to
+  a tool or forwarded to a proxied server.
+
+- **Breaking:** an approval is read only from the request meta `arbora/approval_ref`; no tool takes an `approval_ref`
+  argument any more. A proof now names the tenant and the connector registration, and the verifier port is one step,
+  `ApprovalVerifier.redeem`. A connector process gets a verifier from its `CONNECTOR_APPROVAL_*` settings; without
+  them its destructive tools refuse and name the settings (SCION-CONNECTOR-CONTROL-R986).
+
+- A tool can declare secret arguments, with `secret_arguments_meta` or the manifest key `secret_arguments`; their
+  values are masked in answers, errors and logs, and the captured tool body names them
+  (SCION-CONNECTOR-CONTROL-R987).
+
+- A manifest entry can declare a POST that only reads with `read_operation`, the vendor's source for it; the tool is
+  then served read-only (SCION-CONNECTOR-CONTROL-R988).
+
+### Added
+
+- `scripts/pin_engine_release.py` moves every place that names the engine release
+  to one version, and `--check` compares them.
+
 ### Fixed
 
+- The A2A client reads a task whose optional fields are `null`.
+
+- An A2A send is reported as refused only for answers that prove nothing was
+  started. A secret or personal field name in camel case is recognised when a
+  field mapping is derived.
+
+- A pack build reads only packaged resources. Any other resource of the server
+  is named and left unread, and no longer refuses the pack.
+
+- A server name with a space or another special character no longer makes pack
+  addresses the engine refuses. A prompt task is derived from the prompt name
+  where the file has no slug, and two names that give one task are refused.
+
+- `A2AClient.send` takes an optional `message_id`, and a failed result states
+  whether the message was not sent, refused, ended without an answer or unknown.
+
+- The A2A client no longer waits inside `message/send`, sends an idempotency key
+  and reads a reply that arrives as an artifact.
+
+- A connector with tool-use contracts is no longer refused at import: each tool
+  in the seed catalog has its name and a capability category, the build checks
+  this, and `read_surface_contracts` answers one query with and without an engine.
+
+- The contract of a declared connector can be read back by a SPARQL query after
+  import. A declaration states at most one privacy class and one cursor kind; without a
+  privacy class its contract is not readable, and
+  `feature` nodes are not yet readable by a query.
+
+- A connector pack stored by an older engine can be imported again: when the pack
+  head cannot be decoded, the sink imports with no expected head.
+
+- The wheel and the sdist name their source repository, commit and tag in their metadata, so Arbora can record the
+  release; the build fails when a link is missing or names another commit (SCION-QUALITY-RELEASE-R009).
+- A host can pack a running connector's prompts again. The connector serves the blueprint of each of its prompt files
+  in the prompt's `_meta`; a prompt without one is left out and named in `refused_prompts`, and the rest is packed
+  (SCION-CONNECTOR-CONTROL-R970). A connector must be built on 0.18.0 for its prompts to be packed.
+- `scion_sdk.http.paths.join_url(base, path)` gives a URL with the base's scheme, host and port that lies below the
+  base path, or refuses `INVALID_ARGUMENT`; `path_segment(value)` gives exactly one path segment. A connector that
+  joins with `urljoin` is not covered by the path check until it uses `join_url` (SCION-CONNECTOR-CONTROL-R972).
+- Served answers hide more values by name: webhook addresses, stream, registration, license and encryption keys, PSK,
+  TOTP and recovery codes, `pass`, and the `value` beside a secret `name`. `session`, `salt` and `hash` are hidden only
+  where a connector marks them `Redacted`. Notification addresses, known webhook paths and secret query values are
+  hidden in addresses (SCION-CONNECTOR-CONTROL-R975).
+- A tool can declare a class function (`effect_by_call`): a read or write call of a destructive tool then needs no
+  approval. A tool declares its consequences (`CONSEQUENCES`, or meta `scion/consequences`); any consequence of a call
+  needs an approval, and so does a destructive step inside a call that was judged lower (SCION-CONNECTOR-CONTROL-R973,
+  R974).
+- **Security.** A connector that proxies an upstream server removes from everything the upstream sends the metadata this
+  SDK and its callers act on. Each upstream tool needs an approval unless the connector's own effect table states that it
+  reads or writes; the upstream's own hints no longer lower that (SCION-CONNECTOR-CONTROL-R985).
+- **Security.** A missing or wrongly typed argument was reported with the arguments that were sent, in the answer and in
+  the log, so a password or personal number given to a tool came back whole. The error now names the tool, the argument
+  and the kind of fault, never a value (SCION-CONNECTOR-CONTROL-R983).
+- A refusal that a tool raised reached the caller of a served connector as plain text. It now keeps its code. Only a
+  refusal that promises that nothing happened is a protocol error with `stage` `before_effect` (the gate, or a tool
+  through `refuse_untouched`); any other refusal of a call above read is an error result with `reason` and
+  `scion/effect`. A preview states `read`. The connector test kit runs a connector's own server over HTTP through the
+  approval path (SCION-CONNECTOR-CONTROL-R980).
+- `build_path` encodes `/`, `?`, `#` and `%` in a value as data instead of refusing them; build each path from a literal
+  template with it. `join_url` also refuses `?` in a path (use `params`), and `follow_link` follows a next-page link on
+  the same host (SCION-CONNECTOR-CONTROL-R966, R972). A built path starts with exactly one slash and keeps `:`
+  and `@` as written.
+- A request address with a `#` is refused like a dot segment, and `join_url` refuses it too: a `#` from an argument
+  would cut off the rest of the address. A `?` from an argument is only kept out by building the path with
+  `build_path`, which now takes `{+name}` for a value whose slashes are real (SCION-CONNECTOR-CONTROL-R965, R966).
+- `params_json` may no longer repeat a typed argument of its tool; the call is refused `INVALID_ARGUMENT` naming the
+  key (SCION-CONNECTOR-CONTROL-R971).
+- Graph ingest through `connect_ingest` was refused for a binding with a contract since 0.9.0, and for every binding
+  since 0.12.0: the transport had no tenant and the check before the batch could not run. Ingest reaches the engine
+  again. Run a full ingest once to bring in what was missed (SCION-CONNECTOR-CONTROL-R978).
+- A connector no longer passes a contract digest; a binding that does is refused. The check before a batch compares the
+  connector version where the identity may read the pack head; the engine judges the records at the write. The digest
+  is not checked at ingest (SCION-CONNECTOR-CONTROL-R978).
+- A field that the pack does not declare is not stored by the engine unless `strict_schema` is set. The receipt and the
+  sync report now count such fields by name, a warning names them, and the connector test plugin fails on one
+  (SCION-CONNECTOR-CONTROL-R978).
+- A prompt `task` that is missing or not a slug is derived from the prompt name (SCION-CONNECTOR-CONTROL-R023).
+- A resource derived from a tool with no ontology class no longer stops the pack; it gets no access contract and is
+  named in `unmapped_resources` (SCION-CONNECTOR-CONTROL-R979).
+- Mapping references are `connector:<connector>#mappings/<record type>`, the form the engine resolves.
+- A tool that calls tools of its own server is no longer refused with `recovery_unavailable` on the second inner call.
+  It runs under the approval and confirmation of the client's call and asks for neither again; a payment is still asked.
+  An inner tool that declares more than the client's tool (destructive, or an owner approval) is refused before it runs
+  (SCION-CONNECTOR-CONTROL-R969).
+- HTTP 409 and 412 are the refusal `CONFLICT`, no longer `UPSTREAM_UNAVAILABLE`: repeating a conflicting write is
+  wrong (SCION-CONNECTOR-CONTROL-R940).
+- A `requests` session passed to `ResolvedTLSProfile.configure_requests_session` refuses a request path with a dot
+  segment too (SCION-CONNECTOR-CONTROL-R965).
+- Every client the SDK builds refuses, with `INVALID_ARGUMENT` and before it sends, a request path with a dot segment,
+  also percent-encoded, encoded twice or written with a backslash. The query is not read, and a `?` that came from a
+  value cannot be told apart, so build such paths with `scion_sdk.http.paths.build_path`, which makes one escaped
+  segment of each value (SCION-CONNECTOR-CONTROL-R965, R966).
+- A generated tool always has a result for a call that ran: an answer of another shape is carried as `result`, and an
+  answer that cannot be shaped after a write says the call was sent (SCION-CONNECTOR-CONTROL-R967).
+- A generated REST connector escapes each path argument, returns list, scalar and text answers, and produces the
+  refusal codes its contracts declare; its tests drive the client it is served with
+  (SCION-CONNECTOR-BUILDER-R051, R052, R053).
+- `scion-connector check` also runs the repository's tests and the fleet effect gate, and fails when the gate is not
+  installed (SCION-CONNECTOR-BUILDER-R054).
+- A brief can send an API key in a header, `key_header` (SCION-CONNECTOR-BUILDER-R055).
+- A base install, without the `mcp` extra, starts pytest again: the SDK's pytest plugin imported the MCP package when it
+  loaded, so every test run failed. The `tools` artifact kind and `scion-connector --help` load without the extra too
+  (SCION-CONNECTOR-CONTROL-R014.17).
+- A generated connector passes the connector effect gate: every operation or command that is not a read carries
+  `@destructive_operation` and is served destructive, the client classes are declared under `<package>/api/`, `EFFECTS`
+  states `read` for every read, and the wrapped connector's refusal tool returns a typed model
+  (SCION-CONNECTOR-BUILDER-R015.3).
+- `--regenerate` never overwrites a hand-filed file of the generated `api` package: `api/__init__.py` stays as filed,
+  and a hand-filed client module or `api.py` refuses with `REGENERATE_HAND_FILED`
+  (SCION-CONNECTOR-BUILDER-R036).
 - `scripts/release_build.sh <commit> <out-dir>` builds the wheel and sdist from `git archive <commit>` and
   `scripts/check_distribution_files.py` fails a distribution that holds an untracked file such as bytecode
   (SCION-QUALITY-RELEASE-R008).
 - The routed test site takes a `clock`, and `check_web_source` takes `arrival_times`, so a connector checks request spacing
   on the virtual clock its rate limiter uses (SCION-SOURCE-INGEST-R005.40.2).
+- A peer edge of `workload-inventory-link`, `network-edge-link`, `media-library-link`, `robot-device-link` and
+  `identity-alias-links` emits its contract's own relationship (`hasHostKey`, `hasHostnameKey`, `hasMediaKey`,
+  `hasDeviceKey`, `hasAliasKey`) instead of `hasLinkKey`, so a shared key derives the property of its own contract only. A
+  declaration that still names `hasLinkKey` for such a peer is refused; needs medulla 3.3.6 (SCION-SOURCE-INGEST-R926.3).
 - `EngineCompute.select_algorithms` reads the engine's typed SPARQL result (variables and typed terms) instead of an
   untyped list of dicts, so ontology-driven algorithm selection works against the 3.3.6 client (SCION-CONNECTOR-CONTROL-R014.23).
 - The routed test server stamps a request when its connection arrives, so the web-source conformance spacing check does
   not depend on handler thread scheduling (SCION-SOURCE-INGEST-R005.40.2).
 
 ### Added
+
+- A method-tool manifest entry can say `"output": "vendor"`: the answer is the
+  vendor's own and has no schema. The declaration reaches the tool metadata and
+  the pack; the method must return plain JSON, no `result_coercer` or secret
+  field may be declared, and an answer over 1 MiB after secret filtering is
+  reported as an error after the call ran.
 
 - The SDK's own ontology classes ship SHACL shapes generated from the ontology files (`python -m scion_sdk.ontology.shapes`),
   and `render_state_machine_shapes` and the scaffold give a generated machine ontology its shapes (SCION-CONNECTOR-CONTROL-R948).
@@ -33,6 +197,15 @@
 
 ### Security
 
+- A confirmation answer counts once. The question carries a random one-use value and the digest of the action and its
+  arguments stays in the serving process, so an accepted answer can no longer be sent again. A connector that restarts,
+  or a replica that did not ask, asks again (SCION-CONNECTOR-CONTROL-R026.1).
+- The `mcp` extra needs `fastmcp>=4.2.9,<5`. Before 4.2.9 a hashed backend name cannot be looked up with a version, so the
+  gates could not judge the tool that dispatch runs; a test runs both and fails when an upgrade separates them
+  (SCION-CONNECTOR-CONTROL-R944.2).
+- A call gate no longer fails open. A tool lookup that raises counts as destructive, a tool the gate does not find is not
+  dispatched, and the approval, acting-user and redaction gates judge the version and the hashed backend name that run.
+  Before, such a call could run a destructive or actor-required tool with no check (SCION-CONNECTOR-CONTROL-R944.2).
 - An approval for an effect-gated call is a structured proof bound to that exact call (tool, argument digest, caller and
   expiry), checked and spent once by the verifier port the host supplies. Any non-empty string used to pass; it is now
   refused `approval_unbound`, and with no verifier configured the call refuses `approval_verifier_unconfigured`
@@ -47,6 +220,19 @@
 
 ### Changed
 
+- A connector that takes 0.18 needs an approval verifier (`set_approval_verifier`). Without one, every call of a tool
+  marked destructive refuses (`approval_required`, or `approval_verifier_unconfigured` when the call carries a reference).
+  `confirm=true` does not replace an approval, and neither does `SCION_ALLOW_DESTRUCTIVE`. A `dry_run` argument waives
+  nothing by itself. Only an operation that declares it honours a dry run previews without approval or confirmation:
+  `destructive_operation(honours_dry_run=True)` on a client method, or `destructive_actions(..., honours_dry_run=(...))`
+  for named actions of a routed tool. The tool must be a function of the serving process (not proxied, mounted or
+  rewritten) that takes no further arguments or `params_json`, and the value must be the boolean `true`. `dry_run` and
+  `dryRun` are now part of the approval digest; `false` binds like an absent argument only for an honoured argument that
+  defaults to `False` (`call_digest(..., default_false_previews=...)`) (SCION-CONNECTOR-CONTROL-R935).
+- Connectors that relied on a dry run running without approval must add the declaration when they move to 0.18. Known to
+  honour it: arr-mcp `request_album`, objectstore-mcp `delete_objects_by_prefix`, emerald-exchange
+  `wallet_operation_apply`, and repository-manager `bump_version`, `bulk_bump`, `update_dependency` and `xdist_apply`.
+  Until then their dry runs need an approval.
 - The medulla floor is 3.3.6, the engine release the shipped core catalog is for, and every call site follows the 3.3.6 client: a
   submission answers a tagged outcome, so a quarantined batch raises `SourceQuarantinedError` (reason, rule, replay disposition; the
   evidence stays behind its reference) and never returns a receipt or moves a checkpoint; an identifier enumeration is sent as the
@@ -61,7 +247,7 @@
   `VerifySourceQueryApproval` and `MeetingTranscriptRevision`, which the engine serves (SCION-CONNECTOR-CONTROL-R045.13).
 - A `SKILL.md` nested under a skill's folder (a scaffold template in its assets) is no longer captured as a skill of its own, so a
   pack of such a skill builds.
-- The shipped core catalog is regenerated for the medulla 3.3.6 engine (1583 classes, 904 properties) and records the medulla commit it
+- The shipped core catalog is regenerated for the medulla 3.3.6 engine (1583 classes, 914 properties) and records the medulla commit it
   was read from, so connectors are validated against the ontology the engine loads. `scripts/gen_core_catalog.py` follows the moved
   schema-sources crate and takes `--rev` and `--release`.
 - The SDK's own ontology pack no longer has orphan classes: the access-contract classes extend `Specification` and the lifecycle
@@ -426,6 +612,7 @@
   - `scion_sdk._turtle` → `scion_sdk.turtle_reader`.
   - `scion_sdk._utc_records` → `scion_sdk.utc_records`.
   - `scion_sdk._version` → `scion_sdk.version`.
+  - `scion_sdk.mcp._dispatched_tool` → `scion_sdk.mcp.dispatch_lookup` (in 0.18.0; the private module was never released).
 - `connector_tool` and `triage_event` in the decide helpers are one
   `bounded_choice(question_id, ...)` (SCION-CENTRALIZED-CAPABILITIES-R046).
 - The surface-drafting command is `python -m scion_sdk.testing.surface_draft complete <package>`; the old `python -m scion_sdk._surface_complete` form is gone (SCION-CENTRALIZED-CAPABILITIES-R046).

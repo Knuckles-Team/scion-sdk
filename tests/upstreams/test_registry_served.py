@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from connector_dist import build
+from connector_dist import CONTRACTS, build
 from fastmcp import Client
 from upstream_fixtures import FIXTURE_SCRIPT, startup_marker
 
@@ -72,7 +72,9 @@ def upstream_democonn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         out_a=str(out_a),
         out_b=str(out_b),
     )
-    build(tmp_path, init=init, sources=None)
+    # A foreign tool needs an approval unless the connector's own table lowers it.
+    effects = 'EFFECTS = {"alpha_whoami": "read"}\n'
+    build(tmp_path, init=init, sources=None, contracts=CONTRACTS + effects)
     monkeypatch.syspath_prepend(str(tmp_path))
     for name in [
         module for module in sys.modules if module.split(".")[0] == "democonn"

@@ -103,11 +103,10 @@ def test_sync_runner_against_real_engine(
     first, second, rows, state = asyncio.run_coroutine_threadsafe(
         _run(live_ingest), loop
     ).result(120)
-    # Ingest runs only under a contract the engine accepted. This fixture
-    # connector imported no pack, so the SDK refuses before any write
-    # (contract_not_accepted carries no engine code).
+    # This fixture connector imported no pack. The ingest identity may not read
+    # the pack head, so the engine refuses the write and names why.
     assert first.state == "failed" and first.reason == "ingest_refused", first
-    assert first.engine_code is None, first
+    assert first.engine_code == "UNKNOWN_MAPPING_REFERENCE", first
     assert first.submitted == 0 and first.records_seen == 3
     assert second.state == "failed" and second.unchanged == 0, second
     assert rows == [], rows

@@ -7,7 +7,7 @@
    "tool": "portainer_get_environments",
    "record_type": "Environment",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasHostKey",
    "field": "URL",
    "records": [
     {
@@ -26,7 +26,7 @@
    "tool": "ansible_get_hosts",
    "record_type": "Host",
    "role": "peer",
-   "relationship": "hasLinkKey",
+   "relationship": "hasHostKey",
    "field": "name",
    "records": [
     {

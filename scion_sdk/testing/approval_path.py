@@ -1,0 +1,180 @@
+"""The approval path of a connector's own server, over HTTP (SCION-CONNECTOR-CONTROL-R980).
+
+The server is the one ``build_server`` gives, with every middleware; only the
+client class is replaced by a recorder, so no backend is called. It is served on
+loopback and called by a real MCP client: a read runs without a question, a
+destructive call without an approval is refused as structured data before it
+runs, with a redeemed approval it runs once, and the same approval is refused
+again.
+
+The destructive call is one of the connector's own method tools. It passes
+``confirm=true`` with the approval: an approval does not answer the tool's own
+confirmation question.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from scion_sdk.connector import ResolvedConnector
+
+__all__ = ["check_approval_path"]
+
+_DUMMY = {"string": "x", "integer": 1, "number": 1, "boolean": True, "array": []}
+_START_SECONDS = 30.0
+
+
+class _Recorder:
+    """Stands in for the client class: it records each method and answers ``{}``."""
+
+    def __init__(self, calls: list[str]) -> None:
+        self._calls = calls
+
+    def __getattr__(self, name: str) -> Any:
+        def method(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            self._calls.append(name)
+            return {}
+
+        return method
+
+
+def _arguments(tool: Any) -> dict[str, Any]:
+    """A value for every required argument, and the confirmation when there is one."""
+    schema = tool.parameters
+    properties = schema.get("properties", {})
+    values = {}
+    for name in schema.get("required", []):
+        spec = properties.get(name, {})
+        choices = spec.get("enum")
+        values[name] = choices[0] if choices else _DUMMY.get(spec.get("type"), {})
+    if "confirm" in properties:
+        values["confirm"] = True
+    return values
+
+
+def _method_tool(tools: list[Any], destructive: bool) -> Any | None:
+    """The method tool of that class that needs the fewest arguments."""
+    found = [
+        tool
+        for tool in tools
+        if getattr(getattr(tool, "fn", None), "__scion_method__", None)
+        and getattr(tool.fn, "__scion_effect_by_call__", None) is None
+        and tool.annotations is not None
+        and bool(
+            tool.annotations.destructive_hint
+            if destructive
+            else tool.annotations.read_only_hint
+        )
+    ]
+    return min(
+        found,
+        key=lambda tool: (len(tool.parameters.get("required", [])), tool.name),
+        default=None,
+    )
+
+
+@contextmanager
+def _served(mcp: Any) -> Iterator[str]:
+    """Serve ``mcp`` on an ephemeral loopback port from a thread; yield its URL."""
+    import uvicorn
+
+    server = uvicorn.Server(
+        uvicorn.Config(mcp.http_app(), host="127.0.0.1", port=0, log_level="error")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + _START_SECONDS
+        while not server.started:
+            if not thread.is_alive() or time.monotonic() > deadline:
+                raise RuntimeError("the connector server did not start")
+            time.sleep(0.02)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        yield f"http://127.0.0.1:{port}/mcp"
+    finally:
+        server.should_exit = True
+        thread.join(_START_SECONDS)
+
+
+def _require(held: object, message: object) -> None:
+    """Fail the check with ``message``; it holds under an optimised interpreter."""
+    if not held:
+        raise AssertionError(message)
+
+
+async def _walk(url: str, read: Any, destructive: Any, calls: list[str]) -> None:
+    from fastmcp import Client
+    from mcp.shared.exceptions import MCPError
+
+    from scion_sdk.identity import SYSTEM_ACTOR
+    from scion_sdk.mcp.call_context import APPROVAL_META_KEY
+    from scion_sdk.testing.approval import issue_approval
+
+    async def refusal(client: Any, name: str, arguments: Any, meta: Any) -> Any:
+        try:
+            result = await client.call_tool(
+                name, arguments, meta=meta, raise_on_error=False
+            )
+        except MCPError as refused:
+            return refused.error.data
+        raise AssertionError(f"{name} was not refused: {result.content}")
+
+    async with Client(url) as client:
+        if read is not None:
+            await client.call_tool(read.name, _arguments(read), raise_on_error=False)
+            _require(
+                calls == [read.fn.__scion_method__],
+                f"{read.name}, a read, did not run without a question",
+            )
+            calls.clear()
+        if destructive is None:
+            return
+        name, arguments = destructive.name, _arguments(destructive)
+        data = await refusal(client, name, arguments, None)
+        _require(data["reason"] == "approval_required", data)
+        _require(data["effect"] == "destructive", data)
+        _require(data["stage"] == "before_effect", data)
+        _require(calls == [], f"{name} ran without an approval")
+        # A server that asks for no token runs the call as the system actor.
+        approved = issue_approval(name, arguments, caller=SYSTEM_ACTOR.actor_id)
+        meta = {APPROVAL_META_KEY: approved}
+        await client.call_tool(name, arguments, meta=meta, raise_on_error=False)
+        _require(
+            calls == [destructive.fn.__scion_method__],
+            f"{name} did not run once with its approval: {calls}",
+        )
+        data = await refusal(client, name, arguments, meta)
+        _require(data["reason"] == "approval_spent", data)
+        _require(len(calls) == 1, f"{name} ran again on a spent approval")
+
+
+def check_approval_path(resolved: ResolvedConnector) -> None:
+    """A read asks nothing; a destructive call runs once under its approval."""
+    from scion_sdk.connector import build_server
+    from scion_sdk.testing.approval import installed_approval_verifier
+
+    calls: list[str] = []
+    _, mcp = build_server(
+        resolved.package,
+        command_args=[
+            "--transport",
+            "streamable-http",
+            "--auth-type",
+            "none",
+            "--host",
+            "127.0.0.1",
+        ],
+        get_client=lambda: _Recorder(calls),
+    )
+    tools = list(asyncio.run(mcp.list_tools(run_middleware=False)))
+    read = _method_tool(tools, destructive=False)
+    destructive = _method_tool(tools, destructive=True)
+    if read is None and destructive is None:
+        return
+    with installed_approval_verifier(), _served(mcp) as url:
+        asyncio.run(_walk(url, read, destructive, calls))

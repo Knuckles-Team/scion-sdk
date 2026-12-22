@@ -36,7 +36,11 @@ from typing import Any, Literal, get_args, get_origin
 
 from pydantic.fields import FieldInfo
 
-from scion_sdk.mcp.destructive import declared_destructive_actions
+from scion_sdk.mcp.destructive import (
+    _carry_honours,
+    declared_destructive_actions,
+    honoured_previews,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -604,7 +608,9 @@ def _register_split(mcp: Any, ctx: _Context, tool: Any, action: str) -> str:
     destructive = declared_destructive_actions(tool.fn)
     if keep is not None and action in destructive:
         keep |= {"confirm"} & params
-    fn, _served = _per_action(tool, action, keep)
+    fn, served = _per_action(tool, action, keep)
+    if honoured_previews(tool.fn, served, action):
+        _carry_honours(fn)
     tool_name = f"{ctx.prefix}_{action}"
     mcp.tool(
         name=tool_name,

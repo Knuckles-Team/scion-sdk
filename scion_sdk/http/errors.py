@@ -19,11 +19,13 @@ from scion_sdk.http.retry import (
 )
 
 __all__ = [
+    "REASON_CONFLICT",
     "REASON_INVALID_ARGUMENT",
     "REASON_RATE_LIMITED",
     "REASON_TIMEOUT",
     "REASON_UNAUTHORIZED",
     "REASON_UPSTREAM_UNAVAILABLE",
+    "HttpConflictError",
     "HttpInvalidArgumentError",
     "HttpProblemError",
     "HttpRateLimitedError",
@@ -45,6 +47,7 @@ REASON_INVALID_ARGUMENT = "INVALID_ARGUMENT"
 REASON_UPSTREAM_UNAVAILABLE = "UPSTREAM_UNAVAILABLE"
 REASON_TIMEOUT = "TIMEOUT"
 REASON_UNAUTHORIZED = "UNAUTHORIZED"
+REASON_CONFLICT = "CONFLICT"
 
 
 class HttpProblemError(ApiError):
@@ -79,6 +82,12 @@ class HttpInvalidArgumentError(HttpProblemError):
     """The upstream refused the request as malformed or unprocessable (400, 422)."""
 
     _reason = REASON_INVALID_ARGUMENT
+
+
+class HttpConflictError(HttpProblemError):
+    """The request conflicts with the current state (409, 412); do not repeat it as it is."""
+
+    _reason = REASON_CONFLICT
 
 
 class HttpStatusError(HttpProblemError):
@@ -147,6 +156,8 @@ def error_for_response(
         return HttpUnauthorizedError(problem)
     if status in (400, 422):
         return HttpInvalidArgumentError(problem)
+    if status in (409, 412):
+        return HttpConflictError(problem)
     if status != 429:
         return HttpStatusError(problem)
     retry_after = parse_retry_after(response.headers.get("retry-after"))

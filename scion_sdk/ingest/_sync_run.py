@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +38,7 @@ class _Run:
     link_refusal_samples: list[LinkRefusalSample] = field(default_factory=list)
     cursor: str | None = None
     cursor_before: str | None = None
+    unmapped: Counter[str] = field(default_factory=Counter)
 
 
 def _note_refusal(run: _Run, record_id: str, code: str, contract: str) -> None:

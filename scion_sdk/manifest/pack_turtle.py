@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Iterable
 
@@ -21,6 +22,8 @@ from scion_sdk.manifest.pack_declaration import (
 
 __all__ = [
     "CP",
+    "CURSOR_KIND",
+    "PROVENANCE_FIELDS",
     "PackDeclarationRefusal",
     "check_pack_declaration",
     "declaration_digest",
@@ -31,8 +34,9 @@ __all__ = [
 CP = "https://knuckles-team.github.io/ontology/connector-pack#"
 _RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 _ABSOLUTE_IRI = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[^\s<>\"]+\Z")
-_CURSOR_KIND = {"cursor": "opaque", "page": "page_token", "offset": "offset"}
-_PROVENANCE_FIELDS = ("record_id", "source_uri")
+_logger = logging.getLogger(__name__)
+CURSOR_KIND = {"cursor": "opaque", "page": "page_token", "offset": "offset"}
+PROVENANCE_FIELDS = ("record_id", "source_uri")
 _NODE_CLASS = {
     "feature": "SurfaceFeature",
     "tool": "SurfaceTool",
@@ -72,6 +76,12 @@ def load_pack_declaration(document: object) -> ConnectorPackDeclaration:
             raise PackDeclarationRefusal("nested_property", field) from exc
         raise
     check_pack_declaration(declaration)
+    if declaration.unreadable_by_query:
+        _logger.warning(
+            "%s: a query of the engine cannot answer with %s",
+            declaration.connector,
+            ", ".join(declaration.unreadable_by_query),
+        )
     return declaration
 
 
@@ -174,7 +184,7 @@ def _emit_policies(declaration, contract, add, typed) -> None:  # type: ignore[n
     for mode in sorted(cursors):
         cursor = _local(c, "cursor", mode)
         typed(cursor, "CursorPolicy")
-        add(cursor, CP + "cursorKind", _lit(_CURSOR_KIND[mode]))
+        add(cursor, CP + "cursorKind", _lit(CURSOR_KIND[mode]))
         add(contract, CP + "hasCursorPolicy", _iri(cursor))
     access = _local(c, "access")
     typed(access, "IngestAccessPolicy")
@@ -183,7 +193,7 @@ def _emit_policies(declaration, contract, add, typed) -> None:  # type: ignore[n
     if any(s.provenance_required for s in declaration.sources):
         provenance = _local(c, "provenance")
         typed(provenance, "ProvenanceRequirement")
-        for name in _PROVENANCE_FIELDS:
+        for name in PROVENANCE_FIELDS:
             add(provenance, CP + "requiredField", _lit(name))
         add(contract, CP + "requiresProvenance", _iri(provenance))
 

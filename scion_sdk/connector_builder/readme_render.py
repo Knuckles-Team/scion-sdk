@@ -81,6 +81,7 @@ def render_readme(
     tools: Sequence[ToolRecord],
     license_name: str = "MIT",
     regenerate: bool = False,
+    published: bool = False,
 ) -> str:
     """The README text; refuses a served tool with no declared effect or a profile the tools contradict."""
     tools = sorted(tools, key=lambda tool: tool.name)
@@ -122,7 +123,10 @@ def render_readme(
         "Without Arbora, install the package and start the server yourself:",
         "",
         "```bash",
-        f"pip install {dist}",
+        # A name nobody published yet can be taken by anybody: install the source.
+        f"pip install {dist}"
+        if published
+        else f'pip install "git+https://github.com/Knuckles-Team/{dist}"',
         _start_command(profile, dist),
         "```",
         "",

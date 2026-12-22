@@ -35,9 +35,11 @@ import importlib.util
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from hashlib import sha256
 from importlib import resources
 from typing import Any
 
+from scion_sdk.manifest.seed_graph import SeedTriple
 from scion_sdk.ontology_namespaces import (
     CORE_NAMESPACE,
     SURFACE_CONTRACT_NAMESPACE,
@@ -59,9 +61,9 @@ __all__ = [
     "load_surface",
     "prompt_agent_findings",
     "render_surface_turtle",
-    "render_surface_turtle_shards",
     "surface_contract_vocabulary",
     "surface_findings",
+    "surface_seed_triples",
 ]
 
 CONTRACT_NS = SURFACE_CONTRACT_NAMESPACE
@@ -191,9 +193,18 @@ class SurfaceDeclaration:
     locations: tuple[DataLocation, ...] = ()
     roles: tuple[BusinessRole, ...] = ()
     upstream_tools: tuple[UpstreamTool, ...] = ()
+    #: Identifiers of the capabilities the connector's declaration claims.
+    capabilities: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        for name in ("contracts", "links", "locations", "roles", "upstream_tools"):
+        for name in (
+            "contracts",
+            "links",
+            "locations",
+            "roles",
+            "upstream_tools",
+            "capabilities",
+        ):
             _set(self, name, tuple(getattr(self, name)))
 
 
@@ -223,7 +234,16 @@ def load_surface(
         locations=tuple(getattr(module, "LOCATIONS", ())),
         roles=tuple(getattr(module, "ROLES", ())),
         upstream_tools=tuple(getattr(module, "UPSTREAM_TOOLS", ())),
+        capabilities=_declared_capabilities(package),
     )
+
+
+def _declared_capabilities(package: str) -> tuple[str, ...]:
+    """The capability identifiers of ``<package>.connector_declaration``."""
+    from scion_sdk.ingest.live_declaration import load_connector_declaration
+
+    declared = load_connector_declaration(package)
+    return tuple(claim.id for claim in declared.capabilities) if declared else ()
 
 
 def surface_contract_vocabulary() -> str:
@@ -278,24 +298,13 @@ class _Graph:
         return subject
 
     def turtle(self) -> str:
-        return self.turtle_shards(None)[0]
-
-    def turtle_shards(self, limit: int | None) -> list[str]:
-        """The Turtle text, cut at subject boundaries into documents of at most ``limit`` bytes (each self-contained)."""
-        header = self._header()
-        shards: list[list[str]] = [[]]
-        size = len(header.encode())
+        """The Turtle text, one block per subject in subject order."""
+        blocks = []
         for subject in sorted(self.subjects):
             pairs = sorted(self.subjects[subject], key=lambda p: (p[0] != "a", p))
             body = " ;\n    ".join(f"{p} {o}" for p, o in pairs)
-            block = f"{subject}\n    {body} .\n"
-            cost = len(block.encode()) + 1
-            if limit is not None and shards[-1] and size + cost > limit:
-                shards.append([])
-                size = len(header.encode())
-            shards[-1].append(block)
-            size += cost
-        return [header + "\n".join(blocks) for blocks in shards]
+            blocks.append(f"{subject}\n    {body} .\n")
+        return self._header() + "\n".join(blocks)
 
     def _header(self) -> str:
         lines = [
@@ -333,8 +342,10 @@ def _render_contract(graph: _Graph, contract: ToolUseContract) -> None:
         for result in step.result:
             graph.add(step_iri, "sc:resultField", _literal(result))
         for refusal in step.refusals:
+            # One node per distinct refusal: steps that refuse alike share it.
+            content = f"{refusal.code}\0{refusal.when}".encode()
             refusal_iri = graph.iri(
-                "refusal", f"{contract.task}.{order}.{refusal.code}"
+                "refusal", f"{refusal.code}-{sha256(content).hexdigest()[:12]}"
             )
             graph.add(step_iri, "sc:refusal", refusal_iri)
             graph.add(refusal_iri, "a", "sc:Refusal")
@@ -430,13 +441,42 @@ def render_surface_turtle(
     return _surface_graph(declaration, prompts).turtle()
 
 
-def render_surface_turtle_shards(
+def surface_seed_triples(
     declaration: SurfaceDeclaration,
     prompts: Mapping[str, Mapping[str, Any]] | None = None,
-    limit: int = 1_500_000,
-) -> list[str]:
-    """The same Turtle cut into self-contained documents of at most ``limit`` bytes (a connector pack bounds each body)."""
-    return _surface_graph(declaration, prompts).turtle_shards(limit)
+) -> tuple[SeedTriple, ...]:
+    """The rendered declaration as seed triples for the ``catalog`` part (SCION-CONNECTOR-CONTROL-R999.2).
+
+    Contracts, steps, links, locations, roles and prompt agents are individuals, so
+    they ship as seed catalog data and never as an ontology member. Each IRI is
+    written in full; a typed literal keeps its datatype. The result is sorted.
+    """
+    from rdflib import Graph, Literal, URIRef
+
+    graph = Graph()
+    graph.parse(data=render_surface_turtle(declaration, prompts), format="turtle")
+    triples: set[SeedTriple] = set()
+    for subject, predicate, obj in graph:
+        if not isinstance(subject, URIRef) or not isinstance(predicate, URIRef):
+            raise ValueError("a surface declaration renders only named subjects")
+        if isinstance(obj, Literal):
+            triples.add(
+                SeedTriple(
+                    str(subject),
+                    str(predicate),
+                    str(obj),
+                    literal=True,
+                    datatype=str(obj.datatype) if obj.datatype else None,
+                    language=obj.language,
+                )
+            )
+        elif isinstance(obj, URIRef):
+            triples.add(SeedTriple(str(subject), str(predicate), str(obj)))
+        else:
+            raise ValueError("a surface declaration renders no blank node")
+    return tuple(
+        sorted(triples, key=lambda t: (t.subject, t.predicate, t.literal, t.object))
+    )
 
 
 def _surface_graph(
@@ -454,7 +494,19 @@ def _surface_graph(
         _render_role(graph, role)
     for name in sorted(prompts or {}):
         _render_agent(graph, name, (prompts or {})[name])
+    _classify_tools(graph, declaration.capabilities or (declaration.connector,))
     return graph
+
+
+def _classify_tools(graph: _Graph, categories: Iterable[str]) -> None:
+    """Give each tool node the name and category the engine's tool shape needs."""
+    for subject, pairs in graph.subjects.items():
+        if ("a", "kg:Tool") not in pairs:
+            continue
+        name = next(o for p, o in pairs if p == "rdfs:label")
+        graph.add(subject, "kg:name", name)
+        for category in categories:
+            graph.add(subject, "kg:capabilityCategory", _literal(category))
 
 
 # ── findings ────────────────────────────────────────────────────────────────

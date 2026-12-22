@@ -7,7 +7,7 @@ from medulla.connector_pack import ConnectorPackEntryContent
 from medulla.generated.connector_pack import PackEntryKind
 
 from scion_sdk.artifacts.common import json_object
-from scion_sdk.artifacts.source_contract import render_source_contract
+from scion_sdk.artifacts.source_contract import _is_unmapped, render_source_contract
 from scion_sdk.contracts import CapturedArtifact
 from scion_sdk.manifest.pack_declaration import ConnectorPackDeclaration
 from scion_sdk.manifest.pack_turtle import emit_pack_turtle
@@ -32,6 +32,15 @@ def _declared_contract_entry(
     )
 
 
+def _unmapped_resources(entries: Sequence[CapturedArtifact]) -> tuple[str, ...]:
+    """The names of the served resources that have no access contract."""
+    declaration = next((e for e in entries if e.uri == RESOURCES_URI), None)
+    descriptors = json_object(declaration).get("descriptors", []) if declaration else []
+    return tuple(
+        sorted(str(item.get("name")) for item in descriptors if _is_unmapped(item))
+    )
+
+
 def _source_contract_entries(
     entries: Sequence[CapturedArtifact],
     connector: str,
@@ -47,7 +56,7 @@ def _source_contract_entries(
             raise MalformedArtifactError("a connector declares its contract once")
         return (_declared_contract_entry(pack_declaration),)
     contract_entries: tuple[ConnectorPackEntryContent, ...] = ()
-    if descriptors:
+    if not all(_is_unmapped(item) for item in descriptors):
         contract_uri = f"contract://{connector}"
         if any(entry.uri == contract_uri for entry in entries):
             raise MalformedArtifactError("a content URI is served more than once")
@@ -95,7 +104,7 @@ def _validate_resource_descriptors(entries: Sequence[CapturedArtifact]) -> None:
         return
     classes = _ontology_classes(entries)
     for descriptor in descriptors:
-        if descriptor.get("kind", "data") == "data":
+        if descriptor.get("kind", "data") == "data" and not _is_unmapped(descriptor):
             _check_captured_descriptor(descriptor, classes)
 
 

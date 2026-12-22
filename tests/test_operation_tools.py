@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import inspect
+import json
 from typing import Any, Literal
 
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.shared.exceptions import MCPError
 from pydantic import BaseModel
 
+from scion_sdk.mcp.call_context import ToolContextMiddleware
 from scion_sdk.mcp.method_tools import (
     GATED_TAG,
     GRANULAR_TAG,
@@ -416,3 +419,64 @@ async def test_keyword_field_is_exposed_under_its_wire_name() -> None:
         result = await client.call_tool("logs_search_logs", {"from": 3, "in": "team"})
     # The client receives the Python-safe names declared as python_name.
     assert result.data == {"from_": 3, "in_": "team"}
+
+
+class ExtendedApi:
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    def get_file(self, project_id: str, ref: str = "main", **kwargs: Any) -> Any:
+        """Fetch a file.
+
+        GET /projects/{project_id}/file
+        """
+        return {"project_id": project_id, "ref": ref, **kwargs}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R971")
+async def test_params_json_may_not_repeat_a_typed_argument() -> None:
+    mcp: FastMCP[Any] = FastMCP("sample")
+    register_method_tools(mcp, ExtendedApi, ExtendedApi, prefix="sample")
+    async with Client(mcp) as client:
+        fine = await client.call_tool(
+            "sample_get_file", {"project_id": "1", "params_json": '{"raw": true}'}
+        )
+        assert fine.structured_content == {
+            "project_id": "1",
+            "ref": "main",
+            "raw": True,
+        }
+        for extra in ('{"project_id": "2"}', '{"ref": null}'):
+            refused = await client.call_tool(
+                "sample_get_file",
+                {"project_id": "1", "params_json": extra},
+                raise_on_error=False,
+            )
+            assert refused.is_error
+            key = next(iter(json.loads(extra)))
+            assert f"params_json repeats a typed argument: {key}" in str(refused)
+
+
+class WritingApi:
+    def delete_file(self, project_id: str, **kwargs: Any) -> Any:
+        """Delete a file.
+
+        DELETE /projects/{project_id}/file
+        """
+        raise AssertionError("a refused call reached the client")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R971")
+async def test_a_repeated_key_is_refused_before_the_approval_and_the_confirmation() -> (
+    None
+):
+    mcp: FastMCP[Any] = FastMCP("sample")
+    mcp.add_middleware(ToolContextMiddleware("sample"))
+    register_method_tools(mcp, WritingApi, WritingApi, prefix="sample")
+    async with Client(mcp) as client:
+        for key in ("project_id", "confirm"):
+            with pytest.raises(MCPError, match=rf"repeats a typed argument: {key}$"):
+                await client.call_tool(
+                    "sample_delete_file",
+                    {"project_id": "1", "params_json": json.dumps({key: "x"})},
+                )

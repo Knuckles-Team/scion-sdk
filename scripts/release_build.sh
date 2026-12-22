@@ -14,6 +14,8 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/src" "$work/again" "$out"
 normalize() { python3 "$repo/scripts/normalize_sdist.py" "$1" 0; }
 git -C "$repo" archive "$sha" | tar -x -C "$work/src"
+# The metadata names the commit; Arbora records a release only from these links.
+python3 "$repo/scripts/source_links.py" stamp "$work/src" "$sha"
 (cd "$work/src" && SOURCE_DATE_EPOCH=0 uv build --wheel --out-dir "$out" -q \
   && SOURCE_DATE_EPOCH=0 uv build --sdist --out-dir "$out" -q \
   && SOURCE_DATE_EPOCH=0 uv build --wheel --out-dir "$work/again" -q \
@@ -23,5 +25,6 @@ for sdist in "$out"/*.tar.gz "$work/again"/*.tar.gz; do normalize "$sdist"; done
 for built in "$out"/*.whl "$out"/*.tar.gz; do
   cmp -s "$built" "$work/again/$(basename "$built")" || { echo "not reproducible: $built" >&2; exit 1; }
 done
-(cd "$repo" && python3 scripts/check_distribution_files.py "$sha" "$out"/*.whl "$out"/*.tar.gz)
+(cd "$repo" && python3 scripts/check_distribution_files.py "$sha" "$out"/*.whl "$out"/*.tar.gz \
+  && python3 scripts/source_links.py check "$sha" "$out"/*.whl "$out"/*.tar.gz)
 echo "built from $sha"

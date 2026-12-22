@@ -60,6 +60,8 @@ EXPECTED = {
     "demo_mcp/connector_declaration.py",
     "demo_mcp/__init__.py",
     "demo_mcp/__main__.py",
+    "demo_mcp/api/__init__.py",
+    "demo_mcp/api/api_client_operations.py",
     "demo_mcp/api_client.py",
     "demo_mcp/auth.py",
     "demo_mcp/connector_contracts.py",
@@ -282,7 +284,7 @@ def test_generated_local_references_bind_to_real_sources_and_tests(connector):
 def test_local_reference_validator_ignores_placeholders_and_commands(tmp_path):
     (tmp_path / "notes.md").write_text(
         "Use `tests/<test>.py` as a placeholder and run "
-        "`scripts/sync_mkdocs_theme.py sync` from the pipelines checkout.\n",
+        "`scripts/connector_pages_check.py .` from the pipelines checkout.\n",
         encoding="utf-8",
     )
     assert _local_references(tmp_path) == []
@@ -290,7 +292,7 @@ def test_local_reference_validator_ignores_placeholders_and_commands(tmp_path):
 
 # spec: SCION-CONNECTOR-BUILDER-R011.1
 def test_generated_docs_source_carries_no_theme_assets(connector):
-    """The pipeline publishes `docs/` (its default content source) and supplies the theme."""
+    """The pipeline publishes `docs/` (its default content source); the site supplies the style."""
     assert (connector / "docs/index.md").read_text().startswith("# demo-mcp")
     assert not any(path.startswith(".pipeline-theme/") for path in _files(connector))
     assert not any(
@@ -396,7 +398,8 @@ def test_one_tool_per_operation_with_risk_annotations(probe):
         assert "action" not in tool["args"] and "params_json" not in tool["args"], name
     assert tools["demo_get_item"]["read"] and not tools["demo_get_item"]["destructive"]
     assert not tools["demo_create_item"]["read"]
-    assert tools["demo_delete_item"]["destructive"]
+    for op in ("create", "update", "delete"):
+        assert tools[f"demo_{op}_item"]["destructive"], op
 
 
 # spec: SCION-CONNECTOR-BUILDER-R011.6
@@ -490,21 +493,20 @@ def test_pipelines_connector_gates_pass(connector, installed, tmp_path):
             text=True,
         )
         assert done.returncode == 0, module + done.stdout + done.stderr
-    standard = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from pipelines_hooks.connector import standard; sys.exit(standard.main([]))",
-        ],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        # connector-standard builds the served server in the connector's own interpreter.
-        env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(installed)},
-    )
-    assert standard.returncode == 0, (
-        "connector-standard" + standard.stdout + standard.stderr
-    )
+    for module in ("standard", "effects"):
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                f"import sys; from pipelines_hooks.connector import {module}; sys.exit({module}.main([]))",
+            ],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            # Both build the served server in the connector's own interpreter.
+            env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(installed)},
+        )
+        assert done.returncode == 0, module + done.stdout + done.stderr
 
 
 # The medulla revision whose ontology the graph check composes. Move it deliberately.
@@ -617,7 +619,11 @@ def _declarations(
 
 # spec: SCION-CONNECTOR-BUILDER-R011.15
 def test_contracts_links_and_locations_name_generated_surface(connector):
-    api = ast.parse((connector / "demo_mcp/api_client.py").read_text(encoding="utf-8"))
+    api = ast.parse(
+        (connector / "demo_mcp/api/api_client_operations.py").read_text(
+            encoding="utf-8"
+        )
+    )
     methods = {
         f.name
         for c in api.body
@@ -946,6 +952,8 @@ def test_wrap_mounts_the_upstream_with_governance_and_no_rest_client(wrapped):
     assert 'CREDENTIAL = "env://DEMO_TOKEN"' in upstreams
     governance = (repo / "demo_mcp/governance.py").read_text()
     assert "ctx_confirm_destructive" in governance and '("zone_id",)' in governance
+    # The write check reads the tool that dispatch runs, as the SDK gates do.
+    assert "await dispatched_tool(" in governance and ".get_tool(" not in governance
     assert (
         "action" not in tomllib.loads((repo / "pyproject.toml").read_text())["project"]
     )
@@ -1012,7 +1020,7 @@ def test_wrapped_repo_passes_its_own_gates(wrapped, tmp_path):
     )
     run = _hooks("connector-name", "--root", str(repo), "--strict", cwd=repo)
     assert run.returncode == 0, run.stdout + run.stderr
-    for module in ("files", "codespell", "standard"):
+    for module in ("files", "codespell", "standard", "effects"):
         done = subprocess.run(
             [
                 sys.executable,
@@ -1022,7 +1030,7 @@ def test_wrapped_repo_passes_its_own_gates(wrapped, tmp_path):
             cwd=repo,
             capture_output=True,
             text=True,
-            # connector-standard builds the served server in the connector's own interpreter.
+            # The server-building gates run it in the connector's own interpreter.
             env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(py)},
         )
         assert done.returncode == 0, module + done.stdout + done.stderr
@@ -1208,7 +1216,9 @@ def _proposal(fleet: str, base: Path) -> Path:
 
 def _methods(connector: Path, package: str) -> list[ast.FunctionDef]:
     tree = ast.parse(
-        (connector / package / "api_client.py").read_text(encoding="utf-8")
+        (connector / package / "api/api_client_operations.py").read_text(
+            encoding="utf-8"
+        )
     )
     (api,) = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Api"]
     return [
@@ -1259,7 +1269,9 @@ def _check_proposal(row_id: str, fleet: str, base: Path) -> None:
             for d in method.decorator_list
         )
         docstring = ast.get_docstring(method) or ""
-        assert marked == (method.name in destructive), method.name
+        assert marked == (
+            method.name in destructive or not docstring.startswith("GET ")
+        ), method.name
         assert docstring.split(" ", 1)[0] in {
             "GET",
             "POST",
@@ -1317,9 +1329,7 @@ def test_every_proposed_operation_is_one_method_and_one_tool(tmp_path):
         ) == (set(), set()), fleet
         for operation in api_surface.extract_recorded(rows):
             tool = tools[f"{prefix}_{operation.name}"]
-            assert tool["destructive"] == (operation.risk == "destructive"), (
-                operation.name
-            )
+            assert tool["destructive"] == (operation.risk != "read"), operation.name
             assert tool["read"] == (operation.risk == "read"), operation.name
         connector_builder_support.assert_passes_gates(python, connector, base)
 
@@ -1521,7 +1531,9 @@ def test_readme_tables_follow_the_generated_tree(variant):
     declared_names = re.findall(r'"([A-Za-z0-9_<>*]+)"', declared)
     settings = {row[0].strip("`") for row in _table(text, "Settings")}
     if serves_api:
-        api = ast.parse((root / pkg / "api_client.py").read_text(encoding="utf-8"))
+        api = ast.parse(
+            (root / pkg / "api/api_client_operations.py").read_text(encoding="utf-8")
+        )
         methods = {
             f.name
             for c in api.body
@@ -1694,7 +1706,7 @@ def test_the_id_guard_raises_the_code_the_contract_declares(name, tmp_path):
     under the pinned SDK proves the refusal at runtime (no socket, no request sent)."""
     root = _variant(name, tmp_path)
     pkg = root.name.replace("-", "_")
-    source = (root / pkg / "api_client.py").read_text(encoding="utf-8")
+    source = (root / pkg / "api/api_client_operations.py").read_text(encoding="utf-8")
     contracts = (root / pkg / "connector_contracts.py").read_text(encoding="utf-8")
     tests = (root / "tests/test_api_client.py").read_text(encoding="utf-8")
     assert 'Refusal("NOT_FOUND"' in contracts
@@ -1719,7 +1731,7 @@ def test_the_typed_refusal_switch_generates_refusal_error(tmp_path):
     ):
         files = scaffold_connector.tree(fleet, catalog=CATALOG, **arguments)
         pkg = fleet.replace("-", "_")
-        client = files[f"{pkg}/api_client.py"]
+        client = files[f"{pkg}/api/api_client_operations.py"]
         assert "from scion_sdk.exceptions import RefusalError" in client
         assert 'raise RefusalError("NOT_FOUND", ' in client
         assert "ValueError" not in client

@@ -9,6 +9,7 @@ The server, auth, ontology and release files are not touched.
 
 from __future__ import annotations
 
+import ast
 import json
 from typing import Any
 
@@ -119,12 +120,41 @@ def _def(operation: Operation) -> list[str]:
     )
 
 
-def _path_literal(operation: Operation) -> str:
+def _path_lines(operation: Operation, indent: str) -> list[str]:
+    """The path argument at `indent`: the literal, or the template and its values through
+    `build_path`, which makes one escaped segment of each (SCION-CONNECTOR-BUILDER-R051)."""
     path = operation.path
+    names = []
     for param in operation.params:
         if param.place == "path":
             path = path.replace("{" + param.wire + "}", "{" + param.name + "}")
-    return f'f"{path}"' if "{" in path else f'"{path}"'
+            names.append(f"{param.name}={param.name}")
+    if not names:
+        return [f'{indent}"{path}",']
+    template = json.dumps(path)
+    values = ", ".join(names)
+    one = f"{indent}build_path({template}, {values}),"
+    if len(one) <= LINE_LIMIT:
+        return [one]
+    inner = f"{indent}    {template}, {values}"
+    exploded = [f"{indent}    {item}," for item in (template, *names)]
+    body = [inner] if len(inner) <= LINE_LIMIT else exploded
+    return [f"{indent}build_path(", *body, f"{indent}),"]
+
+
+#: The generated `_result`: every answer is an object, so a list, a scalar or a body that is not
+#: JSON never fails a call that was already sent (SCION-CONNECTOR-BUILDER-R052).
+RESULT_HELPER = [
+    "def _result(response: Any) -> dict[str, Any]:",
+    '    """The decoded body as an object: a list, scalar or text is `result`, none is empty."""',
+    '    if not getattr(response, "content", b""):',
+    "        return {}",
+    "    try:",
+    "        body = response.json()",
+    "    except (json.JSONDecodeError, UnicodeDecodeError):",
+    '        return {"result": response.text}',
+    '    return body if isinstance(body, dict) else {"result": body}',
+]
 
 
 def _request_args(operation: Operation, indent: str) -> list[str]:
@@ -153,7 +183,7 @@ def _method(operation: Operation, send: bool = False) -> str:
     """One public method. `send` routes the request through the brief flow's `_send` helper, which maps
     the transport failures and the error replies to the typed refusals (SCION-CONNECTOR-BUILDER-R020.11)."""
     lines = []
-    if operation.risk == "destructive":
+    if operation.risk != "read":
         lines.append("    @destructive_operation")
     lines += [
         *_def(operation),
@@ -169,7 +199,7 @@ def _method(operation: Operation, send: bool = False) -> str:
         lines += [
             "        return _send(",
             f"            self._http.{_VERB_CALL[operation.method]},",
-            f"            {_path_literal(operation)},",
+            *_path_lines(operation, "            "),
             *_request_args(operation, "            "),
             *_decode_lines(operation, "            "),
             "        )",
@@ -178,7 +208,7 @@ def _method(operation: Operation, send: bool = False) -> str:
     lines += [
         "        return _result(",
         f"            self._http.{_VERB_CALL[operation.method]}(",
-        f"                {_path_literal(operation)},",
+        *_path_lines(operation, "                "),
         *_request_args(operation, "                "),
         "            )",
         "        )",
@@ -186,13 +216,78 @@ def _method(operation: Operation, send: bool = False) -> str:
     return "\n".join(lines)
 
 
+#: Each generated client module and the module under `<pkg>/api/` that declares its classes.
+CLIENT_MODULES = {"api_client": "api_client_operations", "cli_client": "api_client_cli"}
+
+_COMPOSED = '''"""The {Display} client. Its operations are declared in `api/{module}.py`."""
+
+{imports}
+
+__all__ = [{names}]
+'''
+
+
+def effect(operation: Operation) -> str:
+    """The effect the served tool states: every operation that is not a read is destructive."""
+    return "read" if operation.risk == "read" else "destructive"
+
+
+def effects_table(effects: dict[str, str]) -> str:
+    """The `EFFECTS` declaration of `connector_contracts.py`; empty without a tool."""
+    if not effects:
+        return ""
+    rows = "".join(
+        f"    {json.dumps(name)}: {json.dumps(value)},\n"
+        for name, value in effects.items()
+    )
+    return (
+        "#: The effect of each generated tool; a read is stated here, so no tool name "
+        "reads as a write.\n"
+        f"EFFECTS = {{\n{rows}}}\n"
+    )
+
+
+def declare_in_api_package(n: dict[str, str], out: dict[str, str]) -> None:
+    """Declare every client class under `<pkg>/api/` (SCION-CONNECTOR-BUILDER-R015.3).
+
+    The fleet effect gate reads each operation's `destructive_operation` declaration
+    from the modules of `<pkg>.api`; the client module keeps its import path and
+    composes the classes from there."""
+    pkg = n["pkg"]
+    for stem, module in CLIENT_MODULES.items():
+        path = f"{pkg}/{stem}.py"
+        if path not in out:
+            continue
+        body = out[path]
+        names = sorted(
+            node.name for node in ast.parse(body).body if isinstance(node, ast.ClassDef)
+        )
+        line = f"from .api.{module} import {', '.join(names)}"
+        if len(line) > 88:
+            rows = "".join(f"    {name},\n" for name in names)
+            line = f"from .api.{module} import (\n{rows})"
+        quoted = ", ".join(f'"{name}"' for name in names)
+        if len(quoted) > 76:
+            quoted = "\n" + "".join(f'    "{name}",\n' for name in names)
+        out[f"{pkg}/api/__init__.py"] = (
+            f'"""The declared {n["Display"]} API operations."""\n'
+        )
+        out[f"{pkg}/api/{module}.py"] = body
+        out[path] = _COMPOSED.format(
+            Display=n["Display"], module=module, imports=line, names=quoted
+        )
+
+
 def api_client(n: dict[str, str], operations: list[Operation], source: str) -> str:
     """The `Api` class: one public method per operation."""
     n = {**refusal_fields(), **n}
-    destructive = any(o.risk == "destructive" for o in operations)
+    writes = any(o.risk != "read" for o in operations)
     guarded = any(p.place == "path" for o in operations for p in o.params)
-    imports = "from typing import Any" + (n["refusal_import"] if guarded else "") + "\n"
-    if destructive:
+    imports = "import json\nfrom typing import Any"
+    imports += (n["refusal_import"] if guarded else "") + "\n"
+    if guarded:
+        imports += "from scion_sdk.http.paths import build_path\n"
+    if writes:
         imports += (
             "" if guarded and n["refusal_import"] else "\n"
         ) + "from scion_sdk.mcp.destructive import destructive_operation\n"
@@ -208,15 +303,14 @@ def api_client(n: dict[str, str], operations: list[Operation], source: str) -> s
     return (
         f'"""The {n["Display"]} API operations, generated from {source}. The SDK serves one MCP tool per public method.\n\n'
         "The HTTP verb in each docstring sets the tool's risk class: GET is read-only,\n"
-        "PUT and POST write, DELETE is destructive and asks the caller to confirm.\n"
+        "every other operation is declared destructive and asks the caller to confirm.\n"
         '"""\n\n'
         f"{imports}\n\n"
         "def _compact(values: dict[str, Any]) -> dict[str, Any]:\n"
         '    """The arguments the caller set; an unset optional argument is not sent."""\n'
         "    return {key: value for key, value in values.items() if value is not None}\n\n\n"
-        "def _result(response: Any) -> dict[str, Any]:\n"
-        '    """The decoded body, or an empty object for a reply with no body."""\n'
-        '    return response.json() if getattr(response, "content", b"") else {}\n\n\n'
+        + "\n".join(RESULT_HELPER)
+        + "\n\n\n"
         f"{guard}"
         "class Api:\n"
         f'    """One method per {n["Display"]} API operation."""\n\n'
@@ -238,6 +332,34 @@ def _sample_call(
         elif param.required:
             arguments[param.name] = _SAMPLES.get(param.type, '"x"')
     return path, arguments
+
+
+#: Values that would change the address if a client did not encode them.
+HOSTILE_VALUES = 'HOSTILE = ("#", "?", "%23", "%3f", "a/b", "..")'
+
+
+def _hostile_surface_test(sid: str) -> str:
+    """Each path argument of each operation takes a hostile value as data."""
+    return (
+        "\n\n# A character of the address in a value is data; `..` sends nothing.\n"
+        f"{HOSTILE_VALUES}\n\n\n"
+        f"# spec: {sid}-R002\n"
+        f'@pytest.mark.spec("{sid}-R002")\n'
+        '@pytest.mark.parametrize("value", HOSTILE)\n'
+        '@pytest.mark.parametrize(("name", "arguments"), GUARDED)\n'
+        "def test_a_path_argument_stays_one_segment(name, arguments, value):\n"
+        "    http = MagicMock()\n"
+        '    given = {key: value if arg == "" else arg for key, arg in arguments.items()}\n'
+        "    try:\n"
+        "        getattr(Api(http), name)(**given)\n"
+        "    except RefusalError:\n"
+        "        assert http.method_calls == []\n"
+        "    else:\n"
+        '        assert value != ".."\n'
+        "        sent = http.method_calls[0].args[0]\n"
+        '        assert quote(value, safe="") in sent\n'
+        '        assert "?" not in sent and "#" not in sent\n'
+    )
 
 
 def client_tests(n: dict[str, str], operations: list[Operation]) -> str:
@@ -304,6 +426,10 @@ def client_tests(n: dict[str, str], operations: list[Operation]) -> str:
             "        getattr(Api(http), name)(**arguments)\n"
             f"    {n['refusal_assert']}\n"
             "    assert http.method_calls == []\n"
+        ) + _hostile_surface_test(sid)
+        text = text.replace(
+            "from unittest.mock import MagicMock\n",
+            "from unittest.mock import MagicMock\nfrom urllib.parse import quote\n",
         )
     return text
 
@@ -544,6 +670,9 @@ def contracts(
         + "\n"
         + "\n".join(roles)
         + "\n"
+        + effects_table(
+            {tool_name(prefix, o.name): "read" for o in operations if o.risk == "read"}
+        )
     )
 
 
@@ -553,7 +682,7 @@ def skill(n: dict[str, str], operations: list[Operation]) -> str:
     for resource, group in _groups(operations).items():
         lines.append(f"\n## {resource.replace('_', ' ').title()}\n")
         lines += [
-            f"- `{n['short_snake']}_{o.name}`: {o.risk}. {_clean(o.summary)}."
+            f"- `{n['short_snake']}_{o.name}`: {effect(o)}. {_clean(o.summary)}."
             for o in group
         ]
     return (

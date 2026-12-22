@@ -11,7 +11,6 @@ from scion_sdk.ingest.model import (
     Relationship,
 )
 from scion_sdk.links.contracts import (
-    HAS_LINK_KEY,
     LINK_KEY_NODE_TYPE,
     LinkContractError,
     declaration_problem,
@@ -242,6 +241,6 @@ def _link_edge(
     relationship = Relationship(
         source=EntityRef(id=record_id, node_type=record_type),
         target=node_id,
-        relationship=HAS_LINK_KEY if role != "reference" else edge.relationship,
+        relationship=edge.relationship,
     )
     return [(target, relationship)]

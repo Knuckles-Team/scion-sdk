@@ -209,3 +209,39 @@ async def test_a_typed_refusal_stays_an_error_after_redaction() -> None:
     async with Client(server) as client:
         result = await client.call_tool("refuse", raise_on_error=False)
     assert result.is_error is True
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944.2")
+async def test_redaction_follows_the_declaration_of_the_version_that_ran() -> None:
+    server = FastMCP("versions")
+
+    async def run() -> Minted:
+        return Minted(id=1, token=MINTED)
+
+    server.tool(run, name="read", version="1")
+    server.tool(run, name="read", version="2", meta=secret_bearing_meta("token"))
+    install_secret_redaction(server)
+    async with Client(server) as client:
+        older = await client.call_tool("read", {}, version="1")
+        newer = await client.call_tool("read", {}, version="2")
+    assert older.structured_content["token"] != MINTED
+    assert newer.structured_content["token"] == MINTED
+
+
+def test_a_tool_declares_secret_fields_by_name_or_schema() -> None:
+    from types import SimpleNamespace
+
+    from scion_sdk.privacy_rules import (
+        RETURNS_SECRET_META_KEY,
+        SECRET_FIELDS_META_KEY,
+        declared_secret_fields,
+        schema_properties,
+    )
+
+    schema = {"type": "object", "properties": {"key": {"x-secret-bearing": True}}}
+    tool = SimpleNamespace(
+        meta={RETURNS_SECRET_META_KEY: True, SECRET_FIELDS_META_KEY: ["token"]},
+        output_schema=schema,
+    )
+    assert declared_secret_fields(tool) == ("token", "key")
+    assert set(schema_properties(schema)) == {"key"} and schema_properties(None) == {}

@@ -161,4 +161,5 @@ def connect_ingest(
     except Exception as exc:
         loop.call_soon_threadsafe(loop.stop)
         raise IngestUnavailableError("medulla is unreachable") from exc
-    return KnowledgeIngest(MedullaIngestTransport(client), loop=loop)
+    transport = MedullaIngestTransport(client, tenant_id=settings.tenant)
+    return KnowledgeIngest(transport, loop=loop)

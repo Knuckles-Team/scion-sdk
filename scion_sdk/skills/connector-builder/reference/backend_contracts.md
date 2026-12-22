@@ -1,7 +1,7 @@
 # API and CLI backend contracts
 
 A connector has one backend: an HTTP API (REST or GraphQL; GraphQL uses the SDK
-`graphql` extra). The `Api` class in `<pkg>/api_client.py` has one method per
+`graphql` extra). The `Api` class, declared under `<pkg>/api/`, has one method per
 operation and the SDK serves one tool per method. A local command line is not a
 connector backend: wrap the command in the system's own API or build it as an
 SDK source adapter. There is no `agent` type: connectors are MCP-only.

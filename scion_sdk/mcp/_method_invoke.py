@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import inspect
+import logging
+import typing
 from collections.abc import Callable
 from typing import Annotated, Any
 
@@ -12,12 +14,21 @@ from pydantic import Field
 from pydantic_core import to_jsonable_python
 
 from scion_sdk.entitlements import require_entitled
+from scion_sdk.exceptions import ApiError, AuthError, RefusalError
+from scion_sdk.mcp._method_introspect import operation_verb
 from scion_sdk.mcp._method_params import _ParamShape
 from scion_sdk.mcp.action_dispatch import parse_json_object
 from scion_sdk.mcp.approval import gate_admitted
 from scion_sdk.mcp.concurrency import invoke_client_method
+from scion_sdk.mcp.confirmation import _is_judged_below
 from scion_sdk.mcp.context import confirmation_refusal, ctx_confirm_destructive
-from scion_sdk.mcp.destructive import is_dry_run
+from scion_sdk.mcp.destructive import (
+    _carry_honours,
+    honoured_previews,
+    is_declared_preview,
+)
+from scion_sdk.mcp.dispatch_effect import _declared_by_call, effect_by_call
+from scion_sdk.mcp.dispatch_lookup import _carry_typed_names
 
 #: Explicit-confirmation argument of every destructive operation tool, for
 #: clients that cannot elicit (SCION-CONNECTOR-CONTROL-R026.1).
@@ -38,10 +49,6 @@ _INSTANCE_DESCRIPTION = (
 
 #: Owner-approval argument of every owner-approved operation tool
 #: (SCION-SCM-R003.3).
-_APPROVAL_PARAMETER = "approval_ref"
-_APPROVAL_DESCRIPTION = (
-    "Owner approval receipt for this operation; required by every owner-approved tool."
-)
 
 
 def _fallback(value: Any) -> Any:
@@ -54,7 +61,7 @@ def _fallback(value: Any) -> Any:
 def _approval_refusal(
     method_name: str, code: str = "approval_required"
 ) -> dict[str, Any]:
-    """Refusal for an owner-approved call whose ``approval_ref`` is absent or not redeemed by the serving gate.
+    """Refusal for an owner-approved call that the serving gate did not admit.
 
     The flagged tool makes no client call (SCION-SCM-R003.3); the payload
     carries the typed code (``approval_required`` when none was given) so the
@@ -65,7 +72,7 @@ def _approval_refusal(
         "operation": method_name,
         "code": code,
         "reason": (
-            "owner approval required: repeat the call with the approval_ref argument"
+            "owner approval required: the call needs an approval"
             if code == "approval_required"
             else f"the approval was refused: {code}"
         ),
@@ -79,6 +86,57 @@ def jsonable_result(result: Any) -> Any:
     unserializable object (a raw HTTP response) becomes its status code or text.
     """
     return to_jsonable_python(result, fallback=_fallback, bytes_mode="base64")
+
+
+_logger = logging.getLogger(__name__)
+
+#: The answer of a call that ran when its result could not be shaped.
+_UNSHAPED = {
+    "status": "sent",
+    "detail": (
+        "the call was sent, but its answer could not be returned; "
+        "check its effect before you repeat it"
+    ),
+}
+
+
+def _fits(value: Any, returns: Any) -> Any:
+    """``value`` in the container the tool's output schema declares."""
+    origin = typing.get_origin(returns)
+    if origin is dict and not isinstance(value, dict):
+        return {} if value is None else {"result": value}
+    if origin is list and not isinstance(value, list):
+        return [] if value is None else [value]
+    return value
+
+
+async def _answer(
+    result: Any,
+    coercer: Callable[[Any], Any],
+    returns: Any,
+    *,
+    may_have_written: bool,
+) -> Any:
+    """The tool result of a call that ran (SCION-CONNECTOR-CONTROL-R967).
+
+    After a possible write, a fault in shaping the answer is not an error: a
+    caller would repeat the write. A declared refusal of the coercer stands.
+    """
+    try:
+        value = coercer(result)
+        if inspect.isawaitable(value):
+            value = await value
+        return _fits(value, returns)
+    except (ApiError, AuthError, RefusalError):
+        raise
+    except Exception as error:
+        if not may_have_written:
+            raise
+        # The kind only: the text can hold what the vendor echoed back.
+        _logger.warning(
+            "the answer of a sent call could not be shaped (%s)", type(error).__name__
+        )
+        return _fits(dict(_UNSHAPED), returns)
 
 
 async def _resolve_client(get_client: Any) -> Any:
@@ -111,20 +169,18 @@ async def _invoke(
     confirm: bool = False,
     instance: str | None = None,
     instances: Any = None,
-    approval_ref: str | None = None,
     approval_required: bool = False,
+    previews: frozenset[str] = frozenset(),
+    returns: Any = Any,
+    judged_by_class: bool = False,
 ) -> Any:
-    preview = is_dry_run(kwargs)
-    if approval_required:
-        if approval_ref is None:
-            approval_ref = kwargs.pop(_APPROVAL_PARAMETER, None)
-        if not preview and (not isinstance(approval_ref, str) or not approval_ref):
-            return _approval_refusal(method_name)
-        if not preview and not gate_admitted():
-            # The serving gate redeems the approval for the served tool name; a
-            # tool reached any other way has no approval to honour, so it refuses.
-            return _approval_refusal(method_name, "approval_gate_required")
-    if destructive and not preview:
+    preview = is_declared_preview(kwargs, previews)
+    if approval_required and not preview and not gate_admitted():
+        # The serving gate redeems the approval for the served tool name; a
+        # tool reached any other way has no approval to honour, so it refuses.
+        return _approval_refusal(method_name, "approval_gate_required")
+    # A tool whose class function judged this very call lower asks nothing.
+    if destructive and not preview and not (judged_by_class and _is_judged_below()):
         confirmation = await ctx_confirm_destructive(
             ctx,
             method_name,
@@ -142,9 +198,10 @@ async def _invoke(
         client = instances.client_for(instance)
     else:
         client = await _resolve_client(get_client)
-    result = await invoke_client_method(getattr(client, method_name), **kwargs)
-    coerced = coercer(result)
-    return await coerced if inspect.isawaitable(coerced) else coerced
+    method = getattr(client, method_name)
+    may_have_written = destructive or operation_verb(method) not in ("GET", "HEAD")
+    result = await invoke_client_method(method, **kwargs)
+    return await _answer(result, coercer, returns, may_have_written=may_have_written)
 
 
 def _typed_tool(
@@ -157,6 +214,7 @@ def _typed_tool(
     returns: Any = Any,
     instances: Any = None,
     approval_required: bool = False,
+    method: Callable[..., Any] | None = None,
 ) -> Callable[..., Any]:
     """A tool whose signature mirrors the operation's typed parameters."""
     params = shape.params
@@ -164,18 +222,28 @@ def _typed_tool(
     inst_name = _instance_name(params) if instances is not None else None
     declared = {p.name for p in params}
     with_confirm = destructive and _CONFIRM_PARAMETER not in declared
-    with_approval = approval_required and _APPROVAL_PARAMETER not in declared
+    # Only the method's own declaration makes a dry run a preview; a method that
+    # takes further arguments is never believed.
+    previews = (
+        frozenset()
+        if shape.extra_json or method is None
+        else honoured_previews(method, declared)
+    )
 
     async def _tool(**arguments: Any) -> Any:
         ctx = arguments.pop(ctx_name, None)
         confirm = (
             bool(arguments.pop(_CONFIRM_PARAMETER, False)) if with_confirm else False
         )
-        approval_ref = (
-            arguments.pop(_APPROVAL_PARAMETER, None) if with_approval else None
-        )
         instance = arguments.pop(inst_name, None) if inst_name else None
         extra = parse_json_object(arguments.pop("params_json", None))
+        repeated = sorted(typed_names & extra.keys())
+        if repeated:
+            # A typed argument has one source, the one its schema validated.
+            raise RefusalError(
+                "INVALID_ARGUMENT",
+                f"params_json repeats a typed argument: {', '.join(repeated)}",
+            )
         kwargs = {
             k: v
             for k, v in arguments.items()
@@ -192,9 +260,18 @@ def _typed_tool(
             confirm=confirm,
             instance=instance,
             instances=instances,
-            approval_ref=approval_ref,
             approval_required=approval_required,
+            previews=previews,
+            returns=returns,
+            judged_by_class=method is not None
+            and _declared_by_call(method) is not None,
         )
+
+    typed_names = declared | {"params_json"}
+    if with_confirm:
+        typed_names.add(_CONFIRM_PARAMETER)
+    if inst_name:
+        typed_names.add(inst_name)
 
     ordered = [p for p in params if p.default is inspect.Parameter.empty] + [
         p for p in params if p.default is not inspect.Parameter.empty
@@ -217,17 +294,6 @@ def _typed_tool(
                 annotation=Annotated[bool, Field(description=_CONFIRM_DESCRIPTION)],
             )
         )
-    if with_approval:
-        ordered.append(
-            inspect.Parameter(
-                _APPROVAL_PARAMETER,
-                inspect.Parameter.KEYWORD_ONLY,
-                default=None,
-                annotation=Annotated[
-                    str | None, Field(description=_APPROVAL_DESCRIPTION)
-                ],
-            )
-        )
     if inst_name:
         ordered.append(
             inspect.Parameter(
@@ -247,6 +313,16 @@ def _typed_tool(
             annotation=Context | None,
         )
     )
+    if shape.extra_json:
+        # The serving gate refuses a repeat before an approval is redeemed.
+        _carry_typed_names(_tool, typed_names)
+    if previews:
+        # The serving gate reads the declaration from the served function.
+        _carry_honours(_tool)
+    if method is not None and (classify := _declared_by_call(method)) is not None:
+        effect_by_call(classify)(_tool)
+    # The conformance kit calls the connector's own method tools.
+    _tool.__scion_method__ = method_name  # type: ignore[attr-defined]
     _tool.__signature__ = inspect.Signature(  # type: ignore[attr-defined]
         ordered, return_annotation=returns
     )
@@ -272,9 +348,6 @@ def _untyped_tool(
             default="{}", description="JSON object of arguments for this operation."
         ),
         confirm: bool = Field(default=False, description=_CONFIRM_DESCRIPTION),
-        approval_ref: Annotated[
-            str | None, Field(description=_APPROVAL_DESCRIPTION)
-        ] = None,
         ctx: Context | None = None,
         instance: Annotated[
             str | None, Field(description=_INSTANCE_DESCRIPTION)
@@ -292,7 +365,6 @@ def _untyped_tool(
             confirm=destructive and confirm is True,
             instance=instance if instances is not None else None,
             instances=instances,
-            approval_ref=approval_ref if approval_required else None,
             approval_required=approval_required,
         )
 
@@ -302,15 +374,6 @@ def _untyped_tool(
             parameters=[p for p in signature.parameters.values() if p.name != "confirm"]
         )
         _tool.__annotations__.pop("confirm", None)
-    if not approval_required:
-        signature = signature.replace(
-            parameters=[
-                p
-                for p in signature.parameters.values()
-                if p.name != _APPROVAL_PARAMETER
-            ]
-        )
-        _tool.__annotations__.pop(_APPROVAL_PARAMETER, None)
     if instances is None:
         signature = signature.replace(
             parameters=[

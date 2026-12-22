@@ -385,6 +385,23 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: declaring `listsItem` and deriving it in the engine (`MEDULLA-CQ-XSRC-R031`), the census test (`MEDULLA-CQ-XSRC-R028`), the candidate suggestion and its confirmation as an approved edge (`MEDULLA-CQ-XSRC-R029.2`) and the two connectors' own emission rows.
   - Accept: `uv run --frozen python -m pytest -q tests/links/test_contracts.py tests/links/test_link_contracts_served.py`.
   - Docs: `specs/scion-source-ingest/requirements.md` (R926 rollup), `specs/scion-source-ingest/plan.md` (cross-repo seams line).
+- [ ] T428 [US1] SCION-SOURCE-INGEST-R926.24 The pack declares what a link write needs.
+  - Files: new: `scion_sdk/links/pack_vocabulary.py`, `scion_sdk/mcp/derived_ontology.py`, `tests/links/test_pack_vocabulary.py`; `scion_sdk/ingest/live_declaration.py`, `scion_sdk/mcp/content.py`.
+  - Types: `link_relations(sources)`, `link_mapping()`, `links_turtle(connector, relations, ontologies)`, `LinkVocabularyConflict`.
+  - Wire: the pack gains `ontology://<connector>/links.ttl` and a `LinkKey` schema mapping when a source declares a link edge. Wire change: yes.
+  - Refusal triggers: an own `LinkKey` class or mapping, or an own relation with another range.
+  - Machine: n/a. Storage: n/a. Flags: n/a.
+  - Semantics: derived from the declared edges at each read; the same edges give the same text.
+  - Limits: one property per record type and relationship.
+- [ ] T429 [US1] SCION-SOURCE-INGEST-R926.25 Every declared record type has a class and a mapping.
+  - Files: new: `scion_sdk/ingest/record_classes.py`, `tests/links/test_record_classes.py`; `scion_sdk/ingest/live_declaration.py`, `scion_sdk/mcp/derived_ontology.py`, `scion_sdk/mcp/_content_descriptors.py`, `scion_sdk/privacy_rules.py`.
+  - Types: `complete_mappings(...)`, `records_turtle(declaration, own_classes)`, `general_record_types(declaration, own_classes)`, `RecordClassConflict`.
+  - Wire: the pack gains `ontology://<connector>/records.ttl` and class-naming schema mappings. Wire change: yes.
+  - Refusal triggers: two record types with one class.
+  - Machine: n/a. Storage: n/a. Flags: n/a.
+  - Semantics: derived from the declaration at each read; the same declaration gives the same classes.
+  - Limits: one class and one mapping per record type.
+
 - [ ] T323 [US1] SCION-SOURCE-INGEST-R930 Panoramic multi-sensor episode source.
   - Files: new: `scion_sdk/ingest/episode.py`, `scion_sdk/ingest/__init__.py`, `scion_sdk/ports/source_adapter.py`, `scion_sdk/ingest/channel.py`, new: `tests/ingest/test_episode_source.py`, new: `tests/ingest/fixtures/episode_batch.json`.
   - Types: in `scion_sdk/ingest/episode.py`. `class ChannelDeclaration(BaseModel)` frozen, `extra=forbid`: `channel: str` (`^[a-z][a-z0-9_]{0,63}$`), `kind: Literal['camera','depth','inertial','joint','proprioception','action','goal','clock']`, `rate_hz: float` (greater than 0, at most 100000), `shape: tuple[int, ...]` (0 to 8 dimensions), `unit: str` (1 to 32 bytes), `sensor_clock: str`, `drop_policy: Literal['may_drop','never_drop']`. `class ProjectionDeclaration(BaseModel)`: `projection_kind: Literal['equirectangular','cubemap']`, `width: int`, `height: int`, `wrap: bool`, `orientation: tuple[float, float, float, float]` (unit length within 1e-6). `class EpisodeRecord(BaseModel)`: `channel: str`, `source_time_ns: int`, `payload_ref: str` (1 to 512 bytes), `projection: ProjectionDeclaration | None`. `class EpisodeSourceAdapter`: `__init__(self, recording_id: str, channels: Sequence[ChannelDeclaration], device_serial: str)`, `build_batch(self, records: Sequence[EpisodeRecord], sequence: int) -> Mapping[str, object]` (header, records, digest).

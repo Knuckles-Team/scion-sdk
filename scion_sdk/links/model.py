@@ -14,7 +14,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from scion_sdk.links.keys import KeyNormalizer
-from scion_sdk.manifest.link_vocabulary import LinkRole
+from scion_sdk.manifest.link_vocabulary import (
+    HAS_LINK_KEY,
+    PEER_KEY_RELATIONSHIPS,
+    LinkRole,
+)
 
 __all__ = ["LinkContract", "LinkContractError", "LinkMode"]
 
@@ -51,7 +55,11 @@ class LinkContract(BaseModel):
     topic) names the others in ``alt_key_kinds``; the normalizer may mint any of
     them. ``reference_relationship`` is the relationship every reference edge of
     the contract emits; an ``anchor_reference`` contract names it and a ``peer``
-    contract has none (peers emit ``hasLinkKey``).
+    contract has none. ``key_relationship`` is the relationship every other edge
+    of the contract emits: ``hasLinkKey`` from an anchor, and from a peer the
+    contract's own sub-property of it, so the engine derives ``derived_property``
+    from the keys of this contract alone. A peer contract keeps ``hasLinkKey``
+    only when the engine derives nothing between its peers.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -66,6 +74,7 @@ class LinkContract(BaseModel):
     reference_relationship: str | None = Field(
         default=None, pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$"
     )
+    key_relationship: str = HAS_LINK_KEY
     anchor_classes: tuple[str, ...] = ()
     reference_classes: tuple[str, ...] = ()
     peer_classes: tuple[str, ...] = ()
@@ -79,6 +88,11 @@ class LinkContract(BaseModel):
         ):
             raise ValueError(
                 "an anchor_reference contract names its reference_relationship; a peer has none"
+            )
+        scoped = PEER_KEY_RELATIONSHIPS if self.mode == "peer" else frozenset()
+        if self.key_relationship not in {HAS_LINK_KEY, *scoped}:
+            raise ValueError(
+                f"mode {self.mode} takes no key_relationship {self.key_relationship}"
             )
         allowed = _MODE_ROLES[self.mode]
         for role in ("anchor", "reference", "peer"):
@@ -99,21 +113,22 @@ class LinkContract(BaseModel):
     ) -> str | None:
         """Why ``record_type`` cannot take ``role``, or ``None`` when it can.
 
-        A reference edge must also emit the contract's ``reference_relationship``
-        when ``relationship`` is given.
+        When ``relationship`` is given it must be the one the role emits: the
+        ``reference_relationship`` of a reference, else the ``key_relationship``.
         """
         if role not in _MODE_ROLES[self.mode]:
             return f"contract {self.name} has mode {self.mode}; it takes no {role}"
         if record_type not in self.classes_for(role):
             return f"{record_type} is not a {role} class of contract {self.name}"
-        if (
-            role == "reference"
-            and relationship is not None
-            and relationship != self.reference_relationship
-        ):
+        emitted = (
+            self.reference_relationship
+            if role == "reference"
+            else self.key_relationship
+        )
+        if relationship is not None and relationship != emitted:
             return (
-                f"a reference edge of contract {self.name} emits "
-                f"{self.reference_relationship}, not {relationship}"
+                f"{role} edges of contract {self.name} emit {emitted}, "
+                f"not {relationship}"
             )
         return None
 

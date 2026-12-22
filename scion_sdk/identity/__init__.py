@@ -65,6 +65,8 @@ class ActorContext:
     roles: tuple[str, ...] = field(default_factory=tuple)
     groups: tuple[str, ...] = field(default_factory=tuple)
     authenticated: bool = False
+    #: The issuer of the verified token that named this actor; empty without one.
+    issuer: str = ""
 
     def __post_init__(self) -> None:
         if not self.actor_id:

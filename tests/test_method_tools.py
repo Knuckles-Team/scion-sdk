@@ -90,3 +90,38 @@ def test_returns_names_for_every_public_method(prefix: str) -> None:
     mcp: FastMCP[Any] = FastMCP("demo")
     names = register_method_tools(mcp, DemoApiUsers, get_client, prefix=prefix)
     assert len(names) == 3
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R988")
+async def test_a_post_that_only_reads_is_declared_with_its_vendor_source() -> None:
+    class Search:
+        def delete_history_search(self, query: str) -> dict[str, str]:
+            """Search the deletion history.
+
+            POST /history/search
+            """
+            return {"found": query}
+
+    def build(**entry: Any) -> FastMCP[Any]:
+        server: FastMCP[Any] = FastMCP("reads")
+        manifest = [{"method": "delete_history_search", "http": "POST", **entry}]
+        register_method_tools(
+            server, Search, Search, prefix="x", manifest=[manifest[0]]
+        )
+        return server
+
+    server = build(read_operation="https://vendor.example/api#search")
+    async with Client(server) as client:
+        (tool,) = await client.list_tools()
+        answer = await client.call_tool(tool.name, {"query": "a"})
+    assert tool.annotations is not None and tool.annotations.read_only_hint
+    assert not tool.annotations.destructive_hint
+    assert answer.data == {"found": "a"}
+    for wrong in (
+        {"read_operation": " "},
+        {"read_operation": "doc", "owner_approval_required": True},
+        {"read_operation": "doc", "destructive": True},
+        {"read_operation": "doc", "http": "PUT"},
+    ):
+        with pytest.raises(ValueError, match="read_operation"):
+            build(**wrong)

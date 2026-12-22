@@ -1,11 +1,13 @@
 """The ``resource`` artifact kind: ontologies, shapes, profiles, A2A cards and MCP Apps.
 
 Only known generated ConnectorPack resource schemes and the standard MCP Apps
-``ui://`` extension are accepted; an unknown scheme is rejected, never guessed.
+``ui://`` extension are packaged. Every other resource is live content of the
+running server: it is named and never read, so none of it reaches a pack.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 
 from rdflib import Graph
@@ -20,9 +22,11 @@ from scion_sdk.ports.session import McpSession
 
 __all__ = ["ResourceArtifactKind"]
 
+#: The closed list of what a pack holds, with ``connector://resources``.
 _RESOURCE_SCHEMES = frozenset(
-    {"ontology", "shapes", "model-profile", "a2a-card", "data", "seed"}
+    {"ontology", "shapes", "model-profile", "a2a-card", "data", "seed", "ui"}
 )
+_logger = logging.getLogger(__name__)
 _MCP_APP_URI = re.compile(r"^ui://[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$")
 _MCP_APP_MEDIA_TYPES = frozenset({"text/html", "text/html;profile=mcp-app"})
 
@@ -90,17 +94,25 @@ class ResourceArtifactKind:
 
     kind = "resource"
 
+    def __init__(self) -> None:
+        #: Addresses of the resources the last capture named and did not read.
+        self.unread: tuple[str, ...] = ()
+
     async def list_entries(
         self, session: McpSession, server: ServerIdentity
     ) -> tuple[CapturedArtifact, ...]:
         """Read packaged resources, excluding skills and native server status."""
         entries: list[CapturedArtifact] = []
+        unread: list[str] = []
         for resource in await session.list_resources():
             uri = str(getattr(resource, "uri", ""))
             if _scheme(uri) == "skill" or uri in {
                 "connector://status",
                 "connector://release",
             }:
+                continue
+            if _scheme(uri) not in _RESOURCE_SCHEMES and uri != RESOURCES_URI:
+                unread.append(uri)
                 continue
             entries.append(
                 CapturedArtifact(
@@ -113,6 +125,13 @@ class ResourceArtifactKind:
                     annotations=_annotations_from_mcp(resource),
                 )
             )
+        self.unread = tuple(sorted(unread))
+        if self.unread:
+            _logger.warning(
+                "%s: resources not packaged and not read: %s",
+                server.name,
+                ", ".join(self.unread),
+            )
         return tuple(entries)
 
     def validate(self, entry: CapturedArtifact) -> None:
@@ -122,11 +141,7 @@ class ResourceArtifactKind:
             raise MalformedArtifactError(f"{entry.uri} has an unknown scheme")
         scheme = _scheme(entry.uri)
         if (
-            (
-                scheme not in _RESOURCE_SCHEMES
-                and scheme != "ui"
-                and entry.uri != RESOURCES_URI
-            )
+            (scheme not in _RESOURCE_SCHEMES and entry.uri != RESOURCES_URI)
             or not isinstance(entry.body, str)
             or not entry.body.strip()
         ):

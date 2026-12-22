@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from medulla.client import EngineResponseError
 from medulla.connector_pack import (
     ConnectorPackClient,
     ConnectorPackWriteError,
@@ -32,9 +34,33 @@ from scion_sdk.ports.sink import CapturedConnectorPack, SinkReadiness
 from scion_sdk.sinks._pack_contract import _require_supported_mapping_contract
 from scion_sdk.version import __version__
 
+_logger = logging.getLogger(__name__)
+_UNDECODABLE = "PACK_RECORD_UNDECODABLE"
+
+
+async def read_pack_status[Status](
+    read: Awaitable[Status], connector: str
+) -> Status | None:
+    """A pack status, or ``None`` when an older engine wrote the head.
+
+    ``read`` is any pending ``ConnectorPack.Status`` call. The engine refuses
+    to read such a head and replaces it on a fresh import with no expected
+    head, so ``None`` means "import as if there were no head". Every other
+    error goes through.
+    """
+    try:
+        return await read
+    except EngineResponseError as error:
+        if error.code != _UNDECODABLE:
+            raise
+    _logger.warning("%s: replacing a pack head an older engine wrote", connector)
+    return None
+
+
 __all__ = [
     "MedullaSink",
     "PackImportAuthorityResolver",
+    "read_pack_status",
 ]
 
 PackImportAuthorityResolver = Callable[
@@ -129,8 +155,9 @@ class MedullaSink:
     ) -> PackImportResult:
         _require_supported_mapping_contract(pack)
         catalog, context = await self._pack_import_authority(pack.connector)
-        status = await self._packs.status(
-            tenant_id=context.tenant_id, connector=pack.connector
+        status = await read_pack_status(
+            self._packs.status(tenant_id=context.tenant_id, connector=pack.connector),
+            pack.connector,
         )
         try:
             return await self._import_after_status(
@@ -143,8 +170,9 @@ class MedullaSink:
         except ConnectorPackWriteError as error:
             if error.code is not PackWriteErrorCode.PACK_HEAD_CONFLICT:
                 raise
-        status = await self._packs.status(
-            tenant_id=context.tenant_id, connector=pack.connector
+        status = await read_pack_status(
+            self._packs.status(tenant_id=context.tenant_id, connector=pack.connector),
+            pack.connector,
         )
         return await self._import_after_status(
             pack,
@@ -166,11 +194,12 @@ class MedullaSink:
         digest = pack_digest(
             pack.connector, catalog, pack.archive.server, pack.archive.entries
         )
-        if status.head is not None and status.head.pack_digest == digest:
+        head = None if status is None else status.head
+        if head is not None and head.pack_digest == digest:
             return PackImportResultUnchanged(
                 result="unchanged",
                 pack_digest=digest,
-                binding_revision=status.head.binding_revision,
+                binding_revision=head.binding_revision,
             )
         result = await self._packs.import_pack(
             pack.archive,
@@ -182,10 +211,10 @@ class MedullaSink:
             allow_mass_withdrawal=allow_mass_withdrawal,
             expected_head=(
                 None
-                if status.head is None
+                if head is None
                 else PackHeadRef(
-                    binding_revision=status.head.binding_revision,
-                    pack_digest=status.head.pack_digest,
+                    binding_revision=head.binding_revision,
+                    pack_digest=head.pack_digest,
                 )
             ),
         )

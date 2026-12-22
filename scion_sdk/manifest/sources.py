@@ -27,6 +27,7 @@ from scion_sdk.manifest.for_each import ForEach, check_for_each
 from scion_sdk.manifest.link_vocabulary import (
     HAS_LINK_KEY,
     LINK_KEY_NODE_TYPE,
+    PEER_KEY_RELATIONSHIPS,
     LinkRole,
 )
 from scion_sdk.manifest.model import ResourceSpec, SchemaMapping
@@ -59,8 +60,9 @@ class EdgeSpec(_Strict):
     With ``contract`` the edge joins the record to a shared key node of that
     link contract instead (SCION-SOURCE-INGEST-R926.3): ``target_field`` is the
     field the key is read from, and ``role`` says how the record takes part. An
-    ``anchor`` or ``peer`` emits ``hasLinkKey`` to the key node, so its
-    ``relationship`` is ``hasLinkKey``; a ``reference`` emits its own
+    ``anchor`` emits ``hasLinkKey`` to the key node and a ``peer`` emits the key
+    relationship of its contract (``hasHostKey`` for ``workload-inventory-link``),
+    so that is its ``relationship``; a ``reference`` emits its own
     ``relationship``, which the pack declares a sub-property of the contract's
     derived core property. ``key_namespace`` names the emitting system and is
     put before the field value as ``<namespace>:<value>``, for a contract whose
@@ -103,8 +105,13 @@ class EdgeSpec(_Strict):
     def _check_contract_edge(self) -> None:
         if self.role is None:
             raise ValueError("a contract edge needs a role")
-        if self.role != "reference" and self.relationship != HAS_LINK_KEY:
-            raise ValueError(f"an {self.role} edge emits {HAS_LINK_KEY}")
+        if self.role == "anchor" and self.relationship != HAS_LINK_KEY:
+            raise ValueError(f"an anchor edge emits {HAS_LINK_KEY}")
+        if self.role == "peer" and self.relationship not in {
+            HAS_LINK_KEY,
+            *PEER_KEY_RELATIONSHIPS,
+        }:
+            raise ValueError("a peer edge emits the key relationship of its contract")
         extras = self.model_fields_set & {
             "target_type",
             "target_id_template",

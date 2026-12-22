@@ -364,6 +364,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T352 [US1] SCION-CONNECTOR-CONTROL-R940 The connector client raises a stable typed refusal for a final status of 400 or above, and the SDK-served client never returns a failed reply as data.
 - [ ] T360 [US1] SCION-CONNECTOR-CONTROL-R944 A call to an effect-gated tool is one explicit machine.
 - [ ] T361 [US1] SCION-CONNECTOR-CONTROL-R944.1 An effect-gated tool never executes without a bound approval (formal).
+- [ ] T473 [US1] SCION-CONNECTOR-CONTROL-R944.2 A call gate judges the tool that runs, and fails closed.
 - [ ] T364 [US1] SCION-CONNECTOR-CONTROL-R946 A condensed tool declares its effect per action and the gate keys on the action.
 - [ ] T365 [US1] SCION-CONNECTOR-CONTROL-R947 A write that needs a human yes but is not destructive has its own effect class.
 - [ ] T420 [US1] SCION-CONNECTOR-CONTROL-R943.1 Declare the consequences of each writing tool and serve them in its metadata; bind `tests/test_declared_consequences.py::test_each_declared_consequence_is_served_and_each_fault_stops_the_start` (planned).
@@ -481,6 +482,28 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: the verb machine (T369), the digest (T373), the gate's own word lists (pipelines, unchanged).
   - Docs: `docs/connector-sync.md` (the credential rule).
   - Accept: `uv run pytest tests/test_credential_reads.py -q`.
+- [ ] T474 [US1] SCION-CONNECTOR-CONTROL-R965 No request path with a dot segment leaves the SDK.
+- [ ] T475 [US1] SCION-CONNECTOR-CONTROL-R966 A path is built from a template and values, one segment each.
+- [ ] T476 [US1] SCION-CONNECTOR-CONTROL-R967 A served call that ran has a result, whatever the shape of its answer.
+- [ ] T477 [US1] SCION-CONNECTOR-CONTROL-R969 A tool's calls to its own server belong to the client's call.
+- [ ] T478 [US1] SCION-CONNECTOR-CONTROL-R970 A running connector serves the blueprint of each of its prompts.
+- [ ] T485 [US1] SCION-CONNECTOR-CONTROL-R971 Refuse a `params_json` key that repeats a typed argument.
+- [ ] T444 [US1] SCION-CONNECTOR-CONTROL-R972 A path joined to a base URL stays below it.
+- [ ] T458 [US1] SCION-CONNECTOR-CONTROL-R973 The class of a call may follow from its arguments.
+- [ ] T459 [US1] SCION-CONNECTOR-CONTROL-R974 A tool declares what its calls can lead to.
+- [ ] T460 [US1] SCION-CONNECTOR-CONTROL-R975 A served answer hides values that their name shows to be secret.
+- [ ] T461 [US1] SCION-CONNECTOR-CONTROL-R978 Ingest reaches the engine and says what it did not store.
+- [ ] T462 [US1] SCION-CONNECTOR-CONTROL-R979 A derived resource with no ontology class does not stop the pack.
+- [ ] T463 [US1] SCION-CONNECTOR-CONTROL-R980 A served connector asks for approval in a form a caller can act on.
+- [ ] T464 [US1] SCION-CONNECTOR-CONTROL-R983 An argument error names the argument and the kind of fault, never a given value.
+- [ ] T465 [US1] SCION-CONNECTOR-CONTROL-R984 A vendor's answer is declared as such and bounded.
+- [ ] T466 [US1] SCION-CONNECTOR-CONTROL-R985 What an upstream says about itself does not lower a gate.
+- [ ] T467 [US1] SCION-CONNECTOR-CONTROL-R986 A connector process redeems an approval at its issuer.
+- [ ] T468 [US1] SCION-CONNECTOR-CONTROL-R987 A declared secret argument is never shown again.
+- [ ] T469 [US1] SCION-CONNECTOR-CONTROL-R988 A read by a write method is declared with its source.
+- [ ] T470 [US1] SCION-CONNECTOR-CONTROL-R989 A pack an older engine stored can be imported again.
+- [ ] T471 [US1] SCION-CONNECTOR-CONTROL-R990 A connector answers its handshake without loading what only later work needs.
+- [ ] T472 [US1] SCION-CONNECTOR-CONTROL-R067.9 A declared contract is read back whole.
 - [ ] T373 [US1] SCION-CONNECTOR-CONTROL-R960.4 Serve the digest of the exceptions as the `effects` surface; bind `tests/test_effect_digest.py::test_the_served_declaration_carries_the_effects_surface_digest` (planned).
 - [ ] T374 [US1] SCION-CONNECTOR-CONTROL-R960.5 Move the fleet to verb effects by rebuild and named changes; bind `tests/test_effect_migration.py::test_a_connector_moves_or_keeps_its_last_image` (planned).
 - [ ] T375 [US1] SCION-CONNECTOR-CONTROL-R960 Prove the rollup over the fixture fleet: no both-hints-true, no name-derived effect, every write-verb read traced to an entry, equal digests for equal exceptions.
@@ -674,6 +697,86 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: the specs of the five connectors.
   - Docs: none.
   - Accept: `uv run pytest tests/test_caller_only_migration.py -q`.
+- [ ] T479 [US1] SCION-CONNECTOR-CONTROL-R020.6 One list of operations feeds the tools.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The list must hold each upstream operation once.
+  - Refusal triggers: CONNECTOR_OPERATION_PATH_MISSING.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_each_source_gives_the_same_operations -q`.
+- [ ] T480 [US1] SCION-CONNECTOR-CONTROL-R020.7 A table groups the operations by resource.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The function must return one tool for each resource.
+  - Refusal triggers: CONNECTOR_TOOL_NAME_COLLISION.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_the_grouping_is_fixed_by_the_input -q`.
+- [ ] T445 [US1] SCION-CONNECTOR-CONTROL-R020.8 Each method has its own effect, parameters and approval.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: Arbora and the SDK must judge the call by the named method alone.
+  - Refusal triggers: METHOD_UNKNOWN, INPUT_INVALID, APPROVAL_REQUIRED.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_each_method_is_judged_alone -q`.
+- [ ] T446 [US1] SCION-CONNECTOR-CONTROL-R020.9 The tool as a whole shows its strongest effect.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The hints must never be weaker than one method of the tool.
+  - Refusal triggers: none.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_the_hint_is_the_strongest_effect -q`.
+- [ ] T447 [US1] SCION-CONNECTOR-CONTROL-R020.10 Each operation is reached by exactly one tool and method.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The census must name one tool and one method for each operation.
+  - Refusal triggers: SURFACE_REACHABILITY.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_each_operation_has_one_way -q`.
+- [ ] T448 [US1] SCION-CONNECTOR-CONTROL-R020.11 A tool written by hand stays whole, and the old forms go.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The server must serve derived tools and unchanged hand-written tools only.
+  - Refusal triggers: CONNECTOR_DECLARATION_INVALID.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_a_tool_written_by_hand_stays_whole -q`.
+- [ ] T486 [US1] SCION-CONNECTOR-CONTROL-R999 Prove the eight children with one connector and a running engine.
+- [ ] T487 [US1] SCION-CONNECTOR-CONTROL-R999.1 Add the rule for schema individuals.
+  - Files: new: `scion_sdk/artifacts/schema_individuals.py`, new: `tests/test_schema_individuals.py`.
+  - Outcome: The test must hold the cases of the engine row one by one.
+  - Refusal triggers: n/a: the row states no refusal.
+  - Accept: `pytest tests/test_schema_individuals.py::test_the_rule_matches_the_engine_table -q`.
+- [ ] T488 [US1] SCION-CONNECTOR-CONTROL-R999.2 Turn contracts and seed files into seed triples.
+  - Files: `scion_sdk/surface_contracts/__init__.py`, `scion_sdk/mcp/content.py`, `scion_sdk/manifest/seed_graph.py`, new: `scion_sdk/mcp/_content_seed_files.py`.
+  - Outcome: A connector must not need code of its own for its catalog.
+  - Refusal triggers: SEED_BLANK_NODE, SEED_NOT_TURTLE, SEED_DOMAIN_PREDICATE, SEED_BULK_DATA.
+  - Accept: `pytest tests/test_seed_catalog_served.py::test_surface_contracts_render_as_catalog_triples -q`.
+- [ ] T489 [US1] SCION-CONNECTOR-CONTROL-R999.3 Serve and capture each seed part.
+  - Files: `scion_sdk/mcp/content.py`, `scion_sdk/artifacts/pack.py`, new: `tests/test_seed_catalog_served.py`.
+  - Outcome: The contracts must be in one place only, the catalog part.
+  - Refusal triggers: SEED_TOO_LARGE.
+  - Accept: `pytest tests/test_seed_catalog_served.py::test_pack_captures_each_part_as_a_seed_entry -q`.
+- [ ] T490 [US1] SCION-CONNECTOR-CONTROL-R999.4 Check schema members at pack build.
+  - Files: `scion_sdk/artifacts/pack.py`, `scion_sdk/ports/errors.py`.
+  - Outcome: The refusal codes must be those of the engine.
+  - Refusal triggers: ATTACH_PACK_SCHEMA_TOO_LARGE.
+  - Accept: `pytest tests/test_seed_catalog_served.py::test_a_schema_member_with_an_individual_is_built_and_named -q`.
+- [ ] T454 [US1] SCION-CONNECTOR-CONTROL-R999.5 Add the conformance check.
+  - Files: `scion_sdk/testing/conformance.py`, `tests/test_conformance_plugin.py`.
+  - Outcome: The check must use the function of .1 and no second rule.
+  - Refusal triggers: n/a: the row states no refusal.
+  - Accept: `pytest tests/test_conformance_plugin.py::test_a_package_ontology_with_an_individual_is_reported_by_schema_vocabulary_only -q`.
+- [ ] T455 [US1] SCION-CONNECTOR-CONTROL-R999.6 Prove the split with a served connector.
+  - Files: `tests/test_seed_catalog_served.py`.
+  - Outcome: The proof must go through a served connector.
+  - Refusal triggers: n/a: the row states no refusal.
+  - Accept: `pytest tests/test_seed_catalog_served.py::test_contracts_and_catalog_files_ship_as_seed_catalog_and_the_pack_ontology_holds_vocabulary_only -q`.
+- [ ] T456 [US1] SCION-CONNECTOR-CONTROL-R999.7 Split a large part by subject.
+  - Files: `scion_sdk/manifest/seed_graph.py`, `scion_sdk/mcp/content.py`, `scion_sdk/artifacts/pack.py`.
+  - Outcome: One changed subject must change one body only, while the number of bodies stays.
+  - Refusal triggers: SEED_TOO_LARGE, SEED_TOTAL_KNOB_INVALID.
+  - Accept: `pytest tests/test_seed_catalog_served.py::test_catalog_over_eight_mib_round_trips_in_numbered_sub_parts -q`.
+- [ ] T457 [US1] SCION-CONNECTOR-CONTROL-R999.8 Give readers one place for contracts, before the serving changes.
+  - Files: `scion_sdk/surface_contracts/__init__.py`, new: `specs/scion-connector-control/contracts/pack-seed-catalog.md`, `tests/test_seed_catalog_served.py`.
+  - Outcome: The test must ask one query of two packs, one in each form.
+  - Refusal triggers: n/a: the row states no refusal.
+  - Accept: `pytest tests/test_seed_catalog_served.py::test_contracts_have_one_answer_in_both_pack_forms -q`.
+- [ ] T481 [US1] SCION-CONNECTOR-CONTROL-R999.9 Refuse instance data in a schema member, not vocabulary individuals.
+- [ ] T483 [US1] SCION-CONNECTOR-CONTROL-R991 Serve the first request within one second.
+- [ ] T484 [US1] SCION-CONNECTOR-CONTROL-R992 Name the tools that have no declared capability category.
 - [ ] T449 [US1] SCION-CONNECTOR-CONTROL-R962.1 add `ChannelSpec`, `declare_channel` and the `channels` list in the handshake resource. Bind the spec test. Bound test: `tests/channel/test_channel_spec.py::test_declared_channels_appear_in_the_handshake_beside_the_scope_registry`.
 - [ ] T450 [US1] SCION-CONNECTOR-CONTROL-R962.2 add the channel session runtime, the replay ring and the transition function. Bind the session test. Bound test: `tests/channel/test_channel_session.py::test_sequence_replay_backpressure_and_heartbeat`.
 - [ ] T451 [US1] SCION-CONNECTOR-CONTROL-R962.3 add `open_channel` and `ChannelClient`, and bind the client test. Bound test: `tests/channel/test_channel_client.py::test_client_relays_resumes_once_and_refuses_undeclared_kinds`.

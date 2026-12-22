@@ -19,7 +19,7 @@ import hmac
 import json
 import secrets
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from itertools import count
@@ -28,6 +28,10 @@ from typing import Any
 from scion_sdk.identity import current_actor
 from scion_sdk.mcp.approval import (
     ApprovalProof,
+    ApprovalRefused,
+    ApprovalState,
+    ApprovalVerdict,
+    Dispatcher,
     approval_verifier,
     call_digest,
     set_approval_verifier,
@@ -42,7 +46,15 @@ __all__ = [
 
 #: The principal a test approval names unless the test says otherwise; it is never the caller.
 DEFAULT_APPROVER = "test-approver"
-_BOUND = ("approval_id", "tool", "digest", "caller", "expires_at")
+_BOUND = (
+    "approval_id",
+    "tenant",
+    "connector",
+    "tool",
+    "digest",
+    "caller",
+    "expires_at",
+)
 
 
 class ApprovalTestVerifier:
@@ -56,7 +68,9 @@ class ApprovalTestVerifier:
         self._key = key or secrets.token_bytes(32)
         self._ids = count(1)
         self._salt = secrets.token_hex(4)
-        self._approvers: dict[str, str] = {}
+        self.connector: str | None = "test-connector"
+        self.dispatch_principal: Dispatcher | None = None
+        self._verdicts: dict[str, ApprovalVerdict] = {}
         self.spent: set[str] = set()
         self.verified: list[str] = []
 
@@ -64,29 +78,26 @@ class ApprovalTestVerifier:
         text = "|".join(fields[name] for name in _BOUND)
         return hmac.new(self._key, text.encode(), hashlib.sha256).hexdigest()
 
-    async def verify(self, proof: ApprovalProof) -> str | None:
-        """The approver when the evidence is the one this instance issued for exactly these fields."""
+    async def redeem(self, proof: ApprovalProof) -> ApprovalVerdict | None:
+        """Yes once, when the evidence is the one issued here for exactly these fields."""
         self.verified.append(proof.approval_id)
-        fields = {
-            "approval_id": proof.approval_id,
-            "tool": proof.tool,
-            "digest": proof.digest,
-            "caller": proof.caller,
-            "expires_at": proof.expires_at.isoformat(),
-        }
-        genuine = hmac.compare_digest(proof.evidence, self._evidence(fields))
-        return (
-            self._approvers.get(proof.approval_id, DEFAULT_APPROVER)
-            if genuine
-            else None
+        fields = {name: getattr(proof, name) for name in _BOUND}
+        fields["expires_at"] = proof.expires_at.isoformat()
+        if not hmac.compare_digest(proof.evidence, self._evidence(fields)):
+            return None
+        if proof.approval_id in self.spent:
+            raise ApprovalRefused("approval_spent", ApprovalState.REFUSED)
+        self.spent.add(proof.approval_id)
+        # A proof issued by another process carries the default approval.
+        return self._verdicts.get(
+            proof.approval_id,
+            ApprovalVerdict(
+                approver=DEFAULT_APPROVER,
+                person=DEFAULT_APPROVER,
+                own_approval=False,
+                sole_approver_in_person=False,
+            ),
         )
-
-    async def spend(self, approval_id: str) -> bool:
-        """Mark the identifier spent; ``False`` when it already was."""
-        if approval_id in self.spent:
-            return False
-        self.spent.add(approval_id)
-        return True
 
     def issue(
         self,
@@ -95,9 +106,14 @@ class ApprovalTestVerifier:
         *,
         caller: str | None = None,
         approver: str = DEFAULT_APPROVER,
+        person: bool = True,
+        sole_approver_in_person: bool = False,
+        tenant: str | None = None,
+        connector: str = "test-connector",
         approval_id: str | None = None,
         lifetime: timedelta = timedelta(minutes=5),
         now: datetime | None = None,
+        default_false_previews: Collection[str] = (),
     ) -> str:
         """The ``approval_ref`` for exactly this call: its tool, arguments and caller.
 
@@ -106,12 +122,21 @@ class ApprovalTestVerifier:
         fields = {
             "approval_id": approval_id
             or f"test-approval-{next(self._ids)}-{self._salt}",
+            "tenant": tenant or current_actor().tenant_id or "anonymous",
+            "connector": connector,
             "tool": tool,
-            "digest": call_digest(tool, arguments),
+            "digest": call_digest(
+                tool, arguments, default_false_previews=default_false_previews
+            ),
             "caller": caller if caller is not None else current_actor().actor_id,
             "expires_at": ((now or datetime.now(UTC)) + lifetime).isoformat(),
         }
-        self._approvers[fields["approval_id"]] = approver
+        self._verdicts[fields["approval_id"]] = ApprovalVerdict(
+            approver=approver,
+            person=approver if person else "",
+            own_approval=approver == fields["caller"],
+            sole_approver_in_person=sole_approver_in_person,
+        )
         return json.dumps({**fields, "evidence": self._evidence(fields)})
 
 

@@ -15,6 +15,7 @@ import requests
 
 from scion_sdk.http.client import _check_airgap
 from scion_sdk.http.options import DEFAULT_TIMEOUT_SECONDS
+from scion_sdk.http.paths import check_session_paths
 from scion_sdk.http.redaction import is_sensitive_name
 from scion_sdk.tls.profile import ResolvedTLSProfile
 
@@ -71,6 +72,7 @@ def create_requests_session(
     if headers and any(is_sensitive_name(name) for name in headers):
         raise ValueError("credential headers are not allowed; use authentication")
     session = _RequestsSession()
+    check_session_paths(session)
     session.trust_env = False
     session.headers.update(standard_headers())
     if headers:

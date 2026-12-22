@@ -8,20 +8,26 @@ import socket
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from scion_sdk.config import setting
 from scion_sdk.credentials.resolution import resolve_secret_reference
+from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
     "PATTERNS",
+    "RETURNS_SECRET_META_KEY",
+    "SECRET_FIELDS_META_KEY",
     "STRUCTURAL_ID_FIELDS",
+    "declared_secret_fields",
     "field_name",
     "field_redaction",
+    "holds_secret",
     "infrastructure_value_field",
     "is_secret_field",
     "record_type",
     "runtime_deny_terms",
+    "schema_properties",
     "usable_terms",
 ]
 
@@ -77,7 +83,7 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 _SECRET_NAME = re.compile(
     r"(?:^|_)(?:token|secret|password|passwd|passphrase|api_key|apikey|private_key"
     r"|access_key|secret_key|client_secret|credentials|connection_string|dsn"
-    r"|auth_header|authorization|cookie|session_key)(?:_(?:value|plaintext|raw))?$"
+    r"|auth_header|authorization|cookie|session_key|secret_data)(?:_(?:value|plaintext|raw))?$"
 )
 # A cursor or coordination token, and a flag about a secret, hold no secret value.
 _NOT_SECRET_NAME = re.compile(
@@ -86,9 +92,49 @@ _NOT_SECRET_NAME = re.compile(
 )
 
 
+#: Names compared without their separators, also as an ending
+#: (``discord_webhook_url``, ``wifi_psk``).
+_SECRET_ENDING = re.compile(
+    r"(?:webhook|webhookurl|streamkeys?|registrationkey|licen[sc]ekey|encryptionkey"
+    r"|privatekey|psk|passphrase|totp|otpseed|recoverycodes?)$"
+)
+#: The fields that name what a sibling ``value`` holds.
+_NAMING_FIELDS = frozenset({"name", "key", "id", "field"})
+
+
 def is_secret_field(field: str) -> bool:
     """Whether a normalized field name ends in a credential word (R025.7.2)."""
-    return bool(_SECRET_NAME.search(field)) and not _NOT_SECRET_NAME.search(field)
+    if _NOT_SECRET_NAME.search(field):
+        return False
+    return bool(
+        _SECRET_NAME.search(field)
+        or _SECRET_ENDING.search(field.replace("_", ""))
+        # ``pass`` only as a whole word: not ``passed``, ``passes``, ``bypass``.
+        or field.split("_")[-1] == "pass"
+    )
+
+
+def holds_secret(field: str, item: Any, record: Mapping[Any, Any]) -> bool:
+    """Whether ``item`` under ``field`` of ``record`` is redacted by name.
+
+    A ``value`` is secret when a sibling names a secret one. A flag, a number
+    under a name that is not clearly a credential, and an object stay: the
+    fields of an object are judged by their own names.
+    """
+    if field == "value" and any(
+        isinstance(named, str) and is_secret_field(field_name(named))
+        for key, named in record.items()
+        if field_name(key) in _NAMING_FIELDS
+    ):
+        return populated(item)
+    if not is_secret_field(field) or item in (None, ""):
+        return False
+    if _SECRET_NAME.search(field):
+        return True
+    if isinstance(item, list | tuple):
+        webhooks = field.replace("_", "").endswith("webhook")
+        return not (webhooks and any(isinstance(entry, dict) for entry in item))
+    return isinstance(item, str)
 
 
 _LOCATION_FIELDS = frozenset(
@@ -423,7 +469,7 @@ def field_redaction(
 ) -> tuple[str, str] | None:
     if not populated(item):
         return None
-    if is_secret_field(field):
+    if holds_secret(field, item, record or {}):
         return "secret_field", "[REDACTED_SECRET]"
     if infrastructure_value_field(field, context, record, declared):
         return None
@@ -439,3 +485,42 @@ def field_redaction(
         )
     )
     return ("personal_field", "[REDACTED_PERSON]") if personal else None
+
+
+def names_private_field(field: str, context: tuple[str, ...]) -> bool:
+    """Whether a field is named as a secret or personal value, whatever it holds."""
+    field, context = field_name(field), tuple(field_name(item) for item in context)
+    if field in _PERSON_EVIDENCE:
+        return True
+    found = field_redaction(field, "value", context)
+    return found is not None and found[0] in {"secret_field", "personal_field"}
+
+
+RETURNS_SECRET_META_KEY: Final = "returnsSecret"
+SECRET_FIELDS_META_KEY: Final = "secretFields"
+
+
+def schema_properties(schema: Any) -> dict[str, Any]:
+    """The ``properties`` of an object schema, or nothing."""
+    props = schema.get("properties") if isinstance(schema, dict) else None
+    return props if isinstance(props, dict) else {}
+
+
+def declared_secret_fields(tool: Any) -> tuple[str, ...]:
+    """The fields of a tool's answer it declares as newly minted secrets."""
+    meta = getattr(tool, "meta", None) or {}
+    if UPSTREAM_META_KEY in meta:
+        return ()  # an upstream declares no field of its answer as readable
+    declared = (
+        list(meta.get(SECRET_FIELDS_META_KEY, ()))
+        if meta.get(RETURNS_SECRET_META_KEY)
+        else []
+    )
+    for name, prop in schema_properties(getattr(tool, "output_schema", None)).items():
+        if (
+            isinstance(prop, dict)
+            and prop.get("x-secret-bearing")
+            and name not in declared
+        ):
+            declared.append(name)
+    return tuple(declared)

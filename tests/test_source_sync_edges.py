@@ -350,6 +350,7 @@ def test_edge_spec_validates_the_contract_declaration() -> None:
             "contract": "c",
             "role": "peer",
         },
+        base | {"contract": "c", "role": "anchor", "relationship": "hasHostKey"},
         base | {"contract": "c", "role": "anchor", "target_type": "Thing"},
         base | {"contract": "c", "role": "anchor", "target_stream": "other"},
         base | {"contract": "Bad Name", "role": "anchor"},
@@ -358,6 +359,10 @@ def test_edge_spec_validates_the_contract_declaration() -> None:
     ):
         with pytest.raises(ValidationError):
             EdgeSpec.model_validate(bad)
+    for emitted in ("hasLinkKey", "hasHostKey"):
+        EdgeSpec.model_validate(
+            base | {"contract": "c", "role": "peer", "relationship": emitted}
+        )
     EdgeSpec.model_validate(
         {
             "relationship": "timelineOf",

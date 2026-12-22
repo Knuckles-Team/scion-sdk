@@ -6,8 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from fastmcp.server.auth import OAuthProxy, RemoteAuthProvider
-from fastmcp.server.auth.oidc_proxy import OIDCProxy
+from fastmcp.server.auth import RemoteAuthProvider
 from pydantic import AnyHttpUrl
 
 from scion_sdk.config import csv_values
@@ -23,6 +22,20 @@ from scion_sdk.mcp.auth.verifiers import hardened_jwt_verifier
 __all__ = ["configure_proxy", "configure_remote_oauth"]
 
 _MAX_AUTHORIZATION_SERVERS = 16
+
+
+# The proxy classes load only when a deployment configures a proxy: they cost
+# every other connector half a second of start.
+def _oauth_proxy() -> Any:
+    from fastmcp.server.auth import OAuthProxy
+
+    return OAuthProxy
+
+
+def _oidc_proxy() -> Any:
+    from fastmcp.server.auth.oidc_proxy import OIDCProxy
+
+    return OIDCProxy
 
 
 def _require(inputs: AuthInputs, names: tuple[str, ...], mode: str) -> None:
@@ -44,7 +57,7 @@ class _ProxyFlow:
     """What differs between the proxy flows; the build steps are shared."""
 
     mode: str
-    proxy: type
+    proxy: Callable[[], Any]
     required: tuple[str, ...]
     #: Upstream endpoint keyword -> (argument name, error label), in order.
     endpoints: tuple[tuple[str, str, str], ...]
@@ -60,7 +73,7 @@ class _ProxyFlow:
 _FLOWS: dict[str, _ProxyFlow] = {
     "oauth": _ProxyFlow(
         mode="oauth-proxy",
-        proxy=OAuthProxy,
+        proxy=_oauth_proxy,
         required=(
             "oauth_upstream_auth_endpoint",
             "oauth_upstream_token_endpoint",
@@ -93,7 +106,7 @@ _FLOWS: dict[str, _ProxyFlow] = {
     ),
     "oidc": _ProxyFlow(
         mode="oidc-proxy",
-        proxy=OIDCProxy,
+        proxy=_oidc_proxy,
         required=(
             "oidc_config_url",
             "oidc_client_id",
@@ -133,7 +146,7 @@ def configure_proxy(inputs: AuthInputs, flow: str) -> Any:
         getattr(args, spec.base_url), field=spec.base_url_label
     )
     settings["allowed_client_redirect_uris"] = allowed_redirect_uris(args)
-    return spec.proxy(**settings)
+    return spec.proxy()(**settings)
 
 
 def configure_remote_oauth(inputs: AuthInputs) -> RemoteAuthProvider:

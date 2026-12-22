@@ -25,7 +25,7 @@ import pytest
 import yaml
 from connector_builder_support import SDK_RANGE_BRIEF
 
-from scion_sdk.connector_builder import scaffold_brief
+from scion_sdk.connector_builder import brief_draft, cli, scaffold_brief
 from scion_sdk.connector_builder.scaffold_catalog import (
     CORE_NAMESPACE,
     CatalogError,
@@ -412,7 +412,7 @@ def test_check_name_refuses_when_the_lookup_cannot_complete(monkeypatch):
 # spec: SCION-CONNECTOR-BUILDER-R020.3
 def test_a_rest_brief_generates_one_sdk_client_per_upstream(tmp_path):
     files = _rest_tree(tmp_path)
-    client = files["noaa_hazards_connector/api_client.py"]
+    client = files["noaa_hazards_connector/api/api_client_operations.py"]
     assert "class NdbcApi:" in client
     assert "class NceiApi:" in client
     auth = files["noaa_hazards_connector/auth.py"]
@@ -464,7 +464,7 @@ def test_the_generated_rest_tests_run_over_mock_transport_with_real_assertions(
 # spec: SCION-CONNECTOR-BUILDER-R020.4
 def test_a_cli_brief_generates_bounded_sandboxed_vectors_with_artifacts(tmp_path):
     files = _cli_tree(tmp_path)
-    client = files["ngspice_batch_connector/api_client.py"]
+    client = files["ngspice_batch_connector/api/api_client_operations.py"]
     assert "class Api:" in client
     assert "def run_batch(self, circuit: str, output: str)" in client
     assert "def list_models(self)" in client
@@ -727,12 +727,14 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
     assert rest["ndbc_get_station"] == [
         "NOT_FOUND",
         "INVALID_ARGUMENT",
+        "CONFLICT",
         "UPSTREAM_UNAVAILABLE",
         "RATE_LIMITED",
         "TIMEOUT",
     ]
     assert rest["ndbc_list_stations"] == [
         "INVALID_ARGUMENT",
+        "CONFLICT",
         "UPSTREAM_UNAVAILABLE",
         "RATE_LIMITED",
         "TIMEOUT",
@@ -741,6 +743,7 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
         "AUTH_FAILED",
         "NOT_FOUND",
         "INVALID_ARGUMENT",
+        "CONFLICT",
         "UPSTREAM_UNAVAILABLE",
         "RATE_LIMITED",
         "TIMEOUT",
@@ -759,7 +762,7 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
     ]
     assert cli["ngspice_batch_list_models"] == ["CLI_NOT_FOUND", "TIMEOUT"]
     # The REST client produces every code the steps declare: the `_send` mapping and the id guard.
-    client = files["noaa_hazards_connector/api_client.py"]
+    client = files["noaa_hazards_connector/api/api_client_operations.py"]
     assert "def _send(" in client
     for code in (
         "AUTH_FAILED",
@@ -768,10 +771,11 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
         "TIMEOUT",
         "NOT_FOUND",
         "INVALID_ARGUMENT",
+        "CONFLICT",
     ):
         assert f'"{code}"' in client
     # The CLI client produces its codes: the argument guard, the executable check and the bound.
-    cli_client = cli_tree["ngspice_batch_connector/api_client.py"]
+    cli_client = cli_tree["ngspice_batch_connector/api/api_client_operations.py"]
     assert "def _require_argument(" in cli_client
     assert 'RefusalError("INVALID_ARGUMENT"' in cli_client
     # The generated tests bind the mappings, the guards and the declaration of every step.
@@ -955,7 +959,8 @@ def test_contracts_are_aggregated_from_the_start_and_within_the_kiss_cap(
     # The declaration entry re-exports the four served tuples from the package.
     entry = files[f"{pkg}/connector_contracts.py"]
     assert "from .contracts import CONTRACTS, LINKS, LOCATIONS, ROLES" in entry
-    assert '__all__ = ("CONTRACTS", "LINKS", "LOCATIONS", "ROLES")' in entry
+    assert '__all__ = ("CONTRACTS", "EFFECTS", "LINKS", "LOCATIONS", "ROLES")' in entry
+    assert '"read",\n' in entry and '"write"' not in entry
     # The aggregator assembles them from one module per resource and the locations module.
     aggregator = files[f"{pkg}/contracts/__init__.py"]
     assert (
@@ -1101,7 +1106,7 @@ def test_a_generated_tree_with_long_upstream_names_is_hook_clean_and_ignores_its
     assert f"from {pkg}.api_client import (\n" in texts["tests/test_api_client.py"]
     # The long query list reaches the other two shapes that wrap past the limit:
     # the `_compact({...})` call the client sends and the row literal the tests hold.
-    assert "params=_compact(\n" in texts[f"{pkg}/api_client.py"]
+    assert "params=_compact(\n" in texts[f"{pkg}/api/api_client_operations.py"]
     assert '"network": "x",\n' in texts["tests/test_api_client.py"]
     # The artifacts the repository's own install, test and lint runs leave behind
     # are outside the index, so no hook of its own rewrites a build artifact.
@@ -1243,3 +1248,49 @@ def test_the_overlap_search_refuses_when_the_workspace_manifest_does_not_load(tm
         empty,
     )
     assert files
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R055")
+@pytest.mark.parametrize(
+    "keys", [{}, {"key_param": "k", "key_header": "X-Key"}], ids=["none", "both"]
+)
+def test_an_api_key_upstream_names_exactly_one_place_for_its_key(tmp_path, keys):
+    brief = _rest_brief()
+    brief["upstreams"][0].update({"auth": "api_key", **keys})
+    path = _write(tmp_path, "keys.yml", brief)
+    with pytest.raises(scaffold_brief.BriefError) as error:
+        scaffold_brief.tree(scaffold_brief.load(path), CATALOG, WORKSPACE)
+    assert error.value.code == "BRIEF_INVALID"
+    assert "exactly one of key_param" in str(error.value)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R055")
+def test_a_header_scheme_is_drafted_as_a_key_header():
+    scheme = {"type": "apiKey", "in": "header", "name": "X-Stock-Key"}
+    document = {"components": {"securitySchemes": {"key": scheme}}}
+    auth, key, _ = brief_draft._authentication(document)
+    assert (auth, key) == ("api_key", {"key_header": "X-Stock-Key"})
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R054")
+@pytest.mark.parametrize(
+    ("installed", "reason"),
+    [(False, "did not run"), (True, "a gate finding")],
+    ids=["gate-missing", "gate-violation"],
+)
+def test_check_fails_on_a_missing_gate_and_on_a_gate_violation(
+    tmp_path, monkeypatch, installed, reason
+):
+    def run(command, **_):
+        gate = "-c" in command
+        return subprocess.CompletedProcess(
+            command, int(gate), "a gate finding" if gate else "", ""
+        )
+
+    monkeypatch.setattr(scaffold_brief.subprocess, "run", run)
+    monkeypatch.setattr(
+        cli.importlib.util, "find_spec", lambda name: object() if installed else None
+    )
+    failed = cli.check_commands(tmp_path, Path(sys.executable))
+    assert [name for name, _ in failed] == ["effects"]
+    assert reason in failed[0][1]

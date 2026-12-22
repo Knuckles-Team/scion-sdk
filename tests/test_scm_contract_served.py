@@ -23,7 +23,6 @@ import pytest
 from fastmcp import Client, FastMCP
 
 from scion_sdk.connector_hooks import RegistrationContext
-from scion_sdk.identity import current_actor
 from scion_sdk.mcp.tool_surface import register_tool_surface
 from scion_sdk.scm import (
     ChangeProposalRef,
@@ -32,7 +31,6 @@ from scion_sdk.scm import (
     register_scm_normalizer,
 )
 from scion_sdk.scm.records import SCM_FEEDBACK_KINDS
-from tests.approval_support import issue, verifier_installed
 
 DIGEST = "b" * 64
 NOW = datetime(2026, 11, 23, 12, 0, 0, tzinfo=UTC)
@@ -198,26 +196,16 @@ async def _exercise(
         "reason": "webhook event type is unsupported",
     }
 
-    # The flagged merge tool refuses without approval_ref; zero client calls.
+    # Without the serving gate the flagged merge tool refuses; zero client calls.
+    # It takes no approval as an argument (SCION-CONNECTOR-CONTROL-R986).
     merge = f"{prefix}_merge_pull_request"
     refused = await caller.call_tool(merge, {"number": 7})
     assert refused.structured_content == {
         "cancelled": True,
         "operation": "merge_pull_request",
-        "code": "approval_required",
-        "reason": (
-            "owner approval required: repeat the call with the approval_ref argument"
-        ),
+        "code": "approval_gate_required",
+        "reason": "the approval was refused: approval_gate_required",
     }
-    assert merge_calls == []
-
-    # A proof does not run the merge without the serving gate (it redeems there).
-    with verifier_installed():
-        reference = issue("merge_pull_request", {"number": 7}, current_actor().actor_id)
-        ungated = await caller.call_tool(
-            merge, {"number": 7, "approval_ref": reference}
-        )
-    assert (ungated.structured_content or {})["code"] == "approval_gate_required"
     assert merge_calls == []
 
 

@@ -43,6 +43,7 @@ from scion_sdk.identity import (
     use_actor,
 )
 from scion_sdk.identity.transport import request_actor
+from scion_sdk.mcp.dispatch_lookup import dispatched_tool, unknown_tool
 
 __all__ = ["ACTOR_REQUIRED_META", "ActorBindingMiddleware", "actor_required"]
 
@@ -116,7 +117,11 @@ class ActorBindingMiddleware(Middleware):
     ) -> Any:
         """Refuse a flagged tool unless an authenticated human actor is bound."""
         fc = context.fastmcp_context
-        tool = await fc.fastmcp.get_tool(context.message.name) if fc else None
+        tool = None
+        if fc:
+            tool = await dispatched_tool(fc.fastmcp, context.message)
+            if tool is None:
+                raise unknown_tool(context.message.name)
         if not actor_required(tool):
             return await call_next(context)
         actor = current_actor()

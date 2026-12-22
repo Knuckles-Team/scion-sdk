@@ -58,6 +58,14 @@ an optional `command_env`) with each vector naming its `binary`; a vector's
 return one `pass`/`fail`/`error`/`skipped` verdict per case, read from the
 report file only (R029).
 
+An upstream's `auth` is `none`, `bearer` or `api_key`. An `api_key` upstream
+names where its key goes: `key_header` for a request header, `key_param` for a
+query parameter; prefer the header, because URLs reach server logs.
+
+Each path argument is sent as one escaped segment: a value with `/`, a
+backslash or `%`, and `.` or `..`, is refused with `INVALID_ARGUMENT`. A list,
+scalar or text answer is returned as `result`.
+
 A complete `kind: rest` brief:
 
 ```yaml
@@ -133,4 +141,6 @@ property exists with a core range.
 Each vector may state `effect: read` or `effect: write`. When omitted, a vector whose
 name starts with a reading word (`get`, `list`, `search`, `read`, `fetch`, `find`, `query`, `count`, `ping`)
 is `read` and any other is `write`; a `write` vector needs an approval reference. The
-effect is written to `connector_contracts.EFFECTS` and appears in the README.
+effect is written to `connector_contracts.EFFECTS` and appears in the README, where a
+`write` vector is stated `destructive`: it can change another system
+(SCION-CONNECTOR-CONTROL-R943).

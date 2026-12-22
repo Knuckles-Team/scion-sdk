@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
+from fastmcp.server.providers.addressing import hash_tool, hashed_backend_name
 from mcp.shared.exceptions import MCPError
 from test_actor_binding_served import AUDIENCE, ISSUER, _jwt_server, _serving
 
@@ -160,3 +161,26 @@ async def test_trace_event_names_subject_and_audience_without_token() -> None:
     assert record.__dict__["audience"] == AUDIENCE
     assert record.__dict__["outcome"] == "allowed"
     assert token not in str(record.__dict__)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R944.2")
+async def test_an_actor_required_tool_refuses_when_addressed_by_its_hashed_name() -> (
+    None
+):
+    mcp = _flagged_server("--transport", "stdio")
+
+    @mcp.tool(
+        meta={
+            ACTOR_REQUIRED_META: True,
+            "ui": {"visibility": ["app"]},
+            "fastmcp": {"tool_hash": hash_tool("ops", "sign")},
+        }
+    )
+    def sign() -> str:
+        BODY_RUNS.append("sign")
+        return "signed"
+
+    async with Client(mcp) as client:
+        with pytest.raises(Exception, match="acting user"):
+            await client.call_tool(hashed_backend_name("ops", "sign"), {})
+    assert BODY_RUNS == []

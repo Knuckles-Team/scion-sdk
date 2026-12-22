@@ -190,10 +190,13 @@ def get_client() -> Api:
 API_CLIENT = """\"\"\"The {Display} API operations. The SDK serves one MCP tool per public method.
 
 The HTTP verb in each docstring sets the tool's risk class: GET is read-only,
-PUT and POST write, DELETE is destructive and asks the caller to confirm.
+every POST, PUT, PATCH and DELETE is declared destructive and asks the caller to
+confirm.
 \"\"\"
 
 from typing import Any{refusal_import}
+from scion_sdk.http.paths import build_path
+from scion_sdk.mcp.destructive import destructive_operation
 
 
 def _require_id(value: str, name: str = "id") -> None:
@@ -211,21 +214,25 @@ class Api:
     def get_item(self, item_id: str) -> dict[str, Any]:
         \"\"\"GET /items/{{item_id}}: read one item by id.\"\"\"
         _require_id(item_id, "item_id")
-        return self._http.get(f"/items/{{item_id}}").json()
+        return self._http.get(build_path("/items/{{item_id}}", item_id=item_id)).json()
 
+    @destructive_operation
     def create_item(self, name: str) -> dict[str, Any]:
         \"\"\"POST /items: create an item.\"\"\"
         return self._http.post("/items", json={{"name": name}}).json()
 
+    @destructive_operation
     def update_item(self, item_id: str, name: str) -> dict[str, Any]:
         \"\"\"PUT /items/{{item_id}}: replace an item by id.\"\"\"
         _require_id(item_id, "item_id")
-        return self._http.put(f"/items/{{item_id}}", json={{"name": name}}).json()
+        path = build_path("/items/{{item_id}}", item_id=item_id)
+        return self._http.put(path, json={{"name": name}}).json()
 
+    @destructive_operation
     def delete_item(self, item_id: str) -> dict[str, Any]:
         \"\"\"DELETE /items/{{item_id}}: delete an item by id.\"\"\"
         _require_id(item_id, "item_id")
-        return self._http.delete(f"/items/{{item_id}}").json()
+        return self._http.delete(build_path("/items/{{item_id}}", item_id=item_id)).json()
 """
 
 SOURCES = """\"\"\"Declared data sources: typed data the SDK reads with `load_declaration`.\"\"\"
@@ -400,6 +407,10 @@ ROLES = (
         tasks=("read-item", "change-item", "delete-item"),
     ),
 )
+#: The effect of each generated tool; a read is stated here, so no tool name reads as a write.
+EFFECTS = {{
+    "{short_snake}_get_item": "read",
+}}
 """
 
 SKILL = """---
@@ -586,7 +597,8 @@ The generated spec is already thick (`research.md`, the Trigger, Outcome, Refuse
 
 ## Connector
 
-{Display} connector. The operations are the methods of `{pkg}/api_client.py`; the SDK
+{Display} connector. The operations are the methods declared in
+`{pkg}/api/api_client_operations.py` and composed in `{pkg}/api_client.py`; the SDK
 serves one tool per method. `{pkg}/auth.py` builds the client, `{pkg}/connector_sources.py`
 declares the data sources. Everything else is an SDK component or a shared pipelines file.
 
@@ -662,6 +674,7 @@ tree and the spec-delivery dashboard to GitHub Pages when a `v*` tag is pushed.
 TEST = """\"\"\"Tests of the {Display} client logic. SDK behavior is tested by the SDK plugin.\"\"\"
 {geo_stdlib}
 from unittest.mock import MagicMock
+from urllib.parse import quote
 
 import pytest
 from scion_sdk.exceptions import RefusalError
@@ -683,6 +696,23 @@ def test_each_operation_calls_its_endpoint():
     http.post.assert_called_once_with("/items", json={{"name": "a"}})
     http.put.assert_called_once_with("/items/1", json={{"name": "b"}})
     http.delete.assert_called_once_with("/items/1")
+
+
+# A character of the address in an id is data; `..` sends nothing.
+# spec: {spec_id}-R002
+@pytest.mark.spec("{spec_id}-R002")
+@pytest.mark.parametrize("value", ["#", "?", "%23", "%3f", "a/b", ".."])
+@pytest.mark.parametrize("call", ["get_item", "update_item", "delete_item"])
+def test_an_id_stays_one_segment(call, value):
+    http = MagicMock()
+    arguments = (value, "b") if call == "update_item" else (value,)
+    try:
+        getattr(Api(http), call)(*arguments)
+    except RefusalError:
+        assert http.method_calls == []
+    else:
+        assert value != ".."
+        assert http.method_calls[0].args[0] == f"/items/{{quote(value, safe='')}}"
 
 
 # spec: {spec_id}-R002
@@ -1007,7 +1037,9 @@ def tree(
                 "The generated methods are reviewed source, not a build artifact.",
             )
         )
-    from . import scaffold_complete
+    from . import scaffold_complete, scaffold_surface
+
+    scaffold_surface.declare_in_api_package(n, out)
 
     for key in [k for k in out if k.startswith(f"{pkg}/prompts/")]:
         doc = json.loads(out[key])

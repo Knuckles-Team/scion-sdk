@@ -1,10 +1,10 @@
 """The shipped link contracts, one per cross-connector join (SCION-SOURCE-INGEST-R926.5 to .20).
 
 Each entry names the key kind, the key function of :mod:`scion_sdk.links.keys`,
-the mode, the core property the engine derives over the key, the reference
-relationship a reference edge emits, and the record types allowed to take each
-role. The class lists are the emitting connectors' record types (the ledger's
-classes and the ``record_type`` each connector declares today).
+the mode, the core property the engine derives over the key, the relationship an
+edge emits, and the record types allowed to take each role. The class lists are
+the emitting connectors' record types (the ledger's classes and the
+``record_type`` each connector declares today).
 """
 
 from __future__ import annotations
@@ -79,6 +79,7 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
             mode="peer",
             derived_property="sameHost",
             alt_key_kinds=("device",),
+            key_relationship="hasHostKey",
             peer_classes=(
                 "HardwareNode",
                 "SystemService",
@@ -157,6 +158,7 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
             normalizer=keys.hostname_key,
             mode="peer",
             derived_property="sameHostname",
+            key_relationship="hasHostnameKey",
             peer_classes=(
                 "Route",
                 "ReverseProxy",
@@ -226,6 +228,7 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
             normalizer=keys.person_key,
             mode="peer",
             derived_property="aliasOf",
+            key_relationship="hasAliasKey",
             peer_classes=(
                 "User",
                 "Person",
@@ -261,6 +264,7 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
             normalizer=keys.media_key,
             mode="peer",
             derived_property="sameMediaItem",
+            key_relationship="hasMediaKey",
             peer_classes=(
                 "MediaItem",
                 "MediaLibrary",
@@ -285,6 +289,7 @@ def builtin_contracts() -> tuple[LinkContract, ...]:
             normalizer=keys.device_key,
             mode="peer",
             derived_property="sameDevice",
+            key_relationship="hasDeviceKey",
             peer_classes=(
                 "Device",
                 "SensorReading",

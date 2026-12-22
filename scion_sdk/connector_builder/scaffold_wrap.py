@@ -110,7 +110,7 @@ CONTRACTS = (
     ),
     ToolUseContract(
         "read-refusal-codes",
-        (ToolStep("connector_refusal_codes", result=("code",)),),
+        (ToolStep("connector_refusal_codes", result=("codes",)),),
     ),
     ToolUseContract(
         "switch-upstream",
@@ -183,8 +183,10 @@ from typing import Any
 
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
+from pydantic import BaseModel
 from scion_sdk.config import setting
 from scion_sdk.mcp.confirmation import ctx_confirm_destructive
+from scion_sdk.mcp.dispatch_lookup import dispatched_tool, unknown_tool
 
 from .upstreams import NAMESPACE
 
@@ -232,6 +234,14 @@ TOKEN_ENV = "{upper}_TOKEN"
 _SECRET_WORDS = ("token", "secret", "password", "key", "authorization")
 
 
+class RefusalContract(BaseModel):
+    \"\"\"What the governance refuses with and what it checks; no setting value.\"\"\"
+
+    codes: list[str]
+    write_verbs: list[str]
+    scope_arguments: list[str]
+
+
 def is_write(name: str, annotations: Any = None) -> bool:
     \"\"\"A tool writes unless it is annotated read-only or its verb reads.\"\"\"
     if annotations is not None and getattr(annotations, "readOnlyHint", None) is True:
@@ -274,6 +284,15 @@ class GovernanceMiddleware(Middleware):
     async def on_call_tool(self, context: MiddlewareContext, call_next):
         name = context.message.name
         arguments = dict(context.message.arguments or {{}})
+        tool = None
+        if context.fastmcp_context is not None:
+            # The tool dispatch would run; a hashed name or a pinned version finds it.
+            tool = await dispatched_tool(
+                context.fastmcp_context.fastmcp, context.message
+            )
+            if tool is None:
+                raise unknown_tool(name)
+            name = tool.name
         if not name.startswith(f"{{NAMESPACE}}_"):
             return await call_next(context)
         if not os.environ.get(TOKEN_ENV):
@@ -285,9 +304,6 @@ class GovernanceMiddleware(Middleware):
                 return _refusal(
                     SCOPE_NOT_ALLOWED, f"{{argument}} is outside {{ALLOWED_SCOPES_SETTING}}"
                 )
-        tool = None
-        if context.fastmcp_context is not None:
-            tool = await context.fastmcp_context.fastmcp.get_tool(name)
         write = is_write(name, getattr(tool, "annotations", None))
         approval = None
         if write:
@@ -330,9 +346,13 @@ def register_governance(ctx: Any) -> None:
     server.add_middleware(GovernanceMiddleware())
 
     @server.tool(name="connector_refusal_codes", annotations={{"readOnlyHint": True}})
-    def refusal_codes() -> list[str]:
+    def refusal_codes() -> RefusalContract:
         \"\"\"List the typed refusal codes the {Display} governance returns.\"\"\"
-        return list(REFUSAL_CODES)
+        return RefusalContract(
+            codes=list(REFUSAL_CODES),
+            write_verbs=list(WRITE_VERBS),
+            scope_arguments=list(SCOPE_ARGUMENTS),
+        )
 
     @server.resource("{short_snake}://refusal-codes")
     def refusal_codes_resource() -> list[str]:
