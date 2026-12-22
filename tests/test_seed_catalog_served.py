@@ -3,15 +3,22 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
+import pyoxigraph
 import pytest
 from fastmcp import Client, FastMCP
 from live_pack import enroll, import_pack, importer_client
 from medulla.generated.connector_pack import PackEntry
 
-from scion_sdk.artifacts.pack import build_connector_content_pack
+from scion_sdk.artifacts.pack import (
+    MAX_PACK_BODY_BYTES,
+    build_connector_content_pack,
+    build_content_pack,
+)
+from scion_sdk.artifacts.resources import ResourceArtifactKind
 from scion_sdk.artifacts.seed_shape import check_seed_tools
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.seed_graph import (
@@ -26,11 +33,15 @@ from scion_sdk.mcp._content_seed_files import (
 )
 from scion_sdk.mcp.content import SEED_SUB_PART_URI, ConnectorContent
 from scion_sdk.mcp.server import create_mcp_server
+from scion_sdk.ports.errors import MalformedArtifactError
+from scion_sdk.ports.session import TransportEndpoint
+from scion_sdk.ports.sink import CapturedConnectorPack
 from scion_sdk.surface_contracts.reading import (
     CONTRACT_STEPS_QUERY,
     ContractStep,
     read_surface_contracts,
 )
+from scion_sdk.transports.mcp import McpTransport
 
 NS = "https://example.invalid/pack#"
 VOCAB = f"""\
@@ -228,6 +239,12 @@ def test_authored_structured_literals_are_values_but_long_ones_stay_refused(
     assert error.value.code == "seed_bulk_data"
 
 
+def _parsed(body: str) -> list[pyoxigraph.Triple]:
+    return [
+        q.triple for q in pyoxigraph.parse(body, format=pyoxigraph.RdfFormat.TURTLE)
+    ]
+
+
 def _triples(count: int, prefix: str = "s") -> tuple[SeedTriple, ...]:
     return tuple(
         SeedTriple(f"{NS}{prefix}{i}", NS + "usesStep", "v" * 90, literal=True)
@@ -245,7 +262,7 @@ def test_split_part_is_deterministic_and_stable_by_subject() -> None:
     bodies = split_part(triples)
     assert len(bodies) == 4  # the smallest power of two that fits every body
     assert bodies == split_part(tuple(reversed(triples)))
-    assert sum(body.count("\n") for body in bodies) == len(triples)
+    assert sum(len(_parsed(body)) for body in bodies) == len(triples)
     more = split_part(triples + _triples(1, "new"))
     unchanged = [a == b for a, b in zip(bodies, more, strict=True)]
     assert unchanged.count(False) == 1  # only the sub-part of the new subject differs
@@ -288,25 +305,46 @@ def test_catalog_over_eight_mib_round_trips_in_numbered_sub_parts(
         for n in range(len(bodies))
     ]
     assert all(len(b.encode()) <= MAX_SEED_BYTES for b in bodies.values())
-    assert all(b.count("\n") <= MAX_SEED_TRIPLES for b in bodies.values())
+    assert all(len(_parsed(b)) <= MAX_SEED_TRIPLES for b in bodies.values())
     assert sum(len(b.encode()) for b in bodies.values()) > MAX_SEED_BYTES
     assert "seed://pack-mcp/catalog.ttl" not in asyncio.run(_uris(server))
 
-    pack = asyncio.run(build_connector_content_pack(_content(root)))
-    entries = {e.uri: e for e in pack.archive.entries}
-    assert [u for u in entries if u.startswith("seed://catalog")] == [
-        f"seed://catalog/{n}" for n in range(len(bodies))
-    ]
-    roundtrip: set[str] = set()
-    for uri in sorted(u for u in entries if u.startswith("seed://catalog")):
-        section = entries[uri].body
-        text = pack.archive.data[
-            section.offset : section.offset + section.length
-        ].decode()
-        subjects = {line.split(">", 1)[0][1:] for line in text.splitlines() if line}
-        assert not subjects & roundtrip  # a subject lives in exactly one sub-part
-        roundtrip |= subjects
-    assert declared <= roundtrip
+    held = [{str(t.subject) for t in _parsed(body)} for body in bodies.values()]
+    subjects = {subject.strip("<>") for part in held for subject in part}
+    assert sum(len(part) for part in held) == len(subjects)  # one body for each subject
+    assert declared <= subjects
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.10")
+@pytest.mark.parametrize("count", [20_000, 80_000])
+def test_a_document_over_the_engine_bound_stops_the_own_pack(
+    tmp_path: Path, count: int
+) -> None:
+    root = _big_catalog(tmp_path / "pkg", count)
+    with pytest.raises(MalformedArtifactError) as refused:
+        asyncio.run(build_connector_content_pack(_content(root)))
+    message = str(refused.value)
+    size = re.search(r"seed://catalog has (\d+) bytes", message)
+    assert message.startswith("PACK_TOO_LARGE: ") and size
+    assert int(size[1]) > MAX_PACK_BODY_BYTES
+    assert str(MAX_PACK_BODY_BYTES) in message
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.10")
+def test_a_released_connector_with_a_large_document_is_still_captured(
+    tmp_path: Path,
+) -> None:
+    server = _server(_big_catalog(tmp_path / "pkg", 20_000))
+
+    async def captured() -> CapturedConnectorPack:
+        endpoint = TransportEndpoint(in_process=server)
+        async with McpTransport().session(endpoint) as session:
+            return await build_content_pack(
+                session, connector="pack-mcp", kinds=(ResourceArtifactKind(),)
+            )
+
+    entries = {e.uri: e for e in asyncio.run(captured()).archive.entries}
+    assert entries["seed://catalog"].body.length > MAX_PACK_BODY_BYTES
 
 
 async def _uris(server: FastMCP[object]) -> set[str]:
@@ -327,7 +365,7 @@ def test_seed_total_over_the_knob_is_refused(
     assert seed_max_total_bytes() == 256 * 1024 * 1024
     monkeypatch.setenv(SEED_MAX_TOTAL_BYTES_ENV, str(8 * 1024 * 1024))
     assert seed_max_total_bytes() == 8 * 1024 * 1024
-    declaration = SeedGraphDeclaration(NS + "i", catalog=_triples(70_000))
+    declaration = SeedGraphDeclaration(NS + "i", catalog=_triples(90_000))
     with pytest.raises(SeedGraphError) as error:
         emit_seed_turtle(declaration)
     assert error.value.code == "seed_too_large"

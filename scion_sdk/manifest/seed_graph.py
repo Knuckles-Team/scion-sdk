@@ -1,8 +1,8 @@
 """Seed graph of a connector: instance identity, object catalog and references.
 
 SCION-CONNECTOR-CONTROL-R068 and R907. The seed holds no bulk data. It is
-emitted as sorted Turtle in three parts, each with a SHA-256 digest, and each
-non-empty part is served as ``seed://<connector>/<part>.ttl``. The ``catalog``
+emitted as sorted Turtle with prefixes in three parts, each with a SHA-256 digest,
+and each non-empty part is served as ``seed://<connector>/<part>.ttl``. The ``catalog``
 part also carries the connector's instance data (SCION-CONNECTOR-CONTROL-R999).
 A part over the per-body bounds is split into numbered sub-parts, bucketed by
 subject IRI so an unchanged subject stays in its sub-part, and served as
@@ -14,6 +14,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 __all__ = [
@@ -41,6 +44,12 @@ _MAX_BUCKETS = 1 << 16
 _BULK_LITERAL_LIMIT = 1_024
 #: A flat JSON array or object of scalars up to this length is a value, not a row.
 _FLAT_JSON_LIMIT = 256
+#: A namespace and a local name that needs no escape in Turtle.
+_SPLIT_IRI = re.compile(
+    r"(?P<namespace>[^<>\"{}|^`\\\s]*[#/:])(?P<local>\w[\w-]*)", re.ASCII
+)
+#: A namespace used less often costs more as a prefix line than it saves.
+_PREFIX_MIN_USES = 3
 
 
 class SeedGraphError(ValueError):
@@ -74,18 +83,56 @@ class SeedTriple:
         if self.datatype and self.language:
             raise SeedGraphError("seed_datatype_and_language")
 
-    def line(self) -> str:
-        if self.literal:
-            text = self.object.replace("\\", "\\\\").replace('"', '\\"')
-            text = text.replace("\n", "\\n").replace("\r", "\\r")
-            obj = f'"{text}"'
-            if self.datatype:
-                obj += f"^^<{self.datatype}>"
-            elif self.language:
-                obj += f"@{self.language}"
-        else:
-            obj = f"<{self.object}>"
-        return f"<{self.subject}> <{self.predicate}> {obj} ."
+    def object_text(self, prefixes: Mapping[str, str]) -> str:
+        """The object as Turtle, an IRI of a known namespace with its prefix."""
+        if not self.literal:
+            return _iri(self.object, prefixes)
+        text = self.object.replace("\\", "\\\\").replace('"', '\\"')
+        text = text.replace("\n", "\\n").replace("\r", "\\r")
+        if self.datatype:
+            return f'"{text}"^^{_iri(self.datatype, prefixes)}'
+        return f'"{text}"@{self.language}' if self.language else f'"{text}"'
+
+    def iris(self) -> tuple[str, ...]:
+        """The IRIs the triple names after its subject."""
+        named = self.datatype if self.literal else self.object
+        return (self.predicate, named) if named else (self.predicate,)
+
+
+def _iri(value: str, prefixes: Mapping[str, str]) -> str:
+    match = _SPLIT_IRI.fullmatch(value)
+    prefix = prefixes.get(match["namespace"]) if match else None
+    return f"{prefix}:{match['local']}" if match and prefix else f"<{value}>"
+
+
+def _turtle(triples: Iterable[SeedTriple]) -> str:
+    """One body: the prefixes it uses, then each subject once with its sorted facts.
+
+    The prefixes follow from the body alone, so another body never changes this one.
+    """
+    subjects: dict[str, set[SeedTriple]] = defaultdict(set)
+    for triple in triples:
+        subjects[triple.subject].add(triple)
+    if not subjects:
+        return ""
+    uses = Counter(
+        match["namespace"]
+        for subject, facts in subjects.items()
+        for iri in (subject, *(iri for fact in facts for iri in fact.iris()))
+        if (match := _SPLIT_IRI.fullmatch(iri))
+    )
+    known = sorted(name for name, count in uses.items() if count >= _PREFIX_MIN_USES)
+    prefixes = {name: f"n{number}" for number, name in enumerate(known)}
+    lines = [f"@prefix {prefix}: <{name}> ." for name, prefix in prefixes.items()]
+    for subject in sorted(subjects):
+        facts = sorted(
+            {
+                f"{_iri(fact.predicate, prefixes)} {fact.object_text(prefixes)}"
+                for fact in subjects[subject]
+            }
+        )
+        lines.append(f"{_iri(subject, prefixes)} " + " ;\n ".join(facts) + " .")
+    return "".join(f"{line}\n" for line in lines)
 
 
 @dataclass(frozen=True)
@@ -170,18 +217,16 @@ def split_part(triples: tuple[SeedTriple, ...] | list[SeedTriple]) -> tuple[str,
     Raises:
         SeedGraphError: ``seed_too_large`` when one subject alone exceeds the bounds.
     """
-    lines = sorted({t.line(): t.subject for t in triples}.items())
+    distinct = set(triples)
     buckets = 1
     while buckets <= _MAX_BUCKETS:
-        bodies: list[list[str]] = [[] for _ in range(buckets)]
-        for line, subject in lines:
-            bodies[_bucket(subject, buckets)].append(line)
-        if all(
-            len(body) <= MAX_SEED_TRIPLES
-            and sum(len(line.encode()) + 1 for line in body) <= MAX_SEED_BYTES
-            for body in bodies
-        ):
-            return tuple("".join(f"{line}\n" for line in body) for body in bodies)
+        groups: list[list[SeedTriple]] = [[] for _ in range(buckets)]
+        for triple in distinct:
+            groups[_bucket(triple.subject, buckets)].append(triple)
+        if all(len(group) <= MAX_SEED_TRIPLES for group in groups):
+            bodies = tuple(_turtle(group) for group in groups)
+            if all(len(body.encode()) <= MAX_SEED_BYTES for body in bodies):
+                return bodies
         buckets *= 2
     raise SeedGraphError("seed_too_large")
 

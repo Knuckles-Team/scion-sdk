@@ -778,6 +778,11 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Refusal triggers: n/a: the row states no refusal.
   - Accept: `pytest tests/test_seed_catalog_served.py::test_contracts_have_one_answer_in_both_pack_forms -q`.
 - [ ] T481 [US1] SCION-CONNECTOR-CONTROL-R999.9 Refuse instance data in a schema member, not vocabulary individuals.
+- [x] T498 [US1] SCION-CONNECTOR-CONTROL-R999.10 Refuse a document of the own pack that the engine does not take.
+  - Files: `scion_sdk/artifacts/pack.py`, `tests/test_seed_catalog_served.py`.
+  - Outcome: A connector's own pack must hold no document over 2097152 bytes and no numbered seed bodies.
+  - Refusal triggers: PACK_TOO_LARGE.
+  - Accept: `pytest tests/test_seed_catalog_served.py::test_a_document_over_the_engine_bound_stops_the_own_pack -q`.
 - [ ] T483 [US1] SCION-CONNECTOR-CONTROL-R991 Serve the first request within one second.
 - [ ] T493 [US1] SCION-CONNECTOR-CONTROL-R992 Name the tools that have no declared capability category.
 - [ ] T449 [US1] SCION-CONNECTOR-CONTROL-R962.1 add `ChannelSpec`, `declare_channel` and the `channels` list in the handshake resource. Bind the spec test. Bound test: `tests/channel/test_channel_spec.py::test_declared_channels_appear_in_the_handshake_beside_the_scope_registry`.

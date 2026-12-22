@@ -59,6 +59,11 @@ _SEED_PART_PATH = re.compile(
 )
 
 
+#: The number of a split seed part in its pack URI.
+_SEED_PART_NUMBER = re.compile(r"^(seed://(?:identity|catalog|references))/[0-9]+$")
+#: The bytes the engine takes for one document of a pack.
+MAX_PACK_BODY_BYTES = 2 << 20
+
 _logger = logging.getLogger(__name__)
 
 
@@ -111,6 +116,27 @@ def _check_seed_total(entries: Sequence[CapturedArtifact]) -> None:
         raise MalformedArtifactError(
             f"SEED_TOO_LARGE: the seed parts total {total} bytes, over {SEED_MAX_TOTAL_BYTES_ENV}"
         )
+
+
+def _check_body_sizes(pack: CapturedConnectorPack) -> None:
+    """Refuse a document of the connector's own pack that the engine does not take.
+
+    Each document stays in one body: the engine reads no numbered seed parts
+    (SCION-CONNECTOR-CONTROL-R999.10).
+
+    Raises:
+        MalformedArtifactError: ``PACK_TOO_LARGE``, naming the document and both sizes.
+    """
+    bodies: dict[str, list[int]] = {}
+    for entry in pack.archive.entries:
+        document = _SEED_PART_NUMBER.sub(r"\1", entry.uri)
+        bodies.setdefault(document, []).append(entry.body.length)
+    for uri, sizes in bodies.items():
+        if len(sizes) > 1 or sizes[0] > MAX_PACK_BODY_BYTES:
+            raise MalformedArtifactError(
+                f"PACK_TOO_LARGE: {uri} has {sum(sizes)} bytes, and the engine takes "
+                f"one body of at most {MAX_PACK_BODY_BYTES} bytes"
+            )
 
 
 def _note_old_seed_files(entries: Sequence[CapturedArtifact]) -> None:
@@ -307,6 +333,9 @@ async def build_connector_content_pack(
     The temporary in-process server exercises the same MCP listings and reads
     as a remotely served connector. One invocation has exactly one connector
     identity, so composing multiple providers cannot merge their pack heads.
+
+    Raises:
+        MalformedArtifactError: an entry is malformed or a document is too large.
     """
     from fastmcp import FastMCP
 
@@ -332,6 +361,8 @@ async def build_connector_content_pack(
         ResourceArtifactKind(),
     )
     async with McpTransport().session(endpoint) as session:
-        return await build_content_pack(
+        pack = await build_content_pack(
             session, connector=content.connector, kinds=kinds, declaration=declaration
         )
+    _check_body_sizes(pack)
+    return pack

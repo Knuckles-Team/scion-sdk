@@ -54,8 +54,65 @@ def test_seed_turtle_is_deterministic() -> None:
     assert first.turtle == second.turtle and first.digest == second.digest
     assert tuple(first.digests) == SEED_PARTS
     assert all(len(d) == 64 for d in first.digests.values())
-    catalog_lines = first.parts["catalog"].splitlines()
-    assert catalog_lines == sorted(catalog_lines)
+    reversed_input = SeedGraphDeclaration(
+        _declaration().instance_iri,
+        *(tuple(reversed(getattr(_declaration(), part))) for part in SEED_PARTS),
+    )
+    assert emit_seed_turtle(reversed_input).turtle == first.turtle
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R068.2")
+def test_compact_turtle_holds_the_same_statements() -> None:
+    import pyoxigraph as ox
+
+    xsd = "http://www.w3.org/2001/XMLSchema#"
+    awkward = (
+        f"{NS}a.b",
+        f"{NS}a%20b",
+        f"{NS}x/",
+        f"{NS}-dash",
+        f"{NS}q?a=1&b=(2)",
+        "urn:uuid:12",
+        "seed://demo/tool/é",
+        "mailto:a@b",
+    )
+    triples = [
+        *(
+            SeedTriple(f"{NS}s{n}", f"{NS}has", iri)
+            for n in range(4)
+            for iri in awkward
+        ),
+        *(
+            SeedTriple(iri, f"{NS}label", f"l{n}", literal=True)
+            for n in range(4)
+            for iri in awkward
+        ),
+        SeedTriple(
+            f"{NS}s1", f"{NS}label", 'a "q" \\ back\r\n\ttab ; . <x>', literal=True
+        ),
+        SeedTriple(f"{NS}s1", f"{NS}label", "", literal=True),
+        SeedTriple(f"{NS}s1", f"{NS}label", "hallo", literal=True, language="de"),
+        SeedTriple(f"{NS}s1", f"{NS}size", "7", literal=True, datatype=f"{xsd}integer"),
+    ]
+    body = emit_seed_turtle(
+        SeedGraphDeclaration(NS + "i", catalog=tuple(triples))
+    ).turtle
+
+    def object_term(triple: SeedTriple) -> ox.NamedNode | ox.Literal:
+        if not triple.literal:
+            return ox.NamedNode(triple.object)
+        if triple.datatype:
+            return ox.Literal(triple.object, datatype=ox.NamedNode(triple.datatype))
+        return ox.Literal(triple.object, language=triple.language)
+
+    expected = {
+        ox.Triple(ox.NamedNode(t.subject), ox.NamedNode(t.predicate), object_term(t))
+        for t in triples
+    }
+    parsed = [quad.triple for quad in ox.parse(body, format=ox.RdfFormat.TURTLE)]
+    assert set(parsed) == expected and len(parsed) == len(expected)
+    assert f"@prefix n0: <{NS}> ." in body
+    assert "n0:s1 n0:has" in body
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R068.4")

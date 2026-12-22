@@ -55,6 +55,10 @@
   The served engine must be medulla 3.3.6 or later: a shape that names a node
   with `sh:targetNode` judges a seed part only when the part describes that node
   as a subject.
+  The text of a seed part uses prefixes and names each subject once, so it is much
+  smaller with the same statements. A connector that builds its own pack stops when
+  one document is larger than the 2 MiB the engine takes, and names the document and
+  its size (SCION-CONNECTOR-CONTROL-R999.10).
 
 - A connector starts faster: the engine client and the OAuth proxies load on first
   use.
