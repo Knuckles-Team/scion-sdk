@@ -16,7 +16,7 @@ Each SCM connector implements `ScmEventNormalizer` and maps its replies to the r
 
 - `SCM_SIGNATURE_INVALID`: the signature or token is missing or wrong.
 - `SCM_EVENT_UNSUPPORTED`: the event type has no feedback kind.
-- `TOOL_APPROVAL_FLAG_MISSING`: a merge or arm method lacks the flag at registration.
+- `TOOL_APPROVAL_FLAG_MISSING`: a merge or arm method lacks the flag; the check refuses, the server starts and the tool needs the approval.
 - `approval_required`: a flagged tool was called without `approval_ref`.
 
 ## Authoritative types

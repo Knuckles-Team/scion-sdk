@@ -21,6 +21,8 @@ _DOC_VERB = re.compile(
     rf"^\s*((?:{'|'.join(_STRICTEST_FIRST)})(?=\s+/)|[A-Z]{{2,}}(?=\s+/\S))",
     re.MULTILINE,
 )
+#: A ``Method: VERB`` line, the form of clients generated from an API description.
+_DOC_METHOD = re.compile(r"^\s*Method:\s*([A-Z]{2,}\b.*)$", re.MULTILINE)
 #: Parameters by which a caller names the HTTP method of the request.
 VERB_PARAMETERS = frozenset(
     {"method", "verb", "http_method", "http_verb", "request_method"}
@@ -140,7 +142,10 @@ def _statements(
     """The verbs each source states: manifest, method attribute and docstring."""
     fields = ((operation or {}).get("http"), getattr(method, "__http_method__", None))
     found = [[verb_word(field)] for field in fields if field]
-    lines = _DOC_VERB.findall(inspect.getdoc(method) or "")
+    text = inspect.getdoc(method) or ""
+    lines = _DOC_VERB.findall(text)
+    for line in _DOC_METHOD.findall(text):
+        lines += re.findall(r"\b[A-Z]{2,}\b", line)
     return [*found, lines] if lines else found
 
 
@@ -174,7 +179,7 @@ def resolve_verb(
     """The verb the connector states for an operation, and why it may not settle it.
 
     Only statements count: the manifest ``http`` field, an ``__http_method__``
-    attribute and the ``VERB /path`` lines of the docstring. Neither the name nor
+    attribute and the ``VERB /path`` and ``Method: VERB`` lines of the docstring. Neither the name nor
     the source of the method says anything (SCION-CONNECTOR-CONTROL-R960.6). The
     strictest statement counts, and doubt never gives a read.
     """

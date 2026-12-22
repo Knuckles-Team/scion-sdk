@@ -113,6 +113,9 @@ def build_server(
 
 
 def _serve_hooks(mcp: FastMCP[Any], args: Any, resolved: ResolvedConnector) -> None:
+    from scion_sdk.mcp.declared_effects import without_a_false_read
+    from scion_sdk.mcp.tool_surface import registered_tools
+
     connector = resolved.connector
     context = RegistrationContext(
         server=mcp,
@@ -124,6 +127,9 @@ def _serve_hooks(mcp: FastMCP[Any], args: Any, resolved: ResolvedConnector) -> N
     )
     for register in connector.extra_registrations:
         register(context)
+    # The pack and the checks read the registered tools, not the served list.
+    for tool in registered_tools(mcp).values():
+        tool.annotations = without_a_false_read(tool).annotations
     serve_routes(mcp, connector.routes)
     registry = _attach_upstreams(mcp, connector, args)
     if connector.readiness is not None:

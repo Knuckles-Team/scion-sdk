@@ -18,6 +18,7 @@ from scion_sdk.connector_builder import cli
     [
         ("EFFECT_VERB_CONTRADICTED", 1),
         ("EFFECT_DECLARED_BELOW_VERB", 1),
+        ("TOOL_APPROVAL_FLAG_MISSING", 1),
         ("EFFECT_NOT_STATED", 0),
         (None, 0),
     ],

@@ -160,13 +160,18 @@ def _check(args: argparse.Namespace) -> int:
     print("readme: it is the one the declared profile and the served tools render")
     failed = check_commands(repo.resolve(), _connector_python(repo.resolve()))
     # Needs the mcp extra; the command line itself loads without it.
-    from scion_sdk.mcp.method_tools import misstated_tools
+    from scion_sdk.mcp.method_tools import APPROVAL_FLAG_MISSING, misstated_tools
 
     # The server starts with such a tool and asks before each call; a release does not.
     misstated = misstated_tools(served_tools(package))
     print(f"stated effects: {'passed' if not misstated else 'FAILED'}")
     for tool, code in misstated.items():
-        print(f"  {code}: {tool} states two different effects; keep the right one")
+        cure = (
+            "state its HTTP method, or owner_approval_required when it merges"
+            if code == APPROVAL_FLAG_MISSING
+            else "it states two different effects; keep the right one"
+        )
+        print(f"  {code}: {tool}: {cure}")
     for name in ("tests", "effects"):
         output = dict(failed).get(name)
         print(f"{name}: passed" if output is None else f"{name}: FAILED\n{output}")

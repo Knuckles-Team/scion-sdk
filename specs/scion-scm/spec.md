@@ -118,7 +118,7 @@ An SCM connector author implements one contract for change proposals and their f
 
 1. **Given** a webhook with a valid signature, **When** the connector's normalize tool runs, **Then** it returns one feedback event of one closed kind.
 2. **Given** a merge tool without an approval reference, **When** a caller invokes it, **Then** it refuses before any client call.
-3. **Given** a merge method without the owner-approval flag, **When** the tool surface registers, **Then** registration refuses with `TOOL_APPROVAL_FLAG_MISSING`.
+3. **Given** a merge method without the owner-approval flag, **When** the tool surface registers, **Then** the server starts, the tool needs the owner's approval, and `scion-connector check` refuses with `TOOL_APPROVAL_FLAG_MISSING`.
 
 ### Edge Cases
 

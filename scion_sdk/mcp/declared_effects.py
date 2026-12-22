@@ -27,6 +27,7 @@ __all__ = [
     "calling_package",
     "declared_consequences",
     "declared_effects",
+    "without_a_false_read",
 ]
 
 #: What a change can lead to; the closed set of ``CONSEQUENCES``. An empty list
@@ -112,6 +113,33 @@ def declared_effects(package: str) -> dict[str, str]:
     return table
 
 
+def without_a_false_read(tool: Any) -> Any:
+    """``tool`` without a read-only mark that its settled effect does not allow.
+
+    A connector may rewrite the annotations after registration and mark what it
+    does not know as a read. The call gate judges by the mark, so the effect that
+    registration recorded in the metadata wins (SCION-CONNECTOR-CONTROL-R960.6).
+    """
+    meta = tool.meta or {}
+    asks = meta.get("effect") == "destructive" or meta.get("effect_unresolved") is True
+    if not asks and meta.get("effect") != "write":
+        return tool
+    marked = tool.annotations
+    hints = (
+        getattr(marked, "read_only_hint", None),
+        getattr(marked, "destructive_hint", None),
+    )
+    if not hints[0] and (hints[1] or not asks):
+        return tool
+    annotations = ToolAnnotations(
+        title=getattr(marked, "title", None),
+        read_only_hint=False,
+        destructive_hint=asks,
+        open_world_hint=getattr(marked, "open_world_hint", True),
+    )
+    return tool.model_copy(update={"annotations": annotations})
+
+
 class DeclareToolEffects(Transform):
     """Serves each declared tool with the annotations and metadata its effect states."""
 
@@ -137,13 +165,13 @@ class DeclareToolEffects(Transform):
         return self._table
 
     def _mark(self, tool: Any) -> Any:
-        if (
-            tool is not None
-            and (named := self._consequences.get(tool.name)) is not None
-        ):
+        return None if tool is None else without_a_false_read(self._declared(tool))
+
+    def _declared(self, tool: Any) -> Any:
+        if (named := self._consequences.get(tool.name)) is not None:
             meta = {**(tool.meta or {}), CONSEQUENCES_META_KEY: named}
             tool = tool.model_copy(update={"meta": meta})
-        effect = None if tool is None else self._effects.get(tool.name)
+        effect = self._effects.get(tool.name)
         if effect is None:
             return tool
         if effect != "destructive" and OPERATION_TAG in (tool.tags or ()):

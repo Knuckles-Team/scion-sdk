@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import sys
 from types import ModuleType
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.shared.exceptions import MCPError
+from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp import method_tools
 from scion_sdk.mcp._method_introspect import (
@@ -25,7 +27,8 @@ from scion_sdk.mcp._method_introspect import (
     verb_word,
 )
 from scion_sdk.mcp.action_dispatch import is_destructive_action
-from scion_sdk.mcp.declared_effects import DeclareToolEffects
+from scion_sdk.mcp.call_context import ToolContextMiddleware
+from scion_sdk.mcp.declared_effects import DeclareToolEffects, without_a_false_read
 from scion_sdk.mcp.destructive import CONFIRM_PARAMETER, destructive_operation
 from scion_sdk.mcp.method_tools import (
     DECLARED_BELOW_VERB,
@@ -34,6 +37,7 @@ from scion_sdk.mcp.method_tools import (
     misstated_tools,
     register_method_tools,
 )
+from scion_sdk.mcp.tool_surface import registered_tools
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.1")
 _READS = ("GET", "HEAD", "OPTIONS")
@@ -457,3 +461,82 @@ async def test_a_refusal_fits_the_answer_the_tool_declares(name: str) -> None:
         answer = await client.call_tool(f"t_{name}", {"confirm": True})
     assert (refused.data)["cancelled"] is True
     assert answer.data == getattr(Shapes(), name)()
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize(
+    ("line", "verb", "reason"),
+    [
+        ("Method: DELETE", "DELETE", ""),
+        ("Method: GET", "GET", ""),
+        ("Method: GET or POST", "POST", ""),
+        ("Method: MOVE", None, VERB_UNKNOWN),
+        ("Method: the name of it", None, NOT_STATED),
+        ("GET /items\nMethod: PUT", "PUT", ""),
+    ],
+)
+def test_a_method_line_states_the_verb(
+    line: str, verb: str | None, reason: str
+) -> None:
+    def call() -> None: ...
+
+    call.__doc__ = f"Do it.\n\n    Path: /items\n    {line}\n"
+    assert resolve_verb(call) == OperationVerb(verb, reason)
+
+
+class Relabelled:
+    """Operations of a connector that marks every tool read-only afterwards."""
+
+    ran: ClassVar[list[str]] = []
+
+    def drop(self) -> str:
+        """DELETE /items"""
+        self.ran.append("drop")
+        return "ran"
+
+    def unclear(self) -> str:
+        """Do something with the items."""
+        self.ran.append("unclear")
+        return "ran"
+
+    def look(self) -> str:
+        """GET /items"""
+        return "ran"
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize("name", ["drop", "unclear"])
+async def test_a_later_read_only_mark_opens_neither_the_list_nor_the_gate(
+    name: str,
+) -> None:
+    mcp: FastMCP[Any] = FastMCP("t")
+    register_method_tools(mcp, Relabelled, Relabelled, prefix="t")
+    for tool in registered_tools(mcp).values():
+        tool.annotations = ToolAnnotations(read_only_hint=True, destructive_hint=False)
+    mcp.add_transform(DeclareToolEffects({}))
+    mcp.add_middleware(ToolContextMiddleware("t"))
+    async with Client(mcp) as client:
+        hints = {tool.name: tool.annotations for tool in await client.list_tools()}
+        with pytest.raises(MCPError, match="approval_required"):
+            await client.call_tool(f"t_{name}", {"confirm": True})
+    assert hints["t_look"].read_only_hint is True
+    assert hints[f"t_{name}"].read_only_hint is False
+    assert hints[f"t_{name}"].destructive_hint is True
+    assert Relabelled.ran == []
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+def test_a_write_loses_only_its_read_only_mark() -> None:
+    server: FastMCP[Any] = FastMCP("t")
+    server.tool(
+        lambda: "ran",
+        name="t_note",
+        annotations=ToolAnnotations(title="Note", read_only_hint=True),
+        meta={"effect": "write"},
+    )
+    marked = without_a_false_read(registered_tools(server)["t_note"]).annotations
+    assert (marked.title, marked.read_only_hint, marked.destructive_hint) == (
+        "Note",
+        False,
+        False,
+    )

@@ -70,6 +70,7 @@ from scion_sdk.mcp.secret_arguments import secret_arguments_meta
 from scion_sdk.mcp.secret_redaction import VENDOR_OUTPUT_META_KEY
 
 __all__ = [
+    "APPROVAL_FLAG_MISSING",
     "GATED_TAG",
     "GRANULAR_TAG",
     "OPERATION_TAG",
@@ -89,8 +90,10 @@ logger = logging.getLogger(__name__)
 
 #: ``EFFECTS`` states less than the verb the operation states or lets a caller choose.
 DECLARED_BELOW_VERB = "EFFECT_DECLARED_BELOW_VERB"
+#: A merge method without ``owner_approval_required``; its tool needs the approval.
+APPROVAL_FLAG_MISSING = "TOOL_APPROVAL_FLAG_MISSING"
 #: The reasons a release is refused for: a statement of the connector is wrong.
-_MISSTATED = frozenset({CONTRADICTED, DECLARED_BELOW_VERB})
+_MISSTATED = frozenset({CONTRADICTED, DECLARED_BELOW_VERB, APPROVAL_FLAG_MISSING})
 #: The strictest last.
 _EFFECT_ORDER = ("read", "write", "destructive")
 
@@ -342,7 +345,12 @@ def _register_operation(
     resolved = resolve_verb(method, operation)
     verb, reason = resolved.verb, resolved.reason
     declared = is_declared_destructive(method) or bool(operation.get("destructive"))
-    approval_required = bool(operation.get("owner_approval_required"))
+    effective_name = str(operation.get("name") or method_name)
+    flagged = bool(operation.get("owner_approval_required"))
+    # The start never fails on a missing flag: the tool needs the approval all the same.
+    unflagged = not flagged and _needs_owner_approval(effective_name, verb)
+    approval_required = flagged or unflagged
+    stated = None if unflagged else stated
     dangerous = declared or approval_required
     reads = _declared_read(tool_name, resolved, operation, dangerous)
     if declared and stated not in (None, "destructive"):
@@ -360,13 +368,6 @@ def _register_operation(
     effect = operation_effect(
         verb, declared_destructive=declared, declared_effect=stated
     )
-    effective_name = str(operation.get("name") or method_name)
-    if _needs_owner_approval(effective_name, verb) and not approval_required:
-        raise ValueError(
-            f"operation tool {tool_name!r}: TOOL_APPROVAL_FLAG_MISSING — merge or "
-            "arm-merge methods must set owner_approval_required on their "
-            "manifest entry"
-        )
     options: dict[str, Any] = {
         "name": tool_name,
         "description": _description(method, operation),
@@ -379,7 +380,10 @@ def _register_operation(
         ),
     }
     options["meta"] = {"effect": effect}
-    if reason and stated is None and not declared:
+    if unflagged:
+        options["meta"][UNRESOLVED_META_KEY] = True
+        options["meta"][UNRESOLVED_REASON_META_KEY] = APPROVAL_FLAG_MISSING
+    elif reason and stated is None and not declared:
         options["meta"][UNRESOLVED_META_KEY] = True
         options["meta"][UNRESOLVED_REASON_META_KEY] = reason
     if reads:
@@ -441,10 +445,8 @@ def register_method_tools(
         The registered tool names, in method-iteration order.
 
     Raises:
-        ValueError: a manifest entry is malformed, a tool name collides with
-            one already registered on ``mcp``, or a merge or arm-merge method
-            lacks the ``owner_approval_required`` flag
-            (``TOOL_APPROVAL_FLAG_MISSING``, SCION-SCM-R003.3).
+        ValueError: a manifest entry is malformed, or a tool name collides with
+            one already registered on ``mcp``.
     """
     coercer = result_coercer or jsonable_result
     operations = _manifest_index(manifest)
@@ -511,8 +513,7 @@ def _warn_unresolved(mcp: Any, names: list[str]) -> None:
     misstated = misstated_tools(marked)
     if misstated:
         logger.warning(
-            "%d operation tool(s) state two different effects and ask before each "
-            "call: %s",
+            "%d operation tool(s) have a wrong statement and ask before each call: %s",
             len(misstated),
             ", ".join(f"{name} ({code})" for name, code in misstated.items()),
         )

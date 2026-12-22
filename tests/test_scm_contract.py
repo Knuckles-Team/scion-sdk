@@ -18,7 +18,11 @@ from fastmcp import FastMCP
 from pydantic import ValidationError
 
 from scion_sdk.connector_hooks import RegistrationContext
-from scion_sdk.mcp.method_tools import register_method_tools
+from scion_sdk.mcp.method_tools import (
+    APPROVAL_FLAG_MISSING,
+    misstated_tools,
+    register_method_tools,
+)
 from scion_sdk.mcp.tool_surface import registered_tools
 from scion_sdk.scm import (
     ChangeProposalRef,
@@ -233,8 +237,8 @@ def test_verifier_refuses_bad_signatures_in_constant_time_and_unknown_events(
 
 @pytest.mark.spec("SCION-SCM-R003.3")
 async def test_merge_tools_need_the_flag_and_refuse_without_approval_ref() -> None:
-    """Registration refuses a merge method without the flag; a flagged tool
-    carries the flag in its metadata and refuses a call without
+    """A merge method without the flag is served, needs the owner's approval all
+    the same and is named by the check; a flagged tool carries the flag in its metadata and refuses a call without
     approval_ref before it calls the client."""
     calls: list[tuple[str, int]] = []
 
@@ -244,10 +248,22 @@ async def test_merge_tools_need_the_flag_and_refuse_without_approval_ref() -> No
             calls.append(("merge_pull_request", number))
             return f"merged {number}"
 
-    # A merge method without the flag refuses registration.
-    mcp = FastMCP("demo")
-    with pytest.raises(ValueError, match="TOOL_APPROVAL_FLAG_MISSING"):
-        register_method_tools(mcp, MergeApi, lambda: MergeApi(), prefix="demo")
+    # A missing flag never stops the start, and nothing lowers the tool.
+    for http in ({}, {"http": "POST /merge"}):
+        mcp = FastMCP("demo")
+        entry = {"method": "merge_pull_request", **http}
+        register_method_tools(
+            mcp, MergeApi, lambda: MergeApi(), prefix="demo", manifest=[entry]
+        )
+        unflagged = registered_tools(mcp)["demo_merge_pull_request"]
+        assert unflagged.meta["owner_approval_required"] is True
+        assert unflagged.annotations.destructive_hint is True
+        assert misstated_tools([unflagged]) == {
+            "demo_merge_pull_request": APPROVAL_FLAG_MISSING
+        }
+        refused = await unflagged.fn(number=7, ctx=None)
+        assert refused["code"] == "approval_gate_required"
+    assert calls == []
 
     # Reads and cancel_/disable_ names are exempt from the rule.
     class ExemptApi:

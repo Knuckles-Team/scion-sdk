@@ -11,16 +11,20 @@
   its name in `system`. No text names an API after the connector any more.
 
 - **Breaking:** an operation tool takes its effect only from what the connector
-  states: `http` in the manifest, `__http_method__`, or a `GET /path` line in the
-  docstring. The name and the source of a method count no more. GET, HEAD,
+  states: `http` in the manifest, `__http_method__`, or a `GET /path` or
+  `Method: GET` line in the docstring. The name and the source of a method count no more. GET, HEAD,
   OPTIONS, PROPFIND and REPORT are reads; POST, PUT, PATCH and DELETE are destructive and ask. An
   operation that states nothing, or whose caller can choose the HTTP method, asks
   and carries `effect_unresolved`. `EFFECTS` never lowers a stated write, an
   unknown verb or a chosen one, and of two tables the strictest entry counts. A
   tool that asks states an output type that its refusal fits. An
   `enterprise_operation` that writes asks too.
+  A read-only mark that a connector sets afterwards does not count for such a tool.
   `scion-connector check` refuses two statements that differ. State the verbs of a
   connector before you rebuild it (SCION-CONNECTOR-CONTROL-R960.6).
+
+- A merge method without `owner_approval_required` no longer stops the start. Its
+  tool needs the owner's approval, and `scion-connector check` refuses it.
 
 - A brief marks a query argument that the system needs with `!`, as in `query!`.
   Every query argument was optional before.
