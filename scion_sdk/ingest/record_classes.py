@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from typing import Any
 
 from scion_sdk.manifest.link_vocabulary import LINK_KEY_NODE_TYPE
@@ -224,11 +225,12 @@ def general_record_types(declaration: Any, own_classes: Mapping[str, str]) -> li
     return sorted(t for t in generated.values() if t not in _SHARED_PARENTS)
 
 
-def documents_without_text(declaration: Any, ontologies: Iterable[str]) -> list[str]:
-    """The record types declared as documents that map no field to a text.
+@lru_cache(maxsize=8)
+def _document_classes(ontologies: tuple[str, ...]) -> frozenset[str]:
+    """The names of the document classes these ontologies declare.
 
-    The engine reads a record of a document class as a document and refuses it
-    without ``body`` or ``content_ref``, so every record of such a type is lost.
+    Each list and read of a resource asks for them, and the parser takes tenths of a
+    second for a large ontology. So the same texts are parsed once.
     """
     from rdflib import RDFS, Graph, URIRef
 
@@ -236,10 +238,19 @@ def documents_without_text(declaration: Any, ontologies: Iterable[str]) -> list[
     for text in ontologies:
         graph.parse(data=text, format="turtle")
     document = URIRef(f"{_CORE}Document")
-    classes = {
+    return frozenset(
         _fragment(str(found).rsplit("#", 1)[-1])
         for found in graph.transitive_subjects(RDFS.subClassOf, document)
-    }
+    )
+
+
+def documents_without_text(declaration: Any, ontologies: Iterable[str]) -> list[str]:
+    """The record types declared as documents that map no field to a text.
+
+    The engine reads a record of a document class as a document and refuses it
+    without ``body`` or ``content_ref``, so every record of such a type is lost.
+    """
+    classes = _document_classes(tuple(ontologies))
     return sorted(
         {
             record_type

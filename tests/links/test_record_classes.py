@@ -1,14 +1,18 @@
 """Every declared record type gets a class and a mapping the engine takes."""
 
+from pathlib import Path
 from types import SimpleNamespace
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import pytest
+from fastmcp import Client, FastMCP
+from rdflib import Graph
 
 from scion_sdk.ingest.live_declaration import build_declaration
 from scion_sdk.ingest.record_classes import (
     GENERAL_CLASS,
     RecordClassConflict,
+    _document_classes,
     complete_mappings,
     documents_without_text,
     general_record_types,
@@ -17,6 +21,7 @@ from scion_sdk.ingest.record_classes import (
 from scion_sdk.ingest.source_metadata import META_KEY
 from scion_sdk.manifest.model import SchemaMapping
 from scion_sdk.manifest.sources import IngestSourceSpec
+from scion_sdk.mcp.derived_ontology import register_derived_ontology
 
 pytestmark = pytest.mark.spec("SCION-SOURCE-INGEST-R926.25")
 
@@ -155,3 +160,46 @@ def test_a_document_kind_without_text_is_named() -> None:
     )
 
     assert documents_without_text(declaration, [own]) == ["Hit", "Paper"]
+    # Another ontology is read, also when the first one is remembered.
+    assert documents_without_text(declaration, []) == ["Paper"]
+    assert documents_without_text(declaration, [own]) == ["Hit", "Paper"]
+
+
+async def test_many_lists_and_reads_parse_an_ontology_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The provider runs at every list and read; only another text is parsed again."""
+    parsed: list[str] = []
+    parse = Graph.parse
+
+    def counted(self: Graph, *args: Any, **kwargs: Any) -> Any:
+        parsed.append(kwargs["data"])
+        return parse(self, *args, **kwargs)
+
+    monkeypatch.setattr(Graph, "parse", counted)
+    ontology = tmp_path / "ontology" / "demo.ttl"
+    ontology.parent.mkdir()
+    server = FastMCP("demo")
+
+    @server.resource("text://demo/one")
+    def one() -> str:
+        return "one"
+
+    register_derived_ontology(
+        server, SimpleNamespace(connector="demo", package_root=tmp_path)
+    )
+    texts = [
+        f"<urn:demo:{name}> a <http://www.w3.org/2002/07/owl#Class> ."
+        for name in ("First", "Second")
+    ]
+    for text in texts:
+        ontology.write_text(text)
+        async with Client(server) as client:
+            for _ in range(3):
+                await client.list_resources()
+                await client.read_resource("text://demo/one")
+    assert parsed == texts
+
+
+def test_nobody_can_change_what_is_remembered() -> None:
+    assert isinstance(_document_classes(()), frozenset)
