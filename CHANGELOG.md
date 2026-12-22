@@ -4,6 +4,12 @@
 
 ### Changed
 
+- The connector builder gives each ontology class the one catalog parent that fits
+  it. Before, it added `core:Concept`, which contradicts most other parents.
+- A generated README opens with the description of the brief, names the systems the
+  connector calls and says that it is not affiliated with them. An upstream states
+  its name in `system`. No text names an API after the connector any more.
+
 - The README of a connector that has no released version installs it from the
   repository, not by a package name that is not published yet.
 

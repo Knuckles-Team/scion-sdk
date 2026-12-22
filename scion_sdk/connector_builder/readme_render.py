@@ -68,6 +68,20 @@ def _purpose_rows(profile: ConnectorProfile, tools: Sequence[ToolRecord]) -> lis
     return rows
 
 
+def _systems(profile: ConnectorProfile) -> list[str]:
+    """Which systems the connector calls, and that they are not part of it."""
+    if not profile.systems:
+        return []
+    *before, last = profile.systems
+    names = f"{', '.join(before)} and {last}" if before else last
+    operators = "their operators" if before else "its operator"
+    return [
+        f"It calls {names}. This connector is an independent project and is not "
+        f"affiliated with {operators}.",
+        "",
+    ]
+
+
 def _start_command(profile: ConnectorProfile, dist: str) -> str:
     required = [f"{s.name}={s.example}" for s in profile.settings if s.required]
     return " ".join([*required, dist, "--transport", "stdio"])
@@ -103,6 +117,7 @@ def render_readme(
         "",
         profile.sentence,
         "",
+        *_systems(profile),
         "## What you can ask",
         "",
         *[f"- {ask}" for ask in profile.asks],

@@ -66,6 +66,7 @@ def default_profile(
     short: str,
     tools: Sequence[ToolRecord],
     settings: Sequence[ProfileSetting],
+    systems: Sequence[str] = (),
 ) -> ConnectorProfile:
     """A profile every served tool belongs to, with one purpose per resource the tools name."""
     prefix_tokens = len(short.split("_"))
@@ -87,6 +88,7 @@ def default_profile(
         asks.append(f"What can {title} tell me?")
     return ConnectorProfile(
         sentence=summary.strip()[:240],
+        systems=tuple(systems),
         asks=tuple(asks),
         example=ProfileExample(
             tool=chosen.name,
@@ -168,6 +170,7 @@ def declaration_module(
         "    ",
     )
     asks = _literal(list(profile.asks), "    ", len("    asks="))
+    systems = _literal(profile.systems, "    ", len("    systems="))
     return (
         f'"""What {title} provides to the core and what its front page says ({spec_id}-{row}).\n\n'
         "Claim a capability only when a tool of this connector does what the core asks for;\n"
@@ -187,7 +190,8 @@ def declaration_module(
         ")\n\n"
         "PROFILE = ConnectorProfile(\n"
         f"    sentence={json.dumps(profile.sentence)},\n"
-        f"    asks={asks},\n"
+        + (f"    systems={systems},\n" if profile.systems else "")
+        + f"    asks={asks},\n"
         f"    example={example},\n"
         f"    purposes=(\n{purposes},\n    ),\n"
         f"    settings=(\n{settings},\n    ),\n"

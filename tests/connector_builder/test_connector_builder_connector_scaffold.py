@@ -341,7 +341,15 @@ print(json.dumps({
 
 
 @pytest.fixture(scope="module")
-def installed(connector, tmp_path_factory):
+def checkout(connector, tmp_path_factory) -> Path:
+    """A copy to install and run: both write files, and tests compare the generated tree."""
+    copy = tmp_path_factory.mktemp("checkout") / FLEET
+    shutil.copytree(connector, copy)
+    return copy
+
+
+@pytest.fixture(scope="module")
+def installed(checkout, tmp_path_factory):
     """A throwaway environment with the connector installed with its own declared dependencies.
 
     The generated package pins the SDK it targets, so the SDK, its conformance plugin and its
@@ -372,7 +380,7 @@ def installed(connector, tmp_path_factory):
     )
     install_sdk_under_test(uv, python)
     subprocess.run(
-        [uv, "pip", "install", "--python", str(python), "-q", "-e", str(connector)],
+        [uv, "pip", "install", "--python", str(python), "-q", "-e", str(checkout)],
         check=True,
         capture_output=True,
     )
@@ -380,9 +388,9 @@ def installed(connector, tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def probe(installed, connector):
+def probe(installed, checkout):
     run = subprocess.run(
-        [str(installed), "-c", PROBE], cwd=connector, capture_output=True, text=True
+        [str(installed), "-c", PROBE], cwd=checkout, capture_output=True, text=True
     )
     assert run.returncode == 0, run.stderr
     return json.loads(run.stdout.splitlines()[-1])
@@ -433,11 +441,10 @@ def test_ontology_rolls_up_to_a_core_class_and_never_imports_the_parent(connecto
     classes = set(graph.subjects(RDF.type, OWL.Class))
     assert classes
     core = "https://knuckles-team.github.io/ontology/core#"
-    concept = rdflib.URIRef(core + "Concept")
     for cls in classes:
         parents = set(graph.objects(cls, RDFS.subClassOf))
-        # The dual-parent pattern: the specific parent the recipe names, plus core:Concept.
-        assert concept in parents
+        # One parent: a second one could contradict the first.
+        assert len(parents) == 1
         # Every parent is a class the declared catalog holds; the kg namespace is gone.
         assert all(str(parent).startswith(core) for parent in parents)
 
@@ -563,16 +570,16 @@ def test_ontology_graph_check_passes_against_the_core_ontology(connector, tmp_pa
 
 # spec: SCION-CONNECTOR-BUILDER-R011.11
 @pytest.mark.heavy
-def test_generated_package_passes_the_sdk_conformance_plugin(installed, connector):
+def test_generated_package_passes_the_sdk_conformance_plugin(installed, checkout):
     run = subprocess.run(
         [str(installed), "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rA"],
-        cwd=connector,
+        cwd=checkout,
         capture_output=True,
         text=True,
     )
     assert run.returncode == 0, run.stdout + run.stderr
     assert run.stdout.count("connector_conformance::") >= 9, run.stdout
-    assert not list(connector.rglob("conftest.py"))
+    assert not list(checkout.rglob("conftest.py"))
 
 
 def _call_args(call: ast.Call, fields: tuple[str, ...]) -> dict[str, ast.AST]:
@@ -779,7 +786,7 @@ def test_complete_never_overwrites_and_suggests_import_removal(tmp_path):
 
 
 # spec: SCION-CONNECTOR-BUILDER-R011.16
-def test_generated_connector_passes_the_sdk_surface_self_check(installed, connector):
+def test_generated_connector_passes_the_sdk_surface_self_check(installed, checkout):
     run = subprocess.run(
         [
             str(installed),
@@ -792,7 +799,7 @@ def test_generated_connector_passes_the_sdk_surface_self_check(installed, connec
             "-k",
             "surface_complete",
         ],
-        cwd=connector,
+        cwd=checkout,
         capture_output=True,
         text=True,
     )

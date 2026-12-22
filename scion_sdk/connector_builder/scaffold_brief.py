@@ -358,6 +358,8 @@ _UPSTREAM = {
     "additionalProperties": False,
     "properties": {
         "prefix": {"type": "string", "pattern": "^" + _PREFIX_RE.pattern + "$"},
+        #: The name a person knows the system by; the README names it.
+        "system": {"type": "string", "pattern": r'^[^\s"\\][^\n"\\]{1,79}$'},
         "auth": {"enum": ["none", "bearer", "api_key"]},
         "base_url_env": {"type": "string"},
         "token_env": {"type": "string"},
@@ -629,6 +631,7 @@ class _Record:
 
 @dataclass(frozen=True)
 class _Upstream:
+    system: str
     """One REST upstream: one client class, one client factory, its operations and record."""
 
     prefix: str
@@ -953,6 +956,7 @@ def _model(
         record = _record(raw["record"], f"{where}/record", declared)
         model["upstreams"].append(
             _Upstream(
+                system=str(raw.get("system") or _system_name(prefix)),
                 prefix=prefix,
                 client=f"{_camel(prefix)}Api",
                 getter=f"get_{prefix}_client",
@@ -1368,7 +1372,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         for guard in operation.guards
     )
     parts = [
-        f'"""The {n["Display"]} API operations, generated from the connector brief.',
+        '"""The operations of the declared systems, generated from the connector brief.',
         "",
         "The SDK serves one MCP tool per public method, one prefix per upstream. The HTTP",
         "verb in each docstring sets the tool's risk class: GET is read-only; every other",
@@ -1499,7 +1503,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
             "",
             "",
             f"class {upstream.client}:",
-            f'    """One method per {n["Display"]} {upstream.prefix.replace("_", " ").title()} API operation."""',
+            f'    """One method per operation of {upstream.system}."""',
             "",
             "    def __init__(self, http: Any) -> None:",
             "        self._http = http",
@@ -2304,7 +2308,7 @@ def _contracts(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
 
 
 def _ontology(n: dict[str, str], model: dict[str, Any]) -> str:
-    """One class per record class with its dual catalog parents, and the declared join properties."""
+    """One class per record class with its catalog parent, and the declared join properties."""
     parts = [
         f"@prefix : <https://knuckles-team.github.io/ontology/connector/{n['short']}#> .",
         f"@prefix core: <{CORE_NAMESPACE}> .",
@@ -3113,6 +3117,17 @@ def _prompt_docs(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
     return {path: text + "\n" for path, text in docs.items()}
 
 
+def _system_name(prefix: str) -> str:
+    """A readable name for an upstream whose brief states no `system`."""
+    words = prefix.split("_")
+    return " ".join("API" if word == "api" else word.capitalize() for word in words)
+
+
+def _systems(model: dict[str, Any]) -> tuple[str, ...]:
+    """The systems the brief declares, each once and in its order."""
+    return tuple(dict.fromkeys(upstream.system for upstream in model["upstreams"]))
+
+
 def _front_page(
     n: dict[str, Any], model: dict[str, Any], brief: dict[str, Any]
 ) -> tuple[str, str]:
@@ -3157,7 +3172,7 @@ def _front_page(
             (
                 f"`{upstream.url_env}`",
                 "Endpoint",
-                f"The {upstream.prefix} API base URL.",
+                f"The address of {upstream.system}.",
             )
         )
         for source_id, instance in model["instances"].get(upstream.prefix, []):
@@ -3213,7 +3228,8 @@ def _front_page(
         )
     profile = readme_profile.default_profile(
         title=n["Display"],
-        summary=str(brief.get("summary") or f"MCP connector for {n['Display']}."),
+        summary=str(brief["description"]),
+        systems=_systems(model),
         short=n["short_snake"],
         tools=tools,
         settings=readme_profile.profile_settings(config),
@@ -3376,7 +3392,9 @@ def tree(
         "CLAUDE.md": CLAUDE_MD,
         ".pre-commit-config.yaml": PRECOMMIT,
         ".github/spec-dashboard.json": SPEC_DASHBOARD.format(**n),
-        "docs/index.md": DOCS_INDEX.format(**n),
+        "docs/index.md": DOCS_INDEX.format(**n).replace(
+            f"MCP connector for {n['Display']}. The", f"{brief['description']}\n\nThe"
+        ),
         f"{pkg}/__init__.py": _init(
             n,
             ["Api"]

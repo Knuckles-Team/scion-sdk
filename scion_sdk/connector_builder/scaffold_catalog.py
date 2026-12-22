@@ -24,7 +24,7 @@ from pathlib import Path
 
 __all__ = ["CORE_NAMESPACE", "CatalogError", "check_ontologies", "load", "parents_for"]
 
-#: The namespace the dual-parent pattern rolls up onto.
+#: The namespace a generated class rolls up onto.
 CORE_NAMESPACE = "https://knuckles-team.github.io/ontology/core#"
 #: The second parent every generated class carries.
 CONCEPT = "Concept"
@@ -133,23 +133,21 @@ def load(path: Path | None = None) -> Catalog:
 def parents_for(catalog: Catalog, specific: str | None) -> tuple[str, ...]:
     """The `rdfs:subClassOf` parents of one generated class, as Turtle terms.
 
-    The specific parent the recipe or brief names, plus `core:Concept` as the
-    second parent — one term when both are the same class. Both come from the
-    catalog; a parent the catalog does not declare refuses (PARENT_UNDECLARED).
+    The one specific parent the recipe or brief names; `core:Concept` only when
+    none is named. `core:Concept` is information, so as a second parent it would
+    contradict a record class that is an event, a place or a thing. The parent
+    comes from the catalog; one it does not declare refuses (PARENT_UNDECLARED).
     """
-    concept = catalog.resolve(CONCEPT)
     if specific is None:
-        return ("core:" + Catalog.local(concept),)
+        return ("core:" + Catalog.local(catalog.resolve(CONCEPT)),)
     resolved = catalog.resolve(specific)
     if not resolved.startswith(CORE_NAMESPACE):
         raise CatalogError(
             "PARENT_UNDECLARED",
-            f"{specific} is declared in another namespace; the dual-parent pattern "
-            "rolls up onto core classes — pass a core parent or the full core IRI",
+            f"{specific} is declared in another namespace; a record class "
+            "rolls up onto a core class — pass a core parent or the full core IRI",
         )
-    if resolved == concept:
-        return ("core:" + Catalog.local(concept),)
-    return ("core:" + Catalog.local(resolved), "core:" + Catalog.local(concept))
+    return ("core:" + Catalog.local(resolved),)
 
 
 def _ontology_files(files: dict[str, str]) -> list[tuple[str, str]]:

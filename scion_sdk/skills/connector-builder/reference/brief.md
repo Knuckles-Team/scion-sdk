@@ -23,6 +23,10 @@ does not load refuses with `OVERLAP_UNAVAILABLE`: the search refuses to
 guess. Generic core classes (`Concept`, `Event`, `Observation`, …) are no
 overlap signal: every connector may roll up onto them.
 
+An upstream states `system`, the name a person knows the system by
+(`system: Wikidata SPARQL endpoint`). The README and the settings name the
+systems by it. Without it the builder writes the words of the prefix.
+
 An upstream may declare typed record `sources:` (R020.16, R020.17). Each source
 names its `record` class, the `list_operation` that lists the records, the
 `id_field` (a key of `fields`; the source emits its response path, R035), the `fields` map from record field to response path and the

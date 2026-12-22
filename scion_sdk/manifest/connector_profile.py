@@ -72,6 +72,8 @@ class ConnectorProfile(_Strict):
     """What a person reads first about the connector."""
 
     sentence: str = Field(min_length=1, max_length=240)
+    #: The systems of others that the connector calls, by the name a person knows.
+    systems: tuple[str, ...] = ()
     asks: tuple[str, ...] = Field(min_length=3, max_length=3)
     example: ProfileExample
     purposes: tuple[ProfilePurpose, ...] = Field(min_length=1)

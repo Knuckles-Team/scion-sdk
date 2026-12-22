@@ -269,9 +269,7 @@ def declare_in_api_package(n: dict[str, str], out: dict[str, str]) -> None:
         quoted = ", ".join(f'"{name}"' for name in names)
         if len(quoted) > 76:
             quoted = "\n" + "".join(f'    "{name}",\n' for name in names)
-        out[f"{pkg}/api/__init__.py"] = (
-            f'"""The declared {n["Display"]} API operations."""\n'
-        )
+        out[f"{pkg}/api/__init__.py"] = '"""The declared operations."""\n'
         out[f"{pkg}/api/{module}.py"] = body
         out[path] = _COMPOSED.format(
             Display=n["Display"], module=module, imports=line, names=quoted
@@ -301,7 +299,7 @@ def api_client(n: dict[str, str], operations: list[Operation], source: str) -> s
     )
     methods = "\n\n".join(_method(o) for o in operations)
     return (
-        f'"""The {n["Display"]} API operations, generated from {source}. The SDK serves one MCP tool per public method.\n\n'
+        f'"""The operations of the declared system, generated from {source}. The SDK serves one MCP tool per public method.\n\n'
         "The HTTP verb in each docstring sets the tool's risk class: GET is read-only,\n"
         "every other operation is declared destructive and asks the caller to confirm.\n"
         '"""\n\n'
@@ -313,7 +311,7 @@ def api_client(n: dict[str, str], operations: list[Operation], source: str) -> s
         + "\n\n\n"
         f"{guard}"
         "class Api:\n"
-        f'    """One method per {n["Display"]} API operation."""\n\n'
+        f'    """One method per operation."""\n\n'
         "    def __init__(self, http: Any) -> None:\n"
         "        self._http = http\n\n"
         f"{methods}\n"

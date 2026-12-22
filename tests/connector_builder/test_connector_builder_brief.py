@@ -551,13 +551,13 @@ def test_the_ontology_parents_come_only_from_the_declared_catalog(tmp_path):
     assert parents
     for parent in parents:
         assert parent in catalog.classes, parent
-    assert CORE_NAMESPACE + "Concept" in parents
+    assert CORE_NAMESPACE + "Concept" not in parents
     assert not list(graph.triples((None, OWL.imports, None)))
     classes = list(graph.subjects(RDF.type, OWL.Class))
     assert classes
     for cls in classes:
-        # The dual-parent pattern: the specific parent plus core:Concept, both declared.
-        assert len({str(parent) for parent in graph.objects(cls, RDFS.subClassOf)}) == 2
+        # Only the parent the brief names: core:Concept is disjoint with an event or a place.
+        assert len({str(parent) for parent in graph.objects(cls, RDFS.subClassOf)}) == 1
     # The scaffold source carries no hand-written parent list.
     source = (SCRIPTS / "scaffold_brief.py").read_text(encoding="utf-8")
     for local in ("Observation", "Event", "Place", "Document", "Artifact"):

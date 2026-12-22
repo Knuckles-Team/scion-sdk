@@ -135,6 +135,28 @@ def test_the_package_description_comes_from_the_brief_and_a_placeholder_refuses(
         assert refused.value.code == "BRIEF_INVALID", bad
 
 
+# spec: SCION-CONNECTOR-BUILDER-R020.15
+def test_the_front_page_names_the_declared_systems_and_no_api_of_the_connector(
+    tmp_path,
+):
+    brief = _rest_brief()
+    brief["upstreams"][0]["system"] = "the Harbour Office feed"
+    repo = _generate(tmp_path, brief)
+    fleet = repo.name
+    readme = (repo / "README.md").read_text(encoding="utf-8")
+    before = readme.split("## What you can ask")[0]
+    assert f"\n{brief['description']}\n" in before
+    assert "It calls the Harbour Office feed" in before
+    assert "is not affiliated with" in before
+    page = (repo / "docs/index.md").read_text(encoding="utf-8")
+    assert page.startswith(f"# {fleet}\n\n{brief['description']}\n")
+    display = str(brief["name"]).replace("-", " ").title()
+    for path in repo.rglob("*"):
+        if path.is_file() and path.suffix in {".md", ".py"}:
+            text = path.read_text(encoding="utf-8")
+            assert f"{display} API" not in text, path.relative_to(repo)
+
+
 def _typed_brief() -> dict[str, object]:
     brief = _rest_brief()
     upstream = brief["upstreams"][0]
