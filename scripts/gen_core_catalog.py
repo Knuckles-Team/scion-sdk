@@ -272,10 +272,10 @@ def _direct_parents(graph) -> dict[str, set[str]]:
     return parents
 
 
-def disjointness(specs: list[dict], read: Callable[[str], str]) -> dict:
+def disjoint_sets(specs: list[dict], read: Callable[[str], str]) -> dict:
     """The disjoint classes of the core ontologies and which class is under which.
 
-    ``members`` lists every class named in a disjointness axiom, ``groups`` the
+    ``members`` lists every class named in an axiom of disjoint classes, ``groups`` the
     pairwise disjoint sets as indexes into it, and ``under`` the indexes each
     class reaches through its parents, itself included.
     """
@@ -373,7 +373,7 @@ def _generate(version: str, read, source_commit: str | None = None) -> dict:
         declared_classes(specs, read, decision),
         declared_properties(specs, read),
         source_commit,
-        disjointness(specs, read),
+        disjoint_sets(specs, read),
     )
 
 

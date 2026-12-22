@@ -49,7 +49,7 @@ class CoreProperty:
 
 
 @dataclass(frozen=True)
-class Disjointness:
+class DisjointSets:
     """Which core classes exclude each other, and which class is under which."""
 
     members: tuple[str, ...]
@@ -63,13 +63,14 @@ class _Document(TypedDict):
     source_commit: str | None
     classes: list[str]
     properties: list[CoreProperty]
-    disjoint: Disjointness
+    disjoint: DisjointSets
 
 
-def _disjointness(raw: object) -> Disjointness:
+def _disjoint_sets(raw: object) -> DisjointSets:
     try:
-        assert isinstance(raw, dict)
-        return Disjointness(
+        if not isinstance(raw, dict):
+            raise TypeError("disjoint is not an object")
+        return DisjointSets(
             members=tuple(str(item) for item in raw["members"]),
             groups=tuple(tuple(int(i) for i in group) for group in raw["groups"]),
             under={
@@ -77,13 +78,13 @@ def _disjointness(raw: object) -> Disjointness:
                 for iri, found in raw["under"].items()
             },
         )
-    except (AssertionError, KeyError, TypeError, ValueError) as exc:
+    except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(
-            "the core catalog document has no disjointness; run scripts/gen_core_catalog.py"
+            "the core catalog document has no disjoint classes; run scripts/gen_core_catalog.py"
         ) from exc
 
 
-def disjoint_classes() -> Disjointness:
+def disjoint_classes() -> DisjointSets:
     """The disjoint classes of the engine's core ontologies."""
     return _document()["disjoint"]
 
@@ -119,7 +120,7 @@ def _document() -> _Document:
         "source_commit": _commit(raw.get("source_commit")),
         "classes": classes,
         "properties": _properties(raw.get("properties")),
-        "disjoint": _disjointness(raw.get("disjoint")),
+        "disjoint": _disjoint_sets(raw.get("disjoint")),
     }
 
 
