@@ -435,3 +435,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Outcome: The test must link an address and its key, and send an upper-case key, a short key and an address behind the prefix.
   - Refusal triggers: LINK_KEY_INVALID.
   - Accept: `pytest tests/test_person_key_passthrough.py::test_a_key_and_its_address_give_the_same_link -q`.
+- [ ] T430 [US1] SCION-SOURCE-INGEST-R926.26 Name the edges with no property in the build result.

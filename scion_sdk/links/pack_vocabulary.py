@@ -8,6 +8,7 @@ derives them and no connector writes them (SCION-SOURCE-INGEST-R926.24).
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Mapping
 
 from scion_sdk.manifest.link_vocabulary import LINK_KEY_NODE_TYPE
@@ -19,6 +20,7 @@ __all__ = ["LinkVocabularyConflict", "link_mapping", "link_relations", "links_tu
 
 _CORE = "https://knuckles-team.github.io/ontology/core#"
 _CONNECTOR = "https://knuckles-team.github.io/ontology/connector/"
+_logger = logging.getLogger(__name__)
 
 
 class LinkVocabularyConflict(ValueError):
@@ -117,13 +119,13 @@ def links_turtle(
                 str(ranges[0])
             )
     blocks = []
-    domains = sorted(
+    keyed = sorted(
         {
             (record_classes.get(kind, kind), relationship)
             for kind, relationship in relations
         }
     )
-    for record_type, relationship in domains:
+    for record_type, relationship in keyed:
         found = declared.get((record_type, relationship))
         if found == LINK_KEY_NODE_TYPE:
             continue
@@ -161,10 +163,17 @@ def links_turtle(
             (class_of(record_type), class_of(target))
         )
     for (domain_name, relationship), ends in sorted(ranges_of.items()):
-        if (domain_name, relationship) in declared or len(ends) != 1:
+        if (domain_name, relationship) in declared:
             continue
-        ((domain, target_class),) = ends
-        if domain is None or target_class is None:
+        domain, target_class = next(iter(ends))
+        if len(ends) != 1 or domain is None or target_class is None:
+            _logger.warning(
+                "%s: no property for the edge %s.%s: %s",
+                connector,
+                domain_name,
+                relationship,
+                "two target classes" if len(ends) != 1 else "a class is missing",
+            )
             continue
         blocks.append(
             f"<{_CONNECTOR}{connector}/edges/{domain_name}#{relationship}> "

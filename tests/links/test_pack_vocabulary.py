@@ -236,3 +236,12 @@ def test_an_edge_to_a_record_hangs_on_both_mapped_classes() -> None:
 :authoredBy a owl:ObjectProperty ; rdfs:domain :WorkItem ; rdfs:range :Person .
 """
     assert links_turtle("demo", [], [own], classes, typed_relations([source])) is None
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.24")
+def test_an_edge_that_gets_no_property_is_named(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    typed = [("Issue", "authoredBy", "Ghost")]
+    assert links_turtle("demo", [], [OWN], {}, typed) is None
+    assert "demo: no property for the edge Issue.authoredBy" in caplog.text
