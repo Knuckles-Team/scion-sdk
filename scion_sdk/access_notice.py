@@ -9,9 +9,12 @@ system identity reads them directly. The connector status and one warning say so
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
-from scion_sdk.config import setting as read_setting
-from scion_sdk.contracts import ExternalAccess
+from scion_sdk.config import setting
+
+if TYPE_CHECKING:
+    from scion_sdk.contracts import ExternalAccess
 
 __all__ = [
     "ACCESS_NOT_APPLIED",
@@ -37,14 +40,14 @@ _RESTRICTED: list[str] = []
 _UNAPPLIED: set[str] = set()
 
 
-def note_unconfigured_access(setting: str) -> None:
-    """Warn once that ``setting`` names no access list, and remember it."""
+def note_unconfigured_access(name: str) -> None:
+    """Warn once that the setting ``name`` names no access list, and remember it."""
     # A connector-wide reader list applies to what no other setting names.
-    if read_setting("CONNECTOR_READERS"):
+    if setting("CONNECTOR_READERS"):
         return
-    if setting not in _UNCONFIGURED:
-        _UNCONFIGURED.add(setting)
-        _logger.warning("%s (setting: %s)", ACCESS_NOT_CONFIGURED, setting)
+    if name not in _UNCONFIGURED:
+        _UNCONFIGURED.add(name)
+        _logger.warning("%s (setting: %s)", ACCESS_NOT_CONFIGURED, name)
 
 
 def note_restricted_without_list(source: str) -> None:
@@ -65,11 +68,14 @@ def configured_access(
     if value is None:
         note_unconfigured_access(f"{source}.access")
         return None
+    # The contracts load the engine client's types; a server start must not.
+    from scion_sdk.contracts import ExternalAccess
+
     access = ExternalAccess.model_validate(value)
-    setting = f"{source}.access"
-    if not applied and setting not in _UNAPPLIED:
-        _UNAPPLIED.add(setting)
-        _logger.warning("%s (setting: %s)", ACCESS_NOT_APPLIED, setting)
+    name = f"{source}.access"
+    if not applied and name not in _UNAPPLIED:
+        _UNAPPLIED.add(name)
+        _logger.warning("%s (setting: %s)", ACCESS_NOT_APPLIED, name)
     named = access.user_emails or access.group_ids or access.read_roles
     if not (access.is_public or named or access.markings):
         return ExternalAccess.quarantined()

@@ -800,6 +800,7 @@ packages = ["scion_sdk"]
 [[tool.pipelines_hooks.coupling.layers]]
 name = "foundation"
 units = [
+    "access_notice",
     "config",
     "config_git",
     "config_mounts",

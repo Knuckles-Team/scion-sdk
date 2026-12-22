@@ -29,7 +29,7 @@ _MAX_ENTRIES = 256
 
 def configured_readers() -> tuple[str, ...] | None:
     """The entries of ``CONNECTOR_READERS``; ``None`` when it is not set."""
-    raw = setting(READERS_SETTING)
+    raw = setting("CONNECTOR_READERS")
     if raw is None:
         return None
     entries = tuple(part.strip() for part in str(raw).split(","))
