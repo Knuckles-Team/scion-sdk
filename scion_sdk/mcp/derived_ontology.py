@@ -18,7 +18,12 @@ from pydantic import AnyUrl
 
 from scion_sdk.ingest.live_declaration import build_declaration
 from scion_sdk.ingest.record_classes import general_record_types, records_turtle
-from scion_sdk.links.pack_vocabulary import class_names, link_relations, links_turtle
+from scion_sdk.links.pack_vocabulary import (
+    class_names,
+    link_relations,
+    links_turtle,
+    typed_relations,
+)
 from scion_sdk.mcp._content_descriptors import _ontology_texts
 
 __all__ = ["register_derived_ontology"]
@@ -73,6 +78,7 @@ class _DerivedOntologyProvider(Provider):
             link_relations(declaration.sources),
             ontologies,
             class_names(declaration.schema_mappings),
+            typed_relations(declaration.sources),
         )
         if links is not None:
             texts["links"] = links

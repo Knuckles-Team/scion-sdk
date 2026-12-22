@@ -37,6 +37,20 @@ def link_relations(sources: Iterable[IngestSourceSpec]) -> list[tuple[str, str]]
     )
 
 
+def typed_relations(
+    sources: Iterable[IngestSourceSpec],
+) -> list[tuple[str, str, str]]:
+    """``(record type, relationship, target type)`` of every edge to a record."""
+    return sorted(
+        {
+            (spec.record_type, edge.relationship, edge.target_type)
+            for spec in sources
+            for edge in spec.edges
+            if edge.contract is None and edge.target_type is not None
+        }
+    )
+
+
 def link_mapping() -> SchemaMapping:
     """The mapping of the shared key node."""
     return SchemaMapping(
@@ -63,18 +77,21 @@ def links_turtle(
     relations: list[tuple[str, str]],
     ontologies: Iterable[str],
     record_classes: Mapping[str, str],
+    typed: list[tuple[str, str, str]] | None = None,
 ) -> str | None:
     """The derived relationships as Turtle, or ``None`` when there are none.
 
     A relationship the connector's own ontology already declares with the same
-    domain and range is not declared a second time.
+    domain and range is not declared a second time. An edge in ``typed`` gets a
+    property too, unless the ontology declares one for its domain, a class is
+    missing, or two record types of one class give it different ranges.
 
     Raises:
         LinkVocabularyConflict: the connector's ontology declares a key class of
             its own or one of these relationships with another range, or no class
             exists for a record type.
     """
-    if not relations:
+    if not relations and not typed:
         return None
     from rdflib import OWL, RDF, RDFS, Graph, URIRef
 
@@ -131,5 +148,31 @@ def links_turtle(
             f"    <{RDFS.domain}> <{domain}> ;\n"
             f"    <{RDFS.range}> <{_CORE}{LINK_KEY_NODE_TYPE}> ."
         )
+
+    def class_of(record_type: str) -> str | None:
+        name = record_classes.get(record_type, record_type)
+        core = f"{_CORE}{name}"
+        return classes.get(name) or (core if core in declared_classes() else None)
+
+    ranges_of: dict[tuple[str, str], set[tuple[str | None, str | None]]] = {}
+    for record_type, relationship, target in typed or ():
+        domain_name = record_classes.get(record_type, record_type)
+        ranges_of.setdefault((domain_name, relationship), set()).add(
+            (class_of(record_type), class_of(target))
+        )
+    for (domain_name, relationship), ends in sorted(ranges_of.items()):
+        if (domain_name, relationship) in declared or len(ends) != 1:
+            continue
+        ((domain, target_class),) = ends
+        if domain is None or target_class is None:
+            continue
+        blocks.append(
+            f"<{_CONNECTOR}{connector}/edges/{domain_name}#{relationship}> "
+            f"a <{OWL.ObjectProperty}> ;\n"
+            f"    <{RDFS.domain}> <{domain}> ;\n"
+            f"    <{RDFS.range}> <{target_class}> ."
+        )
+    if not (relations or blocks):
+        return None
     header = f"<{_CONNECTOR}{connector}/links> a <{OWL.Ontology}> ."
     return "\n\n".join([header, *blocks]) + "\n"

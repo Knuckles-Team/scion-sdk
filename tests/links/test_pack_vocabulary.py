@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
-from rdflib import RDFS, Graph
+from rdflib import RDFS, Graph, URIRef
 
 from scion_sdk.ingest import unmapped
 from scion_sdk.ingest.source_metadata import META_KEY
@@ -13,6 +13,7 @@ from scion_sdk.links.pack_vocabulary import (
     link_mapping,
     link_relations,
     links_turtle,
+    typed_relations,
 )
 from scion_sdk.manifest.sources import IngestSourceSpec, SchemaMapping
 from scion_sdk.mcp.derived_ontology import register_derived_ontology
@@ -49,7 +50,6 @@ def _sources():
 
 
 def test_a_declared_edge_gives_the_property_with_its_domain_and_range():
-    from rdflib import RDFS, Graph, URIRef
 
     relations = link_relations(_sources())
     assert relations == [("Upstream", "hasHostnameKey")]
@@ -204,3 +204,35 @@ def test_a_sent_relationship_names_the_class_of_its_source(
 
     assert unmapped.relation_domain("demo", "Issue") == "WorkItem"
     assert unmapped.relation_domain("demo", "Other") == "Other"
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.24")
+def test_an_edge_to_a_record_hangs_on_both_mapped_classes() -> None:
+    source = IngestSourceSpec.model_validate(
+        {
+            "source_id": "demo-issues",
+            "record_type": "Issue",
+            "id_field": "id",
+            "tools": ("demo_issues",),
+            "edges": [
+                {
+                    "relationship": "authoredBy",
+                    "target_field": "author",
+                    "target_type": "Person",
+                }
+            ],
+        }
+    )
+    classes = {"Issue": "WorkItem"}
+
+    text = links_turtle("demo", [], [OWN], classes, typed_relations([source]))
+
+    graph = Graph().parse(data=text, format="turtle")
+    (prop,) = graph.subjects(RDFS.domain, URIRef(f"{CORE}WorkItem"))
+    assert str(next(graph.objects(prop, RDFS.range))) == f"{CORE}Person"
+    own = f"""@prefix : <{CORE}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+:authoredBy a owl:ObjectProperty ; rdfs:domain :WorkItem ; rdfs:range :Person .
+"""
+    assert links_turtle("demo", [], [own], classes, typed_relations([source])) is None
