@@ -62,7 +62,7 @@ class _RequestsSession(requests.Session):
     #: The proxies of the environment, when the operator turned them on.
     environment: Mapping[str, str] | None = None
 
-    def rebuild_auth(
+    def rebuild_method(
         self,
         prepared_request: requests.PreparedRequest,
         response: requests.Response,
@@ -72,7 +72,7 @@ class _RequestsSession(requests.Session):
         Requests drops only ``Authorization`` there; a key header, a cookie of
         the same name or a body of a 307 would go along.
         """
-        super().rebuild_auth(prepared_request, response)
+        super().rebuild_method(prepared_request, response)
         target = prepared_request.url or ""
         if _origin(target) != _origin(response.request.url or ""):
             host = urlsplit(target).hostname or "no host"
