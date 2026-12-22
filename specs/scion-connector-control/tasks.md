@@ -754,7 +754,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Outcome: The refusal codes must be those of the engine.
   - Refusal triggers: ATTACH_PACK_SCHEMA_TOO_LARGE.
   - Accept: `pytest tests/test_seed_catalog_served.py::test_a_schema_member_with_an_individual_is_built_and_named -q`.
-- [ ] T454 [US1] SCION-CONNECTOR-CONTROL-R999.5 Add the conformance check.
+- [ ] T492 [US1] SCION-CONNECTOR-CONTROL-R999.5 Add the conformance check.
   - Files: `scion_sdk/testing/conformance.py`, `tests/test_conformance_plugin.py`.
   - Outcome: The check must use the function of .1 and no second rule.
   - Refusal triggers: n/a: the row states no refusal.
@@ -776,7 +776,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_seed_catalog_served.py::test_contracts_have_one_answer_in_both_pack_forms -q`.
 - [ ] T481 [US1] SCION-CONNECTOR-CONTROL-R999.9 Refuse instance data in a schema member, not vocabulary individuals.
 - [ ] T483 [US1] SCION-CONNECTOR-CONTROL-R991 Serve the first request within one second.
-- [ ] T484 [US1] SCION-CONNECTOR-CONTROL-R992 Name the tools that have no declared capability category.
+- [ ] T493 [US1] SCION-CONNECTOR-CONTROL-R992 Name the tools that have no declared capability category.
 - [ ] T449 [US1] SCION-CONNECTOR-CONTROL-R962.1 add `ChannelSpec`, `declare_channel` and the `channels` list in the handshake resource. Bind the spec test. Bound test: `tests/channel/test_channel_spec.py::test_declared_channels_appear_in_the_handshake_beside_the_scope_registry`.
 - [ ] T450 [US1] SCION-CONNECTOR-CONTROL-R962.2 add the channel session runtime, the replay ring and the transition function. Bind the session test. Bound test: `tests/channel/test_channel_session.py::test_sequence_replay_backpressure_and_heartbeat`.
 - [ ] T451 [US1] SCION-CONNECTOR-CONTROL-R962.3 add `open_channel` and `ChannelClient`, and bind the client test. Bound test: `tests/channel/test_channel_client.py::test_client_relays_resumes_once_and_refuses_undeclared_kinds`.
@@ -791,4 +791,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Refusal triggers: KEEPABLE_FIELD_UNKNOWN, KEEPABLE_FIELD_SECRET.
   - Accept: `pytest tests/test_keepable_result.py::test_only_known_fields_without_a_secret_can_be_declared -q`.
 - [ ] T491 [US1] SCION-CONNECTOR-CONTROL-R993 Refuse a class with contradictory parents at the pack build.
-- [ ] T491 [US1] SCION-CONNECTOR-CONTROL-R993 Refuse a class with contradictory parents at the connector check and release.
+- [ ] T494 [US1] SCION-CONNECTOR-CONTROL-R993 Refuse a class with contradictory parents at the connector check and release.
