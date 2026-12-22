@@ -30,7 +30,10 @@ class Backend:
         self.calls = 0
 
     def get_item(self, item_id: str) -> dict[str, str]:
-        """Read one item."""
+        """Read one item.
+
+        GET /items/{item_id}
+        """
         if not item_id:
             raise ToolError("denied: item_id required")
         self.calls += 1

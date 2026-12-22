@@ -33,12 +33,18 @@ class _Api:
         self._client = client
 
     async def delete_item(self, item_id: str) -> int:
-        """Delete an item through the controlled provider transport."""
+        """Delete an item through the controlled provider transport.
+
+        DELETE /items/{item_id}
+        """
         response = await self._client.delete(f"https://provider.test/items/{item_id}")
         return response.status_code
 
     async def get_item(self, item_id: str) -> int:
-        """Read an item through the controlled provider transport."""
+        """Read an item through the controlled provider transport.
+
+        GET /items/{item_id}
+        """
         response = await self._client.get(f"https://provider.test/items/{item_id}")
         return response.status_code
 

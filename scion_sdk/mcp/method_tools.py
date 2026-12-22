@@ -17,7 +17,7 @@ For each operation the tool carries:
   form a schema, takes one ``params_json`` object and is recorded on the server
   under :data:`UNTYPED_TOOLS_ATTRIBUTE` so the debt stays visible.
 * **Description** from the manifest summary or the method docstring.
-* **Annotations** from the stated HTTP verb: GET, HEAD and OPTIONS are reads,
+* **Annotations** from the stated HTTP verb: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads,
   every other verb is destructive. The verb is stated by the manifest, an
   ``__http_method__`` attribute or a ``VERB /path`` docstring line. The name and
   the source of a method never classify it; an operation that states nothing
@@ -44,8 +44,10 @@ from scion_sdk.mcp._method_introspect import (
     OPERATION_TAG,
     READ_VERBS,
     VERB_CHOSEN,
+    VERB_UNKNOWN,
     WRITE_VERBS,
     OperationVerb,
+    _caller_chooses_verb,
     _derive_domains,
     _domain_methods,
     _manifest_index,
@@ -89,6 +91,8 @@ logger = logging.getLogger(__name__)
 DECLARED_BELOW_VERB = "EFFECT_DECLARED_BELOW_VERB"
 #: The reasons a release is refused for: a statement of the connector is wrong.
 _MISSTATED = frozenset({CONTRADICTED, DECLARED_BELOW_VERB})
+#: The strictest last.
+_EFFECT_ORDER = ("read", "write", "destructive")
 
 #: Tool meta of an operation whose statements do not settle its effect.
 UNRESOLVED_META_KEY = "effect_unresolved"
@@ -118,7 +122,7 @@ def operation_annotations(
 ) -> ToolAnnotations:
     """MCP tool annotations for one operation, from its HTTP verb and never its name.
 
-    GET, HEAD and OPTIONS are reads; every other verb, and a verb nobody knows,
+    GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; every other verb, and a verb nobody knows,
     changes the other system (SCION-CONNECTOR-CONTROL-R960.1). An explicit
     declaration beats the verb: a GET declared destructive is not read-only and
     not idempotent, and a POST declared ``read`` is a read.
@@ -270,15 +274,22 @@ def _declared_read(
             "of a POST that only reads, on a tool not declared destructive or "
             "owner-approved"
         )
-    # The start never fails on a doubtful verb: the tool asks and the check names it.
-    return resolved.reason not in (CONTRADICTED, VERB_CHOSEN)
+    return True
 
 
-def _declaration_below_verb(stated: str | None, resolved: OperationVerb) -> bool:
-    """Whether ``EFFECTS`` lowers a request the operation states or leaves open."""
-    if stated not in ("read", "write"):
+def _declaration_below_verb(
+    stated: str | None, resolved: OperationVerb, *, reasoned: bool, chosen: bool
+) -> bool:
+    """Whether a declaration lowers a request the operation states or leaves open.
+
+    Only a reasoned read of a stated POST may, and only while the caller cannot
+    choose another verb.
+    """
+    if not reasoned and stated not in ("read", "write"):
         return False
-    return resolved.verb in WRITE_VERBS or resolved.reason == VERB_CHOSEN
+    if chosen or resolved.reason in (CONTRADICTED, VERB_CHOSEN, VERB_UNKNOWN):
+        return True
+    return resolved.verb in WRITE_VERBS and not reasoned
 
 
 def _vendor_output(
@@ -339,10 +350,13 @@ def _register_operation(
             f"operation tool {tool_name!r}: EFFECTS states {stated!r} and the method "
             "is declared destructive; keep one of the two"
         )
-    if reads:
+    chosen = _caller_chooses_verb(method, operation)
+    if _declaration_below_verb(stated, resolved, reasoned=reads, chosen=chosen):
+        # The start never fails on a doubtful verb: the tool asks, the check names it.
+        stated, reads = None, False
+        reason = reason if reason == CONTRADICTED else DECLARED_BELOW_VERB
+    elif reads:
         stated = "read"
-    elif _declaration_below_verb(stated, resolved):
-        stated, reason = None, DECLARED_BELOW_VERB
     effect = operation_effect(
         verb, declared_destructive=declared, declared_effect=stated
     )
@@ -440,12 +454,12 @@ def register_method_tools(
     existing = _registered_names(mcp)
     # The client class may come from another package than the connector.
     packages = (calling_package(), top_package(client_cls))
-    stated = {
-        name: effect
-        for package in packages
-        if package
-        for name, effect in declared_effects(package).items()
-    }
+    stated: dict[str, str] = {}
+    for package in filter(None, packages):
+        for name, effect in declared_effects(package).items():
+            stated[name] = max(
+                stated.get(name, effect), effect, key=_EFFECT_ORDER.index
+            )
     registered: list[str] = []
     for method_name in owners:
         operation = operations.get(method_name, {})

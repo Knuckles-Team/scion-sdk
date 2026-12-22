@@ -30,11 +30,17 @@ async def run_blocking(fn: Any, *args: Any, **kwargs: Any) -> Any:
 
 class SearchApi:
     def search_code(self, query: str = "") -> dict[str, Any]:
-        """Search code."""
+        """Search code.
+
+        GET /search/code
+        """
         return {"code": query}
 
     def search_issues(self, query: str = "") -> dict[str, Any]:
-        """Search issues."""
+        """Search issues.
+
+        GET /search/issues
+        """
         return {"issues": query}
 
 
@@ -93,11 +99,17 @@ async def test_split_name_equal_to_an_operation_name_is_covered() -> None:
 
 class RommApi:
     def search_cover(self, term: str = "") -> dict[str, Any]:
-        """Search cover art."""
+        """Search cover art.
+
+        GET /search/cover
+        """
         return {"cover": term}
 
     def list_roms(self) -> list[str]:
-        """List ROMs."""
+        """List ROMs.
+
+        GET /roms
+        """
         return ["a"]
 
 
@@ -206,7 +218,7 @@ async def test_router_name_reused_by_an_operation_is_not_a_collision() -> None:
     assert report["sample_execute_script"]["outcome"] == "covered"
     async with Client(mcp) as client:
         result = await client.call_tool(
-            "sample_execute_script", {"statements": ["a", "b"]}
+            "sample_execute_script", {"statements": ["a", "b"], "confirm": True}
         )
     assert result.structured_content == {"rows": 2}
 

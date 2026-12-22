@@ -32,7 +32,10 @@ class Api:
         self.base_url = base_url
 
     def list_items(self) -> list[dict[str, str]]:
-        """List the demo items."""
+        """List the demo items.
+
+        GET /items
+        """
         return [{"id": "1"}]
 
 

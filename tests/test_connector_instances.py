@@ -32,7 +32,10 @@ class _RecordedClient:
         self.kwargs = kwargs
 
     def list_users(self) -> list[str]:
-        """List users; the result names the instance it was built for."""
+        """List users; the result names the instance it was built for.
+
+        GET /users
+        """
         return [self.base_url]
 
 

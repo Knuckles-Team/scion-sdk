@@ -170,14 +170,14 @@ async def test_served_client_pages_and_conflict_refusal() -> None:
             assert page["warm"] == ["hit", DIGEST, CONTENT.decode()]
             assert state["blob_reads"] == 1
             good = (
-                await caller.call_tool(commit, {"base_revision": "r1"})
+                await caller.call_tool(commit, {"base_revision": "r1", "confirm": True})
             ).structured_content
             assert good["revision"] == "r2" and good["receipt"].startswith(
                 "receipt:commit-"
             )
             assert state["commits"] == 1
             stale = (
-                await caller.call_tool(commit, {"base_revision": "r1"})
+                await caller.call_tool(commit, {"base_revision": "r1", "confirm": True})
             ).structured_content
             assert stale["refused"] == "conflict"
             assert state["commits"] == 1 and state["revision"] == "r2"

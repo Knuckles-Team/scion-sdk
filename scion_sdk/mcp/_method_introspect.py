@@ -11,12 +11,16 @@ from typing import Any
 
 #: Tag stamped on every per-operation tool.
 OPERATION_TAG = "operation"
-READ_VERBS = ("GET", "HEAD", "OPTIONS")
+#: The safe methods of HTTP and of WebDAV: the standard says that they only read.
+READ_VERBS = ("GET", "HEAD", "OPTIONS", "PROPFIND", "REPORT")
 #: The strictest first. POST is last: it alone can be declared a read.
 WRITE_VERBS = ("DELETE", "PATCH", "PUT", "POST")
 _STRICTEST_FIRST = (*WRITE_VERBS, *READ_VERBS)
-#: A ``VERB /path`` line; a word that is no HTTP verb counts as a statement too.
-_DOC_VERB = re.compile(r"^\s*([A-Z]{2,})\s+/", re.MULTILINE)
+#: A ``VERB /path`` line; before a path, a word that is no known verb counts too.
+_DOC_VERB = re.compile(
+    rf"^\s*((?:{'|'.join(_STRICTEST_FIRST)})(?=\s+/)|[A-Z]{{2,}}(?=\s+/\S))",
+    re.MULTILINE,
+)
 #: Parameters by which a caller names the HTTP method of the request.
 VERB_PARAMETERS = frozenset(
     {"method", "verb", "http_method", "http_verb", "request_method"}
@@ -125,14 +129,17 @@ def top_package(value: Any) -> str:
     return str(getattr(value, "__module__", "") or "").partition(".")[0]
 
 
+def verb_word(field: Any) -> str:
+    """The verb of ``DELETE /path`` or ``delete``: the first word in capitals."""
+    return str(field).strip().partition(" ")[0].upper()
+
+
 def _statements(
     method: Callable[..., Any], operation: Mapping[str, Any] | None
 ) -> list[list[str]]:
     """The verbs each source states: manifest, method attribute and docstring."""
     fields = ((operation or {}).get("http"), getattr(method, "__http_method__", None))
-    found = [
-        [str(field).strip().partition(" ")[0].upper()] for field in fields if field
-    ]
+    found = [[verb_word(field)] for field in fields if field]
     lines = _DOC_VERB.findall(inspect.getdoc(method) or "")
     return [*found, lines] if lines else found
 

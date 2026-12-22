@@ -10,6 +10,7 @@ from typing import Any, Literal
 import pytest
 from fastmcp import Client, FastMCP
 
+from scion_sdk.mcp import method_tools
 from scion_sdk.mcp._method_introspect import (
     CONTRADICTED,
     NOT_STATED,
@@ -21,10 +22,13 @@ from scion_sdk.mcp._method_introspect import (
     OperationVerb,
     resolve_verb,
     top_package,
+    verb_word,
 )
+from scion_sdk.mcp.action_dispatch import is_destructive_action
 from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.destructive import CONFIRM_PARAMETER, destructive_operation
 from scion_sdk.mcp.method_tools import (
+    DECLARED_BELOW_VERB,
     UNRESOLVED_META_KEY,
     UNRESOLVED_REASON_META_KEY,
     misstated_tools,
@@ -352,3 +356,104 @@ def test_the_statement_and_not_the_source_gives_the_verb() -> None:
     assert top_package(Doubtful) == __name__.partition(".")[0]
     assert set(READ_VERBS).isdisjoint(WRITE_VERBS)
     assert "method" in VERB_PARAMETERS
+
+
+class Lowered:
+    """Reads that their own statement or caller contradicts."""
+
+    def search(self, how: Literal["POST", "DELETE"] = "POST") -> str:
+        """POST /search"""
+        return "ran"
+
+    def find(self, method: str = "x") -> str:
+        """POST /find"""
+        return "ran"
+
+    def purge(self) -> str:
+        """PURGE /cache"""
+        return "ran"
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize("name", ["search", "find", "purge"])
+@pytest.mark.parametrize("by", ["read_operation", "EFFECTS"])
+async def test_no_declaration_makes_a_read_of_a_chosen_or_unknown_verb(
+    name: str, by: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Lowered, "__module__", "effects_probe.api")
+    _contracts(monkeypatch, **({f"t_{name}": "read"} if by == "EFFECTS" else {}))
+    entry = {"method": name, "read_operation": "https://vendor.example/#find"}
+    manifest = [entry] if by == "read_operation" else []
+    tool = (await _served(Lowered, manifest))[f"t_{name}"]
+    assert tool.annotations.read_only_hint is False
+    assert tool.meta.get("effect") != "read"
+    assert misstated_tools([tool]) == {f"t_{name}": DECLARED_BELOW_VERB}
+    given = {"search": {"how": "DELETE"}, "find": {"method": "DELETE"}}.get(name, {})
+    assert await _asks(Lowered, name, given, manifest)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize(
+    ("own", "client"), [("destructive", "read"), ("read", "destructive")]
+)
+async def test_the_strictest_of_two_effect_tables_counts(
+    own: str, client: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = type("Api", (_client(look="GET"),), {"__module__": "effects_probe.api"})
+    _contracts(monkeypatch, t_look=client)
+    tables = {"caller": {"t_look": own}, "effects_probe": {"t_look": client}}
+    monkeypatch.setattr(method_tools, "calling_package", lambda: "caller")
+    monkeypatch.setattr(method_tools, "declared_effects", tables.__getitem__)
+    assert (await _served(api))["t_look"].meta["effect"] == "destructive"
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+def test_only_a_path_after_the_word_makes_a_statement() -> None:
+    def prose() -> None:
+        """CIDR / connectivity tests."""
+
+    def listing() -> None:
+        """PROPFIND /files"""
+
+    def moving() -> None:
+        """MOVE /files"""
+
+    assert resolve_verb(prose) == OperationVerb(None, NOT_STATED)
+    assert resolve_verb(listing) == OperationVerb("PROPFIND")
+    assert resolve_verb(moving) == OperationVerb(None, VERB_UNKNOWN)
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+def test_an_action_takes_the_verb_from_the_first_word_of_its_statement() -> None:
+    assert verb_word(" delete /items") == verb_word("DELETE") == "DELETE"
+    assert is_destructive_action("take", {"http": "DELETE /items"})
+    assert is_destructive_action("take", {"http": "post"})
+    assert not is_destructive_action("take", {"http": "GET /items"})
+
+
+class Shapes:
+    """Plain JSON answers of tools that ask before they run."""
+
+    def names(self) -> dict[str, str]:
+        """Names by key."""
+        return {"a": "b"}
+
+    def counts(self) -> dict[str, int]:
+        """DELETE /counts"""
+        return {"a": 1}
+
+    def rows(self) -> list[str]:
+        """DELETE /rows"""
+        return ["a"]
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.6
+@pytest.mark.parametrize("name", ["names", "counts", "rows"])
+async def test_a_refusal_fits_the_answer_the_tool_declares(name: str) -> None:
+    server = FastMCP("shapes")
+    register_method_tools(server, Shapes, Shapes, prefix="t")
+    async with Client(server) as client:
+        refused = await client.call_tool(f"t_{name}", {})
+        answer = await client.call_tool(f"t_{name}", {"confirm": True})
+    assert (refused.data)["cancelled"] is True
+    assert answer.data == getattr(Shapes(), name)()

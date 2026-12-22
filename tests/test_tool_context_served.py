@@ -128,7 +128,10 @@ async def test_both_registrars_share_context_identity() -> None:
 
     class Api:
         def read_item(self) -> dict[str, Any]:
-            """Read one item."""
+            """Read one item.
+
+            GET /item
+            """
             seen.append(current_tool_context())
             return {"ok": True}
 

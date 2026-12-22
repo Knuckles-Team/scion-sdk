@@ -110,6 +110,14 @@ def _fits(value: Any, returns: Any) -> Any:
     return value
 
 
+def _served_returns(returns: Any, writes: bool) -> Any:
+    """The answer type a tool states: one that may ask can also answer a refusal."""
+    origin = typing.get_origin(returns)
+    if not writes or origin not in (dict, list):
+        return returns
+    return dict[str, Any] if origin is dict else returns | dict[str, Any]
+
+
 async def _answer(
     result: Any,
     coercer: Callable[[Any], Any],
@@ -136,7 +144,7 @@ async def _answer(
         _logger.warning(
             "the answer of a sent call could not be shaped (%s)", type(error).__name__
         )
-        return _fits(dict(_UNSHAPED), returns)
+        return dict(_UNSHAPED)
 
 
 async def _resolve_client(get_client: Any) -> Any:
@@ -330,11 +338,12 @@ def _typed_tool(
         effect_by_call(classify)(_tool)
     # The conformance kit calls the connector's own method tools.
     _tool.__dict__["__scion_method__"] = method_name
+    answers = _served_returns(returns, writes)
     _tool.__signature__ = inspect.Signature(  # type: ignore[attr-defined]
-        ordered, return_annotation=returns
+        ordered, return_annotation=answers
     )
     _tool.__annotations__ = {p.name: p.annotation for p in ordered} | {
-        "return": returns
+        "return": answers
     }
     return _tool
 

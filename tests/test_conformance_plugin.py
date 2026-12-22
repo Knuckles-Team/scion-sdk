@@ -233,7 +233,10 @@ def test_startup_check_requires_the_health_route_to_answer(
 _DELETING_CLIENT = CLIENT.replace(
     "    def list_items",
     '''    def delete_item(self, item_id: str) -> dict[str, str]:
-        """Delete one demo item."""
+        """Delete one demo item.
+
+        DELETE /items/{item_id}
+        """
         return {"id": item_id}
 
     def list_items''',

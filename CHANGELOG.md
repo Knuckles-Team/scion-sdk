@@ -12,10 +12,12 @@
 
 - **Breaking:** an operation tool takes its effect only from what the connector
   states: `http` in the manifest, `__http_method__`, or a `GET /path` line in the
-  docstring. The name and the source of a method count no more. GET, HEAD and
-  OPTIONS are reads; POST, PUT, PATCH and DELETE are destructive and ask. An
+  docstring. The name and the source of a method count no more. GET, HEAD,
+  OPTIONS, PROPFIND and REPORT are reads; POST, PUT, PATCH and DELETE are destructive and ask. An
   operation that states nothing, or whose caller can choose the HTTP method, asks
-  and carries `effect_unresolved`. `EFFECTS` never lowers a stated write.
+  and carries `effect_unresolved`. `EFFECTS` never lowers a stated write, an
+  unknown verb or a chosen one, and of two tables the strictest entry counts. A
+  tool that asks states an output type that its refusal fits.
   `scion-connector check` refuses two statements that differ. State the verbs of a
   connector before you rebuild it (SCION-CONNECTOR-CONTROL-R960.6).
 

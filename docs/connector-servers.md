@@ -127,7 +127,7 @@ lazy `find` and load. The SDK tags every tool `gated`, and the gateway reveals i
 | Name | `<prefix>_<method>`; `prefix` is `tool_prefix` or the service name without `-mcp`/`-agent`/`-api`/`-server` |
 | Input schema | the OpenAPI operation manifest (`manifest=`), else the method signature and type hints |
 | Description | the manifest summary, else the docstring |
-| Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD and OPTIONS are reads; POST, PUT, PATCH and DELETE are destructive and ask before they run. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
+| Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; POST, PUT, PATCH and DELETE are destructive and ask before they run. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
 
 Registrars (`tools_module`, `tool_registry` or `registrars`) add the tools that
 are not client-method wrappers, such as ingest tools; each honours a
