@@ -78,8 +78,8 @@ async def test_access_batch_carries_no_content() -> None:
     assert unsupported == ["d3"] and len(snapshots) == 2
     first = snapshots[0]
     assert isinstance(first, AccessSnapshot)
-    assert first.read_principals == ("a@x.test",)
-    assert first.read_groups == ("g1", "role:admin")
+    assert first.read_principals == ("a@x.test", "admin")
+    assert first.read_groups == ("g1",)
     assert snapshots[1].access_public is True
     assert not hasattr(first, "text") and "body" not in first.model_dump()
     assert list(_Perms().fetch_groups()) == []

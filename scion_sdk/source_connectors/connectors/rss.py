@@ -20,6 +20,9 @@ belt for feeds with missing/equal dates.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any
+
+from scion_sdk.access_notice import configured_access
 
 from ..base import (
     CheckpointedBatch,
@@ -27,7 +30,6 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
-    default_external_access,
 )
 from ..http_safety import require_safe_source_url
 from ..registry import register_source
@@ -70,6 +72,7 @@ class RssConnector(LoadConnector, PollConnector):
         allowed_private_hosts: list[str] | None = None,
         allowed_redirect_hosts: list[str] | None = None,
         max_response_bytes: int = 10 * 1024 * 1024,
+        access: dict[str, Any] | None = None,
         **_: object,
     ) -> None:
         self.feed_urls = _normalize_feed_urls(feed_urls)
@@ -81,7 +84,7 @@ class RssConnector(LoadConnector, PollConnector):
         self.max_items = min(10_000, max(1, int(max_items)))
         self.doc_type = doc_type
         self.source_name = source_name
-        self.external_access = default_external_access()
+        self.external_access = configured_access(access, source="rss")
         self._fetch = fetch_fn or _build_safe_fetch(
             allowed_private_hosts=private_hosts,
             allowed_redirect_hosts=list(allowed_redirect_hosts or []),

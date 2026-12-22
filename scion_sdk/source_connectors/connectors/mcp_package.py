@@ -22,13 +22,14 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
+from scion_sdk.access_notice import configured_access
+
 from ..base import (
     CheckpointedBatch,
     ConnectorCheckpoint,
     LoadConnector,
     PollConnector,
     SourceDocument,
-    default_external_access,
 )
 from ..registry import register_source
 from ._mcp_records import _merge_preset, _next_cursor_of
@@ -95,8 +96,10 @@ class MCPPackageConnector(LoadConnector, PollConnector):
         cursor_field: str = "",
         doc_type: str = "document",
         call_tool: CallToolFn | None = None,
+        access: dict[str, Any] | None = None,
         **_: object,
     ) -> None:
+        self.external_access = configured_access(access, source="mcp_package")
         fields: dict[str, Any] = {
             "server": server,
             "tool": tool,
@@ -180,8 +183,7 @@ class MCPPackageConnector(LoadConnector, PollConnector):
                 "tool": self.tool,
                 "source_system": "mcp",
             },
-            # This record shape has no ACL: unknown access is quarantined.
-            external_access=default_external_access(),
+            external_access=self.external_access.model_copy(deep=True),
             updated_at=str(updated) if updated is not None else None,
         )
 

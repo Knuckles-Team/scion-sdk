@@ -16,7 +16,10 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable, Iterator
+from typing import Any
 from urllib.parse import urldefrag, urljoin, urlparse
+
+from scion_sdk.access_notice import configured_access
 
 from ..base import (
     CheckpointedBatch,
@@ -24,7 +27,6 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
-    default_external_access,
 )
 from ..http_safety import require_safe_source_url
 from ..registry import register_source
@@ -73,6 +75,7 @@ class WebCrawlerConnector(LoadConnector, PollConnector):
         allowed_redirect_hosts: list[str] | None = None,
         allowed_private_hosts: list[str] | None = None,
         max_response_bytes: int = 10 * 1024 * 1024,
+        access: dict[str, Any] | None = None,
         **_: object,
     ) -> None:
         _check_base_url(base_url)
@@ -87,7 +90,7 @@ class WebCrawlerConnector(LoadConnector, PollConnector):
         self.max_depth = min(10, max(0, int(max_depth)))
         self.max_pages = min(10_000, max(1, int(max_pages)))
         self.same_domain = same_domain
-        self.external_access = default_external_access()
+        self.external_access = configured_access(access, source="web")
         self._fetch = fetch_fn or _build_safe_fetch(
             allowed_private_hosts=allowed_private_hosts,
             allowed_redirect_hosts=list(allowed_redirect_hosts or []),

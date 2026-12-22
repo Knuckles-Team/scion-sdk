@@ -16,13 +16,14 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urljoin
 
+from scion_sdk.access_notice import configured_access
+
 from ..base import (
     CheckpointedBatch,
     ConnectorCheckpoint,
     LoadConnector,
     PollConnector,
     SourceDocument,
-    default_external_access,
 )
 from ..http_safety import (
     normalize_allowed_hosts,
@@ -74,6 +75,7 @@ class RestJsonConnector(LoadConnector, PollConnector):
         allowed_redirect_hosts: list[str] | None = None,
         allowed_pagination_hosts: list[str] | None = None,
         max_response_bytes: int = 10 * 1024 * 1024,
+        access: dict[str, Any] | None = None,
         **_: object,
     ) -> None:
         if not url:
@@ -101,7 +103,7 @@ class RestJsonConnector(LoadConnector, PollConnector):
         if len(self.params) > 100:
             raise ValueError("RestJsonConnector accepts at most 100 static parameters")
         self.max_pages = min(10_000, max(1, int(max_pages)))
-        self.external_access = default_external_access()
+        self.external_access = configured_access(access, source="rest")
         self._fetch = fetch_fn or _make_httpx_fetch(
             transport,
             headers,

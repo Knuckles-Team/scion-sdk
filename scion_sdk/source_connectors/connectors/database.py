@@ -16,6 +16,7 @@ import re
 from collections.abc import Iterator
 from typing import Any, cast
 
+from scion_sdk.access_notice import configured_access
 from scion_sdk.credentials.resolution import (
     default_credential_resolver,
     resolve_secret_reference,
@@ -29,7 +30,6 @@ from ..base import (
     LoadConnector,
     PollConnector,
     SourceDocument,
-    default_external_access,
 )
 from ..registry import logger, register_source
 from ..universal import UniversalConnector
@@ -97,6 +97,7 @@ class DatabaseConnector(LoadConnector, PollConnector):
         source_alias: str = "database-source",
         max_rows: int = 5_000,
         conn: Any = None,
+        access: dict[str, Any] | None = None,
         **_: object,
     ) -> None:
         if table:
@@ -130,7 +131,7 @@ class DatabaseConnector(LoadConnector, PollConnector):
         self.max_rows = max_rows
         self._conn = conn
         self._privacy_guard = PersistencePrivacyGuard()
-        self.external_access = default_external_access()
+        self.external_access = configured_access(access, source="database")
 
     def _connection(self) -> Any:
         if self._conn is not None:

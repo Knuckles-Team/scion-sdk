@@ -50,7 +50,11 @@ def _json_object(
 ) -> dict[str, JsonValue]:
     present = {key: item for key, item in value.items() if item is not None}
     if guard is not None:
+        # The access list names readers on purpose; redacting it would change them.
+        governed = present.pop("_governance", None)
         present, _ = guard.sanitize(present, record_class=record_class)
+        if governed is not None:
+            present["_governance"] = governed
     try:
         return _JSON_OBJECT.validate_python(present)
     except ValidationError as exc:
@@ -156,7 +160,7 @@ def expand_nested(
     for entity in entities:
         kept: dict[str, Any] = {}
         for name, value in entity.properties.items():
-            if not isinstance(value, Mapping):
+            if not isinstance(value, Mapping) or name == "_governance":
                 kept[name] = value
                 continue
             declared = binding.nested.get(f"{entity.node_type}.{name}")

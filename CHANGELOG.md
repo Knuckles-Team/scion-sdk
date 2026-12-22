@@ -4,6 +4,17 @@
 
 ### Changed
 
+- **Breaking:** the access list of a source now travels in the record member
+  `_governance`, the one the engine reads. A configured list is applied as
+  configured: after the next import only the listed readers, and the engine's
+  system identity, read those records. A read role is the role name as the engine
+  holds it (`idm:<role>` for a role from the identity store) and a user is the
+  bare agent id, so check every list before you upgrade. A source without a list
+  sends none, and its status and one warning name the `access` setting. A source
+  that calls a record confidential or restricted and names no reader is
+  quarantined; grant `marking:connector-unconfigured-acl` to who may read it
+  (SCION-CONNECTOR-CONTROL-R014.15).
+
 - A connector release that serves the single seed file `seed://<name>/seed.ttl`
   still imports: the file is kept as a document of the pack and is not imported as
   a seed (SCION-CONNECTOR-CONTROL-R936.8).

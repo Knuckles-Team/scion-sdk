@@ -27,6 +27,7 @@ if TYPE_CHECKING:
         EnterpriseDispatcher,
     )
 
+from scion_sdk.access_notice import access_status
 from scion_sdk.config import setting
 from scion_sdk.connector_identity import ConnectorIdentityError, connector_point
 from scion_sdk.credentials.resolver import CredentialResolver
@@ -280,6 +281,7 @@ def _register_native_primitives(mcp: FastMCP[Any], name: str) -> None:
         status = {"server": name, "status": "ok"}
         if unverified:
             status["tls_unverified"] = ", ".join(unverified)
+        status.update(access_status())
         return status
 
     @mcp.resource("connector://capability/{capability}", mime_type="application/json")

@@ -34,7 +34,11 @@ from urllib.parse import quote
 import yaml
 from medulla.generated.source_ingestion import SourceIngestionReceipt
 
-from scion_sdk.contracts import ExternalAccess, default_external_access
+from scion_sdk.access_notice import (
+    configured_access,
+    note_restricted_without_list,
+)
+from scion_sdk.contracts import CONNECTOR_UNCONFIGURED_MARKING, ExternalAccess
 from scion_sdk.ingest.model import (
     ChangeSet,
     Document,
@@ -73,23 +77,57 @@ def _namespace(source_id: str, fallback: str) -> str:
     return _digest(source_id or fallback)[:16]
 
 
+#: The engine refuses a longer access set.
+_MAX_ACCESS_ENTRIES = 256
+
+
 def _read_roles(access: ExternalAccess) -> list[str]:
-    roles = [f"group:{group}" for group in access.group_ids if group]
-    roles += [f"user:{email}" for email in access.user_emails if email]
+    roles = [f"group:{group}" for group in access.group_ids if group.strip()]
+    roles += [user.strip() for user in access.user_emails if user.strip()]
     roles += [str(role).strip() for role in access.read_roles if str(role).strip()]
     return list(dict.fromkeys(roles))
 
 
-def access_properties(access: ExternalAccess) -> dict[str, Any]:
-    """The record properties that carry one source ACL into medulla.
+def _markings(access: ExternalAccess) -> list[str]:
+    return list(dict.fromkeys(m for m in access.markings if m.strip()))
 
-    Groups become ``group:<id>`` and users ``user:<email>`` read roles beside
-    the provider-neutral roles; markings stay mandatory compartments.
+
+def access_properties(
+    access: ExternalAccess, classification: str = "internal"
+) -> dict[str, Any]:
+    """The record member ``_governance`` that carries one source ACL to medulla.
+
+    The engine takes a record's access from this member only. An access list
+    that was not configured gives no such member; the record keeps the plain
+    ``access_*`` properties it has always had, which the engine does not read.
+    A source that calls the record confidential or restricted and names nobody
+    is quarantined. So is a list longer than the engine takes.
     """
+    if access == ExternalAccess():
+        if classification not in ("confidential", "restricted"):
+            return {
+                "access_public": False,
+                "access_read_roles": [],
+                "access_markings": [CONNECTOR_UNCONFIGURED_MARKING],
+            }
+        note_restricted_without_list(classification)
+        access = ExternalAccess.quarantined()
+    if max(len(_read_roles(access)), len(_markings(access))) > _MAX_ACCESS_ENTRIES:
+        note_restricted_without_list("access list over the engine's bound")
+        access = ExternalAccess.quarantined()
+    if access.is_public:
+        classification = "public"
+    elif CONNECTOR_UNCONFIGURED_MARKING in access.markings:
+        classification = "restricted"
+    elif classification not in ("confidential", "restricted"):
+        classification = "internal"
     return {
-        "access_public": access.is_public,
-        "access_read_roles": _read_roles(access),
-        "access_markings": [marking for marking in access.markings if marking],
+        "_governance": {
+            "classification": classification,
+            "access_public": access.is_public,
+            "access_read_roles": _read_roles(access),
+            "access_markings": _markings(access),
+        }
     }
 
 
@@ -155,7 +193,7 @@ class FilesystemDocumentSource:
         self._root = Path(root).expanduser().resolve(strict=False)
         self._extensions = frozenset(ext.lower() for ext in extensions)
         self._recursive = recursive
-        self._access = access or default_external_access()
+        self._access = configured_access(access, source="filesystem")
         self._namespace = _namespace(source_id, str(self._root))
         self._doc_type = doc_type
 
@@ -290,7 +328,7 @@ class GitMarkdownDocumentSource:
     ) -> None:
         self._root = Path(root).expanduser().resolve(strict=False)
         self._pack = pack
-        self._access = access or default_external_access()
+        self._access = configured_access(access, source="git")
         self._namespace = _namespace(source_id, str(self._root))
 
     def _git(self, *args: str) -> bytes:

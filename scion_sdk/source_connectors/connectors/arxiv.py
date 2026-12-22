@@ -29,13 +29,14 @@ import logging
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from scion_sdk.access_notice import configured_access
+
 from ..base import (
     CheckpointedBatch,
     ConnectorCheckpoint,
     LoadConnector,
     PollConnector,
     SourceDocument,
-    default_external_access,
 )
 from ..http_safety import require_safe_source_url, safe_get_text
 from ..registry import register_source
@@ -82,6 +83,7 @@ class ArxivConnector(LoadConnector, PollConnector):
         fetch_fn: FetchFn | None = None,
         allowed_private_hosts: list[str] | None = None,
         max_response_bytes: int = 10 * 1024 * 1024,
+        access: dict[str, Any] | None = None,
         **_: object,
     ) -> None:
         cats = [categories] if isinstance(categories, str) else list(categories or [])
@@ -96,7 +98,7 @@ class ArxivConnector(LoadConnector, PollConnector):
         self.max_results = min(_MAX_RESULTS_CEILING, max(1, int(max_results)))
         self.doc_type = doc_type
         self.source_name = source_name
-        self.external_access = default_external_access()
+        self.external_access = configured_access(access, source="arxiv")
         require_safe_source_url(
             _ARXIV_API_URL,
             allowed_private_hosts=list(allowed_private_hosts or []),

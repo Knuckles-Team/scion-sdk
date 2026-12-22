@@ -213,8 +213,9 @@ def test_r014_13_external_access_descriptor():
         "markings": [],
     }
     assert ExternalAccess.public().is_public is True
-    assert default_external_access().markings == [CONNECTOR_UNCONFIGURED_MARKING]
+    assert default_external_access() == ExternalAccess()
     assert default_external_access().is_public is False
+    assert ExternalAccess.quarantined().markings == [CONNECTOR_UNCONFIGURED_MARKING]
     with pytest.raises(ValueError):
         ExternalAccess(unknown=True)
 

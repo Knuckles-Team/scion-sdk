@@ -9,6 +9,7 @@ from scion_sdk.privacy import PersistencePrivacyGuard
 
 from ..base import (
     ExternalAccess,
+    default_external_access,
 )
 from ._graphql_base import (
     GraphQLDocumentError,
@@ -62,7 +63,7 @@ def _parse_configured_tls(
 
 def _access_from_config(value: Any) -> ExternalAccess:
     if value is None:
-        return ExternalAccess.quarantined()
+        return default_external_access()
     access = ExternalAccess.model_validate(value)
     if access.user_emails:
         raise ValueError(
@@ -72,9 +73,10 @@ def _access_from_config(value: Any) -> ExternalAccess:
     guard = PersistencePrivacyGuard()
     if any(
         guard.sanitize_text(str(principal))[1].changed
-        for principal in (*access.group_ids, *access.markings)
+        for principal in (*access.group_ids, *access.read_roles, *access.markings)
     ):
         raise ValueError("GraphQL ACL aliases must be non-personal and location-free")
-    if not access.is_public and not (access.group_ids or access.markings):
+    named = access.group_ids or access.read_roles or access.markings
+    if not (access.is_public or named):
         return ExternalAccess.quarantined()
     return access

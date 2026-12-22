@@ -228,15 +228,25 @@ def test_connector_ingestion_syncs_external_acl(tmp_path: Path) -> None:
             ingest, binding, FilesystemDocumentSource(tmp_path, access=restricted)
         )
     )
-    quarantine = FilesystemDocumentSource(tmp_path).poll(None).documents[0]
+    unconfigured = FilesystemDocumentSource(tmp_path).poll(None).documents[0]
 
     payload = _by_relpath(sink)["secret.md"]
-    assert payload["access_public"] is False
-    assert payload["access_read_roles"] == ["group:eng", "auditor"]
-    assert payload["access_markings"] == ["pii"]
-    assert quarantine.properties["access_markings"] == [CONNECTOR_UNCONFIGURED_MARKING]
-    assert quarantine.properties["access_read_roles"] == []
-    assert access_properties(ExternalAccess.public())["access_public"] is True
+    assert payload["_governance"] == {
+        "classification": "internal",
+        "access_public": False,
+        "access_read_roles": ["group:eng", "auditor"],
+        "access_markings": ["pii"],
+    }
+    assert not [name for name in payload if name.startswith("access_")]
+    assert "_governance" not in unconfigured.properties
+    assert unconfigured.properties["access_markings"] == [
+        CONNECTOR_UNCONFIGURED_MARKING
+    ]
+    governance = access_properties(ExternalAccess.public())["_governance"]
+    assert (governance["classification"], governance["access_public"]) == (
+        "public",
+        True,
+    )
     assert str(tmp_path) not in repr(sink.batches)
 
 
@@ -281,13 +291,15 @@ def test_governed_connector_applies_envelope_before_embedding() -> None:
     )
     assert seen == ["governed:opaque"]
     (batch,) = sink.batches.values()
-    assert batch.records[0].payload["access_markings"] == ["retention-p30d"]
-    assert batch.records[0].payload["access_read_roles"] == ["group:research"]
+    governed = batch.records[0].payload["_governance"]
+    assert governed["access_markings"] == ["retention-p30d"]
+    assert governed["access_read_roles"] == ["group:research"]
     assert batch.provider_checkpoint.position["cursor"] == "v1"
     stamped = apply_access(
         batch_doc := _OneDocument().poll(None).documents[0], ExternalAccess.public()
     )
-    assert stamped.properties["access_public"] is True and batch_doc.properties == {}
+    assert stamped.properties["_governance"]["access_public"] is True
+    assert batch_doc.properties == {}
 
 
 def _refuse(_document: Document) -> ExternalAccess:

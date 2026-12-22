@@ -23,6 +23,10 @@ from typing import Any
 
 import httpx
 
+from scion_sdk.access_notice import (
+    note_restricted_without_list,
+    note_unconfigured_access,
+)
 from scion_sdk.credentials.resolution import resolve_secret_reference
 from scion_sdk.data_prep.classification import DataClassification
 from scion_sdk.privacy import PersistencePrivacyGuard
@@ -465,6 +469,12 @@ class GraphQLDocumentConnector(LoadConnector, PollConnector):
         value = profile.get("governance") or {}
         access = self._resolve_governance_access(value, profile)
         classification = _classification(value.get("classification"))
+        if access == ExternalAccess():
+            if classification.value in ("confidential", "restricted"):
+                note_restricted_without_list("graphql_document")
+                access = ExternalAccess.quarantined()
+            else:
+                note_unconfigured_access("graphql_document")
         _validate_governance_classification(classification, access)
         retention = str(value.get("retention") or "").strip() or None
         legal_hold = value.get("legal_hold", False)

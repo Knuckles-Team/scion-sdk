@@ -78,6 +78,8 @@ def map_access(
     snapshots: list[AccessSnapshot] = []
     unsupported: list[str] = []
     for record_ref, access in pairs:
+        if access == ExternalAccess():
+            continue  # not configured: nothing to change on the stored record
         if access.markings:
             unsupported.append(record_ref)
             continue
@@ -86,11 +88,10 @@ def map_access(
                 source=source,
                 record_ref=record_ref,
                 access_public=access.is_public,
-                read_principals=tuple(access.user_emails),
-                read_groups=(
-                    *access.group_ids,
-                    *(f"role:{role}" for role in access.read_roles),
-                ),
+                # The engine compares a principal with the agent id and with
+                # the roles, so a role name goes here unchanged.
+                read_principals=(*access.user_emails, *access.read_roles),
+                read_groups=tuple(access.group_ids),
                 synced_at=stamp,
             )
         )

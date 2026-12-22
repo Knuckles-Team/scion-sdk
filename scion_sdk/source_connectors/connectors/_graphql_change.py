@@ -40,6 +40,7 @@ def _governed_change(
     if operation == "delete":
         return Withdrawal(id=source_object_id, reason=f"absent at {source_version}")
     payload = dict(typed_payload or {})
+    payload.pop("_governance", None)  # access comes from the ACL, never the data
     governance = {
         "source_instance": source_instance,
         "source_version": source_version,
@@ -52,7 +53,9 @@ def _governed_change(
         "provenance": dict(provenance or {}),
     }
     if source_acl is not None:
-        governance.update(access_properties(source_acl))
+        governance.update(
+            access_properties(source_acl, DataClassification(classification).value)
+        )
     return Entity(
         id=source_object_id,
         node_type=str(payload.get("type") or "Entity"),

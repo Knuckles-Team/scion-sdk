@@ -157,6 +157,12 @@ class ExternalAccess(BaseModel):
     world-public, or readable by explicit users, groups or provider-neutral
     read roles, optionally under mandatory compartment markings. Replaces
     ``agent_utilities.protocols.source_connectors.base.ExternalAccess``.
+
+    A read role is the role name as the engine holds it: a role of a person from
+    the identity store is ``idm:<role>``, a role registered in the engine has no
+    prefix. A user is the bare agent id; only the identity store maps an email
+    address to a person. The SDK adds and guesses no prefix. An empty
+    descriptor means that no access list was configured.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -179,5 +185,9 @@ class ExternalAccess(BaseModel):
 
 
 def default_external_access() -> ExternalAccess:
-    """The descriptor for a source that reports no ACL: never public."""
-    return ExternalAccess.quarantined()
+    """The descriptor for a source that was told no access list.
+
+    It is empty and nothing is sent for it: the engine stores such a record
+    without an owner. It is never public.
+    """
+    return ExternalAccess()

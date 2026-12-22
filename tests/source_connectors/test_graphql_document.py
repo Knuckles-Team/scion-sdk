@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("graphql")
 
+from scion_sdk.contracts import ExternalAccess
 from scion_sdk.ingest.model import Entity, Withdrawal
 from scion_sdk.source_connectors import build_connector
 from scion_sdk.source_connectors.connectors import graphql_document
@@ -254,7 +255,7 @@ def test_document_is_redacted_and_carries_no_source_details() -> None:
     (doc,) = connector.load()
     assert doc.title == "Synthetic Lifecycle Guide"
     assert "contact@example.test" not in doc.text and "/home/example" not in doc.text
-    assert doc.external_access.markings == ["connector-unconfigured-acl"]
+    assert doc.external_access == ExternalAccess()  # no access list configured
     persisted = json.dumps(doc.model_dump(), sort_keys=True)
     for secret in (
         "knowledge.example.test",
@@ -443,7 +444,11 @@ def test_hierarchy_poll_emits_governed_entities_and_is_idempotent() -> None:
     props = [change.properties for change in changes]
     assert {p["classification"] for p in props} == {"confidential"}
     assert {p["retention"] for p in props} == {"P30D"}
-    assert all(p["access_read_roles"] == ["group:synthetic-readers"] for p in props)
+    assert all(
+        p["_governance"]["access_read_roles"] == ["group:synthetic-readers"]
+        and p["_governance"]["classification"] == "confidential"
+        for p in props
+    )
     dependency = next(p for p in props if p["entity_kind"] == "dependency")
     assert dependency["_links"][0]["type"] == "DEPENDS_ON"
     persisted = json.dumps([p for p in props], default=str)
