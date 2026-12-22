@@ -16,6 +16,7 @@ from urllib.request import getproxies
 
 import httpx
 import requests
+from requests.utils import should_bypass_proxies
 
 from scion_sdk.exceptions import RefusalError
 from scion_sdk.http.client import _check_airgap
@@ -58,6 +59,8 @@ class _RequestsSession(requests.Session):
 
     #: The operator setting that turned certificate checks off, else empty.
     unverified_setting = ""
+    #: The proxies of the environment, when the operator turned them on.
+    environment: Mapping[str, str] | None = None
 
     def rebuild_auth(
         self,
@@ -83,6 +86,8 @@ class _RequestsSession(requests.Session):
             raise ValueError("TLS verification cannot be disabled")
         timeout = _checked_timeout(kwargs.get("timeout"))
         kwargs["timeout"] = timeout
+        if self.environment is not None and not self.proxies:
+            kwargs["proxies"] = self._environment_proxies(request.url or "")
         proxies = kwargs.get("proxies") or self.proxies
         _check_airgap(
             httpx.Request(request.method or "GET", request.url or ""),
@@ -96,6 +101,14 @@ class _RequestsSession(requests.Session):
                 "not followed. A write may already be done: check before you repeat it",
             )
         return super().send(request, **kwargs)
+
+    def _environment_proxies(self, url: str) -> dict[str, str]:
+        """The environment's proxies for ``url``; none for a ``NO_PROXY`` host."""
+        found = dict(self.environment or {})
+        exempt = found.pop("no", "")
+        if exempt and should_bypass_proxies(url, no_proxy=exempt):
+            return {}
+        return found
 
 
 def create_requests_session(
@@ -118,7 +131,9 @@ def create_requests_session(
     proxy, and ``ca_file`` trusts an own authority. ``unverified_setting``
     turns certificate checks off: give the name of the operator setting that
     asked for it, which the connector status then shows. Proxy variables of the
-    environment are read only with ``environment_proxies``.
+    environment are read only with ``environment_proxies``, and ``NO_PROXY`` is
+    honoured for each request. ``tls`` excludes ``ca_file`` and
+    ``unverified_setting``.
 
     Raises:
         ValueError: a credential in ``headers``, a ``ca_file`` that is no file,
@@ -131,6 +146,8 @@ def create_requests_session(
         raise ValueError("credential headers go in key_headers or authentication")
     if ca_file is not None and unverified_setting:
         raise ValueError("an own authority and unverified exclude each other")
+    if tls and (ca_file is not None or unverified_setting):
+        raise ValueError("a TLS profile states its own trust")
     if ca_file is not None and not Path(ca_file).is_file():
         raise ValueError("ca_file is not a file")
     session = _RequestsSession()
@@ -147,10 +164,7 @@ def create_requests_session(
     if ca_file is not None:
         session.verify = str(ca_file)
     if environment_proxies:
-        found = getproxies()
-        if "no" in found:
-            found["no_proxy"] = found.pop("no")
-        session.proxies.update(found)
+        session.environment = getproxies()
     if unverified_setting:
         session.unverified_setting = unverified_setting
         session.verify = False

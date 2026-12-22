@@ -15,6 +15,7 @@ from scion_sdk.http.client import AirgapViolation
 from scion_sdk.http.requests import create_requests_session
 from scion_sdk.mcp.server import create_mcp_server
 from scion_sdk.tls import unverified
+from scion_sdk.tls.resolve import resolve_tls_profile
 
 
 class _Adapter(BaseAdapter):
@@ -145,8 +146,18 @@ def test_own_authority_key_headers_and_proxies_are_declared(
         assert session.headers["x-api-key"] == "made-up"
         assert adapter.calls[0]["verify"] == str(authority)
         assert not adapter.calls[0]["proxies"]
+    monkeypatch.setenv("NO_PROXY", "internal.example")
+    adapter = _Adapter()
     with create_requests_session(environment_proxies=True) as session:
-        assert session.proxies["https"] == "http://proxy.example:3128"
+        session.mount("https://", adapter)
+        session.get("https://api.example/")
+        session.get("https://internal.example/")
+    assert adapter.calls[0]["proxies"]["https"] == "http://proxy.example:3128"
+    assert not adapter.calls[1]["proxies"]
+    profile = resolve_tls_profile("demo", profile={"system_trust": True})
+    for trust in ({"ca_file": authority}, {"unverified_setting": "DEMO_SSL_VERIFY"}):
+        with pytest.raises(ValueError, match="states its own trust"):
+            create_requests_session(tls=profile, **trust)
     for bad in (
         {"ca_file": tmp_path / "absent.pem"},
         {"ca_file": authority, "unverified_setting": "DEMO_SSL_VERIFY"},
