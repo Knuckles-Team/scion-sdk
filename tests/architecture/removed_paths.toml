@@ -251,10 +251,3 @@ argument = "complete"
 old = "scion_sdk.certify.rollout"
 new = "scion_sdk.testing.rollout"
 kind = "module"
-
-# 0.18.0: the generated wrapped connector imports the gate lookup, so it has a
-# public name; the private module was never released.
-[[removed]]
-old = "scion_sdk.mcp._dispatched_tool"
-new = "scion_sdk.mcp.dispatch_lookup"
-kind = "module"
