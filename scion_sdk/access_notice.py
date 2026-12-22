@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 
+from scion_sdk.config import setting as read_setting
 from scion_sdk.contracts import ExternalAccess
 
 __all__ = [
@@ -36,9 +37,11 @@ _RESTRICTED: list[str] = []
 _UNAPPLIED: set[str] = set()
 
 
-def note_unconfigured_access(source: str) -> None:
-    """Warn once that ``source`` has no access list, and remember it."""
-    setting = f"{source}.access"
+def note_unconfigured_access(setting: str) -> None:
+    """Warn once that ``setting`` names no access list, and remember it."""
+    # A connector-wide reader list applies to what no other setting names.
+    if read_setting("CONNECTOR_READERS"):
+        return
     if setting not in _UNCONFIGURED:
         _UNCONFIGURED.add(setting)
         _logger.warning("%s (setting: %s)", ACCESS_NOT_CONFIGURED, setting)
@@ -60,7 +63,7 @@ def configured_access(
     list is then reported as not applied.
     """
     if value is None:
-        note_unconfigured_access(source)
+        note_unconfigured_access(f"{source}.access")
         return None
     access = ExternalAccess.model_validate(value)
     setting = f"{source}.access"

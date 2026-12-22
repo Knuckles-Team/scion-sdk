@@ -28,6 +28,8 @@ from scion_sdk.adapters.document_sources import (
 from scion_sdk.contracts import ExternalAccess
 from scion_sdk.ingest import ContractSource
 from scion_sdk.ingest.engine import INGEST_SCOPES
+from scion_sdk.ingest.model import ChangeSet, Entity
+from scion_sdk.ingest.readers import READERS_SETTING
 from scion_sdk.ingest.service import KnowledgeIngest
 from scion_sdk.ingest.transport import MedullaIngestTransport
 
@@ -78,12 +80,17 @@ async def _as(agent: str, scopes: list[str]) -> Any:
 
 
 async def _seen_by(agent: str) -> set[str]:
+    rows = await _rows(agent)
+    return {name for name in SOURCES if name in rows}
+
+
+async def _rows(agent: str) -> str:
     client = await _as(agent, ["kg:read"])
     try:
         rows = str(await client.query.cypher_read("MATCH (n) RETURN n LIMIT 1000"))
     finally:
         await client.close()
-    return {name for name in SOURCES if name in rows}
+    return rows
 
 
 async def _send_each(root: Path) -> None:
@@ -123,3 +130,30 @@ def test_the_engine_shows_a_record_only_to_the_listed_readers(
 
     assert member == {"listed-note.md"}
     assert outsider == set()
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
+def test_a_person_named_as_reader_sees_a_record_and_another_does_not(
+    live_ingest: KnowledgeIngest,  # noqa: F811 - pytest fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(READERS_SETTING, MEMBER)
+
+    async def exercise() -> tuple[bool, bool]:
+        await _accept_pack("2")
+        client = await _as(WRITER, [*INGEST_SCOPES, "agent:pack-read", "kg:read"])
+        try:
+            service = KnowledgeIngest(MedullaIngestTransport(client, tenant_id=TENANT))
+            binding = ContractSource().bind(CONNECTOR, "plain", connector_version="2")
+            record = Entity("live:plain", "Ticket", {"title": "plain-ticket"})
+            await service.submit(binding, ChangeSet(entities=(record,)))
+        finally:
+            await client.close()
+        return (
+            "plain-ticket" in await _rows(MEMBER),
+            "plain-ticket" in await _rows(OUTSIDER),
+        )
+
+    _provision()
+    _register()
+    assert asyncio.run(exercise()) == (True, False)

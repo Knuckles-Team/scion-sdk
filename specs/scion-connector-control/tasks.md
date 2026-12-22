@@ -141,6 +141,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T498 [US1] SCION-CONNECTOR-CONTROL-R014.32 Setting up a new source asks for the access choice.
 - [ ] T499 [US1] SCION-CONNECTOR-CONTROL-R014.33 One path from a source document to a governed record.
 - [ ] T500 [US1] SCION-CONNECTOR-CONTROL-R014.34 Retention and legal hold reach the engine.
+- [x] T501 [US1] SCION-CONNECTOR-CONTROL-R014.35 Connector-wide readers.
 - [ ] T136 [US1] SCION-CONNECTOR-CONTROL-R051.1 Model.
 - [ ] T137 [US1] SCION-CONNECTOR-CONTROL-R051.2 Behavior.
 - [ ] T138 [US1] SCION-CONNECTOR-CONTROL-R051.3 Wiring.

@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from ingest_fakes import AcceptingSink, bind
+from ingest_fakes import CONTRACT, AcceptingSink, bind
+from test_source_sync import _Checkpoints, _Session
 
 from scion_sdk import access_notice
 from scion_sdk.adapters.document_sources import (
@@ -23,8 +24,17 @@ from scion_sdk.adapters.document_sources import (
 )
 from scion_sdk.contracts import CONNECTOR_UNCONFIGURED_MARKING, ExternalAccess
 from scion_sdk.ingest import document_from_record, entity_from_record
+from scion_sdk.ingest._sync_models import record_digest
+from scion_sdk.ingest.errors import IngestError
 from scion_sdk.ingest.model import ChangeSet, Document, Entity
+from scion_sdk.ingest.readers import (
+    READERS_SETTING,
+    configured_readers,
+    with_readers,
+)
 from scion_sdk.ingest.service import KnowledgeIngest
+from scion_sdk.ingest.source_sync import SourceSyncRunner
+from scion_sdk.manifest.sources import IngestSourceSpec
 from scion_sdk.runner.governance import AccessSnapshot, map_access
 
 LISTED = {
@@ -77,6 +87,7 @@ CASES: list[tuple[dict[str, Any] | None, dict[str, Any] | None]] = [
 
 @pytest.fixture(autouse=True)
 def _no_notices(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(READERS_SETTING, raising=False)
     monkeypatch.setattr(access_notice, "_UNCONFIGURED", set())
     monkeypatch.setattr(access_notice, "_RESTRICTED", [])
 
@@ -138,10 +149,10 @@ def test_an_empty_answer_for_one_document_beats_the_source_wide_list() -> None:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.15")
-def test_record_data_cannot_name_its_own_readers() -> None:
+def test_a_built_record_keeps_the_access_member_a_connector_set() -> None:
     raw = {"id": "r1", "node_type": "record", "text": "t", "_governance": CLOSED}
-    assert "_governance" not in entity_from_record(raw).properties
-    assert "_governance" not in document_from_record(raw).properties
+    assert entity_from_record(raw).properties["_governance"] == CLOSED
+    assert document_from_record(raw).properties["_governance"] == CLOSED
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.13")
@@ -153,7 +164,7 @@ def test_a_source_without_a_path_says_that_its_list_is_not_applied(
 ) -> None:
     with caplog.at_level(logging.WARNING):
         assert access_notice.configured_access(None, source=source) is None
-        access_notice.note_unconfigured_access(source)
+        access_notice.note_unconfigured_access(f"{source}.access")
         listed = access_notice.configured_access(LISTED, source=source, applied=False)
     unset, unapplied = [record.getMessage() for record in caplog.records]
     assert f"{source}.access" in unset and f"{source}.access" in unapplied
@@ -177,3 +188,100 @@ def test_readers_removed_at_the_source_close_the_record() -> None:
     assert isinstance(snapshot, AccessSnapshot)
     assert (snapshot.access_public, snapshot.read_principals) == (False, ())
     assert snapshot.read_groups == ()
+
+
+def _listed(*roles: str) -> dict[str, Any]:
+    return {
+        "classification": "internal",
+        "access_public": False,
+        "access_read_roles": list(roles),
+        "access_markings": [],
+    }
+
+
+OWN = _listed("group:hr")
+#: ``(CONNECTOR_READERS, record properties, the member on the wire)``.
+READER_CASES: list[tuple[str | None, dict[str, Any], dict[str, Any] | None]] = [
+    (None, {}, None),
+    ("idm:administrator, usr:7", {}, _listed("idm:administrator", "usr:7")),
+    ("everybody", {}, _listed("idm:person")),
+    ("idm:administrator", {"_governance": OWN}, OWN),
+    ("idm:administrator", {"_governance": None}, CLOSED),
+    (None, {"_governance": "who knows"}, CLOSED),
+    ("idm:administrator", {"classification": "Restricted"}, CLOSED),
+]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
+@pytest.mark.parametrize(("readers", "extra", "sent"), READER_CASES)
+async def test_a_record_without_a_list_gets_the_connector_readers(
+    monkeypatch: pytest.MonkeyPatch,
+    readers: str | None,
+    extra: dict[str, Any],
+    sent: dict[str, Any] | None,
+) -> None:
+    if readers is not None:
+        monkeypatch.setenv(READERS_SETTING, readers)
+    sink = AcceptingSink()
+    record = Entity("r1", "record", {"name": "one", **extra})
+    await KnowledgeIngest(sink).submit(
+        bind("records-mcp", "records"), ChangeSet(entities=(record,))
+    )
+    (batch,) = sink.batches.values()
+    assert batch.records[0].payload.get("_governance") == sent
+    status = access_notice.access_status()
+    assert ("access_not_configured" in status) is (readers is None and not extra)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
+def test_without_readers_the_properties_are_handed_back_as_they_are() -> None:
+    properties = {"name": "one"}
+    assert with_readers(properties, None) is properties
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
+@pytest.mark.parametrize("value", ["a,,b", "everybody,idm:person", ",".join("r" * 257)])
+def test_a_reader_list_that_is_a_mistake_is_refused(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv(READERS_SETTING, value)
+    with pytest.raises(IngestError, match=READERS_SETTING):
+        configured_readers()
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
+async def test_the_sync_runner_keeps_what_a_source_says_about_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(READERS_SETTING, "idm:person")
+    items = [
+        {"id": "listed", "name": "a", "_governance": OWN},
+        {"id": "null", "name": "b", "_governance": None},
+        {"id": "text", "name": "c", "_governance": "who knows"},
+        {"id": "secret", "name": "d", "classification": "restricted"},
+    ]
+    sink = AcceptingSink()
+    runner = SourceSyncRunner(
+        connector="fixture-mcp",
+        server="fixture-mcp",
+        session=_Session(items),
+        ingest=KnowledgeIngest(sink),
+        checkpoints=_Checkpoints(),
+        contract=CONTRACT,
+    )
+    spec = IngestSourceSpec(
+        source_id="items",
+        record_type="FixtureItem",
+        tools=("fixture_list_items",),
+        records_path="data",
+        id_field="id",
+        title_field="name",
+    )
+    await runner.sync(spec, job_id="job-1")
+    sent = {
+        record.record_id: record.payload["_governance"]
+        for batch in sink.batches.values()
+        for record in batch.records
+    }
+    assert sent == {"listed": OWN, "null": CLOSED, "text": CLOSED, "secret": CLOSED}
+    assert record_digest(items[0]) != record_digest({**items[0], "_governance": {}})

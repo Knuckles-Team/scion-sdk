@@ -474,7 +474,7 @@ class GraphQLDocumentConnector(LoadConnector, PollConnector):
                 note_restricted_without_list("graphql_document")
                 access = ExternalAccess.quarantined()
             else:
-                note_unconfigured_access("graphql_document")
+                note_unconfigured_access("graphql_document.access")
         _validate_governance_classification(classification, access)
         retention = str(value.get("retention") or "").strip() or None
         legal_hold = value.get("legal_hold", False)

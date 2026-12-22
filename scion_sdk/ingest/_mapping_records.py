@@ -63,16 +63,15 @@ def slug(text: Any, *, default: str = "item") -> str:
 
 
 def entity_from_record(record: Mapping[str, Any]) -> Entity:
-    """An :class:`Entity` from ``{"id", "node_type", ...properties}``."""
+    """An :class:`Entity` from ``{"id", "node_type", ...properties}``.
+
+    A ``_governance`` member is passed on; a connector never hands this function
+    raw source data that could carry one of its own making.
+    """
     return Entity(
         id=read_field(record, "id"),
         node_type=read_field(record, "node_type"),
-        # Access never comes from record data.
-        properties={
-            k: v
-            for k, v in record.items()
-            if k not in _ENTITY_RESERVED and k != "_governance"
-        },
+        properties={k: v for k, v in record.items() if k not in _ENTITY_RESERVED},
     )
 
 
@@ -89,7 +88,7 @@ def relationship_from_record(record: Mapping[str, Any]) -> Relationship:
 
 def document_from_record(record: Mapping[str, Any]) -> Document:
     """A :class:`Document` from ``{"id", "text", "title"?, "source_uri"?, ...}``."""
-    reserved = {"id", "text", "title", "source_uri", "updated_at", "_governance"}
+    reserved = {"id", "text", "title", "source_uri", "updated_at"}
     return Document(
         id=read_field(record, "id"),
         text=read_field(record, "text"),

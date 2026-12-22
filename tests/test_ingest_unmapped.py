@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -63,7 +62,7 @@ async def test_a_result_counts_the_fields_the_pack_does_not_declare(
     assert first.unmapped_fields == {"DemoItem.colour": 2}
     assert "unmapped_fields" not in first.model_dump()
     assert found == {"DemoItem.colour": 4}
-    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    (warning,) = [r for r in caplog.records if r.name == unmapped_fields.__name__]
     assert "colour" in warning.getMessage()
     assert "private-red" not in caplog.text
 

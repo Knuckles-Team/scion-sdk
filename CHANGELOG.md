@@ -4,6 +4,14 @@
 
 ### Changed
 
+- `CONNECTOR_READERS` names who may read the records a connector sends without a
+  list of their own: entries as the engine holds them (`idm:<role>`,
+  `group:<id>`, `usr:<id>`), comma separated, or `everybody`. Without it nothing
+  changes. A changed value reaches a record when it is sent again. An
+  incremental sync skips unchanged records, so run each source once with
+  `SourceSyncRunner.sync(spec, mode="full")` after you change it
+  (SCION-CONNECTOR-CONTROL-R014.35).
+
 - **Breaking:** the access list of a source now travels in the record member
   `_governance`, the one the engine reads. A configured list is applied as
   configured: after the next import only the listed readers, and the engine's

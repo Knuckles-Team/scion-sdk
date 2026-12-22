@@ -90,6 +90,10 @@ def _properties(record: Mapping[str, Any], spec: IngestSourceSpec) -> dict[str, 
         value = record.get(field_name) if field_name else None
         if isinstance(value, _SCALARS):
             kept.setdefault(name, value)
+    # Whatever the source says about access goes on, readable or not; the
+    # request builder closes a record whose member cannot be read.
+    if "_governance" in record:
+        kept["_governance"] = record["_governance"]
     return kept
 
 

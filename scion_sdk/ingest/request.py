@@ -32,6 +32,7 @@ from scion_sdk.ingest.model import (
     IngestBinding,
     Relationship,
 )
+from scion_sdk.ingest.readers import configured_readers, with_readers
 from scion_sdk.ingest.records import document_entity
 from scion_sdk.ingest.unmapped import relation_domain
 from scion_sdk.privacy import PersistencePrivacyGuard
@@ -78,7 +79,10 @@ def _provenance(binding: IngestBinding, source_uri: str) -> SourceRecordProvenan
 
 
 def _record(
-    binding: IngestBinding, entity: Entity, guard: PersistencePrivacyGuard | None
+    binding: IngestBinding,
+    entity: Entity,
+    guard: PersistencePrivacyGuard | None,
+    readers: tuple[str, ...] | None,
 ) -> SourceRecord:
     if not entity.id or not entity.node_type:
         raise IngestError("every entity needs an id and a node_type")
@@ -88,7 +92,7 @@ def _record(
         record_id=entity.id,
         mapping_reference=binding.mapping_reference(entity.node_type),
         payload=_json_object(
-            entity.properties,
+            with_readers(entity.properties, readers),
             what=f"entity {entity.id!r}",
             guard=guard,
             record_class=entity.node_type,
@@ -171,7 +175,13 @@ def expand_nested(
             child = Entity(
                 id=f"{entity.id}/{name}",
                 node_type=declared.node_type,
-                properties=dict(value),
+                # A child of a governed record is read by the same readers.
+                properties={
+                    **{
+                        k: v for k, v in entity.properties.items() if k == "_governance"
+                    },
+                    **value,
+                },
                 updated_at=entity.updated_at,
                 source_uri=entity.source_uri,
             )
@@ -229,7 +239,8 @@ def build_request(
         else None
     )
     try:
-        records = [_record(binding, entity, guard) for entity in entities]
+        readers = configured_readers()
+        records = [_record(binding, entity, guard, readers) for entity in entities]
         relationships = [
             _relationship(binding, item, types=types, guard=guard)
             for item in (*changes.relationships, *nested_edges)
