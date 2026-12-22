@@ -48,6 +48,8 @@
 
 ### Fixed
 
+- A generated REST client refuses a redirect and names its target, instead of
+  reading the body as data.
 - `scion-connector check` reports, and `connector-release-digest` refuses, a
   class whose parents the engine holds disjoint (`CONTRADICTORY_PARENTS`). A
   released connector that starts is not checked.

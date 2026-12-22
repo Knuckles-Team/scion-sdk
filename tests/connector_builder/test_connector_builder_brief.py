@@ -1294,3 +1294,25 @@ def test_check_fails_on_a_missing_gate_and_on_a_gate_violation(
     failed = cli.check_commands(tmp_path, Path(sys.executable))
     assert [name for name, _ in failed] == ["effects"]
     assert reason in failed[0][1]
+
+
+# spec: SCION-CONNECTOR-BUILDER-R053
+def test_a_redirect_is_refused_and_names_its_target_without_secrets(tmp_path):
+    httpx = pytest.importorskip("httpx")
+    client = _rest_tree(tmp_path)["noaa_hazards_connector/api/api_client_operations.py"]
+    module: dict = {}
+    exec(compile(client, "api_client_operations", "exec"), module)
+    userinfo = ":".join(("user", "pw"))
+    target = f"https://{userinfo}@moved.example/v2/stations?token=t0k"
+    for status in (301, 302, 303, 307, 308):
+        for headers, place in (
+            ({"location": target}, "moved.example/v2/stations"),
+            ({"location": "/v2/stations?token=t0k"}, "/v2/stations"),
+            ({}, "no Location"),
+        ):
+            reply = httpx.Response(status, headers=headers, text="<html>")
+            with pytest.raises(module["RefusalError"]) as error:
+                module["_send"](lambda reply=reply: reply)
+            message = str(error.value)
+            assert f"({status}) to {place};" in message, message
+            assert "t0k" not in message and "pw" not in message

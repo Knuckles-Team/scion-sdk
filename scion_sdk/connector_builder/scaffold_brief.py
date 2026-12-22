@@ -1386,6 +1386,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
             if used
         ],
         "from typing import Any",
+        "from urllib.parse import urlsplit",
         "",
         "import httpx",
         "from scion_sdk.exceptions import RefusalError",
@@ -1451,6 +1452,17 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
     parts += _raise_refusal(
         "        ", "INVALID_ARGUMENT", _REST_REFUSAL_WHEN["INVALID_ARGUMENT"]
     )
+    # A redirect is not followed and its body is no data. The refusal names the
+    # target without the query and without any credential in the address.
+    parts += [
+        "    if response is not None and 300 <= status < 400 and status != 304:",
+        '        target = urlsplit(response.headers.get("location") or "")',
+        '        place = f"{target.hostname or \'\'}{target.path}" or "no Location"',
+        "        raise RefusalError(",
+        '            "UPSTREAM_UNAVAILABLE",',
+        '            f"the upstream redirected ({status}) to {place}; not followed",',
+        "        )",
+    ]
     parts += ["    if response is None or status >= 400:"]
     parts += _raise_refusal(
         "        ",
