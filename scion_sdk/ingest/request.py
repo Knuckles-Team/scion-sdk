@@ -156,13 +156,16 @@ def _child_properties(
 ) -> dict[str, Any]:
     """The properties of a nested record; its parent alone says who reads it.
 
-    A nested value that brings its own access member under a parent without one
-    is closed.
+    A nested value is closed when its parent has no access member and either the
+    value brings one or the parent is called confidential or restricted.
     """
     child = dict(value)
     if "_governance" in parent:
         child["_governance"] = parent["_governance"]
-    elif "_governance" in child:
+    elif "_governance" in child or str(parent.get("classification")).lower() in (
+        "confidential",
+        "restricted",
+    ):
         child["_governance"] = None
     return child
 

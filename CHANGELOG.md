@@ -9,10 +9,11 @@
 
 - `CONNECTOR_READERS` names who may read the records a connector sends without a
   list of their own: entries as the engine holds them (`idm:<role>`,
-  `group:<id>`, `usr:<id>`), comma separated, or `everybody`. A raw source record
-  that carries `_governance` is quarantined by the sync runner. Do not pass raw
-  source data with that key to `entity_from_record` or `document_from_record`. Without it nothing
-  changes. A changed value reaches a record when it is sent again. An
+  `group:<id>`, `usr:<id>`), comma separated, or `everybody`. Without
+  `CONNECTOR_READERS` nothing changes, except that the sync runner quarantines a
+  raw source record that carries `_governance`, with or without the setting. Do
+  not pass raw source data with that key to `entity_from_record` or
+  `document_from_record`. A changed value reaches a record when it is sent again. An
   incremental sync skips unchanged records, so run each source once with
   `SourceSyncRunner.sync(spec, mode="full")` after you change it
   (SCION-CONNECTOR-CONTROL-R014.35).

@@ -292,7 +292,9 @@ CLAIMS_PUBLIC = {"_governance": {**OWN, "classification": "public"}, "name": "n"
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
-@pytest.mark.parametrize("parent", [{"_governance": CLOSED}, {}])
+@pytest.mark.parametrize(
+    "parent", [{"_governance": CLOSED}, {}, {"classification": "Confidential"}]
+)
 async def test_a_nested_value_cannot_name_its_readers(
     monkeypatch: pytest.MonkeyPatch, parent: dict[str, Any]
 ) -> None:
@@ -307,3 +309,19 @@ async def test_a_nested_value_cannot_name_its_readers(
     (batch,) = sink.batches.values()
     members = {r.record_id: r.payload["_governance"] for r in batch.records}
     assert members["r1/detail"] == CLOSED
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.35")
+async def test_the_child_of_a_classified_record_gets_no_default_readers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(READERS_SETTING, "idm:person")
+    nested = {"record.detail": NestedMapping("detail", "hasDetail")}
+    sink = AcceptingSink()
+    properties = {"classification": "restricted", "detail": {"name": "n"}}
+    await KnowledgeIngest(sink).submit(
+        bind("records-mcp", "records", nested=nested),
+        ChangeSet(entities=(Entity("r1", "record", properties),)),
+    )
+    (batch,) = sink.batches.values()
+    assert [r.payload["_governance"] for r in batch.records] == [CLOSED, CLOSED]
