@@ -29,7 +29,11 @@ from scion_sdk.artifacts.schema_size import (
     composed_schema_bytes,
     oversized_member,
 )
-from scion_sdk.artifacts.seed_shape import check_seed_tools
+from scion_sdk.artifacts.seed_shape import (
+    check_seed_tools,
+    is_old_seed_file,
+    seed_parts,
+)
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.pack_declaration import ConnectorPackDeclaration
 from scion_sdk.manifest.resource_descriptor import (
@@ -40,7 +44,6 @@ from scion_sdk.manifest.sources import IngestSourceDeclaration
 from scion_sdk.ports.artifact_kind import ArtifactKind
 from scion_sdk.ports.errors import (
     MalformedArtifactError,
-    SchemaTooLargeError,
 )
 from scion_sdk.ports.session import McpSession, TransportEndpoint
 from scion_sdk.ports.sink import CapturedConnectorPack
@@ -68,11 +71,15 @@ def _pack_uri(entry: CapturedArtifact) -> str:
     return f"seed://{match.group('part')}" + (f"/{number}" if number else "")
 
 
-def _check_schema_members(entries: Sequence[CapturedArtifact]) -> tuple[str, ...]:
-    """Report the individuals of the schema members and refuse a schema too large.
+def _check_schema_members(
+    entries: Sequence[CapturedArtifact],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The individuals of the schema members and the schemas too large to project.
 
-    An individual stops nothing: the states of a state machine are individuals
-    and still vocabulary (SCION-CONNECTOR-CONTROL-R999.4).
+    Neither stops the pack. The states of a state machine are individuals and
+    still vocabulary. The engine imports a pack whose schema is over its bound
+    and leaves only the projection of that schema out
+    (SCION-CONNECTOR-CONTROL-R999.4).
     """
     by_scheme: dict[str, list[tuple[str, str]]] = {"ontology": [], "shapes": []}
     for entry in entries:
@@ -82,32 +89,40 @@ def _check_schema_members(entries: Sequence[CapturedArtifact]) -> tuple[str, ...
     findings = schema_member_findings([m for ms in by_scheme.values() for m in ms])
     for finding in findings:
         _logger.warning("%s", finding)
+    unprojected: list[str] = []
     for scheme, members in by_scheme.items():
+        size = composed_schema_bytes(members)
         member = oversized_member(members)
-        if member is not None:
-            raise SchemaTooLargeError(
-                f"ATTACH_PACK_SCHEMA_TOO_LARGE: {scheme} member '{member}' exceeds "
-                f"{MAX_SCHEMA_DOCUMENT_BYTES} bytes"
-            )
-        if composed_schema_bytes(members) > MAX_SCHEMA_DOCUMENT_BYTES:
-            raise SchemaTooLargeError(
-                f"ATTACH_PACK_SCHEMA_TOO_LARGE: composed {scheme} projection exceeds "
-                f"{MAX_SCHEMA_DOCUMENT_BYTES} bytes"
-            )
-    return tuple(findings)
+        if member is None and size <= MAX_SCHEMA_DOCUMENT_BYTES:
+            continue
+        largest = "" if member is None else f"; member {member} alone is over it"
+        unprojected.append(
+            f"{scheme}: {size} bytes composed, bound {MAX_SCHEMA_DOCUMENT_BYTES}"
+            f"{largest}; the schema is not projected"
+        )
+        _logger.warning("%s", unprojected[-1])
+    return tuple(findings), tuple(unprojected)
 
 
 def _check_seed_total(entries: Sequence[CapturedArtifact]) -> None:
     """Refuse a pack whose seed parts together exceed the total knob (R936.7)."""
-    total = sum(
-        len(entry.body.encode())
-        for entry in entries
-        if entry.kind == "resource" and entry.uri.startswith("seed://")
-    )
+    total = sum(len(entry.body.encode()) for entry in seed_parts(entries))
     if total > seed_max_total_bytes():
         raise MalformedArtifactError(
             f"SEED_TOO_LARGE: the seed parts total {total} bytes, over {SEED_MAX_TOTAL_BYTES_ENV}"
         )
+
+
+def _note_old_seed_files(entries: Sequence[CapturedArtifact]) -> None:
+    """Say once that a single seed file is kept and not imported (R936.8)."""
+    for entry in entries:
+        if entry.kind == "resource" and is_old_seed_file(entry.uri):
+            _logger.warning(
+                "%s is the single seed file of an older release: it is kept as a "
+                "document of the pack and not imported. The seed of this connector "
+                "comes with its next release.",
+                entry.uri,
+            )
 
 
 _RESOURCE_KINDS = {
@@ -145,7 +160,7 @@ def _entry_kind(entry: CapturedArtifact) -> PackEntryKind:
     if kind_name == "resource":
         pack_kind = (
             PackEntryKind.RESOURCE
-            if uri == RESOURCES_URI
+            if uri == RESOURCES_URI or is_old_seed_file(uri)
             else _RESOURCE_KINDS.get(uri.partition("://")[0])
         )
         if pack_kind is None:
@@ -243,9 +258,10 @@ async def build_content_pack(
     _require_unique_uris(entries)
     _validate_resource_descriptors(entries)
     entries = _scope_imports(entries)
-    individuals = _check_schema_members(entries)
+    individuals, unprojected = _check_schema_members(entries)
     _check_seed_total(entries)
     check_seed_tools(entries)
+    _note_old_seed_files(entries)
     contract_entries = _source_contract_entries(entries, connector, declaration)
     if declaration is None:
         _check_contract_transports(contract_entries)
@@ -272,6 +288,7 @@ async def build_content_pack(
         ),
         unmapped_resources=_unmapped_resources(entries),
         schema_individuals=individuals,
+        unprojected_schemas=unprojected,
         unread_resources=tuple(
             item for kind in kinds for item in getattr(kind, "unread", ())
         ),

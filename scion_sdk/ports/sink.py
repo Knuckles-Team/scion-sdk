@@ -30,6 +30,9 @@ class CapturedConnectorPack:
     unmapped_resources: tuple[str, ...] = ()
     #: Individuals in ontology or shapes members, by file and name; reported only.
     schema_individuals: tuple[str, ...] = ()
+    #: One line with its sizes for each schema over the engine's bound. The pack
+    #: imports; the engine leaves the projection of that schema out.
+    unprojected_schemas: tuple[str, ...] = ()
     #: Resources of the server that are no packaged content; never read.
     unread_resources: tuple[str, ...] = ()
 

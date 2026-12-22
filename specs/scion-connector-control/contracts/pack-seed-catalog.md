@@ -32,7 +32,7 @@ A caller without an engine uses `read_surface_contracts` of the SDK. No reader d
 
 ## Refusal codes
 
-`ATTACH_PACK_SCHEMA_TOO_LARGE` at the pack build; `ATTACH_PACK_SCHEMA_INSTANCE_DATA` is reported by the pack build and refuses nothing before SCION-CONNECTOR-CONTROL-R999.9; `SEED_TOO_LARGE` for a seed over its bounds; `SEED_SHACL_VIOLATION` from the engine for a seed that breaks a core shape; `SEED_DOMAIN_PREDICATE`, `SEED_BLANK_NODE`, `SEED_NOT_TURTLE` and `SEED_BULK_DATA` for a seed file.
+A schema over its bound is reported with its size by the pack build and refuses nothing, the engine leaves its projection out; `ATTACH_PACK_SCHEMA_INSTANCE_DATA` is reported by the pack build and refuses nothing before SCION-CONNECTOR-CONTROL-R999.9; `SEED_TOO_LARGE` for a seed over its bounds; `SEED_SHACL_VIOLATION` from the engine for a seed that breaks a core shape; `SEED_DOMAIN_PREDICATE`, `SEED_BLANK_NODE`, `SEED_NOT_TURTLE` and `SEED_BULK_DATA` for a seed file.
 
 ## Authoritative types
 

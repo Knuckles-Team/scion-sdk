@@ -4,6 +4,11 @@
 
 ### Changed
 
+- A connector release that serves the single seed file `seed://<name>/seed.ttl`
+  still imports: the file is kept as a document of the pack and is not imported as
+  a seed (SCION-CONNECTOR-CONTROL-R936.8).
+- A schema over the engine's bound no longer stops a pack build. The captured
+  pack names it with its size in `unprojected_schemas` (SCION-CONNECTOR-CONTROL-R999.4).
 - The connector builder gives each ontology class the one catalog parent that fits
   it. Before, it added `core:Concept`, which contradicts most other parents.
 - A generated README opens with the description of the brief, names the systems the

@@ -13,7 +13,6 @@ from scion_sdk.artifacts.schema_size import (
     oversized_member,
 )
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
-from scion_sdk.ports.errors import SchemaTooLargeError
 
 SERVER = ServerIdentity(name="demo", version="1")
 HEAD = "@prefix x: <urn:x#> .\n"
@@ -43,7 +42,7 @@ def test_composed_size_equals_the_engine_projection() -> None:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.4")
-def test_an_oversized_composed_schema_fails_the_build() -> None:
+def test_an_oversized_composed_schema_is_named_with_its_size() -> None:
     # Many small members stay under the member bound and exceed the composed bound.
     def member(n: int) -> CapturedArtifact:
         triples = "".join(
@@ -61,11 +60,11 @@ def test_an_oversized_composed_schema_fails_the_build() -> None:
 
     members = [member(n) for n in range(8)]
     assert all(len(m.body.encode()) < MAX_SCHEMA_DOCUMENT_BYTES for m in members)
-    with pytest.raises(SchemaTooLargeError) as error:
-        _check_schema_members(members)
-    assert error.value.code == "ATTACH_PACK_SCHEMA_TOO_LARGE"
-    assert "composed ontology projection" in str(error.value)
-    _check_schema_members(members[:2])
+    _, (notice,) = _check_schema_members(members)
+    size = composed_schema_bytes((m.uri, m.body) for m in members)
+    assert notice.startswith(f"ontology: {size} bytes composed, bound ")
+    assert str(MAX_SCHEMA_DOCUMENT_BYTES) in notice and "not projected" in notice
+    assert _check_schema_members(members[:2])[1] == ()
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.4")
