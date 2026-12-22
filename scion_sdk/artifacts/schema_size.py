@@ -5,13 +5,15 @@ the ``ontology`` members and, apart, of the ``shapes`` members at 2 MiB
 (``MEDULLA-TYPED-PACKS-R061``). Each member is parsed on its own, its blank nodes are
 scoped by the SHA-256 of its URI (``s<hex>_<label>``), and the statements of all
 members are deduplicated and sorted, one ``<triple> .`` line each. This module builds
-that text with pyoxigraph, the parser and N-Triples writer family the engine uses, so
-the byte count equals the engine's.
+that text with pyoxigraph, the parser and N-Triples writer family the engine uses.
+The parser gives an unnamed blank node a random label of up to 32 hex digits; it is
+counted at its full width, so the same members always give the same count.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Iterable
 
 import pyoxigraph
@@ -21,9 +23,16 @@ __all__ = ["MAX_SCHEMA_DOCUMENT_BYTES", "composed_schema_bytes", "oversized_memb
 MAX_SCHEMA_DOCUMENT_BYTES = 2 << 20
 
 
+#: A label the parser made: a random 128-bit number in hex, leading zeros cut.
+_RANDOM_LABEL = re.compile(r"[0-9a-f]{20,32}")
+
+
 def _scoped[Term](term: Term, scope: str) -> Term | pyoxigraph.BlankNode:
     if isinstance(term, pyoxigraph.BlankNode):
-        return pyoxigraph.BlankNode(f"s{scope}_{term.value}")
+        label = term.value
+        if _RANDOM_LABEL.fullmatch(label):
+            label = label.rjust(32, "0")
+        return pyoxigraph.BlankNode(f"s{scope}_{label}")
     return term
 
 

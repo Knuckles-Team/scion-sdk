@@ -6,6 +6,7 @@ import logging
 
 import pytest
 
+from scion_sdk.artifacts import pack
 from scion_sdk.artifacts.pack import (
     _check_seed_total,
     _entry_content,
@@ -20,6 +21,7 @@ from scion_sdk.artifacts.seed_shape import (
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.seed_graph import SeedGraphError
 from scion_sdk.ontology_namespaces import CORE_NAMESPACE
+from scion_sdk.ports.errors import MalformedArtifactError
 
 SERVER = ServerIdentity(name="demo", version="1.0.0")
 #: A tool without a name and a category, which a seed part must not hold.
@@ -42,11 +44,13 @@ def test_the_old_seed_file_is_a_document_of_the_pack(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     entry = _entry("seed://demo/seed.ttl")
-    monkeypatch.setenv("SCION_SEED_MAX_TOTAL_BYTES", "1")
+    monkeypatch.setattr(pack, "seed_max_total_bytes", lambda: 1)
     part = _entry("seed://demo/catalog.ttl")
     assert seed_parts([entry, part]) == [part]
     check_seed_tools([entry])
     _check_seed_total([entry])
+    with pytest.raises(MalformedArtifactError, match="SEED_TOO_LARGE"):
+        _check_seed_total([part])
     content = _entry_content(entry)
     assert content.kind == "resource"
     assert content.uri == "seed://demo/seed.ttl"

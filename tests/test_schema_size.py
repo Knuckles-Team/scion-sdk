@@ -37,6 +37,11 @@ def test_composed_size_equals_the_engine_projection() -> None:
         [("ontology://c/a.ttl", blank), ("ontology://c/b.ttl", blank)]
     )
     assert both == 2 * composed_schema_bytes([("ontology://c/a.ttl", blank)])
+    # A random label counts at its full width, so every parse gives one size.
+    assert (
+        len({composed_schema_bytes([("ontology://c/a.ttl", blank)]) for _ in range(50)})
+        == 1
+    )
     # The scoped label is `s<64 hex>_<label>`: 66 characters before the parser's label.
     assert hashlib.sha256(b"ontology://c/a.ttl").hexdigest()
 
