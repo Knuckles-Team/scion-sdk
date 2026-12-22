@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 
 import pytest
@@ -38,10 +39,10 @@ def test_a_server_of_a_connector_without_content_is_refused(
 ) -> None:
     package = _connector(tmp_path, "bare_content_mcp", "")
     monkeypatch.syspath_prepend(str(tmp_path))
-    import bare_content_mcp.server  # type: ignore[import-not-found]
+    server = importlib.import_module("bare_content_mcp.server")
 
     with pytest.raises(ValueError, match="CONNECTOR_CONTENT_MISSING"):
-        bare_content_mcp.server.build()
+        server.build()
     found = check_connector_contract._content_violations(package)
     assert len(found) == 1 and "CONNECTOR_CONTENT_MISSING" in found[0]
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from live_engine import live_ingest
 
 # The SDK and fixture server are imported inside the fixtures that use them:
 # importing them here costs several seconds of pydantic model building for every
@@ -142,3 +143,7 @@ def sqlite_dsn(tmp_path) -> str:
             """
         )
     return f"sqlite:///{path}"
+
+
+#: Fixtures of a helper module that every test may ask for by name.
+__all__ = ["live_ingest"]

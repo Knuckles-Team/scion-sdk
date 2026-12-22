@@ -123,7 +123,7 @@ def check_session_paths(session: Any) -> None:
         refuse_dot_segments(str(url))
         return prepare(request)
 
-    prepare_request.checks_paths = True  # type: ignore[attr-defined]
+    prepare_request.__dict__["checks_paths"] = True
     session.prepare_request = prepare_request
 
 

@@ -23,7 +23,7 @@ pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R974")
 
 def _table(monkeypatch: pytest.MonkeyPatch, table: dict[str, Any]) -> None:
     module = types.ModuleType("shop.connector_contracts")
-    module.CONSEQUENCES = table  # type: ignore[attr-defined]
+    vars(module)["CONSEQUENCES"] = table
     monkeypatch.setitem(sys.modules, "shop", types.ModuleType("shop"))
     monkeypatch.setitem(sys.modules, "shop.connector_contracts", module)
 

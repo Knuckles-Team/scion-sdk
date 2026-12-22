@@ -25,7 +25,9 @@ class _Api:
 
     def names(self) -> list[str]:
         """GET /names: the names."""
-        return "one"  # type: ignore[return-value]
+        # A client that answers with the wrong type.
+        answer: Any = "one"
+        return answer
 
 
 def _serve(api: _Api, **options: Any) -> FastMCP:

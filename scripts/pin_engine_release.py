@@ -15,7 +15,7 @@ import argparse
 import ast
 import json
 import re
-import subprocess  # nosec B404
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -99,7 +99,7 @@ def write_pin(root: Path, revision: str) -> None:
 
 
 def _run(*command: str) -> str:
-    return subprocess.run(  # nosec B603
+    return subprocess.run(
         command, cwd=ROOT, check=True, capture_output=True, text=True
     ).stdout
 

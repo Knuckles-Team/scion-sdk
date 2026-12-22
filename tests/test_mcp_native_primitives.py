@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastmcp import Client
 
-from scion_sdk.artifacts.pack import build_content_pack
+from scion_sdk.artifacts.pack import CapturedConnectorPack, build_content_pack
 from scion_sdk.artifacts.resources import ResourceArtifactKind
 from scion_sdk.artifacts.skills import SkillArtifactKind
 from scion_sdk.mcp.content import ConnectorContent
@@ -89,7 +89,7 @@ async def test_native_status_does_not_block_packaged_content_capture(
 async def test_a_resource_that_is_no_packaged_content_is_named_and_never_read(
     uri: str,
 ) -> None:
-    async def pack_of(live: bool):  # type: ignore[no-untyped-def]
+    async def pack_of(live: bool) -> CapturedConnectorPack:
         _, mcp, _ = create_mcp_server("native-mcp", version="1.0.0", command_args=[])
 
         @mcp.resource("ontology://demo-agent/demo.ttl", mime_type="text/turtle")

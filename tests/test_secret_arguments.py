@@ -120,7 +120,8 @@ async def test_a_manifest_entry_declares_a_method_tools_secrets() -> None:
         ],
     )
     (tool,) = await server.list_tools()
-    assert tool.meta[SECRET_ARGUMENTS_META_KEY] == ["password"]  # type: ignore[index]
+    assert tool.meta is not None
+    assert tool.meta[SECRET_ARGUMENTS_META_KEY] == ["password"]
 
 
 async def test_a_failing_class_function_or_shaping_logs_no_argument(

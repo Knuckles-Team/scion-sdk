@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import subprocess
 import sys
 import zipfile
@@ -12,7 +13,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import source_links  # noqa: E402
+source_links = importlib.import_module("source_links")
 
 SOURCE = "https://github.com/example/demo"
 COMMIT = "a" * 40

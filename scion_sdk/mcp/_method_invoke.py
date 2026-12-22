@@ -322,7 +322,7 @@ def _typed_tool(
     if method is not None and (classify := _declared_by_call(method)) is not None:
         effect_by_call(classify)(_tool)
     # The conformance kit calls the connector's own method tools.
-    _tool.__scion_method__ = method_name  # type: ignore[attr-defined]
+    _tool.__dict__["__scion_method__"] = method_name
     _tool.__signature__ = inspect.Signature(  # type: ignore[attr-defined]
         ordered, return_annotation=returns
     )

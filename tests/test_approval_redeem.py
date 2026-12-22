@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 
 from scion_sdk.identity import ActorContext, ActorType, use_actor
@@ -233,7 +234,9 @@ async def test_without_an_issuer_a_destructive_tool_names_the_settings() -> None
     async with Client(server) as client:
         with pytest.raises(Exception, match="approval_verifier_unconfigured") as raised:
             await client.call_tool("wipe", {}, meta={APPROVAL_META_KEY: _proof()})
-    assert raised.value.error.data["configure"] == CONFIGURE_HINT  # type: ignore[attr-defined]
+    error = raised.value
+    assert isinstance(error, MCPError)
+    assert error.error.data["configure"] == CONFIGURE_HINT
 
 
 _SETTINGS = {

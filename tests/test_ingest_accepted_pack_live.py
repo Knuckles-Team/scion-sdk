@@ -10,7 +10,7 @@ from typing import Any
 
 import msgpack
 import pytest
-from live_engine import (  # noqa: F401
+from live_engine import (
     _LIVE,
     _SECRET,
     _SIGNER_KEY,
@@ -18,7 +18,6 @@ from live_engine import (  # noqa: F401
     PRINCIPAL,
     TENANT,
     _context,
-    live_ingest,
     scoped_client,
 )
 from medulla import MedullaClient
@@ -201,7 +200,7 @@ async def _checked_by(scopes: list[str]) -> Any:
         await client.close()
 
 
-def test_a_record_is_stored_under_the_accepted_pack_and_no_other(live_ingest):  # noqa: F811
+def test_a_record_is_stored_under_the_accepted_pack_and_no_other(live_ingest):
     _provision()
     binding = ContractSource().bind(CONNECTOR, "tickets", connector_version="2")
     strict = ContractSource().bind(
@@ -267,7 +266,7 @@ async def _stored_body(name: str) -> dict[str, Any]:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R973")
-def test_the_engine_returns_the_two_dispatch_facts_of_a_tool(live_ingest):  # noqa: F811
+def test_the_engine_returns_the_two_dispatch_facts_of_a_tool(live_ingest):
     server = ServerIdentity(name=CONNECTOR, version="1.0.0")
     entry = _entry_content(_tool_entry(_DISPATCH_TOOL, server))
     _provision()

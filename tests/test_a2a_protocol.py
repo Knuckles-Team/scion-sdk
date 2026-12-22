@@ -1161,11 +1161,11 @@ async def test_a_blocked_address_is_not_sent() -> None:
 async def test_a_task_with_null_fields_is_polled_and_its_reply_read() -> None:
     nulls = {"artifacts": None, "history": None, "contextId": None}
 
-    def on_send(*_):  # type: ignore[no-untyped-def]
+    def on_send(*_: object) -> dict[str, object]:
         status = {"state": "submitted", "message": None}
         return {"result": {"id": "t1", "status": status, **nulls}}
 
-    def on_poll(*_):  # type: ignore[no-untyped-def]
+    def on_poll(*_: object) -> dict[str, object]:
         reply = {"role": "agent", "parts": [{"text": "done"}], "metadata": None}
         status = {"state": "completed", "message": None}
         return {"result": {"id": "t1", "status": status, "history": [reply]}}

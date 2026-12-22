@@ -9,7 +9,6 @@ import copy
 from typing import Any
 
 import pytest
-from live_engine import live_ingest  # noqa: F401
 from live_pack import enroll, import_pack, importer_client
 from medulla import MedullaClient
 
@@ -49,7 +48,7 @@ async def _contract(client: MedullaClient) -> set[tuple[str, str]]:
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R067")
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R067.8")
-async def test_declaration_to_engine_pack_end_to_end(live_ingest, tmp_path) -> None:  # noqa: F811
+async def test_declaration_to_engine_pack_end_to_end(live_ingest, tmp_path) -> None:
     enroll()
     client = await importer_client()
     try:

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
-from fastmcp import Client
-from live_engine import live_ingest  # noqa: F401
+from fastmcp import Client, FastMCP
 from live_pack import enroll, import_pack, importer_client
+from medulla.generated.connector_pack import PackEntry
 
 from scion_sdk.artifacts.pack import build_connector_content_pack
 from scion_sdk.artifacts.seed_shape import check_seed_tools
@@ -63,7 +64,7 @@ def _content(root: Path) -> ConnectorContent:
     return ConnectorContent("pack-mcp", root, "1.0.0")
 
 
-def _server(root: Path):  # type: ignore[no-untyped-def]
+def _server(root: Path) -> FastMCP[object]:
     return create_mcp_server(
         "pack-mcp", version="1.0.0", command_args=[], content=_content(root)
     )[1]
@@ -189,7 +190,7 @@ def test_contracts_and_catalog_files_ship_as_seed_catalog_and_the_pack_ontology_
         build_connector_content_pack(_content(_package(tmp_path / "pkg")))
     )
 
-    def body(entry) -> bytes:  # type: ignore[no-untyped-def]
+    def body(entry: PackEntry) -> bytes:
         return pack.archive.data[
             entry.body.offset : entry.body.offset + entry.body.length
         ]
@@ -308,7 +309,7 @@ def test_catalog_over_eight_mib_round_trips_in_numbered_sub_parts(
     assert declared <= roundtrip
 
 
-async def _uris(server) -> set[str]:  # type: ignore[no-untyped-def]
+async def _uris(server: FastMCP[object]) -> set[str]:
     async with Client(server) as client:
         return {str(r.uri) for r in await client.list_resources()}
 
@@ -371,7 +372,9 @@ def _old_form_package(root: Path, connector: str) -> Path:
     return root
 
 
-def _answer(rows, connector: str):  # type: ignore[no-untyped-def]
+def _answer(
+    rows: Iterable[tuple[str, str, str, str]], connector: str
+) -> list[tuple[str, str, int, str]]:
     """The rows of one connector, without its name in the node addresses."""
     return [
         (
@@ -387,7 +390,7 @@ def _answer(rows, connector: str):  # type: ignore[no-untyped-def]
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999")
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.8")
 async def test_contracts_have_one_answer_in_both_pack_forms(
-    live_ingest,  # noqa: F811
+    live_ingest,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
