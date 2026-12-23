@@ -150,3 +150,8 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
   - Outcome: The test must build a brief with three good links and load one brief for each refusal.
   - Refusal triggers: LINK_CONTRACT_UNKNOWN, LINK_ROLE_CLASS_MISMATCH, LINK_EDGE_TARGET_INVALID.
   - Accept: `pytest tests/test_builder_link_edges.py::test_a_link_outside_the_registry_is_refused_at_load -q`.
+- [ ] T138 [US7] SCION-CONNECTOR-BUILDER-R048.10 Replace written prompts by roles with a checked plan.
+  - Files: `scion_sdk/connector_builder/agents.py`, new: `tests/connector_builder/test_agent_replacement.py`.
+  - Outcome: The command must remove a prompt only when its tools, its callers and its text each have a named place.
+  - Refusal triggers: AGENT_TOOL_UNCOVERED, AGENT_REPLACEMENT_MISSING, AGENT_TEXT_UNPLACED, AGENT_MIXED_WITHOUT_REASON.
+  - Accept: `pytest tests/connector_builder/test_agent_replacement.py::test_a_written_prompt_goes_only_with_a_named_replacement -q`.

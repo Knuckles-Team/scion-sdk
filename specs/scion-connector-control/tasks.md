@@ -674,6 +674,42 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Out of scope: the specs of the five connectors.
   - Docs: none.
   - Accept: `uv run pytest tests/test_caller_only_migration.py -q`.
+- [ ] T485 [US1] SCION-CONNECTOR-CONTROL-R020.6 One list of operations feeds the tools.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The list must hold each upstream operation once.
+  - Refusal triggers: CONNECTOR_OPERATION_PATH_MISSING.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_each_source_gives_the_same_operations -q`.
+- [ ] T444 [US1] SCION-CONNECTOR-CONTROL-R020.7 A table groups the operations by resource.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The function must return one tool for each resource.
+  - Refusal triggers: CONNECTOR_TOOL_NAME_COLLISION.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_the_grouping_is_fixed_by_the_input -q`.
+- [ ] T445 [US1] SCION-CONNECTOR-CONTROL-R020.8 Each method has its own effect, parameters and approval.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: Arbora and the SDK must judge the call by the named method alone.
+  - Refusal triggers: METHOD_UNKNOWN, INPUT_INVALID, APPROVAL_REQUIRED.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_each_method_is_judged_alone -q`.
+- [ ] T446 [US1] SCION-CONNECTOR-CONTROL-R020.9 The tool as a whole shows its strongest effect.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The hints must never be weaker than one method of the tool.
+  - Refusal triggers: none.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_the_hint_is_the_strongest_effect -q`.
+- [ ] T447 [US1] SCION-CONNECTOR-CONTROL-R020.10 Each operation is reached by exactly one tool and method.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The census must name one tool and one method for each operation.
+  - Refusal triggers: SURFACE_REACHABILITY.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_each_operation_has_one_way -q`.
+- [ ] T448 [US1] SCION-CONNECTOR-CONTROL-R020.11 A tool written by hand stays whole, and the old forms go.
+  - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
+  - Outcome: The server must serve derived tools and unchanged hand-written tools only.
+  - Refusal triggers: CONNECTOR_DECLARATION_INVALID.
+  - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
+  - Accept: `pytest tests/test_condensed_surface.py::test_a_tool_written_by_hand_stays_whole -q`.
 - [ ] T449 [US1] SCION-CONNECTOR-CONTROL-R962.1 add `ChannelSpec`, `declare_channel` and the `channels` list in the handshake resource. Bind the spec test. Bound test: `tests/channel/test_channel_spec.py::test_declared_channels_appear_in_the_handshake_beside_the_scope_registry`.
 - [ ] T450 [US1] SCION-CONNECTOR-CONTROL-R962.2 add the channel session runtime, the replay ring and the transition function. Bind the session test. Bound test: `tests/channel/test_channel_session.py::test_sequence_replay_backpressure_and_heartbeat`.
 - [ ] T451 [US1] SCION-CONNECTOR-CONTROL-R962.3 add `open_channel` and `ChannelClient`, and bind the client test. Bound test: `tests/channel/test_channel_client.py::test_client_relays_resumes_once_and_refuses_undeclared_kinds`.
