@@ -253,9 +253,7 @@ def compose_readiness(
             return Readiness(
                 ready=False, detail=detail, lifecycle_state=LifecycleState.BACKOFF
             )
-        return Readiness(
-            ready=base.ready, detail=detail, lifecycle_state=base.lifecycle_state
-        )
+        return Readiness(ready=base.ready, detail=detail, lifecycle_state=base.state)
 
     return composed
 

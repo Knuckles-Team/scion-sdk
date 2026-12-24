@@ -26,13 +26,10 @@ less than the package declares is how provisioning drifts.
 from __future__ import annotations
 
 import asyncio
-import copy
 import json
-import logging
 from collections.abc import Callable
-from contextlib import suppress
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -41,7 +38,6 @@ from fastmcp.resources import FileResource, Resource, TextResource
 from fastmcp.skills.provider import SkillsDirectoryProvider
 from pydantic import AnyUrl, Field
 
-from scion_sdk.error_text import ErrorText, error_text
 from scion_sdk.manifest.prompt_source import prompt_document
 from scion_sdk.manifest.release_digest import (
     ReleaseDigestError,
@@ -60,6 +56,7 @@ from scion_sdk.mcp._content_prompts import (
 )
 from scion_sdk.mcp._content_seed_files import check_seed_predicates, seed_file_triples
 from scion_sdk.mcp.prompt_pack_meta import ContentError
+from scion_sdk.mcp.seed_machine import SeedState, ServerSeed
 
 __all__ = [
     "DIGEST_META_KEY",
@@ -337,19 +334,9 @@ def register_connector_content(
 
 #: Metadata key carrying a served contract resource's SHA-256 digest (R068.5).
 DIGEST_META_KEY = "scion/digest"
-_logger = logging.getLogger(__name__)
 _SEED_NS = "urn:scion:seed:"
-_SEED_DIGESTS: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
-_SEED_URIS: WeakKeyDictionary[Any, frozenset[str]] = WeakKeyDictionary()
-_SEED_SOURCES: WeakKeyDictionary[
-    Any, tuple[ConnectorContent, Callable[[], list[dict[str, Any]]]]
-] = WeakKeyDictionary()
-#: Why the last build of a server's seed failed.
-_SEED_FAILURES: WeakKeyDictionary[Any, ErrorText] = WeakKeyDictionary()
-#: The data-resource descriptors the served seed was built from.
-_SEED_BUILT_FROM: WeakKeyDictionary[Any, list[dict[str, Any]]] = WeakKeyDictionary()
-#: The failure the log and the handshake instructions name at present.
-_SEED_REPORTED: WeakKeyDictionary[Any, ErrorText] = WeakKeyDictionary()
+#: The seed of each server that declares one.
+_SEEDS: WeakKeyDictionary[Any, ServerSeed] = WeakKeyDictionary()
 
 
 def _has_instance_data(content: ConnectorContent) -> bool:
@@ -457,78 +444,17 @@ def register_seed_resource(
     ``install_pending_seed`` serves the seed once the tool surface is registered.
     Returns whether the seed is served now.
     """
-    _SEED_SOURCES[mcp] = (content, source)
-    _SEED_BUILT_FROM.pop(mcp, None)
-    return _install_seed(mcp)
-
-
-def _install_seed(mcp: Any) -> bool:
-    """Build and serve the seed, unless it is served from the same descriptors.
-
-    A failed build withdraws the seed served before: it no longer describes
-    this server.
-    """
-    content, source = _SEED_SOURCES[mcp]
-    try:
-        descriptors = source()
-        if _SEED_BUILT_FROM.get(mcp) != descriptors:
-            resources, digest = _seed_resources(content, descriptors)
-            if _SEED_DIGESTS.get(mcp) != digest:
-                _serve_seed(mcp, resources)
-            _SEED_DIGESTS[mcp] = digest
-            _SEED_BUILT_FROM[mcp] = copy.deepcopy(descriptors)
-    except Exception as error:
-        # During the start a declared tool may not be registered yet;
-        # ``finish_seed`` reports what still fails at its end.
-        _withdraw_seed(mcp)
-        _SEED_FAILURES[mcp] = ErrorText(
-            *(f"seed not built: {text}" for text in error_text(error))
-        )
-        return False
-    _SEED_FAILURES.pop(mcp, None)
-    _report_seed(mcp)
-    return True
-
-
-def _serve_seed(mcp: Any, resources: list[TextResource]) -> None:
-    """Serve the resources and withdraw a seed resource the new emission no longer has."""
-    _withdraw_seed(mcp)
-    for resource in resources:
-        mcp.add_resource(resource)
-        _SEED_URIS[mcp] = _SEED_URIS.get(mcp, frozenset()) | {str(resource.uri)}
-
-
-def _withdraw_seed(mcp: Any) -> None:
-    """Serve no seed: neither its resources nor its digest."""
-    for uri in _SEED_URIS.pop(mcp, frozenset()):
-        with suppress(KeyError):
-            mcp.local_provider.remove_resource(uri)
-    _SEED_DIGESTS.pop(mcp, None)
-    _SEED_BUILT_FROM.pop(mcp, None)
-
-
-def _report_seed(mcp: Any) -> None:
-    """Make the log and the handshake instructions say what holds now, once."""
-    failure = _SEED_FAILURES.get(mcp)
-    reported = _SEED_REPORTED.pop(mcp, None)
-    if failure is not None:
-        _SEED_REPORTED[mcp] = failure
-    if failure == reported:
-        return
-    parts = mcp.instructions.split("\n\n") if mcp.instructions else []
-    if reported is not None:
-        parts = [part for part in parts if part != reported.client]
-    if failure is not None:
-        _logger.error("%s", failure.log)
-        parts.append(failure.client)
-    mcp.instructions = "\n\n".join(parts) or None
+    seed = _SEEDS.setdefault(mcp, ServerSeed())
+    seed.declare(source, partial(_seed_resources, content))
+    return seed.install(mcp, last=False)
 
 
 def install_pending_seed(mcp: Any) -> bool:
     """Serve the seed after the tool surface registers, when content deferred it."""
-    if mcp not in _SEED_SOURCES or mcp in _SEED_DIGESTS:
+    seed = _SEEDS.get(mcp)
+    if seed is None or seed.state is SeedState.SERVED:
         return False
-    return _install_seed(mcp)
+    return seed.install(mcp, last=False)
 
 
 def finish_seed(mcp: Any) -> str | None:
@@ -540,16 +466,16 @@ def finish_seed(mcp: Any) -> str | None:
     compares the descriptors, so a tool replaced under its name counts; the
     seed is emitted again only when they changed.
     """
-    if mcp not in _SEED_SOURCES or _install_seed(mcp):
-        return None
-    _report_seed(mcp)
+    seed = _SEEDS.get(mcp)
+    if seed is not None:
+        seed.install(mcp, last=True)
     return seed_failure(mcp)
 
 
 def seed_failure(mcp: Any) -> str | None:
     """Why this server serves no seed, for clients; ``None`` when nothing failed."""
-    failure = _SEED_FAILURES.get(mcp)
-    return None if failure is None else failure.client
+    seed = _SEEDS.get(mcp)
+    return seed.failure.client if seed is not None and seed.failure else None
 
 
 async def refresh_seed_resource(mcp: Any) -> bool:
@@ -563,13 +489,12 @@ async def refresh_seed_resource(mcp: Any) -> bool:
     """
     from scion_sdk.mcp.change_events import announce_resources_changed
 
-    if mcp not in _SEED_SOURCES:
+    seed = _SEEDS.get(mcp)
+    if seed is None:
         raise LookupError("this server serves no seed resource")
-    before = _SEED_DIGESTS.get(mcp)
-    _SEED_BUILT_FROM.pop(mcp, None)  # the package files may have changed too
-    if not _install_seed(mcp):
-        _report_seed(mcp)
-    if _SEED_DIGESTS.get(mcp) == before:
+    before = seed.digest
+    seed.install(mcp, last=True, again=True)
+    if seed.digest == before:
         return False
     await announce_resources_changed(mcp)
     return True

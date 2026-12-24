@@ -24,7 +24,7 @@ from __future__ import annotations
 import argparse
 import logging
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -97,36 +97,40 @@ class RegistrationContext:
 type Registration = Callable[[RegistrationContext], None]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class Readiness:
-    """The result of a readiness probe.
+    """The result of a readiness probe: one lifecycle state (R917.4).
 
-    Args:
-        ready: Whether the backend answers; ``False`` serves HTTP 503.
-        lifecycle_state: The state served in the body; ``Ready`` only when
-            ``ready`` is true.
+    A probe that only knows whether the backend answers states ``ready``: a
+    backend that answers is ``Ready``, any other one ``Degraded``. A probe that
+    knows more names the state, which has to agree with ``ready``.
+
+    Attributes:
+        state: The state served in the body; only ``Ready`` serves HTTP 200.
         detail: Extra JSON fields for the response body. Never put a secret
             or an exception message here.
     """
 
-    ready: bool
-    detail: Mapping[str, ReadinessValue] = field(default_factory=dict)
-    lifecycle_state: LifecycleState | None = None
+    state: LifecycleState
+    detail: Mapping[str, ReadinessValue]
+
+    def __init__(
+        self,
+        ready: bool,
+        detail: Mapping[str, ReadinessValue] | None = None,
+        lifecycle_state: LifecycleState | None = None,
+    ) -> None:
+        known = LifecycleState.READY if ready else LifecycleState.DEGRADED
+        state = lifecycle_state or known
+        if ready != (state is LifecycleState.READY):
+            raise ValueError("ready must agree with the lifecycle state")
+        object.__setattr__(self, "state", state)
+        object.__setattr__(self, "detail", detail or {})
 
     @property
-    def state(self) -> LifecycleState:
-        """The one lifecycle state this probe renders (R917.4).
-
-        An explicit ``lifecycle_state`` wins; otherwise a ready probe is
-        ``Ready`` and a failing one is ``Degraded``. ``ready`` always agrees.
-        """
-        if self.lifecycle_state is not None:
-            return self.lifecycle_state
-        return LifecycleState.READY if self.ready else LifecycleState.DEGRADED
-
-    def __post_init__(self) -> None:
-        if self.ready != (self.state is LifecycleState.READY):
-            raise ValueError("ready must agree with the lifecycle state")
+    def ready(self) -> bool:
+        """Whether requests can be answered; it follows from the state."""
+        return self.state is LifecycleState.READY
 
 
 #: An async backend probe; an exception it raises is served as not ready.

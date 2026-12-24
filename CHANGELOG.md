@@ -4,6 +4,10 @@
 
 ### Changed
 
+- The seed of a server is an explicit state machine (`none`, `deferred`, `served`, `failed`); an event that
+  a state does not know is refused with `SEED_TRANSITION_ILLEGAL` (SCION-CONNECTOR-CONTROL-R999.11). A
+  `Readiness` holds one lifecycle state, and `ready` follows from it: read `state` in place of
+  `lifecycle_state`, which stays the argument (SCION-CONNECTOR-CONTROL-R917.4).
 - `connector-release-pack` refuses a pack that names a retired ontology address, and says what replaced it
   (SCION-CONNECTOR-CONTROL-R939.1).
 - **Breaking:** the access list of a source now travels in the record member

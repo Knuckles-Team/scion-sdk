@@ -64,6 +64,10 @@ class TransportEndpoint:
     (FastMCP's HTTP transport takes ``httpx2`` auth). ``mcp_min_interval_seconds``
     optionally paces requests on this session; zero preserves the unpaced
     default.
+
+    ``timeout_seconds`` bounds each request. Opening a session with a server that never
+    answers ends about ten seconds after it, because the MCP library first asks for the
+    protocol version, with a bound of its own.
     """
 
     url: str = ""
