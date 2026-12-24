@@ -177,8 +177,8 @@
 - A client reads the text only of an error that was written for it. A failed
   resource, prompt, listing or seed answers with a closed code, or with the
   model, the field and the error type; the record of a failed ingest job holds
-  the same. The names of the declaration go to the
-  log, and no value goes to either. Raise `ResourceError`, `PromptError`,
+  the same. The names of the declaration go to the log, and no value goes to
+  either. Raise `ResourceError`, `PromptError`,
   `RefusalError` or an error of the class `WrittenForClient` for words a client
   shall read. The error messages of tools do not change
   (SCION-CONNECTOR-CONTROL-R999.12).
@@ -189,8 +189,8 @@
   its seed. The seed is built when everything is registered. A build that fails
   is logged as an error and named in the connector status and the handshake, and
   the conformance check `seed_served` refuses it, as it refuses declared
-  contracts without a seed catalog. No pack is built from it. After a failed build no older seed stays
-  served, and a build that succeeds later takes the message back. A record class
+  contracts without a seed catalog. No pack is built from it. After a failed
+  build no older seed stays served, and a build that succeeds later takes the message back. A record class
   that the SDK derives no longer stops the seed, also when its name differs from
   a declared class only in case or underscores (SCION-CONNECTOR-CONTROL-R999.11).
 - The Requests session takes an own certificate authority, key headers, proxy
@@ -642,6 +642,7 @@
   - `scion_sdk.credentials.source` → `scion_sdk.auth.source_credentials`.
   - `scion_sdk.testing.successor_parity` → `scion_sdk.certify.successor_parity`.
   - `scion_sdk.certify.rollout` → `scion_sdk.testing.rollout`.
+  - `scion_sdk.mcp.error_text` → `scion_sdk.error_text` (0.18.0; the old path was in no release).
   - `scion_sdk._connector_decl` → `scion_sdk.connector._decl`.
   - `scion_sdk._connector_serve` → `scion_sdk.connector._serve`.
   - `scion_sdk._connector_metadata` → `scion_sdk.connector_identity._metadata`.
