@@ -122,6 +122,28 @@ def check_prompts_served(resolved: ResolvedConnector) -> None:
             _require(path.stem in prompts, f"prompt {path.stem} not served")
 
 
+def check_seed_served(resolved: ResolvedConnector) -> None:
+    """The seed builds with everything registered, and contracts are in it."""
+    from fastmcp import Client
+
+    from scion_sdk.mcp.content import seed_failure
+
+    mcp = _server(resolved)
+
+    async def read() -> set[str]:
+        async with Client(mcp) as client:
+            return {str(r.uri) for r in await client.list_resources()}
+
+    served = asyncio.run(read())
+    _require(seed_failure(mcp) is None, str(seed_failure(mcp)))
+    if (resolved.dirs.content / "connector_contracts.py").is_file():
+        catalog = f"seed://{resolved.name}/catalog"
+        _require(
+            any(uri.startswith(catalog) for uri in served),
+            "contracts are declared and no seed catalog is served",
+        )
+
+
 def check_connector_sources(resolved: ResolvedConnector) -> None:
     """Declared sources load as typed data and name tools the server registers."""
     if importlib.util.find_spec(f"{resolved.package}.connector_sources") is None:
@@ -184,6 +206,7 @@ CHECKS: tuple[Check, ...] = (
     Check("content_surfaces", _ROW, check_content_surfaces),
     Check("prompts_served", _ROW, check_prompts_served),
     Check("connector_sources", _ROW, check_connector_sources),
+    Check("seed_served", "SCION-CONNECTOR-CONTROL-R999.11", check_seed_served),
     Check("ontology_rollup", _ROW, _check_ontology_rollup),
     Check(
         "schema_vocabulary_only",

@@ -37,8 +37,14 @@ _SCALARS = frozenset({"string", "integer", "number", "boolean"})
 _KEY_FIELDS = ("id", "uuid", "guid", "key", "node_id", "name", "slug", "number")
 _PREFIX = re.compile(r"@prefix\s+(\w*):\s*<([^>]*)>\s*\.")
 _TERM = re.compile(
-    r"^(?P<s>[\w:<>/#.\-]+)\s+a\s+(?P<t>(?:owl|rdfs|rdf):\w+)", re.MULTILINE
+    r"^(?P<s>[\w:<>/#.\-]+)\s+a\s+(?P<t>(?:owl|rdfs|rdf):\w+|<[^>\s]+>)",
+    re.MULTILINE,
 )
+_KIND_NAMESPACES = {
+    "http://www.w3.org/2002/07/owl": "owl",
+    "http://www.w3.org/2000/01/rdf-schema": "rdfs",
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns": "rdf",
+}
 _CLASS_TYPES = frozenset({"owl:Class", "rdfs:Class"})
 _PROPERTY_TYPES = frozenset(
     {"owl:DatatypeProperty", "owl:ObjectProperty", "rdf:Property"}
@@ -83,6 +89,13 @@ def _expand(subject: str, prefixes: dict[str, str]) -> tuple[str, str] | None:
     return iri, re.split(r"[#/]", iri)[-1]
 
 
+def _kind(written: str) -> str:
+    """A term's type by its usual prefix, also when the text writes the whole IRI."""
+    namespace, _, local = written.strip("<>").partition("#")
+    prefix = _KIND_NAMESPACES.get(namespace)
+    return f"{prefix}:{local}" if prefix else written
+
+
 def scan_ontology(turtle_documents: Iterable[str]) -> OntologyTerms:
     """Read declared classes and properties out of Turtle text."""
     classes: dict[str, str] = {}
@@ -94,7 +107,7 @@ def scan_ontology(turtle_documents: Iterable[str]) -> OntologyTerms:
             if term is None:
                 continue
             iri, local = term
-            kind = match.group("t")
+            kind = _kind(match.group("t"))
             if kind in _CLASS_TYPES:
                 classes[_normal(local)] = iri
             elif kind in _PROPERTY_TYPES:

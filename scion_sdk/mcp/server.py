@@ -13,8 +13,8 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from collections.abc import Callable, Sequence
-from contextlib import AbstractAsyncContextManager
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 from fastmcp import FastMCP
@@ -36,7 +36,12 @@ from scion_sdk.mcp.argument_errors import SafeArgumentErrors
 from scion_sdk.mcp.auth.factory import configure_auth
 from scion_sdk.mcp.auth.policy import AuthConfigurationError
 from scion_sdk.mcp.change_events import serve_change_subscriptions
-from scion_sdk.mcp.content import ConnectorContent, register_connector_content
+from scion_sdk.mcp.content import (
+    ConnectorContent,
+    finish_seed,
+    register_connector_content,
+    seed_failure,
+)
 from scion_sdk.mcp.exposure import NetworkExposureError
 from scion_sdk.mcp.middleware import build_middleware
 from scion_sdk.mcp.network import build_network_serving_config
@@ -98,6 +103,23 @@ def _lifespan(
     return registration_lifespan(
         registry, name=name, url=url, ttl_secs=lease_ttl_seconds()
     )
+
+
+def _finishing_start(
+    inner: Callable[[Any], AbstractAsyncContextManager[None]] | None,
+) -> Callable[[Any], AbstractAsyncContextManager[None]]:
+    """The server's lifespan, with the seed built before the first request."""
+
+    @asynccontextmanager
+    async def lifespan(server: Any) -> AsyncIterator[None]:
+        finish_seed(server)
+        if inner is None:
+            yield
+        else:
+            async with inner(server):
+                yield
+
+    return lifespan
 
 
 def _health_for(fixture_mode: bool) -> Callable[[Request], Any]:
@@ -176,7 +198,7 @@ def create_mcp_server(
         instructions=instructions,
         version=version,
         auth=auth,
-        lifespan=_lifespan(args, name=name, registry=server_registry),
+        lifespan=_finishing_start(_lifespan(args, name=name, registry=server_registry)),
     )
     try:
         apply_served_security_profile(
@@ -282,6 +304,9 @@ def _register_native_primitives(mcp: FastMCP[Any], name: str) -> None:
         if unverified:
             status["tls_unverified"] = ", ".join(unverified)
         status.update(access_status())
+        unbuilt = seed_failure(mcp)
+        if unbuilt:
+            status["seed"] = unbuilt
         return status
 
     @mcp.resource("connector://capability/{capability}", mime_type="application/json")

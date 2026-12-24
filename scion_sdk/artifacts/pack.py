@@ -342,13 +342,14 @@ async def build_connector_content_pack(
     from scion_sdk.artifacts.prompts import PromptArtifactKind
     from scion_sdk.artifacts.resources import ResourceArtifactKind
     from scion_sdk.artifacts.skills import SkillArtifactKind
-    from scion_sdk.mcp.content import register_connector_content
+    from scion_sdk.mcp.content import finish_seed, register_connector_content
     from scion_sdk.transports.mcp import McpTransport
 
     server: FastMCP[object] = FastMCP(
         content.connector, version=content.package_version
     )
     register_connector_content(server, content)
+    finish_seed(server)
     endpoint = TransportEndpoint(in_process=server)
     prompt_sources = {
         path.stem: path

@@ -116,6 +116,13 @@
 
 ### Fixed
 
+- A connector whose declared source names a tool that is registered late serves
+  its seed. The seed is built when everything is registered. A build that fails
+  is logged as an error and named in the connector status and the handshake, and
+  the conformance check `seed_served` refuses it, as it refuses declared
+  contracts without a seed catalog. A record class that the SDK derives no
+  longer stops the seed (SCION-CONNECTOR-CONTROL-R999.11).
+
 - The Requests session takes an own certificate authority, key headers, proxy
   variables and, by a named setting that the connector status shows,
   unverified certificates.

@@ -109,6 +109,10 @@ def build_server(
     from scion_sdk.mcp.secret_redaction import install as install_secret_redaction
 
     install_secret_redaction(mcp)
+    from scion_sdk.mcp.content import finish_seed
+
+    # Everything is registered: late tools count, and so does every failure.
+    finish_seed(mcp)
     return args, mcp
 
 

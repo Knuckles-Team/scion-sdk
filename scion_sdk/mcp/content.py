@@ -26,6 +26,7 @@ less than the package declares is how provisioning drifts.
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -65,6 +66,7 @@ __all__ = [
     "ConnectorContent",
     "ContentError",
     "ContentRegistration",
+    "finish_seed",
     "install_pending_seed",
     "ontology_resources",
     "refresh_seed_resource",
@@ -73,6 +75,7 @@ __all__ = [
     "register_release_resource",
     "register_seed_resource",
     "seed_declaration",
+    "seed_failure",
 ]
 
 #: The wheel content digest resource (SCION-CONNECTOR-CONTROL-R650.1.1).
@@ -284,12 +287,17 @@ def register_connector_content(
 
 #: Metadata key carrying a served contract resource's SHA-256 digest (R068.5).
 DIGEST_META_KEY = "scion/digest"
+_logger = logging.getLogger(__name__)
 _SEED_NS = "urn:scion:seed:"
 _SEED_DIGESTS: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
 _SEED_URIS: WeakKeyDictionary[Any, frozenset[str]] = WeakKeyDictionary()
 _SEED_SOURCES: WeakKeyDictionary[
     Any, tuple[ConnectorContent, Callable[[], list[dict[str, Any]]]]
 ] = WeakKeyDictionary()
+#: Why the last build of a server's seed failed.
+_SEED_FAILURES: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
+#: The tool names a server had when its seed was built at the end of its start.
+_SEED_TOOLS: WeakKeyDictionary[Any, frozenset[str]] = WeakKeyDictionary()
 
 
 def _has_instance_data(content: ConnectorContent) -> bool:
@@ -405,8 +413,12 @@ def _install_seed(mcp: Any) -> bool:
     content, source = _SEED_SOURCES[mcp]
     try:
         descriptors = source()
-    except ValueError:  # a declared tool is not registered yet
+    except ValueError as refusal:
+        # During the start a declared tool may not be registered yet;
+        # ``finish_seed`` reports what still fails at its end.
+        _SEED_FAILURES[mcp] = f"seed not built: {refusal}"
         return False
+    _SEED_FAILURES.pop(mcp, None)
     resources, digest = _seed_resources(content, descriptors)
     _serve_seed(mcp, resources)
     _SEED_DIGESTS[mcp] = digest
@@ -416,8 +428,8 @@ def _install_seed(mcp: Any) -> bool:
 def _serve_seed(mcp: Any, resources: list[TextResource]) -> None:
     """Serve the resources and withdraw a seed resource the new emission no longer has."""
     served = frozenset(str(resource.uri) for resource in resources)
-    for stale in _SEED_URIS.get(mcp, frozenset()) - served:
-        mcp.local_provider.remove_resource(stale)
+    for previous in _SEED_URIS.get(mcp, frozenset()):
+        mcp.local_provider.remove_resource(previous)
     for resource in resources:
         mcp.add_resource(resource)
     _SEED_URIS[mcp] = served
@@ -428,6 +440,36 @@ def install_pending_seed(mcp: Any) -> bool:
     if mcp not in _SEED_SOURCES or mcp in _SEED_DIGESTS:
         return False
     return _install_seed(mcp)
+
+
+def finish_seed(mcp: Any) -> str | None:
+    """Build the seed once more when everything is registered (R999.11).
+
+    Call it at the end of a server's start. A build that fails leaves the
+    server serving its tools; the reason is logged as an error, added to the
+    instructions the handshake sends and returned. It is built again only when
+    the registered tools changed since the last call.
+    """
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    if mcp not in _SEED_SOURCES:
+        return None
+    tools = frozenset(registered_tools(mcp))
+    if _SEED_TOOLS.get(mcp) == tools:
+        return seed_failure(mcp)
+    _SEED_TOOLS[mcp] = tools
+    if _install_seed(mcp):
+        return None
+    reason = _SEED_FAILURES[mcp]
+    _logger.error("%s", reason)
+    if reason not in (mcp.instructions or ""):
+        mcp.instructions = "\n\n".join(filter(None, (mcp.instructions, reason)))
+    return reason
+
+
+def seed_failure(mcp: Any) -> str | None:
+    """Why this server serves no seed; ``None`` when nothing failed."""
+    return _SEED_FAILURES.get(mcp)
 
 
 async def refresh_seed_resource(mcp: Any) -> bool:
