@@ -367,7 +367,7 @@ Hot-path proof for `SCION-CONNECTOR-CONTROL-R069`: `tests/test_transport_contrac
 - `SCION-CONNECTOR-CONTROL-R780.9`: `tests/test_http_requests.py` covers Requests TLS, timeout, headers and air-gap redirects.
 - `SCION-CONNECTOR-CONTROL-R780.14`: `tests/test_http_requests.py::test_a_redirect_to_another_origin_is_not_followed`: another host, port or scheme gets no request.
 - `SCION-CONNECTOR-CONTROL-R780.15`: `tests/test_http_requests.py::test_own_authority_key_headers_and_proxies_are_declared` and `::test_unverified_is_asked_for_by_name_and_shown_in_the_status`.
-- `SCION-CONNECTOR-CONTROL-R780.16`: `tests/test_transport_contract.py::test_sessions_share_the_trusted_authorities_until_they_change`: one context for two clients, a new one after a change, the bounds of the library. `tests/test_transport_contract.py::test_a_session_opens_over_http_with_the_installed_library`: a real session over HTTP.
+- `SCION-CONNECTOR-CONTROL-R780.16`: `tests/test_transport_contract.py::test_sessions_share_the_trusted_authorities_until_they_change`: one context for two clients, a new one after a change, the bounds of the library. `tests/transports/test_sessions_over_the_wire.py`: a real session over HTTP and one over stdio; a redirect to another host, or from HTTPS to HTTP, is refused and the other server sees nothing; a server or a tool that never answers ends with the time bound of the session.
 - `SCION-CONNECTOR-CONTROL-R780.11`: `tests/test_sync_resilience.py` checks blocking callable retries and refusal paths.
 - `SCION-CONNECTOR-CONTROL-R780.12`: `tests/test_explicit_env_expansion.py` checks explicit values and defaults.
 - `SCION-CONNECTOR-CONTROL-R781`: `tests/test_trajectory_recorder.py`.
