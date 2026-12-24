@@ -48,9 +48,10 @@ _STARTS = frozenset(
         "subprocess.Popen",
     }
 )
-_LOOKUPS = frozenset(
-    {"socket.getaddrinfo", "socket.gethostbyaddr", "socket.gethostbyname"}
-)
+#: From a name to a number: a number is answered without another machine.
+_LOOKUPS = frozenset({"socket.getaddrinfo", "socket.gethostbyname"})
+#: From a number to a name: only the own machine is answered without another.
+_REVERSE_LOOKUPS = frozenset({"socket.gethostbyaddr", "socket.getnameinfo"})
 #: Starts below the calls that the interpreter reports: ``multiprocessing``, and a
 #: second interpreter in this process, which has audit hooks of its own.
 _SILENT_STARTS = {
@@ -95,6 +96,10 @@ class _Guard:
         elif event in _LOOKUPS:
             if not _is_number_or_local(args[0]):
                 self.refuse(f"a lookup of {args[0]!r}")
+        elif event in _REVERSE_LOOKUPS:
+            host = args[0][0] if isinstance(args[0], tuple) else args[0]
+            if host not in _LOOPBACK:
+                self.refuse(f"a lookup of {host!r}")
         elif event in _STARTS:
             self.refuse(f"a new process ({event})")
 

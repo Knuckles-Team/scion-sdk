@@ -87,6 +87,11 @@ def test_a_lookup_and_a_new_interpreter_are_refused() -> None:
         with pytest.raises(BackendRefused):
             socket.gethostbyname("backend.example")
         assert socket.getaddrinfo("127.0.0.1", 80)
+        assert socket.getnameinfo(("127.0.0.1", 80), socket.NI_NUMERICSERV)
+        with pytest.raises(BackendRefused):
+            socket.gethostbyaddr("192.0.2.1")
+        with pytest.raises(BackendRefused):
+            socket.getnameinfo(("192.0.2.1", 80), 0)
         if sys.version_info >= (3, 14):
             from concurrent import interpreters
 

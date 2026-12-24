@@ -134,6 +134,7 @@ def test_the_connector_sees_no_setting_and_no_file_of_the_caller(
     assert environment["DEMO_TOKEN"].startswith(DUMMY_PREFIX)
     assert "OTHER" not in environment and "SSH_AUTH_SOCK" not in environment
     assert not Path(environment["KUBECONFIG"]).exists()
+    assert not Path(environment["KRB5CCNAME"]).exists()
     assert home == folder and not Path(home).exists(), "the home ends with the run"
     assert "democonn" not in sys.modules, "the caller never imports the connector"
 
@@ -164,6 +165,12 @@ def test_a_run_that_ends_early_or_a_connector_that_does_not_load_has_failed(
         ("DEMO_WHATEVER", NOWHERE),
         ("DEMO_TIMEOUT", None),
         ("ENABLE_DEMO", None),
+        ("DEMO_ALLOW_WRITES", None),
+        ("DEMO_ITEMSTOOL", None),
+        ("DEMO_POLL_S", None),
+        ("DEMO_ROWS", None),
+        ("DEMO_KEEP_DAYS", None),
+        ("DEMO_API_BASE", f"http://{NOWHERE}"),
         ("DEMO_TOKEN_REF", None),
     ],
 )

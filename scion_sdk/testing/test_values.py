@@ -25,16 +25,19 @@ NOWHERE = "backend.invalid"
 #: Each dummy secret is new and random behind this, so it can never be a real one.
 DUMMY_PREFIX = "conformance-dummy-"
 
-_ADDRESS = re.compile(r"(^|_)(URLS?|URIS?|ENDPOINTS?|ORIGIN|ISSUER)$")
+_ADDRESS = re.compile(r"(^|_)(URLS?|URIS?|ENDPOINTS?|ORIGIN|ISSUER|API_BASE)$")
 _HOST = re.compile(r"(^|_)(HOSTS?|HOSTNAME|SERVERS?|DOMAIN|ADDR|ADDRESS)$")
 _SECRET = re.compile(r"(^|_)(TOKEN|SECRET|PASSWORD|PASSWD|PASS|KEY|COOKIE|DSN)$")
 _USER = re.compile(r"(^|_)(USER|USERNAME|LOGIN|EMAIL|ACCOUNT)$")
 _FILE = re.compile(r"(^|_)(KUBECONFIG|PATH|FILE|DIR|DIRECTORY|HOME|SOCK|SOCKET)$")
-#: What stays unset: a switch or a number that is no address and no secret.
+#: What stays unset: a switch, a number or a choice, which is no address and no
+#: secret. ``DEMO_ITEMSTOOL`` switches a group of tools; a text there hides them.
 _PLAIN = re.compile(
-    r"(^|_)(ENABLED?|DISABLED?|TOOL|VERIFY|TIMEOUT|SECONDS|PORT|LEVEL|MODE|LIMIT|SIZE"
-    r"|COUNT|RETRIES|INTERVAL|TTL|MAX|MIN|REF|TRANSPORT|TYPE|VERSION|DEBUG)$"
-    r"|^(ENABLE|DISABLE|MAX|MIN|USE|ALLOW)_"
+    r"(^|_)(ALLOW|BYPASS|DISABLED?|ENABLED?|MAX|MIN|USE|VERIFY)(_|$)"
+    r"|(^|_)(BYTES|COUNT|DAYS|DEBUG|DIALECT|FLOW|HOURS|INGEST|INTERVAL|LEVEL|LIMIT|METHOD|MINUTES|MODE|MS"
+    r"|NUMBER|PERCENT|PORT|PROFILE|RECORDS|REF|RETRIES|ROWS|S|SCHEME|SCOPES?|SECONDS|SIZE|SSL|THREADS|TIMEOUT"
+    r"|TRANSPORT|TTL|TYPE|VERBOSE|VERSION|WORKERS|WRITES?)$"
+    r"|TOOLS?$"
 )
 
 
@@ -78,6 +81,7 @@ def clean_environment(package_root: Path, home: Path) -> dict[str, str]:
         "LANG": "C.UTF-8",
         "PATH": str(Path(sys.executable).parent),
         "PYTHON_DOTENV_DISABLED": "1",
+        "KRB5CCNAME": str(home / "none" / "tickets"),
         "ARBORA_CONFIG_DIR": str(settings),
         "XDG_CONFIG_HOME": str(settings),
         "XDG_CACHE_HOME": str(home / "cache"),
