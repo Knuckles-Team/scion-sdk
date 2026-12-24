@@ -322,7 +322,7 @@ async def test_transport_and_session() -> None:
     transport = McpTransport()
     assert isinstance(transport, Transport)
     assert (
-        client_target(TransportEndpoint(url="https://mcp.example.invalid/mcp"))
+        client_target(TransportEndpoint(url="https://mcp.example.invalid/mcp")).url
         == "https://mcp.example.invalid/mcp"
     )
     stdio = client_target(

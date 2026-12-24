@@ -821,3 +821,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T495 [US1] SCION-CONNECTOR-CONTROL-R780.14 Follow a redirect of the Requests session only to the same origin.
 - [x] T496 [US1] SCION-CONNECTOR-CONTROL-R780.15 State each exception of the Requests session as an argument.
 - [x] T515 [US1] SCION-CONNECTOR-CONTROL-R650.1.6 Build the pack at the release, bring it along in the wheel and serve it as one resource.
+- [x] T516 [US1] SCION-CONNECTOR-CONTROL-R780.16 Read the trusted authorities once for all MCP sessions of a process.

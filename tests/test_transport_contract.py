@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import ssl
 from dataclasses import asdict
+from pathlib import Path
 from typing import cast
 
+import certifi
+import httpx2
 import pytest
+from mcp.shared._httpx_utils import create_mcp_http_client
 
 from scion_sdk.access_contract import (
     AccessContractError,
@@ -14,6 +21,8 @@ from scion_sdk.access_contract import (
     parse_access_contracts,
 )
 from scion_sdk.contract_fields import AUTH_MODELS, STREAM_MODES
+from scion_sdk.ports.session import TransportEndpoint
+from scion_sdk.transports.mcp import client_target
 from tests.declared_nothing import NOTHING
 
 
@@ -281,3 +290,37 @@ async def test_certification_records_matrix() -> None:
         "streaming",
         "pushdown",
     }
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.16")
+async def test_sessions_share_the_trusted_authorities_until_they_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / "authorities.pem"
+    shutil.copyfile(certifi.where(), store)
+    monkeypatch.setenv("SSL_CERT_FILE", str(store))
+    read: list[ssl.SSLContext] = []
+    real = httpx2.create_ssl_context
+
+    def create() -> ssl.SSLContext:
+        read.append(real())
+        return read[-1]
+
+    monkeypatch.setattr(httpx2, "create_ssl_context", create)
+
+    def client(name: str) -> httpx2.AsyncClient:
+        target = client_target(TransportEndpoint(url=f"https://{name}.invalid/mcp"))
+        opened: httpx2.AsyncClient = target.httpx_client_factory()
+        return opened
+
+    async with client("one") as one, client("two"):
+        library = create_mcp_http_client()
+        assert one.timeout == library.timeout
+        assert one.follow_redirects is library.follow_redirects is False
+        await library.aclose()
+    assert len(read) == 1
+    assert read[0].verify_mode is ssl.CERT_REQUIRED and read[0].check_hostname
+
+    os.utime(store, ns=(1, 1))
+    async with client("one"):
+        assert len(read) == 2

@@ -13,12 +13,17 @@ from scion_sdk.extras import require_mcp_extra
 
 require_mcp_extra("scion_sdk.transports.mcp")
 
+import functools
+import os
+import ssl
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
 import anyio
+import httpx2
 from fastmcp import Client
+from fastmcp.client.transports import StreamableHttpTransport, infer_transport
 
 from scion_sdk.httpsupport.rate_limit import RateLimiter
 from scion_sdk.ports.session import McpSession, TransportEndpoint
@@ -28,12 +33,58 @@ from scion_sdk.transports.mcp_session import McpClientSession
 __all__ = ["McpTransport", "client_target"]
 
 
+def _changed(path: str) -> tuple[str, int]:
+    try:
+        return path, os.stat(path).st_mtime_ns
+    except OSError:
+        return path, 0
+
+
+def _trusted() -> tuple[tuple[str, int], ...]:
+    """Where the trusted authorities lie, and when they changed last."""
+    paths = ssl.get_default_verify_paths()
+    return (
+        _changed(os.environ.get("SSL_CERT_FILE") or paths.openssl_cafile),
+        _changed(os.environ.get("SSL_CERT_DIR") or paths.openssl_capath),
+    )
+
+
+@functools.lru_cache(maxsize=1)
+def _context(_store: tuple[tuple[str, int], ...]) -> ssl.SSLContext:
+    return httpx2.create_ssl_context()
+
+
+def _http_client(
+    headers: dict[str, str] | None = None,
+    timeout: httpx2.Timeout | None = None,
+    auth: httpx2.Auth | None = None,
+) -> httpx2.AsyncClient:
+    """The HTTP client of one session, like the default one of the MCP library.
+
+    Reading the trusted authorities costs more than a request, so all sessions of a
+    process share them until their file changes.
+    """
+    return httpx2.AsyncClient(
+        headers=headers,
+        timeout=timeout or httpx2.Timeout(30.0, read=300.0),
+        auth=auth,
+        verify=_context(_trusted()),
+    )
+
+
+def _http_target(url: str) -> Any:
+    transport = infer_transport(url)
+    if isinstance(transport, StreamableHttpTransport):
+        transport.httpx_client_factory = _http_client
+    return transport
+
+
 def client_target(endpoint: TransportEndpoint) -> Any:
     """The FastMCP client target for an endpoint."""
     if endpoint.in_process is not None:
         return endpoint.in_process
     if endpoint.url:
-        return endpoint.url
+        return _http_target(endpoint.url)
     server = {
         "command": endpoint.command,
         "args": list(endpoint.args),

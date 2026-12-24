@@ -191,6 +191,8 @@
 
 ### Fixed
 
+- MCP sessions over HTTP read the file of the trusted authorities once for a process and again when it changes. Each
+  session read it before, also for a plain address (SCION-CONNECTOR-CONTROL-R780.16).
 - A connector whose declared source names a tool that is registered late serves
   its seed. The seed is built when everything is registered. A build that fails
   is logged as an error and named in the connector status and the handshake, and
