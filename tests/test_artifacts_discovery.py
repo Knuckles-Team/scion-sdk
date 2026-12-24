@@ -383,6 +383,7 @@ async def _annotated_tool_pack(
     session = SimpleNamespace(
         server_identity=AsyncMock(return_value=SERVER),
         list_tools=AsyncMock(return_value=[tool]),
+        list_resources=AsyncMock(return_value=[]),
     )
     pack = await build_content_pack(
         session, connector="demo-agent", kinds=(ToolArtifactKind(),)

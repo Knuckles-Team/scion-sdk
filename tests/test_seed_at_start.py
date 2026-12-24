@@ -105,12 +105,12 @@ def test_a_source_naming_an_unknown_tool_is_named_and_refused(
     logged = capsys.readouterr().err
 
     reason = seed_failure(mcp)
-    assert reason is not None and "demo_missing" in reason
-    assert reason.startswith("seed not built: ")
-    assert logged.count(f"ERROR:scion_sdk.mcp.content:{reason}\n") == 1
+    assert reason == "seed not built: SOURCE_TOOL_UNKNOWN"
+    assert logged.count(f"ERROR:scion_sdk.mcp.content:{reason}: ") == 1
+    assert logged.count("declares unknown tool 'demo_missing'") == 1
     assert reason in instructions and status["seed"] == reason
     assert "demo_list_items" in tools and IDENTITY not in resources
-    with pytest.raises(ConformanceFailure, match="demo_missing"):
+    with pytest.raises(ConformanceFailure, match="SOURCE_TOOL_UNKNOWN"):
         run_check("seed_served", resolve_connector("democonn"))
 
 

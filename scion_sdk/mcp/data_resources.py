@@ -9,8 +9,11 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from fastmcp.exceptions import ResourceError
 from fastmcp.resources import FunctionResource, Resource, ResourceResult
 from fastmcp.server.providers import Provider
+
+from scion_sdk.error_text import client_text
 
 
 async def _surface_summary(
@@ -109,4 +112,9 @@ class _DataResourceProvider(Provider):
         self._descriptors = descriptors
 
     async def _list_resources(self) -> Sequence[Resource]:
-        return [_descriptor_resource(item) for item in self._descriptors()]
+        try:
+            return [_descriptor_resource(item) for item in self._descriptors()]
+        except Exception as error:
+            safe = client_text(error)
+        # The framework logs what a provider raises, with its causes.
+        raise ResourceError(safe)

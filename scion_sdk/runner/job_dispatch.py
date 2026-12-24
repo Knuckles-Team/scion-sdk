@@ -12,6 +12,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
+from scion_sdk.exceptions import WrittenForClient
 from scion_sdk.runner.errors import PaperIntakeRefusal
 from scion_sdk.runner.paper_intake import (
     IntakeLedger,
@@ -32,7 +33,7 @@ PAPER_INTAKE_KIND = "paper_intake"
 JobHandler = Callable[[Mapping[str, Any]], Awaitable[object]]
 
 
-class UnknownJobKind(Exception):
+class UnknownJobKind(WrittenForClient):
     """The claimed job names a kind with no registered handler; it is never guessed."""
 
 

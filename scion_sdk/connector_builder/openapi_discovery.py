@@ -3,16 +3,29 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from collections.abc import Iterable
 from typing import Any
 
 if __package__:
-    from .openapi_schema_budget import client_budget, require_schema_budget, wire_tool
+    from .openapi_schema_budget import (
+        SchemaBudgetExceeded,
+        client_budget,
+        require_schema_budget,
+        wire_tool,
+    )
 else:
-    from .openapi_schema_budget import client_budget, require_schema_budget, wire_tool
+    from .openapi_schema_budget import (
+        SchemaBudgetExceeded,
+        client_budget,
+        require_schema_budget,
+        wire_tool,
+    )
 
 __all__ = ["configure_discovery"]
+
+_logger = logging.getLogger(__name__)
 
 
 def enforce_disclosure(
@@ -22,10 +35,17 @@ def enforce_disclosure(
     from mcp.shared.exceptions import MCPError
     from mcp.types import INTERNAL_ERROR
 
+    from scion_sdk.error_text import error_text
+
     try:
         return require_schema_budget(tools, budget, kind=kind)
+    except SchemaBudgetExceeded as exc:
+        # The message names tools, also those this client may not see.
+        _logger.error("%s", exc)
+        raise MCPError(INTERNAL_ERROR, "Schema budget exceeded") from None
     except ValueError as exc:
-        raise MCPError(INTERNAL_ERROR, str(exc)) from exc
+        _logger.error("Schema budget not checked: %s", error_text(exc).log)
+        raise MCPError(INTERNAL_ERROR, "Schema budget not checked") from None
 
 
 def configure_discovery(server: Any, budget: Any = None) -> None:

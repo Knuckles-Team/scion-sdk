@@ -21,9 +21,11 @@ from fastmcp.server.middleware.error_handling import ErrorHandlingMiddleware
 from fastmcp.server.middleware.rate_limiting import RateLimitingMiddleware
 from mcp.shared.exceptions import MCPError
 
+from scion_sdk.error_text import client_text, error_text, is_written_for_client
 from scion_sdk.identity import ActorType, current_actor
 from scion_sdk.mcp.actor_binding import ActorBindingMiddleware
 from scion_sdk.mcp.call_context import ToolContextMiddleware
+from scion_sdk.privacy import sanitize_tool_response
 
 __all__ = [
     "ActorRateLimitingMiddleware",
@@ -53,8 +55,14 @@ class TypedRefusalErrorHandlingMiddleware(ErrorHandlingMiddleware):
       that code, ``"<reason>: <message>"`` and ``{"reason": <reason>}``.
 
     Any other exception, including an unexpected failure FastMCP wrapped in a
-    ``ToolError``, still becomes an internal error.
+    ``ToolError``, still becomes an internal error. Outside a tool call its text
+    is the one :mod:`scion_sdk.error_text` gives.
     """
+
+    def _log_error(self, error: Exception, context: MiddlewareContext) -> None:
+        if context.method != "tools/call":
+            error = Exception(error_text(error).log)
+        super()._log_error(error, context)
 
     def _transform_error(
         self, error: Exception, context: MiddlewareContext
@@ -65,17 +73,36 @@ class TypedRefusalErrorHandlingMiddleware(ErrorHandlingMiddleware):
         if isinstance(error, FastMCPError) and cause is None:
             return error
         origin = cause if cause is not None else error
-        code = getattr(origin, "code", None)
+        typed = context.method == "tools/call" or is_written_for_client(origin)
+        code = getattr(origin, "code", None) if typed else None
         reason = getattr(origin, "reason", None)
         if (
             isinstance(code, int)
             and not isinstance(code, bool)
             and isinstance(reason, str)
         ):
-            return MCPError(code, f"{reason}: {origin}", {"reason": reason})
+            words = (
+                sanitize_tool_response(str(origin))
+                if context.method == "tools/call"
+                else client_text(origin)
+            )
+            return MCPError(code, f"{reason}: {words}", {"reason": reason})
         if isinstance(origin, PermissionError):
-            return MCPError(REFUSAL_CODE, f"Permission denied: {origin}")
-        return super()._transform_error(error, context)
+            return MCPError(REFUSAL_CODE, f"Permission denied: {client_text(origin)}")
+        return super()._transform_error(_shown(error, context), context)
+
+
+def _shown(error: Exception, context: MiddlewareContext) -> Exception:
+    """``error`` with the text that may be shown, and with its cause.
+
+    The text of a tool's error is the tool's answer; the secret redaction and
+    the argument errors have been over it.
+    """
+    if context.method == "tools/call" or isinstance(error, MCPError):
+        return error
+    shown = FastMCPError(client_text(error))
+    shown.__cause__ = error.__cause__ or error
+    return shown
 
 
 def caller_bucket(client_id: object, claims: object) -> str:

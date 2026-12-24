@@ -35,6 +35,7 @@ from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from mcp.shared.exceptions import MCPError
 
+from scion_sdk.error_text import client_text
 from scion_sdk.identity import (
     ActorRequiredError,
     ActorType,
@@ -94,7 +95,7 @@ async def _call_typed(context: MiddlewareContext[Any], call_next: Any) -> Any:
             raise
         raise MCPError(
             IDENTITY_REFUSAL_CODE,
-            f"{refusal.reason}: {refusal}",
+            f"{refusal.reason}: {client_text(refusal)}",
             {"reason": refusal.reason},
         ) from error
 

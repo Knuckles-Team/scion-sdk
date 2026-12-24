@@ -9,6 +9,7 @@ engine redelivers the task (at-least-once).
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -16,12 +17,16 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from scion_sdk.error_text import error_text
+
 __all__ = [
     "IngestWorkerEngine",
     "WorkerGrant",
     "WorkerStopped",
     "run_ingest_worker",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 class WorkerStopped(Exception):
@@ -151,7 +156,9 @@ def _claim_loop(
         try:
             run_job(job)
         except Exception as exc:  # reported to the engine, which owns retry
-            engine.task_queue_ack(str(job["task_id"]), "failed", repr(exc))
+            text = error_text(exc)
+            _logger.error("ingest task failed: %s", text.log)
+            engine.task_queue_ack(str(job["task_id"]), "failed", text.client)
             continue
         engine.task_queue_ack(str(job["task_id"]), "succeeded")
         commit(job)

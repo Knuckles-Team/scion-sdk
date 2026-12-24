@@ -46,7 +46,7 @@ class _DerivedOntologyProvider(Provider):
         connector = self._content.connector
         try:
             texts = self._texts()
-        except ValueError as refusal:
+        except Exception as refusal:
             return [_refusing(f"ontology://{connector}/records.ttl", refusal)]
         return [
             TextResource(uri=AnyUrl(uri), name=uri, text=text, mime_type="text/turtle")
@@ -97,7 +97,7 @@ class _DerivedOntologyProvider(Provider):
         return texts
 
 
-def _refusing(uri: str, refusal: ValueError) -> Resource:
+def _refusing(uri: str, refusal: Exception) -> Resource:
     """A listed resource whose read raises ``refusal``.
 
     A provider that raises while listing is only logged and dropped, which would

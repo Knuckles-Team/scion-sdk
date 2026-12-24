@@ -907,6 +907,7 @@ units = [
     "artifacts",
     "certify",
     "connector",
+    "error_text",
     "mcp",
     "sinks",
     "surface_contracts",

@@ -19,6 +19,7 @@ from fastmcp.server.dependencies import get_context
 from fastmcp.server.providers.proxy import ProxyTool
 from fastmcp.tools.base import ToolResult
 
+from scion_sdk.error_text import client_text
 from scion_sdk.exchange.config import ExchangeSettings, read_exchange_settings
 from scion_sdk.exchange.inputs import ExchangeInputError
 from scion_sdk.exchange.run import ExchangeCall, exchange_call
@@ -179,4 +180,4 @@ class ExchangeProxyTool(ForwardingProxyTool):
             )
             return result
         except (ExchangeInputError, ExchangeRunError) as exc:
-            raise ToolError(str(exc)) from None
+            raise ToolError(client_text(exc)) from None

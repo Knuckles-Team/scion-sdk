@@ -787,6 +787,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Refusal triggers: PACK_TOO_LARGE.
   - Accept: `pytest tests/test_seed_catalog_served.py::test_a_document_over_the_engine_bound_stops_the_own_pack -q`.
 - [x] T502 [US1] SCION-CONNECTOR-CONTROL-R999.11 Build the seed when everything is registered and name a failure.
+- [x] T503 [US1] SCION-CONNECTOR-CONTROL-R999.12 Decide in one module what an exception says to a client.
+- [ ] T504 [US1] SCION-CONNECTOR-CONTROL-R025.7.6 Give an unexpected tool error a closed code.
   - Files: `scion_sdk/mcp/content.py`, `scion_sdk/mcp/server.py`, `scion_sdk/connector/_serve.py`, `scion_sdk/testing/conformance.py`, `tests/test_seed_at_start.py`.
   - Outcome: A source that names a late tool must get its seed, and a failed build must be named.
   - Refusal triggers: n/a: the start is not refused.

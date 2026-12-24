@@ -6,6 +6,7 @@ import hashlib
 import json
 from typing import Any
 
+from scion_sdk.exceptions import WrittenForClient
 from scion_sdk.ports.errors import SourceContractError
 from scion_sdk.schema_drift import SchemaDriftReport
 
@@ -136,7 +137,7 @@ class StageCycleFailed(RuntimeError):
         super().__init__(f"connector {connector!r}: not every stage completed")
 
 
-class PaperIntakeRefusal(RunnerConfigurationError):
+class PaperIntakeRefusal(WrittenForClient, RunnerConfigurationError):
     """A scheduled paper-intake run was refused; ``code`` is one of the closed set."""
 
     CODES = frozenset(

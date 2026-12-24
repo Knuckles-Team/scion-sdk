@@ -42,6 +42,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent
 
 from scion_sdk.config import setting
+from scion_sdk.error_text import client_text
 from scion_sdk.identity import ActorType, current_actor
 from scion_sdk.mcp.approval import (
     APPROVAL_CODES,
@@ -686,14 +687,13 @@ def _refusal_of(error: BaseException) -> MCPError | None:
         return cause.to_error()
     if isinstance(cause, _InnerRefusal):
         return None
-    if isinstance(cause, MCPError) and _reason_of(cause):
+    if isinstance(cause, MCPError) and _reason_of(cause.error.data):
         return cause
     return None
 
 
-def _reason_of(error: MCPError) -> str:
-    """The closed refusal code of ``error``, else empty."""
-    data = error.error.data
+def _reason_of(data: object) -> str:
+    """The closed refusal code in the data of an error, else empty."""
     reason = data.get("reason") if isinstance(data, dict) else None
     return reason if isinstance(reason, str) and reason in REFUSAL_CODES else ""
 
@@ -705,10 +705,10 @@ def _refusal_after_entry(error: MCPError) -> MCPError | None:
     """
     if isinstance(error, _Untouched):
         return error
-    reason = _reason_of(error)
+    reason = _reason_of(error.error.data)
     if not reason:
         return None
-    return MCPError(error.error.code, error.error.message, {"reason": reason})
+    return MCPError(error.error.code, client_text(error), {"reason": reason})
 
 
 def _inner(refusal: MCPError | None) -> MCPError:
@@ -716,8 +716,8 @@ def _inner(refusal: MCPError | None) -> MCPError:
     error = refusal.error if refusal else None
     return _InnerRefusal(
         error.code if error else _REFUSAL_RPC_CODE,
-        error.message if error else "refused",
-        error.data if error else None,
+        str(sanitize_tool_response(error.message)) if error else "refused",
+        sanitize_tool_response(error.data) if error else None,
     )
 
 
@@ -750,7 +750,10 @@ def _failed_after_possible_write(error: Exception) -> ToolResult:
     """
     meta: dict[str, Any] = {}
     if isinstance(error, MCPError):
-        meta = {"scion/code": error.error.code, **(error.error.data or {})}
+        meta = {
+            "scion/code": error.error.code,
+            **sanitize_tool_response(error.error.data or {}),
+        }
     text = str(sanitize_tool_response(str(error)))
     return ToolResult(
         content=[TextContent(type="text", text=text)],
