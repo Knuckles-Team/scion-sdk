@@ -58,15 +58,19 @@ def _http_client(
     headers: dict[str, str] | None = None,
     timeout: httpx2.Timeout | None = None,
     auth: httpx2.Auth | None = None,
+    follow_redirects: bool = False,
 ) -> httpx2.AsyncClient:
     """The HTTP client of one session, like the default one of the MCP library.
 
     Reading the trusted authorities costs more than a request, so all sessions of a
-    process share them until their file changes.
+    process share them until their file changes. ``follow_redirects`` is taken and not
+    applied: the MCP library follows a redirect itself, and only within one origin. A read
+    has no limit here, because the session bounds each request.
     """
+    del follow_redirects
     return httpx2.AsyncClient(
         headers=headers,
-        timeout=timeout or httpx2.Timeout(30.0, read=300.0),
+        timeout=timeout or httpx2.Timeout(30.0, read=None),
         auth=auth,
         verify=_context(_trusted()),
     )

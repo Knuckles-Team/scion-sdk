@@ -6,6 +6,9 @@ import json
 import os
 import shutil
 import ssl
+import threading
+import time
+from collections.abc import Iterator
 from dataclasses import asdict
 from pathlib import Path
 from typing import cast
@@ -13,6 +16,8 @@ from typing import cast
 import certifi
 import httpx2
 import pytest
+import uvicorn
+from fastmcp import FastMCP
 from mcp.shared._httpx_utils import create_mcp_http_client
 
 from scion_sdk.access_contract import (
@@ -22,7 +27,7 @@ from scion_sdk.access_contract import (
 )
 from scion_sdk.contract_fields import AUTH_MODELS, STREAM_MODES
 from scion_sdk.ports.session import TransportEndpoint
-from scion_sdk.transports.mcp import client_target
+from scion_sdk.transports.mcp import McpTransport, client_target
 from tests.declared_nothing import NOTHING
 
 
@@ -315,7 +320,7 @@ async def test_sessions_share_the_trusted_authorities_until_they_change(
 
     async with client("one") as one, client("two"):
         library = create_mcp_http_client()
-        assert one.timeout == library.timeout
+        assert one.timeout == httpx2.Timeout(30.0, read=None)
         assert one.follow_redirects is library.follow_redirects is False
         await library.aclose()
     assert len(read) == 1
@@ -324,3 +329,31 @@ async def test_sessions_share_the_trusted_authorities_until_they_change(
     os.utime(store, ns=(1, 1))
     async with client("one"):
         assert len(read) == 2
+
+
+@pytest.fixture
+def served_url() -> Iterator[str]:
+    """A connector over streamable HTTP on a loopback port."""
+    connector = FastMCP("served")
+    connector.tool(lambda: "here", name="where")
+    options = uvicorn.Config(connector.http_app(), port=0, log_level="error")
+    server = uvicorn.Server(options)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    until = time.monotonic() + 30
+    while not server.started and time.monotonic() < until:
+        time.sleep(0.01)
+    port = server.servers[0].sockets[0].getsockname()[1]
+    yield f"http://127.0.0.1:{port}/mcp"
+    server.should_exit = True
+    thread.join(30)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.16")
+async def test_a_session_opens_over_http_with_the_installed_library(
+    served_url: str,
+) -> None:
+    """The library decides with which options it calls the factory of the client."""
+    endpoint = TransportEndpoint(url=served_url, timeout_seconds=20.0)
+    async with McpTransport().session(endpoint) as session:
+        assert [tool.name for tool in await session.list_tools()] == ["where"]
