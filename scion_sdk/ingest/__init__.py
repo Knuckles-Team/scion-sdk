@@ -225,6 +225,8 @@ def current_ingest() -> KnowledgeIngest:
 
             settings = EngineSettings.from_settings()
             if settings is None:
+                from scion_sdk.ingest.errors import IngestUnavailableError
+
                 raise IngestUnavailableError(
                     "knowledge ingest is not configured: set MEDULLA_ENDPOINT"
                 )

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
+import subprocess
+import sys
 import threading
 from collections.abc import Iterator
 from typing import Any
@@ -808,3 +811,23 @@ async def test_an_unreadable_accepted_pack_refuses_and_says_how_to_repair() -> N
     transport._client._send = refuse
     with pytest.raises(ContractNotAcceptedError, match="connector-sync --config"):
         await transport.accepted_contract("demo-agent")
+
+
+def test_a_first_use_without_an_engine_says_so() -> None:
+    """Nobody imported the error before: the module loads its names on first use."""
+    code = (
+        "import scion_sdk.ingest as ingest\n"
+        "try:\n"
+        "    ingest.current_ingest()\n"
+        "except Exception as error:\n"
+        "    print(type(error).__name__, error)\n"
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MEDULLA_")}
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout.startswith("IngestUnavailableError knowledge ingest is not")
