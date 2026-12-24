@@ -296,6 +296,8 @@ _SEED_SOURCES: WeakKeyDictionary[
 ] = WeakKeyDictionary()
 #: Why the last build of a server's seed failed.
 _SEED_FAILURES: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
+#: The data-resource descriptors the served seed was built from.
+_SEED_BUILT_FROM: WeakKeyDictionary[Any, list[dict[str, Any]]] = WeakKeyDictionary()
 #: The tool names a server had when its seed was built at the end of its start.
 _SEED_TOOLS: WeakKeyDictionary[Any, frozenset[str]] = WeakKeyDictionary()
 
@@ -406,10 +408,12 @@ def register_seed_resource(
     Returns whether the seed is served now.
     """
     _SEED_SOURCES[mcp] = (content, source)
+    _SEED_BUILT_FROM.pop(mcp, None)
     return _install_seed(mcp)
 
 
 def _install_seed(mcp: Any) -> bool:
+    """Build and serve the seed, unless it is served from the same descriptors."""
     content, source = _SEED_SOURCES[mcp]
     try:
         descriptors = source()
@@ -419,9 +423,12 @@ def _install_seed(mcp: Any) -> bool:
         _SEED_FAILURES[mcp] = f"seed not built: {refusal}"
         return False
     _SEED_FAILURES.pop(mcp, None)
+    if _SEED_BUILT_FROM.get(mcp) == descriptors:
+        return True
     resources, digest = _seed_resources(content, descriptors)
     _serve_seed(mcp, resources)
     _SEED_DIGESTS[mcp] = digest
+    _SEED_BUILT_FROM[mcp] = descriptors
     return True
 
 
@@ -484,10 +491,12 @@ async def refresh_seed_resource(mcp: Any) -> bool:
     if registered is None:
         raise LookupError("this server serves no seed resource")
     content, source = registered
-    resources, digest = _seed_resources(content, source())
+    descriptors = source()
+    resources, digest = _seed_resources(content, descriptors)
     if _SEED_DIGESTS.get(mcp) == digest:
         return False
     _serve_seed(mcp, resources)
     _SEED_DIGESTS[mcp] = digest
+    _SEED_BUILT_FROM[mcp] = descriptors
     await announce_resources_changed(mcp)
     return True
