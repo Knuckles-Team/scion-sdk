@@ -4,6 +4,7 @@
     scion-connector brief --openapi <url or file>        draft the brief from an OpenAPI 3 document
     scion-connector regenerate [repo]                    render the committed brief into the checkout
     scion-connector check [repo]                         the contract, drift and lock validations
+    scion-connector verbs [repo] [--write]               state the HTTP method of each operation that states none
     scion-connector name <creative-name>-connector       is the fleet name free
     scion-connector scaffold <fleet> [recipe flags]      the recipe modes (wrap an MCP server, an API listing, geospatial)
     scion-connector complete <repo>                      add what an existing connector lacks
@@ -41,6 +42,8 @@ from . import (
     scaffold_connector,
     scaffold_regenerate,
     skill_budget_codemod,
+    verb_statements,
+    verb_tables,
 )
 from .api_surface import SurfaceError
 from .readme_tools import served_tools
@@ -172,10 +175,26 @@ def _check(args: argparse.Namespace) -> int:
             else "it states two different effects; keep the right one"
         )
         print(f"  {code}: {tool}: {cure}")
+    judged = verb_statements.judged_operations(package, sign_in=_sign_in(repo))
+    unreviewed = _unreviewed(package, judged)
+    print(f"reviewed reads: {'passed' if not unreviewed else 'FAILED'}")
+    for each, code in unreviewed:
+        said = each.reason or f"described as: {each.described}"
+        print(
+            f"  {code}: {each.tool}: {said} ({each.file}:{each.line}); "
+            f'when it only reads: {verb_tables.REVIEWS} (why, "{each.digest}")'
+        )
+    wrong = verb_statements.contradictions(judged)
+    print(f"stated methods: {'passed' if not wrong else 'FAILED'}")
+    for each in wrong:
+        print(
+            f"  EFFECT_VERB_CONTRADICTED: {each.tool}: states {each.stated}, "
+            f"sends {each.verb} ({each.file}:{each.line})"
+        )
     for name in ("tests", "effects"):
         output = dict(failed).get(name)
         print(f"{name}: passed" if output is None else f"{name}: FAILED\n{output}")
-    return 1 if failed or misstated else 0
+    return 1 if failed or misstated or unreviewed or wrong else 0
 
 
 def _importable(repo: Path) -> None:
@@ -195,6 +214,54 @@ def _readme(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text)
     return 0
+
+
+def _unreviewed(
+    package: str, judged: list[verb_statements.Judgement]
+) -> list[tuple[verb_statements.Judgement, str]]:
+    """The tools served as a read that the rule does not call one and no review covers."""
+    reads = [
+        tool.name
+        for tool in served_tools(package)
+        if tool.annotations is not None and tool.annotations.readOnlyHint
+    ]
+    reviews = verb_tables.reviewed_reads(package)
+    return verb_statements.unreviewed_reads(judged, reads, reviews)
+
+
+def _sign_in(repo: Path) -> list[tuple[str, str]]:
+    """The token and session addresses of `[tool.scion-connector] sign_in`."""
+    project = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
+    declared = project.get("tool", {}).get("scion-connector", {}).get("sign_in", [])
+    try:
+        return [(str(verb), str(address)) for verb, address in declared]
+    except (TypeError, ValueError):
+        raise SurfaceError(
+            "SIGN_IN_ADDRESS_INVALID", "each sign_in entry is [method, address]"
+        ) from None
+
+
+def _verbs(args: argparse.Namespace) -> int:
+    repo: Path = args.repo
+    package = args.package or _package_of(repo)
+    _importable(repo)
+    found = verb_statements.judged_operations(package, sign_in=_sign_in(repo))
+    if args.write:
+        written = verb_statements.write_statements(repo, found)
+        print(f"verbs: stated {len(written)} operation(s)")
+    for each in found:
+        if each.stated is None or args.all:
+            where = " ".join(each.addresses) or "-"
+            print(
+                f"{each.effect:8} {each.verb or '-':7} {each.tool} {where} {each.reason}"
+            )
+    wrong = verb_statements.contradictions(found)
+    for each in wrong:
+        print(
+            f"EFFECT_VERB_CONTRADICTED: {each.tool}: states {each.stated}, "
+            f"sends {each.verb} ({each.file}:{each.line})"
+        )
+    return 1 if wrong else 0
 
 
 def _brief(args: argparse.Namespace) -> int:
@@ -257,6 +324,18 @@ def _parser() -> argparse.ArgumentParser:
         "--write", action="store_true", help="write README.md instead of printing"
     )
     readme.set_defaults(run=_readme)
+    verbs = commands.add_parser(
+        "verbs", help="find the HTTP method of each operation that states none"
+    )
+    verbs.add_argument("repo", type=Path, nargs="?", default=Path.cwd())
+    verbs.add_argument("--package")
+    verbs.add_argument(
+        "--write", action="store_true", help="write the sure ones into the docstrings"
+    )
+    verbs.add_argument(
+        "--all", action="store_true", help="also list operations that state theirs"
+    )
+    verbs.set_defaults(run=_verbs)
     brief = commands.add_parser(
         "brief", help="draft a brief from an OpenAPI 3 document"
     )

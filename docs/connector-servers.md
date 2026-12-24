@@ -226,6 +226,35 @@ lazy `find` and load. The SDK tags every tool `gated`, and the gateway reveals i
 | Description | the manifest summary, else the docstring |
 | Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; POST, PUT, PATCH and DELETE are destructive and ask before they run. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
 
+### Which tools read
+
+`scion-connector verbs --write` follows each client method to its last request and states
+the method in the docstring. One rule decides:
+
+| What the operation does | Answer |
+|---|---|
+| sends only GET or HEAD, and no name, address or word of its own names an action | reads |
+| can send another method, or names an action in a GET | asks |
+| cannot be followed, or a caller chooses the address | asks |
+
+A search by POST or a computation without a request also reads, but the rule cannot see
+that. State it in `connector_contracts.py`, with one word of why and the digest that
+`scion-connector check` prints:
+
+```python
+EFFECTS = {"crm_find": "read"}
+REVIEWED_READS = {"crm_find": ("search", "0123456789ab")}
+```
+
+A change of the code or of a request it reaches makes the review void, and the check fails
+until somebody has read it again. The check also fails for a read whose description says
+that it creates, deletes or starts something.
+
+**What the rule cannot find:** a GET that changes something and says so in no name, address
+or description. Three things still protect there: the rights of the credential in the other
+system, the log of every call, and the lists of tools for money, credentials and sharing,
+which ask whatever the method is. Give a connector a credential with no more rights than it needs.
+
 Registrars (`tools_module`, `tool_registry` or `registrars`) add the tools that
 are not client-method wrappers, such as ingest tools; each honours a
 `<TAG>TOOL` setting. With a client, the SDK splits a registrar tool that routes
