@@ -30,7 +30,7 @@ from scion_sdk.links.pack_vocabulary import (
 )
 from scion_sdk.mcp._content_descriptors import _ontology_texts
 
-__all__ = ["register_derived_ontology"]
+__all__ = ["derived_ontologies", "register_derived_ontology"]
 
 _logger = logging.getLogger(__name__)
 
@@ -97,6 +97,24 @@ class _DerivedOntologyProvider(Provider):
         return texts
 
 
+def derived_ontologies(mcp: Any, content: Any) -> dict[str, str]:
+    """The derived texts by name, for a server that has every tool registered.
+
+    Raises:
+        LinkVocabularyConflict: a link edge does not fit the connector's ontology.
+        RecordClassConflict: a record type and a class of the ontology differ.
+    """
+    return _provider(mcp, content)._texts()
+
+
+def _provider(mcp: Any, content: Any) -> _DerivedOntologyProvider:
+    from scion_sdk.ingest.live_declaration import declared_module
+
+    return _DerivedOntologyProvider(
+        mcp, content, dict(declared_module(content.package_root))
+    )
+
+
 def _refusing(uri: str, refusal: Exception) -> Resource:
     """A listed resource whose read raises ``refusal``.
 
@@ -114,10 +132,4 @@ def _refusing(uri: str, refusal: Exception) -> Resource:
 
 def register_derived_ontology(mcp: Any, content: Any) -> None:
     """Add the provider of the connector's derived ontology to ``mcp``."""
-    from scion_sdk.ingest.live_declaration import declared_module
-
-    mcp.add_provider(
-        _DerivedOntologyProvider(
-            mcp, content, dict(declared_module(content.package_root))
-        )
-    )
+    mcp.add_provider(_provider(mcp, content))

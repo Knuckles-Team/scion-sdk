@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from scion_sdk.artifacts.contradictions import contradictory_parents
 from scion_sdk.certify import release_cli
 from scion_sdk.connector_builder.check_connector_contract import _ontology_violations
+from scion_sdk.ontology.contradictions import contradictory_parents
 from scion_sdk.ontology.core_catalog import disjoint_classes
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R993")
@@ -47,16 +47,16 @@ def test_the_catalog_names_the_disjoint_classes() -> None:
     assert found.groups and set(found.under) >= {CORE + "File", CORE + "Blob"}
 
 
-def _wheel(path: Path, turtle: str) -> Path:
+def _wheel(path: Path, turtle: str, name: str = "ontology/demo.ttl") -> Path:
     with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr("demo_mcp/ontology/demo.ttl", turtle)
+        archive.writestr(f"demo_mcp/{name}", turtle)
         archive.writestr(
             "demo_mcp-1.0.0.dist-info/METADATA", "Name: demo\nVersion: 1.0.0\n"
         )
         digest = base64.urlsafe_b64encode(hashlib.sha256(turtle.encode()).digest())
         archive.writestr(
             "demo_mcp-1.0.0.dist-info/RECORD",
-            f"demo_mcp/ontology/demo.ttl,sha256={digest.decode().rstrip('=')},\n",
+            f"demo_mcp/{name},sha256={digest.decode().rstrip('=')},\n",
         )
     return path
 
@@ -65,6 +65,19 @@ def test_the_connector_check_reports_the_class(tmp_path: Path) -> None:
     (tmp_path / "ontology").mkdir()
     (tmp_path / "ontology" / "demo.ttl").write_text(BAD, encoding="utf-8")
     assert any("R993" in found for found in _ontology_violations(tmp_path))
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.16")
+def test_the_release_names_every_fault_and_reads_the_shapes(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    approved = PREFIXES + (
+        "@prefix vg: <https://knuckles-team.github.io/ontology/virtual-graph#> .\n"
+        ":m vg:approved true .\n"
+    )
+    wheel = _wheel(tmp_path / "bad.whl", approved, "ontology/shapes/demo.ttl")
+    assert release_cli.main([str(wheel)]) == 2
+    assert "APPROVAL_CLAIM: urn:demo#m" in caplog.text
 
 
 def test_a_release_of_such_a_wheel_is_refused(

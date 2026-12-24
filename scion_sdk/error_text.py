@@ -21,6 +21,7 @@ from scion_sdk.http.errors import HttpProblemError
 from scion_sdk.httpsupport.redaction import redact_text
 from scion_sdk.ingest.live_declaration import DeclarationError, UnknownToolError
 from scion_sdk.ingest.record_classes import RecordClassConflict
+from scion_sdk.links.pack_vocabulary import LinkVocabularyConflict
 from scion_sdk.manifest.prompt_source import ContentError
 from scion_sdk.manifest.resource_descriptor import ResourceDeclarationError
 from scion_sdk.manifest.seed_graph import SeedGraphError
@@ -76,6 +77,7 @@ _CODES: dict[type[Exception], str] = {
     ContentError: "PROMPT_INVALID",
     DeclarationError: "SOURCES_INVALID",
     RecordClassConflict: "RECORD_CLASS_CONFLICT",
+    LinkVocabularyConflict: "LINK_VOCABULARY_CONFLICT",
 }
 
 

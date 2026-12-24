@@ -13,8 +13,14 @@ if TYPE_CHECKING:
 
 
 def _ontology_texts(content: ConnectorContent) -> list[str]:
-    directory = content.package_root / "ontology"
-    return [p.read_text(encoding="utf-8") for p in sorted(directory.glob("*.ttl"))]
+    from scion_sdk.ontology.served_ontology import (
+        read_ontology_files,
+        served_ontologies,
+    )
+
+    files = read_ontology_files(content.package_root / "ontology")
+    served = served_ontologies(content.connector, files)
+    return [text for name, text in served.items() if not name.startswith("shapes/")]
 
 
 def _merge_descriptor(

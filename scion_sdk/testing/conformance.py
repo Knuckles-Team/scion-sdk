@@ -144,6 +144,22 @@ def check_seed_served(resolved: ResolvedConnector) -> None:
         )
 
 
+def check_pack_ontology(resolved: ResolvedConnector) -> None:
+    """The engine takes the ontology that the package ships and the SDK derives."""
+    from scion_sdk.mcp.content import ConnectorContent
+    from scion_sdk.mcp.derived_ontology import derived_ontologies
+    from scion_sdk.ontology.served_ontology import ontology_faults, read_ontology_files
+
+    root = resolved.dirs.ontology.parent
+    faults = ontology_faults(read_ontology_files(resolved.dirs.ontology))
+    content = ConnectorContent(resolved.name, root, resolved.version)
+    try:
+        derived_ontologies(_server(resolved), content)
+    except ValueError as conflict:
+        faults.append(f"{type(conflict).__name__}: {conflict}")
+    _require(not faults, "the engine refuses the ontology: " + "; ".join(faults))
+
+
 def check_connector_sources(resolved: ResolvedConnector) -> None:
     """Declared sources load as typed data and name tools the server registers."""
     if importlib.util.find_spec(f"{resolved.package}.connector_sources") is None:
@@ -213,6 +229,7 @@ CHECKS: tuple[Check, ...] = (
         "SCION-CONNECTOR-CONTROL-R999.5",
         check_schema_vocabulary_only,
     ),
+    Check("pack_ontology", "SCION-CONNECTOR-CONTROL-R999.16", check_pack_ontology),
     Check("kg_ingest", _ROW, check_kg_ingest),
     Check("one_entry_point", _ROW, _check_one_entry_point),
     Check("config_mounts", "SCION-CONNECTOR-CONTROL-R019.3", _check_config_mounts),

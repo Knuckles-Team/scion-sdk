@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from connector_dist import CLIENT, ORPHAN, build
+from connector_dist import CLIENT, ONTOLOGY, ORPHAN, SOURCES, build
 
 from scion_sdk.connector import resolve_connector
 from scion_sdk.testing._conformance_static import check_error_redaction
@@ -15,6 +15,7 @@ from scion_sdk.testing.conformance import (
     CHECKS,
     REMOVED_PROVIDER_GROUPS,
     ConformanceFailure,
+    check_pack_ontology,
     run_check,
 )
 from scion_sdk.testing.ontology_rollup import orphan_classes
@@ -95,8 +96,6 @@ def test_breaking_one_property_fails_its_named_check(
 def test_a_package_ontology_with_an_individual_is_reported_by_schema_vocabulary_only(
     tmp_path, monkeypatch, caplog
 ) -> None:
-    from tests.connector_dist import ONTOLOGY
-
     resolved = _install(
         tmp_path,
         monkeypatch,
@@ -107,6 +106,36 @@ def test_a_package_ontology_with_an_individual_is_reported_by_schema_vocabulary_
     check_schema_vocabulary_only(resolved)
     assert "ATTACH_PACK_SCHEMA_INSTANCE_DATA" in caplog.text
     assert "item1" in caplog.text
+    for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+        sys.modules.pop(name)
+
+
+#: The record type of the edge has no class in the ontology or in the core.
+UNKNOWN_CLASS = SOURCES.replace(
+    'id_field="id",',
+    """id_field="id",
+        edges=[{"relationship": "hasHostnameKey", "target_field": "id",
+                "contract": "network-edge-link", "role": "peer"}],""",
+).replace('"ontology_class": "DemoItem"', '"ontology_class": "NoSuchKind"')
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.16")
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        (
+            {"ontology": ONTOLOGY + "demo:Leaf rdfs:subClassOf kg:File, kg:Blob .\n"},
+            "CONTRADICTORY_PARENTS",
+        ),
+        ({"sources": UNKNOWN_CLASS}, "needs a class named NoSuchKind"),
+    ],
+)
+def test_what_the_engine_refuses_in_the_ontology_fails_the_own_tests(
+    tmp_path, monkeypatch, kwargs, message
+) -> None:
+    resolved = _install(tmp_path, monkeypatch, **kwargs)
+    with pytest.raises(ConformanceFailure, match=message):
+        check_pack_ontology(resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)
 

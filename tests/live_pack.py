@@ -15,6 +15,7 @@ from medulla.generated.models import AgentLibraryMutationContext
 
 from scion_sdk.artifacts.pack import build_connector_content_pack
 from scion_sdk.mcp.content import ConnectorContent
+from scion_sdk.ports.sink import CapturedConnectorPack
 from scion_sdk.sinks.medulla import MedullaSink
 
 IMPORTER = "service:pack-admin"
@@ -81,7 +82,16 @@ async def import_pack(
     declaration: Any = None,
 ) -> None:
     """Build the connector's pack, import it and wait until it is applied."""
-    connector = content.connector
+    await import_captured(
+        client, await build_connector_content_pack(content, declaration)
+    )
+
+
+async def import_captured(
+    client: MedullaClient, pack: CapturedConnectorPack, projection: str = "applied"
+) -> None:
+    """Import a pack that is already built and wait for the state of its ontology."""
+    connector = pack.connector
     key = f"live:{uuid.uuid4().hex}"
     bind = {"context": _mutation(key), "connector": connector, "importer": IMPORTER}
     await client._send(
@@ -90,7 +100,6 @@ async def import_pack(
         None,
         idempotency_key=key,
     )
-    pack = await build_connector_content_pack(content, declaration)
 
     async def authority(_: str) -> tuple[Any, Any]:
         catalog = McpCatalogSnapshotBinding(
@@ -109,4 +118,4 @@ async def import_pack(
         if status.projection.projection != "pending":
             break
         await asyncio.sleep(0.2)
-    assert status.projection.projection == "applied", (result, status)
+    assert status.projection.projection == projection, (result, status)

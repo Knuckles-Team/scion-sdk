@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from fastmcp.resources import FileResource, TextResource
+from fastmcp.resources import FileResource, Resource, TextResource
 from fastmcp.skills.provider import SkillsDirectoryProvider
 from pydantic import AnyUrl
 
@@ -161,21 +161,33 @@ def _file_resource(uri: str, path: Path, mime_type: str) -> FileResource:
     )
 
 
-def ontology_resources(connector: str, ontology_dir: Path) -> list[FileResource]:
+def ontology_resources(connector: str, ontology_dir: Path) -> list[Resource]:
     """Build the ``ontology://`` and ``shapes://`` resources of one ontology directory.
 
     ``ontology_dir/*.ttl`` become ``ontology://<connector>/<file>.ttl`` and
     ``ontology_dir/shapes/*.ttl`` become ``shapes://<connector>/<file>.ttl``.
-    A missing directory yields no resources.
+    A missing directory yields no resources. What the engine refuses in a text is
+    left out of it (SCION-CONNECTOR-CONTROL-R999.15).
     """
-    return [
-        _file_resource(f"{scheme}://{connector}/{path.name}", path, "text/turtle")
-        for scheme, directory in (
-            ("ontology", ontology_dir),
-            ("shapes", ontology_dir / "shapes"),
+    from scion_sdk.ontology.served_ontology import (
+        read_ontology_files,
+        served_ontologies,
+    )
+
+    files = read_ontology_files(ontology_dir)
+    served = served_ontologies(connector, files)
+    found: list[Resource] = []
+    for name, text in files.items():
+        scheme = "shapes" if name.startswith("shapes/") else "ontology"
+        uri = f"{scheme}://{connector}/{name.removeprefix('shapes/')}"
+        found.append(
+            _file_resource(uri, ontology_dir / name, "text/turtle")
+            if served[name] == text
+            else TextResource(
+                uri=AnyUrl(uri), name=uri, text=served[name], mime_type="text/turtle"
+            )
         )
-        for path in sorted(directory.glob("*.ttl"))
-    ]
+    return found
 
 
 def register_ontology_resources(mcp: Any, connector: str, ontology_dir: Path) -> int:

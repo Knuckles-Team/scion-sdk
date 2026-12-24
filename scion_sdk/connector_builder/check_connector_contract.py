@@ -16,7 +16,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from scion_sdk.artifacts.contradictions import contradictory_parents
+from scion_sdk.ontology.served_ontology import ontology_faults, read_ontology_files
 
 __all__ = [
     "CORE_NAMESPACE",
@@ -515,8 +515,8 @@ def _ontology_violations(package_root: Path) -> list[str]:
         for cls in sorted(ontology_orphans(texts))
     )
     out.extend(
-        f"{package_root.name}/ontology: {finding} [SCION-CONNECTOR-CONTROL-R993]"
-        for finding in contradictory_parents(texts)
+        f"{package_root.name}/ontology: {fault} [SCION-CONNECTOR-CONTROL-R993]"
+        for fault in ontology_faults(read_ontology_files(package_root / "ontology"))
     )
     return out
 

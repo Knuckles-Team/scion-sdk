@@ -16,7 +16,7 @@ from scion_sdk.links.pack_vocabulary import (
     typed_relations,
 )
 from scion_sdk.manifest.sources import IngestSourceSpec, SchemaMapping
-from scion_sdk.mcp.derived_ontology import register_derived_ontology
+from scion_sdk.mcp.derived_ontology import derived_ontologies, register_derived_ontology
 
 pytestmark = pytest.mark.spec("SCION-SOURCE-INGEST-R926.24")
 
@@ -108,7 +108,12 @@ async def test_a_connector_without_link_edges_serves_no_link_ontology(tmp_path):
     ("ontology", "refusal"),
     [
         (OWN, ""),
-        (OWN + ":LinkKey a owl:Class .\n", "its own LinkKey class"),
+        (OWN + ":LinkKey a owl:Class .\n", ""),
+        (
+            OWN + ":hasHostnameKey a owl:ObjectProperty ; rdfs:domain :Upstream ; "
+            "rdfs:range :Upstream .\n",
+            "declared with range Upstream",
+        ),
         ("", ""),
     ],
 )
@@ -157,6 +162,7 @@ async def test_the_served_connector_gives_the_ontology_or_refuses_the_read(
         if not refusal:
             (body,) = await client.read_resource("ontology://demo/links.ttl")
             assert "hasHostnameKey" in body.text
+            assert body.text in derived_ontologies(server, Content()).values()
         else:
             (only,) = listed
             with pytest.raises(MCPError, match=refusal):
