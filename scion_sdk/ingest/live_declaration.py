@@ -57,6 +57,14 @@ class DeclarationError(ValueError):
     """A connector's declared sources are missing or malformed."""
 
 
+class UnknownToolError(ValueError):
+    """A declared source names a tool that the server does not register."""
+
+    def __init__(self, tool: str) -> None:
+        self.tool = tool
+        super().__init__(f"connector_sources declares unknown tool {tool!r}")
+
+
 def expand_field_sets(
     mapping: Mapping[str, Any], field_sets: Mapping[str, Mapping[str, str]]
 ) -> dict[str, Any]:
@@ -127,8 +135,10 @@ def _ontology_classes(package_root: Path | str | None) -> dict[str, str]:
         return {}
     folder = Path(package_root) / "ontology"
     texts = [p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.ttl"))]
-    found = scan_ontology(texts).class_iris
-    return {re.split(r"[#/]", iri)[-1]: iri for iri in sorted(found)}
+    terms = scan_ontology(texts)
+    # Of two classes with one local name the one declared last counts.
+    found = [*sorted(terms.class_iris), *sorted(terms.classes.values())]
+    return {re.split(r"[#/]", iri)[-1]: iri for iri in found}
 
 
 def load_sources_module(package_root: Path | str | None) -> Mapping[str, Any] | None:
@@ -231,9 +241,7 @@ def _declared_pairs(
     for item in declared.get("SOURCES", ()):
         for entry in item.get(META_KEY, ()):
             if entry.get("tool") not in names:
-                raise ValueError(
-                    f"connector_sources declares unknown tool {entry.get('tool')!r}"
-                )
+                raise UnknownToolError(str(entry.get("tool")))
             pairs.append((entry["tool"], entry))
     return pairs
 

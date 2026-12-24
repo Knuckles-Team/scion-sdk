@@ -19,6 +19,10 @@ class VisibilityTransform(Transform):
         super().__init__()
         self._policy = policy
 
+    def permits(self, component: Any) -> bool:
+        """Whether the server's own lists show the component, whoever asks."""
+        return self._policy.permits(component)
+
     async def list_tools(self, tools: Sequence[Any]) -> Sequence[Any]:
         """Visible tools."""
         return self._policy.for_current_request().visible(tools)

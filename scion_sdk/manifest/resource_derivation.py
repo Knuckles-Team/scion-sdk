@@ -57,11 +57,13 @@ class OntologyTerms:
 
     classes: dict[str, str]
     properties: dict[str, str]
+    #: Every class IRI read, also of two classes that share a normalized name.
+    declared: frozenset[str] = frozenset()
 
     @property
     def class_iris(self) -> frozenset[str]:
         """Every declared class IRI."""
-        return frozenset(self.classes.values())
+        return self.declared | frozenset(self.classes.values())
 
 
 def _normal(text: str) -> str:
@@ -100,6 +102,7 @@ def scan_ontology(turtle_documents: Iterable[str]) -> OntologyTerms:
     """Read declared classes and properties out of Turtle text."""
     classes: dict[str, str] = {}
     properties: dict[str, str] = {}
+    declared: set[str] = set()
     for text in turtle_documents:
         prefixes = dict(_PREFIX.findall(text))
         for match in _TERM.finditer(text):
@@ -110,9 +113,12 @@ def scan_ontology(turtle_documents: Iterable[str]) -> OntologyTerms:
             kind = _kind(match.group("t"))
             if kind in _CLASS_TYPES:
                 classes[_normal(local)] = iri
+                declared.add(iri)
             elif kind in _PROPERTY_TYPES:
                 properties[_normal(local)] = iri
-    return OntologyTerms(classes=classes, properties=properties)
+    return OntologyTerms(
+        classes=classes, properties=properties, declared=frozenset(declared)
+    )
 
 
 def _resolve(schema: Any, root: dict[str, Any], depth: int = 0) -> dict[str, Any]:
