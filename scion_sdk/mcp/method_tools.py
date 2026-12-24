@@ -84,6 +84,7 @@ __all__ = [
     "operation_tool_names",
     "operation_verb",
     "register_method_tools",
+    "resolve_verb",
 ]
 
 logger = logging.getLogger(__name__)

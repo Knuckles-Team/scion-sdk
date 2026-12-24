@@ -59,6 +59,7 @@ __all__ = [
     "ToolUseContract",
     "UpstreamTool",
     "load_surface",
+    "names_an_effect",
     "prompt_agent_findings",
     "render_surface_turtle",
     "surface_contract_vocabulary",
@@ -771,6 +772,13 @@ def surface_findings(
         documents = {n: d for n, d in prompt_documents.items() if n in prompts}
         found += agent_gaps(declaration, documents, tools, skills, declared_destructive)
     return sorted(set(found))
+
+
+def names_an_effect(tool: str) -> bool:
+    """Whether a tool name says it sends, publishes, pays or runs code."""
+    from scion_sdk.surface_contracts._agents import has_effect_name
+
+    return has_effect_name(tool)
 
 
 def prompt_agent_findings(

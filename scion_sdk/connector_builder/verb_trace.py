@@ -171,6 +171,8 @@ _UNKNOWN = _Value(_Kind.UNKNOWN)
 _LIBRARY = _Value(_Kind.UNKNOWN, name="library")
 #: An object of the SDK's sign-in or settings; calling it gives a plain value.
 _LOCAL = _Value(name="local")
+#: The exception that an ``except`` clause names.
+_CAUGHT = _Value(name="caught")
 #: A request that was built and whose verb is already in the result.
 _REQUEST = _Value(name="request")
 #: What the class of a request builder declares: names and records of parameters.
@@ -372,7 +374,8 @@ def _stores(body: ast.AST) -> frozenset[str]:
 
 def _overridden(owner: type, name: str) -> bool:
     """Whether a loaded subclass has its own ``name``: the object may be one."""
-    open_classes, seen = list(type.__subclasses__(owner)), set()
+    open_classes: list[type] = list(type.__subclasses__(owner))
+    seen: set[type] = set()
     while open_classes:
         klass = open_classes.pop()
         if klass in seen:
@@ -774,7 +777,7 @@ def _hands_on(klass: type, name: str) -> bool:
         return False
     sent = f"super().{name}(*{rest.arg}, **{options.arg})"
     asked = f"{options.arg}.get("
-    for node in ast.walk(ast.Module(body.body, [])):
+    for node in ast.walk(body):
         if isinstance(node, ast.Name) and node.id == rest.arg:
             if not isinstance(node.ctx, ast.Load):
                 return False
@@ -1069,7 +1072,7 @@ class _Frame:
                 self._statement(child)
             else:
                 if isinstance(child, ast.ExceptHandler) and child.name:
-                    self._names[child.name] = _DATA
+                    self._names[child.name] = _CAUGHT
                 self._others(child)
 
     def _nested(
@@ -1448,7 +1451,8 @@ class _Frame:
                 return _join(
                     [self._named_attribute(node, each) for each in sorted(names)]
                 )
-        positional, lost = [], []
+        positional: list[Any] = []
+        lost: list[Any] = []
         for argument in node.args:
             value = self.value(argument)
             if isinstance(argument, ast.Starred) or lost:
@@ -1531,6 +1535,9 @@ class _Frame:
             return replace(callee, name="")
         if callee.kind is _Kind.BUILDER:
             return self._build(node, callee)
+        if callee.of is type and every == [_CAUGHT]:
+            # ``raise type(error)("...")``: some class of an exception.
+            return _Value(_Kind.CLASS, of=Exception)
         if callee.of is type and len(every) == 1 and every[0].kind is _Kind.BUILDER:
             return _DECLARED
         if callee == _DECLARED or (callee.of is vars and every == [_DECLARED]):

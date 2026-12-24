@@ -129,6 +129,20 @@ lazy `find` and load. The SDK tags every tool `gated`, and the gateway reveals i
 | Description | the manifest summary, else the docstring |
 | Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; POST, PUT, PATCH and DELETE are destructive and ask before they run. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
 
+### Move to a new SDK
+
+`scion-connector move [repo]` makes every change that needs no decision and names the rest.
+Run it with the new SDK installed, look at the diff and settle each line of the report:
+
+| Part of the report | What to do |
+|---|---|
+| changed | nothing; a second run changes nothing |
+| asks, not proven to read | leave it, or read the code and state the read as below |
+| declared as a read, not proven | look once whether the statement still holds |
+| to decide | a failed check, a record type without a schema mapping, or a test of the old behaviour |
+
+It raises no version and never declares a read.
+
 ### Which tools read
 
 `scion-connector verbs --write` follows each client method to its last request and states

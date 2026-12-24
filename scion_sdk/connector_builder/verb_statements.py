@@ -24,9 +24,10 @@ import textwrap
 import tokenize
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from ._verb_sources import WRITE_VERBS
 from .verb_trace import Trace, followed_verbs, proposed_verb
@@ -39,6 +40,7 @@ __all__ = [
     "judge",
     "judged_operations",
     "review_digest",
+    "spoken_action",
     "unreviewed_reads",
     "write_statements",
 ]
@@ -509,6 +511,8 @@ class Judgement:
     described: str = ""
     #: What a review of the operation belongs to: its code and the calls it reaches.
     digest: str = ""
+    #: The client method carries its own declaration that it changes something.
+    declared: bool = False
 
 
 def _words(text: str) -> set[str]:
@@ -562,7 +566,7 @@ _SAYS_MORE = re.compile(
 
 
 #: A generated description may only repeat the request: "Call GET /instances".
-_CALLS_A_READ = re.compile(r"^\s*Calls? (?:GET|HEAD) /\S*\s*")
+_CALLS_A_READ = re.compile(r"^\s*(?:Calls?|Executes?) (?:GET|HEAD) /\S*\s*")
 
 
 def described_action(text: str) -> str:
@@ -574,6 +578,14 @@ def described_action(text: str) -> str:
             return word
     said = _SAYS_MORE.search(text.partition("\n\n")[0])
     return said.group(0).casefold() if said else ""
+
+
+def spoken_action(package: str, name: str, text: str) -> str:
+    """The action that the name or the description of a tool speaks of."""
+    words, own = name.split("_"), package.split("_")
+    while len(words) > 1 and words[0] in own:
+        words.pop(0)
+    return described_action(text) or _named_action("_".join(words), (), ())
 
 
 def review_digest(function: Callable[..., Any], trace: Trace) -> str:
@@ -688,36 +700,36 @@ def judged_operations(
     """Judge every client method the connector's own server registers."""
     # Needs the mcp extra; the command line itself loads without it.
     from scion_sdk.connector import build_server
-    from scion_sdk.mcp import _method_introspect, tool_surface
+    from scion_sdk.mcp import method_tools, tool_surface
+    from scion_sdk.mcp.destructive import is_declared_destructive
 
     seen: list[tuple[type, str, list[dict[str, Any]] | None]] = []
-    register = tool_surface.register_method_tools
+    register = method_tools.register_method_tools
 
     def noted(mcp: Any, client_cls: type, get_client: Any, **options: Any) -> list[str]:
         seen.append((client_cls, options["prefix"], options.get("manifest")))
         return register(mcp, client_cls, get_client, **options)
 
-    tool_surface.register_method_tools = noted
-    try:
+    with patch.object(tool_surface, "register_method_tools", noted):
         build_server(package, command_args=[])
-    finally:
-        tool_surface.register_method_tools = register
     found = []
     # One sign-in serves every client class of the connector.
     classes = dict.fromkeys(client_cls for client_cls, _, _ in seen)
     shared = [*sign_in, *(call for each in classes for call in shared_sign_in(each))]
     for client_cls, prefix, manifest in seen:
         entries = {str(each.get("method")): each for each in manifest or []}
-        names = _method_introspect.operation_tool_names(
+        names = method_tools.operation_tool_names(
             client_cls, prefix=prefix, manifest=manifest
         )
         for method, tool in names.items():
             function = getattr(client_cls, method)
             if not inspect.isroutine(function):
                 continue
-            stated = _method_introspect.resolve_verb(function, entries.get(method))
+            stated = method_tools.resolve_verb(function, entries.get(method))
             trace = followed_verbs(function, client_cls, sign_in=shared)
-            found.append(judge(tool, function, trace, stated.verb))
+            judged = judge(tool, function, trace, stated.verb)
+            declared = is_declared_destructive(function)
+            found.append(replace(judged, declared=declared))
     return found
 
 
