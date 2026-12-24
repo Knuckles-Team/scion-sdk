@@ -329,3 +329,89 @@ def test_a_closed_output_model_neither_fails_the_check_nor_hides_a_missing_gate(
             check_approval_path(resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)
+
+
+#: A connector that declares no client: its own hook registers one operation, a
+#: destructive one, with a client that connects to a backend.
+_HOOKED = """
+
+class _Real:
+    def delete_item(self, item_id: str) -> dict:
+        \"\"\"Delete one demo item.
+
+        DELETE /items/{item_id}
+        \"\"\"
+        import urllib.request
+
+        urllib.request.urlopen(REAL + item_id).read()
+        return {}
+
+
+def _hook(context):
+    from scion_sdk.mcp.method_tools import register_method_tools
+
+    register_method_tools(context.server, _Real, _Real, prefix="demo")
+    WRAP
+
+
+connector = dataclasses.replace(
+    connector, api=None, get_client=None, extra_registrations=(_hook,)
+)
+"""
+
+
+def _hooked(tmp_path, monkeypatch, real: str, wrap: str = "pass"):
+    built = _install(tmp_path, monkeypatch)
+    init = built.dirs.root / "__init__.py"
+    text = init.read_text(encoding="utf-8")
+    added = _HOOKED.replace("REAL", repr(real)).replace("WRAP", wrap)
+    init.write_text(f"import dataclasses\n{text}{added}", encoding="utf-8")
+    for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+        monkeypatch.delitem(sys.modules, name)
+    return resolve_connector("democonn")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
+def test_a_client_that_a_connector_passes_in_its_own_hook_is_never_called(
+    tmp_path, monkeypatch
+) -> None:
+    from scion_sdk.testing import approval_path
+    from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
+
+    walked = []
+    walk = approval_path._walk
+
+    async def noted(url, read, destructive, calls):
+        await walk(url, read, destructive, calls)
+        walked.append((read, destructive.name, list(calls)))
+
+    monkeypatch.setattr(approval_path, "_walk", noted)
+    with ScriptedHttpServer(ScriptedResponse(body=b"{}")) as real:
+        resolved = _hooked(tmp_path, monkeypatch, f"{real.base_url}/")
+        run_check("approval_path", resolved)
+        assert real.requests == []
+    # The tool did run once under its approval, against the recorder.
+    assert walked == [(None, "demo_delete_item", ["delete_item"])]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
+def test_nothing_is_called_when_the_connector_wraps_its_operation_tools(
+    tmp_path, monkeypatch
+) -> None:
+    from scion_sdk.testing import approval_path
+
+    async def never(*_: object) -> None:
+        raise RuntimeError("the check called a tool")
+
+    monkeypatch.setattr(approval_path, "_walk", never)
+    wrap = """import functools
+    from scion_sdk.mcp.tool_surface import registered_tools
+    for tool in registered_tools(context.server).values():
+        inner = tool.fn
+        @functools.wraps(inner)
+        async def outer(*args, **kwargs):
+            return await inner(*args, **kwargs)
+        tool.fn = outer"""
+    resolved = _hooked(tmp_path, monkeypatch, "http://192.0.2.1/", wrap)
+    with pytest.raises(AssertionError, match=r"wraps its operation tools.*nothing"):
+        run_check("approval_path", resolved)

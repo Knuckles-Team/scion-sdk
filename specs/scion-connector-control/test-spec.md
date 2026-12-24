@@ -1470,7 +1470,7 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-CONNECTOR-CONTROL-R975`: `tests/test_redaction_by_name.py` proves the hidden names, strings and addresses, and that ordinary answers stay readable. `tests/httpsupport/test_httpsupport.py` proves the forms of a log line: key assignments, and an address with a password and no user.
 - `SCION-CONNECTOR-CONTROL-R978`: `tests/test_ingest_unmapped.py` counts undeclared fields; `tests/test_ingest_contract_binding.py` judges at the write without the pack scope; `tests/test_ingest_accepted_pack_live.py` uses a real engine.
 - `SCION-CONNECTOR-CONTROL-R979`: `tests/test_resource_descriptor_pack_refusal.py::test_a_derived_resource_with_no_class_is_served_without_a_contract` builds the pack and reads `unmapped_resources`.
-- `SCION-CONNECTOR-CONTROL-R980`: `tests/test_refusal_forms_served.py`, `tests/test_conformance_plugin.py`, `tests/test_effect_by_call.py` and `tests/test_upstream_claims.py` prove the served refusal forms.
+- `SCION-CONNECTOR-CONTROL-R980`: `tests/test_refusal_forms_served.py`, `tests/test_conformance_plugin.py`, `tests/test_effect_by_call.py` and `tests/test_upstream_claims.py` prove the served refusal forms; `tests/test_no_backend.py` proves that a check reaches no backend.
 - `SCION-CONNECTOR-CONTROL-R983`: `tests/test_argument_errors.py` sends bad arguments over HTTP and stdio and finds no given value in any answer.
 - `SCION-CONNECTOR-CONTROL-R984`: `tests/test_vendor_output.py` proves the served declaration, the registration refusals and the filtered, bounded answer.
 - `SCION-CONNECTOR-CONTROL-R985`: `tests/test_upstream_claims.py` proxies an upstream that claims the SDK's keys and finds none of them served.

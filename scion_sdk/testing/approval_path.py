@@ -1,7 +1,8 @@
 """The approval path of a connector's own server, over HTTP (SCION-CONNECTOR-CONTROL-R980).
 
 The server is the one ``build_server`` gives, with every middleware; only the
-client class is replaced by a recorder, so no backend is called. It is served on
+clients are replaced by a recorder, however the connector registers its operations,
+and the process is held back from every backend (``no_backend``). It is served on
 loopback and called by a real MCP client: a read runs without a question, a
 destructive call without an approval is refused as structured data before it
 runs, with a redeemed approval it runs once, and the same approval is refused
@@ -22,6 +23,11 @@ from contextlib import contextmanager
 from typing import Any
 
 from scion_sdk.connector import ResolvedConnector
+from scion_sdk.testing.no_backend import (
+    clients_are_replaceable,
+    no_backend,
+    replaced_clients,
+)
 
 __all__ = ["check_approval_path"]
 
@@ -58,7 +64,12 @@ def _arguments(tool: Any) -> dict[str, Any]:
 
 
 def _method_tool(tools: list[Any], destructive: bool) -> Any | None:
-    """The method tool of that class that needs the fewest arguments."""
+    """The method tool of that class that needs the fewest arguments.
+
+    Raises:
+        AssertionError: the connector put its own code around each of them, so the
+            client cannot be replaced for certain and nothing may be called.
+    """
     found = [
         tool
         for tool in tools
@@ -71,8 +82,14 @@ def _method_tool(tools: list[Any], destructive: bool) -> Any | None:
             else tool.annotations.read_only_hint
         )
     ]
+    safe = [tool for tool in found if clients_are_replaceable(tool.fn)]
+    _require(
+        safe or not found,
+        f"{', '.join(sorted(tool.name for tool in found)[:3])}: the connector wraps "
+        "its operation tools, so their client cannot be replaced; nothing was called",
+    )
     return min(
-        found,
+        safe,
         key=lambda tool: (len(tool.parameters.get("required", [])), tool.name),
         default=None,
     )
@@ -169,12 +186,26 @@ async def _walk(url: str, read: Any, destructive: Any, calls: list[str]) -> None
 
 def check_approval_path(resolved: ResolvedConnector) -> None:
     """A read asks nothing; a destructive call runs once under its approval."""
+    calls: list[str] = []
+
+    def recorder() -> _Recorder:
+        return _Recorder(calls)
+
+    with no_backend() as refused, replaced_clients(recorder):
+        try:
+            _check(resolved.package, recorder, calls)
+        except AssertionError as failed:
+            if refused:
+                failed.add_note(f"refused while the check ran: {'; '.join(refused)}")
+            raise
+
+
+def _check(package: str, recorder: Any, calls: list[str]) -> None:
     from scion_sdk.connector import build_server
     from scion_sdk.testing.approval import installed_approval_verifier
 
-    calls: list[str] = []
     _, mcp = build_server(
-        resolved.package,
+        package,
         command_args=[
             "--transport",
             "streamable-http",
@@ -183,7 +214,7 @@ def check_approval_path(resolved: ResolvedConnector) -> None:
             "--host",
             "127.0.0.1",
         ],
-        get_client=lambda: _Recorder(calls),
+        get_client=recorder,
     )
     tools = list(asyncio.run(mcp.list_tools(run_middleware=False)))
     read = _method_tool(tools, destructive=False)

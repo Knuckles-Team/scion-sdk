@@ -35,6 +35,7 @@ from scion_sdk.testing._conformance_static import (
     trees,
 )
 from scion_sdk.testing.approval_path import check_approval_path
+from scion_sdk.testing.no_backend import no_backend
 
 __all__ = [
     "CHECKS",
@@ -250,5 +251,6 @@ CHECKS: tuple[Check, ...] = (
 
 
 def run_check(name: str, resolved: ResolvedConnector) -> None:
-    """Run the named check."""
-    next(c for c in CHECKS if c.name == name).run(resolved)
+    """Run the named check; no code of the connector reaches a backend meanwhile."""
+    with no_backend():
+        next(c for c in CHECKS if c.name == name).run(resolved)
