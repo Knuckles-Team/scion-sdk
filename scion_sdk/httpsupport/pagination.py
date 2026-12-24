@@ -154,7 +154,8 @@ class _PaginationConfig:
         next_request = self._walk.advance(items, data, headers)
         to_yield = items
         if len(items) > self._budget:
-            to_yield, self._walk.next_cursor = items[: self._budget], None
+            to_yield = items[: self._budget]
+            self._walk.next_cursor = None
             self.truncated = True
             next_request = None
         self._budget -= len(to_yield)
