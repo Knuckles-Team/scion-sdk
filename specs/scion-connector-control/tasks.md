@@ -276,7 +276,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T267 [US1] SCION-CONNECTOR-CONTROL-R650.1.2 Digest command.
 - [ ] T268 [US1] SCION-CONNECTOR-CONTROL-R650.1.3 Verification in the runner.
 - [ ] T269 [US1] SCION-CONNECTOR-CONTROL-R650.1.4 Pin configuration.
-- [ ] T270 [US1] SCION-CONNECTOR-CONTROL-R650.1.6 Hot-path proof.
+- [ ] T270 [US1] SCION-CONNECTOR-CONTROL-R650.1.5 Hot-path proof.
 - [x] T271 [US1] SCION-CONNECTOR-CONTROL-R781.1 Route trajectory and training calls.
 - [ ] T272 [US1] SCION-CONNECTOR-CONTROL-R904.1 Ranked order.
 - [ ] T273 [US1] SCION-CONNECTOR-CONTROL-R904.2 Attempt outcome reporting.
