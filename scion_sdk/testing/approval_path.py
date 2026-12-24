@@ -23,7 +23,6 @@ from contextlib import contextmanager, suppress
 from typing import Any
 
 from scion_sdk.connector import ResolvedConnector
-from scion_sdk.mcp.client_stand_in import replaced_clients
 from scion_sdk.testing.no_backend import clients_are_replaceable
 
 __all__ = ["check_approval_path"]
@@ -239,6 +238,9 @@ async def _walk(url: str, read: Any, destructive: Any, calls: list[str]) -> None
 
 def check_approval_path(resolved: ResolvedConnector) -> None:
     """A read asks nothing; a destructive call runs once under its approval."""
+    # The plugin that imports this module also loads in an install without a server.
+    from scion_sdk.mcp.client_stand_in import replaced_clients
+
     calls: list[str] = []
 
     def recorder() -> _Recorder:
