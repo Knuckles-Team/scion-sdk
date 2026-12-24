@@ -98,17 +98,22 @@ def count_unmapped(
                 record_type,
                 ", ".join(sorted(unmapped)),
             )
-    for recorder in _recorders:
-        recorder.update(found)
+    if _recorders:
+        _recorders[-1].update(found)
     return dict(found)
 
 
 @contextmanager
 def recording_unmapped() -> Iterator[Counter[str]]:
-    """Collect every unmapped field counted while the block runs."""
+    """Collect every unmapped field counted while the block runs.
+
+    A test that sends such a field on purpose opens its own block and looks at it;
+    the innermost block alone gets the count, so the test plugin does not fail it.
+    """
     recorder: Counter[str] = Counter()
     _recorders.append(recorder)
     try:
         yield recorder
     finally:
-        _recorders.remove(recorder)
+        # By identity: two empty counters are equal.
+        _recorders[:] = [each for each in _recorders if each is not recorder]

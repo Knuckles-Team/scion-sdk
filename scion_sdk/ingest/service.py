@@ -211,7 +211,9 @@ class KnowledgeIngest:
         receipt = await _guard(self._write(binding, request))
         if not unmapped:
             return receipt
-        return IngestReceipt.model_construct(**dict(receipt), unmapped_fields=unmapped)
+        return IngestReceipt.model_construct(
+            **{**dict(receipt), "unmapped_fields": unmapped}
+        )
 
     async def _write(
         self, binding: IngestBinding, request: SourceIngestionRequest

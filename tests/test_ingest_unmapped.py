@@ -67,6 +67,16 @@ async def test_a_result_counts_the_fields_the_pack_does_not_declare(
     assert "private-red" not in caplog.text
 
 
+def test_the_innermost_block_alone_gets_the_count(connector: str) -> None:
+    name = _fleet_name(connector)
+    with unmapped_fields.recording_unmapped() as outer:
+        with unmapped_fields.recording_unmapped() as inner:
+            unmapped_fields.count_unmapped(name, [("DemoItem", {"colour": 1})])
+        assert inner == {"DemoItem.colour": 1} and not outer
+        unmapped_fields.count_unmapped(name, [("DemoItem", {"shape": 1})])
+    assert outer == {"DemoItem.shape": 1}
+
+
 async def test_a_connector_with_no_declaration_counts_nothing() -> None:
     assert unmapped_fields.declared_fields("nobody-mcp") is None
     assert unmapped_fields.count_unmapped("nobody-mcp", [("Item", {"a": 1})]) == {}
