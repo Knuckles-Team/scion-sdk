@@ -271,6 +271,8 @@
   through `refuse_untouched`); any other refusal of a call above read is an error result with `reason` and
   `scion/effect`. A preview states `read`. The connector test kit runs a connector's own server over HTTP through the
   approval path (SCION-CONNECTOR-CONTROL-R980).
+- A package beside a connector, such as its tests, is not taken for the connector any more
+  (SCION-CONNECTOR-CONTROL-R019.1).
 - A conformance check reaches no backend. The approval path called the client that a connector registers in a hook of
   its own; now every client is replaced, and while any check runs the process opens no connection except to its own
   server and starts no other process. A connector that wraps its operation tools fails the check, and nothing is

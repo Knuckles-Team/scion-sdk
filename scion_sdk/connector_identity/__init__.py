@@ -194,6 +194,9 @@ def _checkout_point(top: str) -> ConnectorPoint | None:
         if len(group) == 1:
             name, value = next(iter(group.items()))
             module, attribute = _split_value(str(value))
+            if _top_level(module) != top:
+                # A neighbour, such as the tests package, declares nothing itself.
+                continue
             dist = str(document.get("project", {}).get("name") or top)
             return ConnectorPoint(
                 _checked(name, str(pyproject)),

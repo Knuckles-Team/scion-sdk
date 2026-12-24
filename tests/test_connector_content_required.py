@@ -48,6 +48,18 @@ def test_a_server_of_a_connector_without_content_is_refused(
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.1")
+def test_a_package_beside_the_connector_declares_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _connector(tmp_path, "neighbour_content_mcp", "")
+    beside = tmp_path / "neighbour_tests"
+    beside.mkdir()
+    (beside / "__init__.py").write_text(_SERVER.format(extra=""), encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    assert importlib.import_module("neighbour_tests").build()
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R019.1")
 def test_a_server_with_content_and_a_caller_that_is_no_connector_are_served(
     tmp_path: Path,
 ) -> None:
