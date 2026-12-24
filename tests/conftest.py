@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
@@ -114,6 +115,14 @@ def isolated_git_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 # pytest drops a directory conftest for a file that is revisited after an
 # unrelated file in an explicit file list (as the fast-tests hook builds), which
 # left the activation gate closed for the connector tests.
+@pytest.fixture(autouse=True)
+def _no_demo_connector_left_behind() -> Iterator[None]:
+    """Each test writes its own ``democonn``; a loaded one would stand for the next."""
+    yield
+    for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+        del sys.modules[name]
+
+
 @pytest.fixture(autouse=True)
 def _open_gate() -> Iterator[None]:
     """Certify every connector so a test can build it."""

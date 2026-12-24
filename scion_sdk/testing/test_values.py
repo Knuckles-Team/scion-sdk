@@ -47,10 +47,11 @@ def setting_value(name: str, home: Path) -> str | None:
     A name that says nothing gets a host name that no resolver knows: as an address
     it leads nowhere, and as a secret it opens nothing.
     """
-    if _PLAIN.search(name):
-        return None
+    # An address first: unset, BYPASS_PROXY_URL would leave the default of the code.
     if _ADDRESS.search(name):
         return f"http://{NOWHERE}"
+    if _PLAIN.search(name):
+        return None
     if _HOST.search(name):
         return NOWHERE
     if _SECRET.search(name):

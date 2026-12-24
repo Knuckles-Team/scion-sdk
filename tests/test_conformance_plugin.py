@@ -14,6 +14,7 @@ from connector_dist import CLIENT, ONTOLOGY, ORPHAN, SOURCES, build
 from pydantic import BaseModel, TypeAdapter, create_model
 
 from scion_sdk.connector import resolve_connector
+from scion_sdk.testing import approval_path
 from scion_sdk.testing._conformance_static import check_error_redaction
 from scion_sdk.testing.approval_path import _arguments, check_approval_path
 from scion_sdk.testing.conformance import (
@@ -299,15 +300,46 @@ class _Target(BaseModel):
     colour: _Colour
 
 
+class _Node(BaseModel):
+    parent: _Node | None
+
+
+class _Endless(BaseModel):
+    parent: _Endless
+
+
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
 @pytest.mark.parametrize(
     "kind",
-    [list[str] | str, dict[str, int] | None, _Colour, Literal["a"], _Target, str],
+    [
+        list[str] | str,
+        dict[str, int] | None,
+        _Colour,
+        Literal["a"],
+        _Target,
+        _Node,
+        str,
+    ],
 )
 def test_the_check_finds_a_value_for_every_kind_of_argument(kind: Any) -> None:
     tool = SimpleNamespace(parameters=create_model("Input", item=(kind, ...)))
     tool.parameters = tool.parameters.model_json_schema()
     TypeAdapter(kind).validate_python(_arguments(tool)["item"])
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
+def test_a_tool_that_no_value_fits_is_left_out_and_named(monkeypatch) -> None:
+    def served(name: str, kind: Any) -> Any:
+        schema = create_model("Input", item=(kind, ...)).model_json_schema()
+        hints = SimpleNamespace(destructive_hint=True, read_only_hint=False)
+        fn = SimpleNamespace(__scion_method__=name)
+        return SimpleNamespace(name=name, fn=fn, annotations=hints, parameters=schema)
+
+    monkeypatch.setattr(approval_path, "clients_are_replaceable", lambda fn: True)
+    endless, plain = served("a_endless", _Endless), served("b_plain", str)
+    assert approval_path._method_tool([endless, plain], True) is plain
+    with pytest.raises(AssertionError, match="a_endless: a required argument"):
+        approval_path._method_tool([endless], True)
 
 
 _CLOSED = {
@@ -400,7 +432,6 @@ def _hooked(tmp_path, monkeypatch, real: str, wrap: str = "pass"):
 def test_a_client_that_a_connector_passes_in_its_own_hook_is_never_called(
     tmp_path, monkeypatch
 ) -> None:
-    from scion_sdk.testing import approval_path
 
     walked = []
     walk = approval_path._walk

@@ -19,7 +19,7 @@ import asyncio
 import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any
 
 from scion_sdk.connector import ResolvedConnector
@@ -45,24 +45,48 @@ class _Recorder:
         return method
 
 
-def _value(spec: dict[str, Any], named: dict[str, Any]) -> Any:
-    """A value that ``spec`` accepts, through its references and its choices."""
+class _NoValueError(Exception):
+    """No finite value fits the argument: its model always needs one of its own kind."""
+
+
+def _value(
+    spec: dict[str, Any], named: dict[str, Any], above: frozenset[str] = frozenset()
+) -> Any:
+    """A value that ``spec`` accepts, through its references and its choices.
+
+    ``above`` holds the references that are already open on the way down.
+    """
     if "$ref" in spec:
-        return _value(named[spec["$ref"].rpartition("/")[2]], named)
+        name = spec["$ref"].rpartition("/")[2]
+        if name in above:
+            raise _NoValueError(name)
+        return _value(named[name], named, above | {name})
     if spec.get("enum"):
         return spec["enum"][0]
     if "const" in spec:
         return spec["const"]
-    for form in spec.get("anyOf") or spec.get("oneOf") or ():
-        if form.get("type") != "null":
-            return _value(form, named)
+    if forms := spec.get("anyOf") or spec.get("oneOf"):
+        for form in sorted(forms, key=lambda form: form.get("type") == "null"):
+            with suppress(_NoValueError):
+                return _value(form, named, above)
+        raise _NoValueError
+    if spec.get("type") == "null":
+        return None
     if spec.get("type") == "object":
         fields = spec.get("properties", {})
         return {
-            name: _value(fields.get(name, {}), named)
+            name: _value(fields.get(name, {}), named, above)
             for name in spec.get("required", [])
         }
     return _DUMMY.get(spec.get("type"), {})
+
+
+def _callable(tool: Any) -> bool:
+    try:
+        _arguments(tool)
+    except _NoValueError:
+        return False
+    return True
 
 
 def _arguments(tool: Any) -> dict[str, Any]:
@@ -82,7 +106,8 @@ def _method_tool(tools: list[Any], destructive: bool) -> Any | None:
 
     Raises:
         AssertionError: the connector put its own code around each of them, so the
-            client cannot be replaced for certain and nothing may be called.
+            client cannot be replaced for certain and nothing may be called, or no
+            argument fits any of them.
     """
     found = [
         tool
@@ -102,8 +127,14 @@ def _method_tool(tools: list[Any], destructive: bool) -> Any | None:
         f"{', '.join(sorted(tool.name for tool in found)[:3])}: the connector wraps "
         "its operation tools, so their client cannot be replaced; nothing was called",
     )
+    fit = [tool for tool in safe if _callable(tool)]
+    _require(
+        fit or not safe,
+        f"{', '.join(sorted(tool.name for tool in safe)[:3])}: a required argument "
+        "always needs another one of its own kind, so no call can be made",
+    )
     return min(
-        safe,
+        fit,
         key=lambda tool: (len(tool.parameters.get("required", [])), tool.name),
         default=None,
     )
