@@ -84,6 +84,14 @@ def test_every_shipped_ontology_has_the_count_of_rdflib() -> None:
         "nothing here .",
         "@prefix x:y <urn:x> .",
         "<urn:s> <urn:p> " + "( " * 100_000,
+        "<urn:s> <urn:p> " + "( " * 900 + ") " * 900 + ".",
+        "<urn:s> <urn:p> " + "[ <urn:q> " * 900 + "1" + " ]" * 900 + " .",
+        "<urn:\\UFFFFFFFF> <urn:p> 1 .",
+        "<urn:\\uD800> <urn:p> 1 .",
+        "<urn:a\\u0020b> <urn:p> 1 .",
+        '<urn:s> <urn:p> "\\q" .',
+        "<urn:s> <urn:p> '''\\UFFFFFFFF''' .",
+        "<urn:s> <urn:p> '\udcff' .",
     ],
 )
 def test_what_is_no_turtle_is_refused_without_its_text(text: str) -> None:

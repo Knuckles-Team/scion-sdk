@@ -16,15 +16,20 @@ from urllib.parse import urljoin
 __all__ = ["TurtleSyntaxError", "count_triples", "read_statements"]
 
 _RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-_ESCAPE = r"\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8}"
+#: A character by its number: no surrogate, and none over U+10FFFF.
+_ESCAPE = (
+    r"\\u(?![dD][89a-fA-F])[0-9A-Fa-f]{4}"
+    r"|\\U(?!0000[dD][89a-fA-F])00(?:0[0-9A-Fa-f]|10)[0-9A-Fa-f]{4}"
+)
+_CHAR = rf"\\[tbnrf\"'\\]|{_ESCAPE}"
 _LOCAL = r"[\w:\-·]|%[0-9A-Fa-f]{2}|\\[_~.\-!$&'()*+,;=/?#@%]"
 _TOKEN = re.compile(
     r"(?:[ \t\r\n]+|\#[^\r\n]*)*+(?:"
     rf"(?P<iri><(?:[^\x00-\x20<>\"{{}}|^`\\]|{_ESCAPE})*>)"
-    r'|(?P<text>"""(?:"{0,2}(?:[^"\\]|\\.))*"""'
-    r"|'''(?:'{0,2}(?:[^'\\]|\\.))*'''"
-    r'|"(?!"")(?:[^"\\\r\n]|\\.)*"'
-    r"|'(?!'')(?:[^'\\\r\n]|\\.)*')"
+    rf'|(?P<text>"""(?:"{{0,2}}(?:[^"\\]|{_CHAR}))*"""'
+    rf"|'''(?:'{{0,2}}(?:[^'\\]|{_CHAR}))*'''"
+    rf'|"(?!"")(?:[^"\\\r\n]|{_CHAR})*"'
+    rf"|'(?!'')(?:[^'\\\r\n]|{_CHAR})*')"
     r"|(?P<directive>@(?:prefix|base)\b)"
     r"|(?P<lang>@[A-Za-z]+(?:-[A-Za-z0-9]+)*)"
     r"|(?P<number>[+-]?(?:[0-9]+\.[0-9]*[eE][+-]?[0-9]+|\.?[0-9]+[eE][+-]?[0-9]+"
@@ -40,6 +45,10 @@ _TOKEN = re.compile(
 )
 _CODE = re.compile(_ESCAPE)
 _LOCAL_ESCAPE = re.compile(r"\\([^uU])")
+_NOT_IN_IRI = re.compile(r"[\x00-\x20<>\"{}|^`\\]")
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+#: Terms inside terms. Every reader of a term walks it by recursion.
+_MAX_DEPTH = 64
 
 
 class TurtleSyntaxError(ValueError):
@@ -57,8 +66,8 @@ class Term:
     inner: list[Verb] = field(default_factory=list)
     #: The members of a collection.
     members: list[Term] | None = None
-    #: ``true`` and ``false``, plain or as a typed literal.
-    truth: bool | None = None
+    #: Whether it is the plain word ``false``.
+    is_false: bool = False
 
 
 @dataclass(slots=True)
@@ -81,7 +90,10 @@ class Statement:
 
 class _Reader:
     def __init__(self, text: str) -> None:
+        if _SURROGATE.search(text):
+            raise TurtleSyntaxError("not UTF-8")
         self._tokens = self._split(text)
+        self._depth = 0
         self._at = 0
         self._text = text
         self._prefixes: dict[str, str] = {}
@@ -117,6 +129,8 @@ class _Reader:
         text = self._text[start + 1 : end - 1]
         if "\\" in text:
             text = _CODE.sub(lambda m: chr(int(m[0][2:], 16)), text)
+            if _NOT_IN_IRI.search(text):
+                raise TurtleSyntaxError(f"no IRI at character {start}")
         return urljoin(self._base, text) if self._base else text
 
     def _name(self, start: int, end: int) -> str:
@@ -191,23 +205,33 @@ class _Reader:
             return Term(start, end, self._iri(start, end))
         if kind == "blank":
             return Term(start, end)
-        if kind == "[":
-            inner = [] if self._tokens[self._at][0] == "]" else self._verbs()
-            return Term(start, self._take("]")[2], inner=inner)
-        if kind == "(":
-            members = []
-            while self._tokens[self._at][0] != ")":
-                members.append(self._term())
-            return Term(start, self._take(")")[2], members=members)
+        if kind in {"[", "("}:
+            return self._nested(kind, start)
         if not subject:
             if kind == "text":
                 return self._literal(start, end)
             if kind == "number":
                 return Term(start, end)
             if kind == "word" and self._text[start:end] in {"true", "false"}:
-                return Term(start, end, truth=self._text[start:end] == "true")
+                return Term(start, end, is_false=self._text[start:end] == "false")
         self._at -= 1
         raise self._fail()
+
+    def _nested(self, kind: str, start: int) -> Term:
+        self._depth += 1
+        if self._depth > _MAX_DEPTH:
+            raise TurtleSyntaxError(f"terms are nested too deeply at character {start}")
+        inner: list[Verb] = []
+        members: list[Term] | None = None
+        if kind == "[":
+            inner = [] if self._tokens[self._at][0] == "]" else self._verbs()
+        else:
+            members = []
+            while self._tokens[self._at][0] != ")":
+                members.append(self._term())
+        _, _, end = self._take("]" if kind == "[" else ")")
+        self._depth -= 1
+        return Term(start, end, inner=inner, members=members)
 
     def _literal(self, start: int, end: int) -> Term:
         kind, _, last = self._tokens[self._at]
@@ -219,14 +243,7 @@ class _Reader:
         self._at += 1
         if self._tokens[self._at][0] not in {"iri", "name"}:
             raise self._fail()
-        datatype = self._term()
-        value = self._text[start:end].strip("\"'")
-        truth = (
-            value in {"true", "1"}
-            if datatype.iri == "http://www.w3.org/2001/XMLSchema#boolean"
-            else None
-        )
-        return Term(start, datatype.end, truth=truth)
+        return Term(start, self._term().end)
 
 
 def read_statements(text: str) -> Iterator[Statement]:
@@ -235,10 +252,7 @@ def read_statements(text: str) -> Iterator[Statement]:
     Raises:
         TurtleSyntaxError: the text is no Turtle.
     """
-    try:
-        yield from _Reader(text).statements()
-    except RecursionError:
-        raise TurtleSyntaxError("terms are nested too deeply") from None
+    yield from _Reader(text).statements()
 
 
 def _in_term(term: Term) -> int:

@@ -39,6 +39,23 @@ def test_the_bound_decides_and_a_small_schema_is_written_out() -> None:
     assert len(json.dumps(large)) < MAX_INLINED_OUTPUT_BYTES
 
 
+@pytest.mark.parametrize("uses", [1, 60])
+def test_no_form_refers_to_another_document(uses: int) -> None:
+    far = "http://upstream.example/schema.json"
+    schema = _schema(uses)
+    schema["$defs"]["Person"]["properties"]["far"] = {"$ref": far, "title": "Far"}
+    schema["properties"]["default"] = {"anyOf": [{"$dynamicRef": f"{far}#a"}]}
+    schema["properties"]["near"] = {"$ref": "file.json"}
+    schema["properties"]["data"] = {"const": {"$ref": "a value"}}
+    listed = listed_output_schema(schema)
+    text = json.dumps(listed)
+    assert ("#/$defs/Person" in text) is (uses == 60)
+    assert far not in text and "file.json" not in text
+    assert "Far" in text and listed["properties"]["data"] == {
+        "const": {"$ref": "a value"}
+    }
+
+
 class _Listed(Tool):
     async def run(self, arguments: dict[str, Any]) -> Any:
         raise AssertionError("a listing calls no tool")

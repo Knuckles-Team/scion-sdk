@@ -797,6 +797,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T510 [US1] SCION-CONNECTOR-CONTROL-R999.18 Read the Turtle of a pack with one small reader.
 - [x] T511 [US1] SCION-CONNECTOR-CONTROL-R999.19 Admit a schema mapping with datatypes.
 - [x] T512 [US1] SCION-CONNECTOR-CONTROL-R999.20 Give every resource of a pack a content schema.
+- [ ] T513 [US1] SCION-CONNECTOR-CONTROL-R999.21 Resolve a relative IRI the same on every Python version.
+- [ ] T514 [US1] SCION-CONNECTOR-CONTROL-R999.22 Repair a text in one pass.
   - Files: `scion_sdk/mcp/content.py`, `scion_sdk/mcp/server.py`, `scion_sdk/connector/_serve.py`, `scion_sdk/testing/conformance.py`, `tests/test_seed_at_start.py`.
   - Outcome: A source that names a late tool must get its seed, and a failed build must be named.
   - Refusal triggers: n/a: the start is not refused.

@@ -215,13 +215,16 @@
   states an output schema with required fields (SCION-CONNECTOR-CONTROL-R980).
 - A connector server no longer serves these statements, because the engine
   refused the whole pack for one of them. Of two disjoint parents the one that
-  says the most stays, an own `LinkKey` becomes the core class, and the rest is
-  left out. The log names each change once. An individual in two disjoint
-  classes is not repaired. An approval comes only from an operator, never from
-  a pack (SCION-CONNECTOR-CONTROL-R999.15).
+  says the most stays, and a parent of a classification, a marking, consent,
+  personal data or a secret is never left out. An own `LinkKey` becomes the core
+  class, a shape that targets it is left out (`OWN_LINK_KEY_SHAPE`), and so is the
+  rest. The log names each change once. An individual in two disjoint classes is
+  not repaired. An approval comes only from an operator, never from a pack
+  (SCION-CONNECTOR-CONTROL-R999.15).
 - An output schema over 64 KiB is listed with its references instead of written
-  out. Pinned tool schemas of a connector with such an output have to be
-  generated again (SCION-CONNECTOR-CONTROL-R999.17).
+  out, and no listed output schema refers to another document. Pinned tool
+  schemas of a connector with such an output have to be generated again
+  (SCION-CONNECTOR-CONTROL-R999.17).
 - A schema mapping with `datatypes` is imported, and a page of an app gets a
   content schema, so both kinds of pack are accepted
   (SCION-CONNECTOR-CONTROL-R999.19, SCION-CONNECTOR-CONTROL-R999.20).

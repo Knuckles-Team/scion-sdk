@@ -23,7 +23,12 @@ MAX_INLINED_OUTPUT_BYTES = 64 << 10
 
 
 def listed_output_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    """``schema`` with its references written out, or with them when that is large."""
+    """``schema`` with its references written out, or with them when that is large.
+
+    In both forms a reference to another document is taken out: the schema can come
+    from an upstream, and a client that follows it would fetch what the upstream says.
+    """
+    schema = _without_remote(schema)
     inlined = dereference_refs(schema)
     if len(json.dumps(inlined, separators=(",", ":"))) <= MAX_INLINED_OUTPUT_BYTES:
         return inlined
@@ -58,6 +63,40 @@ def _listed(tool: Any) -> Any:
     if tool.output_schema is not None and _refers(tool.output_schema):
         update["output_schema"] = listed_output_schema(tool.output_schema)
     return tool.model_copy(update=update) if update else tool
+
+
+_REFERENCES = frozenset({"$ref", "$dynamicRef", "$recursiveRef"})
+#: Keywords that hold data, and keywords that hold schemas under free names.
+_DATA = frozenset({"const", "default", "enum", "example", "examples"})
+_NAMED = frozenset(
+    {
+        "$defs",
+        "definitions",
+        "dependencies",
+        "dependentSchemas",
+        "patternProperties",
+        "properties",
+    }
+)
+
+
+def _without_remote(node: Any) -> Any:
+    """A copy of a schema without its references to other documents."""
+    if isinstance(node, list):
+        return [_without_remote(each) for each in node]
+    if not isinstance(node, dict):
+        return node
+    kept = {}
+    for key, value in node.items():
+        if key in _REFERENCES and isinstance(value, str) and value[:1] != "#":
+            continue
+        if key in _DATA:
+            kept[key] = value
+        elif key in _NAMED and isinstance(value, dict):
+            kept[key] = {name: _without_remote(each) for name, each in value.items()}
+        else:
+            kept[key] = _without_remote(value)
+    return kept
 
 
 def _refers(node: Any) -> bool:

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from scion_sdk.ontology.core_catalog import declared_properties, disjoint_classes
 from scion_sdk.ontology.turtle_triples import Statement, Term, read_statements
-from scion_sdk.ontology_namespaces import CORE_NAMESPACE
+from scion_sdk.ontology_namespaces import CORE_NAMESPACE, module_namespace
 
 __all__ = [
     "DroppedParent",
@@ -28,7 +28,34 @@ _RDFS = "http://www.w3.org/2000/01/rdf-schema#"
 _TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 SUB_CLASS_OF = f"{_RDFS}subClassOf"
 _EQUIVALENT = f"{_OWL}equivalentClass"
+_PERSON = f"{CORE_NAMESPACE}Person"
 _CONCEPT = f"{CORE_NAMESPACE}Concept"
+#: What says who may see a record or whose data it is: the classes of classification,
+#: marking, consent, personal data and secrets in the engine's core ontologies.
+_RESTRICTING = frozenset(
+    f"{module_namespace(module)}{name}"
+    for module, names in {
+        "core": (
+            "ClassifiedDocument",
+            "ConsentRecord",
+            "Credential",
+            "DataClassification",
+            "Marking",
+            "Person",
+            "PrivacyAssessment",
+            "ProcessingActivity",
+            "SecretAccessEvent",
+        ),
+        "catalog": (
+            "ConfidentialityClassification",
+            "CriticalityClassification",
+            "PersonAsset",
+        ),
+        "connector-pack": ("IngestAccessPolicy", "PrivacyClass"),
+        "data-platform": ("NamedAccessPolicy", "SecretEngine", "SecretPath"),
+    }.items()
+    for name in names
+)
 _UPPER = "http://purl.obolibrary.org/obo/"
 
 
@@ -102,6 +129,13 @@ class _Classes:
                 found.add(self._index[iri])
         return found
 
+    def restricts(self, parent: str) -> bool:
+        """Whether ``parent`` says who may see a record or that it is a person."""
+        names = self.above(parent)
+        # The catalog names the classes under a person only by this disjoint class.
+        person = self._index.get(_PERSON)
+        return bool(names & _RESTRICTING) or person in self.reached(parent)
+
     def clash(self, hits: Iterable[int]) -> tuple[int, int] | None:
         """Two of ``hits`` that exclude each other."""
         held = set(hits)
@@ -154,15 +188,20 @@ def _generality(parent: str) -> int:
 
 def _keep_compatible(classes: _Classes, cls: str) -> list[DroppedParent]:
     direct = classes.parents[cls]
-    order = sorted(
-        direct, key=lambda p: ((cls, p) in classes.plain, _generality(p))
-    )  # a stable sort: parents that say the same amount stay in the order of the text
+    # A parent that restricts who may see a record is never dropped.
+    loose = {
+        parent
+        for parent in direct
+        if (cls, parent) in classes.plain and not classes.restricts(parent)
+    }
+    # A stable sort: parents that say the same amount stay in the order of the text.
+    order = sorted(direct, key=lambda p: (p in loose, _generality(p)))
     kept: list[str] = []
     gone: list[str] = []
     held: set[int] = set()
     for parent in order:
         hits = classes.reached(parent)
-        if (cls, parent) in classes.plain and classes.clash(held | hits):
+        if parent in loose and classes.clash(held | hits):
             gone.append(parent)
         else:
             kept.append(parent)
@@ -176,9 +215,12 @@ def parents_to_drop(ontologies: Iterable[str]) -> list[DroppedParent]:
 
     Of the parents of one class the one stays that says the most: a kind of a domain
     before a kind of the core, then an upper class, and the general concept last. Of
-    two that say the same amount the first one in the text stays. A class is repaired after the classes over it, so a fault is
-    taken out where it stands and not in each class below. A contradiction that
-    ``owl:equivalentClass`` or an intersection states stays as it is.
+    two that say the same amount the first one in the text stays. A parent of a
+    classification, a marking or personal data goes before all of them and is never
+    dropped: two of them that exclude each other stay a contradiction. A class is
+    repaired after the classes over it, so a fault is taken out where it stands and
+    not in each class below. A contradiction that ``owl:equivalentClass`` or an
+    intersection states stays as it is.
     """
     classes = _classes(ontologies)
     dropped: list[DroppedParent] = []

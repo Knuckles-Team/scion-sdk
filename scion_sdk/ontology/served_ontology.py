@@ -5,10 +5,13 @@ connectors, and none of them is lost when it goes (SCION-CONNECTOR-CONTROL-R999.
 
 - ``STAMPED_PROPERTY``: the identity and state of a pack member, which only the
   engine writes (``cp:componentId`` and its neighbours);
-- ``APPROVAL_CLAIM``: ``vg:approved true``. Only an operator approves. The engine
-  refuses the statement in a pack, and a mapping without it is not approved;
+- ``APPROVAL_CLAIM``: ``vg:approved`` with any value but the plain word ``false``.
+  Only an operator approves. The engine refuses the statement in a pack, and a mapping
+  without it is not approved;
 - ``OWN_LINK_KEY``: a ``LinkKey`` class of the connector's own. The core class takes
   its place, or two connectors could never meet at one key;
+- ``OWN_LINK_KEY_SHAPE``: a shape that targets such a class. With the core class in its
+  place the rule of one connector would judge the keys of all;
 - ``CONTRADICTORY_PARENTS``: a parent that excludes another parent of the class.
 
 Each one is named in the log of the server, and the connector check and the release
@@ -31,6 +34,7 @@ from scion_sdk.ontology.contradictions import (
     parents_to_drop,
 )
 from scion_sdk.ontology.turtle_triples import (
+    Statement,
     Term,
     TurtleSyntaxError,
     Verb,
@@ -53,6 +57,7 @@ _APPROVED = f"{module_namespace('virtual-graph')}approved"
 _LINK_KEY = f"{CORE_NAMESPACE}LinkKey"
 _OWL_CLASS = "http://www.w3.org/2002/07/owl#Class"
 _SHAPES = "shapes/"
+_TARGET = "http://www.w3.org/ns/shacl#targetClass"
 
 Edit = tuple[int, int, str]
 
@@ -63,6 +68,8 @@ class _Repair:
 
     own_keys: frozenset[str]
     parents: frozenset[tuple[str, str]]
+    #: The shapes that go, each by its IRI.
+    shapes: frozenset[str]
     faults: list[str] = field(default_factory=list)
 
     def drops(self, subject: str | None, verb: Verb, term: Term) -> bool:
@@ -77,9 +84,9 @@ class _Repair:
                 "which only the engine writes"
             )
             return True
-        if predicate == _APPROVED and term.truth:
+        if predicate == _APPROVED and not term.is_false:
             self.faults.append(
-                f"APPROVAL_CLAIM: {subject or 'a blank node'} states vg:approved true, "
+                f"APPROVAL_CLAIM: {subject or 'a blank node'} states vg:approved, "
                 "which only an operator decides"
             )
             return True
@@ -124,11 +131,18 @@ class _Repair:
         edits: list[Edit] = []
         for statement in read_statements(text):
             subject = statement.subject
-            if subject.iri in self.own_keys:
+            if subject.iri in self.own_keys | self.shapes or _targets(
+                statement, self.own_keys
+            ):
                 edits.append((statement.start, statement.end, ""))
                 continue
+            if not statement.verbs:
+                alone = self.verbs(None, subject.inner)
+                whole = (statement.start, statement.end, "")
+                edits += [whole] if alone is None else alone
+                continue
             edits += self.term(subject)
-            found = self.verbs(subject.iri, statement.verbs) if statement.verbs else []
+            found = self.verbs(subject.iri, statement.verbs)
             if found is not None:
                 edits += found
             elif subject.inner:
@@ -171,23 +185,62 @@ def _own_keys(texts: Sequence[str]) -> frozenset[str]:
     )
 
 
+def _targets(statement: Statement, keys: frozenset[str]) -> bool:
+    """Whether a shape in ``statement`` targets one of the classes ``keys``."""
+
+    def in_verbs(verbs: Sequence[Verb]) -> bool:
+        return any(
+            (verb.predicate.iri == _TARGET and term.iri in keys) or in_term(term)
+            for verb in verbs
+            for term in verb.objects
+        )
+
+    def in_term(term: Term) -> bool:
+        return in_verbs(term.inner) or any(map(in_term, term.members or ()))
+
+    return in_verbs(statement.verbs) or in_term(statement.subject)
+
+
+def _key_shapes(texts: Sequence[str], keys: frozenset[str]) -> list[str | None]:
+    """The shapes that target a class of ``keys``; ``None`` for one without an IRI."""
+    if not keys:
+        return []
+    found = [
+        statement.subject.iri
+        for text in texts
+        for statement in read_statements(text)
+        if _targets(statement, keys)
+    ]
+    return list(dict.fromkeys(found))
+
+
 @lru_cache(maxsize=32)
 def _served(
     files: tuple[tuple[str, str], ...],
 ) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]]:
+    """The files that are Turtle, repaired, and every fault that was found."""
+    unread = [(name, error) for name, text in files if (error := _unread(text))]
+    broken = {name for name, _ in unread}
+    files = tuple(each for each in files if each[0] not in broken)
     ontologies = [text for name, text in files if not name.startswith(_SHAPES)]
-    try:
-        keys = _own_keys(ontologies)
-        dropped = parents_to_drop(ontologies)
-        repair = _Repair(keys, frozenset((d.cls, d.parent) for d in dropped))
-        served = tuple((name, repair.text(text)) for name, text in files)
-    except TurtleSyntaxError as error:
-        # The check of a file that is no Turtle names it; here it is served as it is.
-        _logger.warning("an ontology is not read: %s", error)
-        return files, ()
-    faults = [
+    keys = _own_keys(ontologies)
+    dropped = parents_to_drop(ontologies)
+    shapes = _key_shapes([text for _, text in files], keys)
+    repair = _Repair(
+        keys,
+        frozenset((d.cls, d.parent) for d in dropped),
+        frozenset(filter(None, shapes)),
+    )
+    served = tuple((name, repair.text(text)) for name, text in files)
+    faults = [f"NOT_TURTLE: {name}: {error}" for name, error in unread]
+    faults += [
         f"OWN_LINK_KEY: {key} is a key class of the connector; {_LINK_KEY} takes its place"
         for key in sorted(keys)
+    ]
+    faults += [
+        f"OWN_LINK_KEY_SHAPE: {shape or 'a blank node'} targets a key class of the "
+        "connector and is not served"
+        for shape in shapes
     ]
     faults += [
         f"CONTRADICTORY_PARENTS: {drop.cls}: the parent {drop.parent} excludes "
@@ -201,11 +254,12 @@ def served_ontologies(connector: str, files: Mapping[str, str]) -> dict[str, str
     """The texts to serve for the ontology files of one connector.
 
     ``files`` holds the text of each file by its path under ``ontology/``. The files
-    are read together, because the parents of one class can stand in several.
+    are read together, because the parents of one class can stand in several. One that
+    is no Turtle is named and served as it is.
     """
     served, faults = _served(tuple(files.items()))
     _name_once(connector, faults)
-    return dict(served)
+    return dict(files) | dict(served)
 
 
 @lru_cache(maxsize=32)
@@ -215,9 +269,15 @@ def _name_once(connector: str, faults: tuple[str, ...]) -> None:
 
 
 def read_ontology_files(directory: Path) -> dict[str, str]:
-    """The text of ``*.ttl`` and ``shapes/*.ttl`` under ``directory``, by path."""
+    """The text of ``*.ttl`` and ``shapes/*.ttl`` under ``directory``, by path.
+
+    A byte that is no UTF-8 stays as a surrogate, which no reader of Turtle takes: the
+    file is a finding of the check and stops no server.
+    """
     return {
-        path.relative_to(directory).as_posix(): path.read_text(encoding="utf-8")
+        path.relative_to(directory).as_posix(): path.read_text(
+            encoding="utf-8", errors="surrogateescape"
+        )
         for folder in (directory, directory / "shapes")
         for path in sorted(folder.glob("*.ttl"))
     }
@@ -231,8 +291,6 @@ def ontology_faults(files: Mapping[str, str]) -> list[str]:
     (``CONTRADICTORY_INDIVIDUAL``). A file that is no Turtle is served as it is, so
     it is a fault too (``NOT_TURTLE``), and the other files are judged without it.
     """
-    broken = {name: error for name in files if (error := _unread(files[name]))}
-    files = {name: text for name, text in files.items() if name not in broken}
     served, faults = _served(tuple(files.items()))
     ontologies = [text for name, text in served if not name.startswith(_SHAPES)]
     left = [
@@ -242,8 +300,7 @@ def ontology_faults(files: Mapping[str, str]) -> list[str]:
         f"CONTRADICTORY_INDIVIDUAL: {each}"
         for each in contradictory_individuals(ontologies)
     ]
-    unread = [f"NOT_TURTLE: {name}: {error}" for name, error in broken.items()]
-    return [*unread, *faults, *left]
+    return [*faults, *left]
 
 
 def _unread(text: str) -> str:

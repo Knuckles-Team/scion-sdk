@@ -134,7 +134,11 @@ def _ontology_classes(package_root: Path | str | None) -> dict[str, str]:
     if package_root is None:
         return {}
     folder = Path(package_root) / "ontology"
-    texts = [p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.ttl"))]
+    # A file that is no UTF-8 is a finding of the ontology check; it stops no start.
+    texts = [
+        path.read_text(encoding="utf-8", errors="surrogateescape")
+        for path in sorted(folder.glob("*.ttl"))
+    ]
     terms = scan_ontology(texts)
     # Of two classes with one local name the one declared last counts.
     found = [*sorted(terms.class_iris), *sorted(terms.classes.values())]
