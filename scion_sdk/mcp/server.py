@@ -53,6 +53,7 @@ from scion_sdk.mcp.registry import (
     registration_lifespan,
 )
 from scion_sdk.mcp.safe_reads import SafeReadErrors
+from scion_sdk.mcp.schema_listing import BoundedSchemas
 from scion_sdk.mcp.served_security import (
     ServedSecurityError,
     ServedSecurityOverride,
@@ -200,7 +201,9 @@ def create_mcp_server(
         version=version,
         auth=auth,
         lifespan=_finishing_start(_lifespan(args, name=name, registry=server_registry)),
+        dereference_schemas=False,
     )
+    mcp.middleware.append(BoundedSchemas())
     try:
         apply_served_security_profile(
             args.transport,

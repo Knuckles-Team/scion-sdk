@@ -267,14 +267,15 @@ def _verify_tool_schema(tool: Any, schemas: tuple[Any, Any], name: str) -> None:
         canonical_input_schema,
         canonical_output_schema,
     )
+    from scion_sdk.mcp.schema_listing import listed_output_schema
 
     inputs, outputs = schemas
     expected = {"inputSchema": inputs, "outputSchema": outputs}
-    # Use FastMCP's actual bounded serve-time transformation. It preserves
+    # Use the serve-time transformation of the SDK's server. It preserves
     # reference siblings and retains references for recursive/large graphs.
     expanded = {
         "inputSchema": dereference_refs(inputs),
-        "outputSchema": dereference_refs(outputs),
+        "outputSchema": listed_output_schema(outputs),
     }
     for canonical in (canonical_input_schema, canonical_output_schema):
         actual = canonical(tool)

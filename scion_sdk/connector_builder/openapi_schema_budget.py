@@ -58,17 +58,22 @@ def _version(value: Any) -> None:
 
 
 def wire_tool(tool: Any) -> dict[str, Any]:
-    """Measure the same bounded reference expansion served by native FastMCP."""
+    """Measure the same bounded reference expansion that a connector's server lists."""
     from fastmcp.utilities.json_schema import dereference_refs
+
+    from scion_sdk.mcp.schema_listing import listed_output_schema
 
     if hasattr(tool, "to_mcp_tool"):
         tool = tool.to_mcp_tool()
     if hasattr(tool, "model_dump"):
         tool = tool.model_dump(mode="json", by_alias=True, exclude_none=True)
     value: dict[str, Any] = json.loads(json.dumps(tool))
-    for key in ("inputSchema", "outputSchema"):
+    for key, listed in (
+        ("inputSchema", dereference_refs),
+        ("outputSchema", listed_output_schema),
+    ):
         if value.get(key) is not None:
-            value[key] = dereference_refs(value[key])
+            value[key] = listed(value[key])
     return value
 
 
