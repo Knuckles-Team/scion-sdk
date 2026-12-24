@@ -1,23 +1,29 @@
-"""While a conformance check runs, no code of the connector reaches a backend.
+"""While a conformance check runs, no Python code of the connector reaches a backend.
 
-Two parts that hold however a connector registers its operations
-(SCION-CONNECTOR-CONTROL-R980):
+The second layer of a conformance run, inside the process that
+:mod:`scion_sdk.testing.conformance_run` starts. Two parts that hold however a
+connector registers its operations (SCION-CONNECTOR-CONTROL-R980):
 
 * :func:`replaced_clients` replaces the client of every operation tool at the one
   place where the SDK asks for it, so a client that a connector passes in its own
   hook is replaced as well.
 * :func:`no_backend` refuses each connection of the process that does not lead to a
-  socket which the process itself has bound since, and each new process. It hears
+  socket which the process itself has bound since, each name lookup of another host
+  and each new process. It hears
   this from the interpreter (:func:`sys.addaudithook`), so it does not depend on the
-  library that connects. Native code that opens its own sockets is not heard.
+  library that connects. Native code that opens its own sockets is not heard. The
+  known event loops of that kind (:data:`_NATIVE_LOOPS`) cannot be created meanwhile;
+  a driver in native code finds only the test values of the run.
 """
 
 from __future__ import annotations
 
+import importlib
 import sys
 import weakref
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -31,7 +37,29 @@ __all__ = [
 
 _SDK = Path(__file__).resolve().parents[1]
 _SENDS = frozenset({"socket.connect", "socket.sendto", "socket.sendmsg"})
-_STARTS = frozenset({"os.exec", "os.posix_spawn", "os.system", "subprocess.Popen"})
+#: A new process would run without this guard.
+_STARTS = frozenset(
+    {
+        "os.exec",
+        "os.fork",
+        "os.forkpty",
+        "os.posix_spawn",
+        "os.system",
+        "subprocess.Popen",
+    }
+)
+_LOOKUPS = frozenset(
+    {"socket.getaddrinfo", "socket.gethostbyaddr", "socket.gethostbyname"}
+)
+#: Starts below the calls that the interpreter reports: ``multiprocessing``, and a
+#: second interpreter in this process, which has audit hooks of its own.
+_SILENT_STARTS = {
+    "_posixsubprocess": "fork_exec",
+    "_interpreters": "create",
+    "_xxsubinterpreters": "create",
+}
+#: Event loops that connect in native code, which the interpreter does not report.
+_NATIVE_LOOPS = ("uvloop", "zuvloop", "winloop", "rloop")
 _LOOPBACK = frozenset({"127.0.0.1", "::1"})
 _WILDCARD = frozenset({"0.0.0.0", "::"})  # nosec B104 - compared with, never bound
 
@@ -62,19 +90,22 @@ class _Guard:
         elif event in _SENDS:
             address = args[1]
             # A send without an address goes where the socket is connected already.
-            if address is not None and not self._is_own(address):
-                self._refuse(f"a connection to {address!r}")
+            if address is not None and not self._is_own(args[0], address):
+                self.refuse(f"a connection to {address!r}")
+        elif event in _LOOKUPS:
+            if not _is_number_or_local(args[0]):
+                self.refuse(f"a lookup of {args[0]!r}")
         elif event in _STARTS:
-            self._refuse(f"a new process ({event})")
+            self.refuse(f"a new process ({event})")
 
-    def _refuse(self, what: str) -> None:
+    def refuse(self, what: str) -> None:
         self.running[-1].append(what)
         raise BackendRefused(f"a conformance check reaches no backend: {what}")
 
-    def _is_own(self, address: Any) -> bool:
+    def _is_own(self, sender: Any, address: Any) -> bool:
         for reference in self._bound:
             held = reference()
-            if held is None:
+            if held is None or (held.family, held.type) != (sender.family, sender.type):
                 continue
             try:
                 bound = held.getsockname()
@@ -89,7 +120,58 @@ class _Guard:
         return False
 
 
+def _is_number_or_local(host: Any) -> bool:
+    """Whether a lookup of this host asks no other machine."""
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if not host or host == "localhost":
+        return True
+    try:
+        ip_address(str(host).partition("%")[0])
+    except ValueError:
+        return False
+    return True
+
+
 _GUARD = _Guard()
+
+
+@contextmanager
+def _no_native_loops() -> Iterator[None]:
+    with ExitStack() as patched:
+        for name in _NATIVE_LOOPS:
+            try:
+                module = importlib.import_module(name)
+            except ImportError:
+                continue
+
+            def refuse(*_: Any, _name: str = name, **__: Any) -> None:
+                _GUARD.refuse(
+                    f"an event loop of {_name}, whose connections are unheard"
+                )
+
+            # The policy and the runner of such a library ask for these by name.
+            for place in (module, getattr(module, "loop", None)):
+                for made in ("Loop", "new_event_loop"):
+                    if hasattr(place, made):
+                        patched.enter_context(patch.object(place, made, refuse))
+        yield
+
+
+@contextmanager
+def _no_silent_starts() -> Iterator[None]:
+    with ExitStack() as patched:
+        for name, start in _SILENT_STARTS.items():
+            try:
+                module = importlib.import_module(name)
+            except ImportError:  # another system or version starts nothing this way
+                continue
+
+            def refuse(*_: Any, _what: str = f"{name}.{start}", **__: Any) -> None:
+                _GUARD.refuse(f"a new process or interpreter ({_what})")
+
+            patched.enter_context(patch.object(module, start, refuse))
+        yield
 
 
 @contextmanager
@@ -99,9 +181,11 @@ def no_backend() -> Iterator[list[str]]:
     refused: list[str] = []
     _GUARD.running.append(refused)
     try:
-        yield refused
+        with _no_native_loops(), _no_silent_starts():
+            yield refused
     finally:
-        _GUARD.running.remove(refused)
+        # By identity: two lists of nothing are equal, and the outer guard stays on.
+        _GUARD.running[:] = [each for each in _GUARD.running if each is not refused]
 
 
 @contextmanager

@@ -6182,6 +6182,7 @@ test = [
     { name = "codespell" },
     { name = "moto", extra = ["s3"] },
     { name = "scion-sdk", extra = ["a2a", "acp", "builder", "dataframes", "dataprep", "feeds", "graphql", "integrity", "mcp", "release", "requests", "storage-s3", "testing", "workspace"] },
+    { name = "uvloop", marker = "sys_platform != 'win32'" },
 ]
 typecheck = [
     { name = "scion-sdk", extra = ["dataprep", "feeds", "graphql", "integrity", "lint", "mcp", "requests"] },
@@ -6298,6 +6299,7 @@ test = [
     { name = "codespell", specifier = ">=2.4.1" },
     { name = "moto", extras = ["s3"], specifier = ">=5.2.6" },
     { name = "scion-sdk", extras = ["mcp", "feeds", "dataprep", "integrity", "graphql", "a2a", "requests", "workspace", "storage-s3", "acp", "testing", "release", "dataframes", "builder"] },
+    { name = "uvloop", marker = "sys_platform != 'win32'", specifier = ">=0.23.0" },
 ]
 typecheck = [
     { name = "scion-sdk", extras = ["mcp", "feeds", "dataprep", "integrity", "graphql", "requests", "lint"] },

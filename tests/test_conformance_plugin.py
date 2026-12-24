@@ -19,6 +19,7 @@ from scion_sdk.testing.conformance import (
     check_pack_ontology,
     run_check,
 )
+from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
 from scion_sdk.testing.ontology_rollup import orphan_classes
 from scion_sdk.testing.plugin import declared_package
 
@@ -255,7 +256,7 @@ def test_startup_check_requires_the_health_route_to_answer(
     assert conformance._health_status(conformance._server(resolved)) == 200
     monkeypatch.setattr(conformance, "_health_status", lambda mcp: 503)
     with pytest.raises(conformance.ConformanceFailure, match="/health"):
-        run_check("startup", resolved)
+        conformance.check_startup(resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)
 
@@ -376,7 +377,6 @@ def test_a_client_that_a_connector_passes_in_its_own_hook_is_never_called(
     tmp_path, monkeypatch
 ) -> None:
     from scion_sdk.testing import approval_path
-    from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
 
     walked = []
     walk = approval_path._walk
@@ -389,6 +389,8 @@ def test_a_client_that_a_connector_passes_in_its_own_hook_is_never_called(
     with ScriptedHttpServer(ScriptedResponse(body=b"{}")) as real:
         resolved = _hooked(tmp_path, monkeypatch, f"{real.base_url}/")
         run_check("approval_path", resolved)
+        # Once more in this process, where the call can be seen and nothing guards.
+        check_approval_path(resolved)
         assert real.requests == []
     # The tool did run once under its approval, against the recorder.
     assert walked == [(None, "demo_delete_item", ["delete_item"])]
@@ -398,12 +400,6 @@ def test_a_client_that_a_connector_passes_in_its_own_hook_is_never_called(
 def test_nothing_is_called_when_the_connector_wraps_its_operation_tools(
     tmp_path, monkeypatch
 ) -> None:
-    from scion_sdk.testing import approval_path
-
-    async def never(*_: object) -> None:
-        raise RuntimeError("the check called a tool")
-
-    monkeypatch.setattr(approval_path, "_walk", never)
     wrap = """import functools
     from scion_sdk.mcp.tool_surface import registered_tools
     for tool in registered_tools(context.server).values():

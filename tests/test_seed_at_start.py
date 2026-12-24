@@ -16,7 +16,11 @@ from pydantic import BaseModel
 
 from scion_sdk.connector import Connector, build_server, resolve_connector
 from scion_sdk.mcp.content import finish_seed, seed_failure
-from scion_sdk.testing.conformance import ConformanceFailure, run_check
+from scion_sdk.testing.conformance import (
+    ConformanceFailure,
+    check_seed_served,
+    run_check,
+)
 
 CATALOG = "seed://demo-mcp/catalog.ttl"
 IDENTITY = "seed://demo-mcp/identity.ttl"
@@ -91,7 +95,8 @@ def test_a_source_naming_a_late_tool_gets_its_seed(
     assert {IDENTITY, CATALOG} <= resources
     assert "seed not built" not in instructions and "seed" not in status
     assert finish_seed(mcp) is None
-    run_check("seed_served", resolve_connector("democonn"))
+    # The late tool is registered in this process only.
+    check_seed_served(resolve_connector("democonn"))
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.11")

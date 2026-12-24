@@ -3,6 +3,28 @@
 Every source adapter and artifact kind passes the same checks before it may be
 activated. The kit lives in `scion_sdk.testing`.
 
+## The checks of a connector
+
+The pytest plugin adds one test for each check to the tests of a connector. The checks run in a process of their
+own with an empty environment and an empty home. Each setting that the connector's source reads has a test value
+there: an address below `invalid` or a dummy secret. A fixture or a variable of your tests does not reach them.
+
+Your own tests run in the process that you start. Start it with nothing real in reach as well: an empty
+environment, a home of its own, no kubeconfig and no agent socket.
+
+```bash
+env -i PATH="$PATH" LANG=C.UTF-8 HOME="$(mktemp -d)" python -m pytest
+```
+
+A test of a connector needs no network. Where the system allows it, take the network away too:
+
+```bash
+env -i PATH="$PATH" LANG=C.UTF-8 HOME="$(mktemp -d)" \
+  bwrap --dev-bind / / --unshare-net python -m pytest
+```
+
+A test that needs a variable sets it itself with a test value, for example with `monkeypatch.setenv`.
+
 ## Source adapters
 
 `run_source_adapter_suite(adapter, sessions, malformed_sessions)` runs:

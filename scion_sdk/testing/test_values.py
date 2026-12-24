@@ -1,0 +1,90 @@
+"""The environment of a conformance run: nothing real, and a test value for each setting.
+
+A guard hears what Python code opens. It does not hear a driver written in another
+language. So the run has nothing real to reach (SCION-CONNECTOR-CONTROL-R980): its
+environment starts empty, its home and its settings folder are new, and every setting
+whose name the connector's source reads gets a value that leads nowhere. That also
+covers a setting with a real address as its default. The names come from the source,
+which is read and never run.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import secrets
+import sys
+from pathlib import Path
+
+from scion_sdk.environment_census import census
+
+__all__ = ["DUMMY_PREFIX", "NOWHERE", "clean_environment", "setting_value"]
+
+#: No resolver ever answers for a name below ``invalid`` (RFC 2606).
+NOWHERE = "backend.invalid"
+#: Each dummy secret is new and random behind this, so it can never be a real one.
+DUMMY_PREFIX = "conformance-dummy-"
+
+_ADDRESS = re.compile(r"(^|_)(URLS?|URIS?|ENDPOINTS?|ORIGIN|ISSUER)$")
+_HOST = re.compile(r"(^|_)(HOSTS?|HOSTNAME|SERVERS?|DOMAIN|ADDR|ADDRESS)$")
+_SECRET = re.compile(r"(^|_)(TOKEN|SECRET|PASSWORD|PASSWD|PASS|KEY|COOKIE|DSN)$")
+_USER = re.compile(r"(^|_)(USER|USERNAME|LOGIN|EMAIL|ACCOUNT)$")
+_FILE = re.compile(r"(^|_)(KUBECONFIG|PATH|FILE|DIR|DIRECTORY|HOME|SOCK|SOCKET)$")
+#: What stays unset: a switch or a number that is no address and no secret.
+_PLAIN = re.compile(
+    r"(^|_)(ENABLED?|DISABLED?|TOOL|VERIFY|TIMEOUT|SECONDS|PORT|LEVEL|MODE|LIMIT|SIZE"
+    r"|COUNT|RETRIES|INTERVAL|TTL|MAX|MIN|REF|TRANSPORT|TYPE|VERSION|DEBUG)$"
+    r"|^(ENABLE|DISABLE|MAX|MIN|USE|ALLOW)_"
+)
+
+
+def setting_value(name: str, home: Path) -> str | None:
+    """A value that leads nowhere, by what the name says; ``None`` leaves it unset.
+
+    A name that says nothing gets a host name that no resolver knows: as an address
+    it leads nowhere, and as a secret it opens nothing.
+    """
+    if _PLAIN.search(name):
+        return None
+    if _ADDRESS.search(name):
+        return f"http://{NOWHERE}"
+    if _HOST.search(name):
+        return NOWHERE
+    if _SECRET.search(name):
+        return DUMMY_PREFIX + secrets.token_hex(8)
+    if _USER.search(name):
+        return "conformance"
+    if _FILE.search(name):
+        return str(home / "none" / name.lower())
+    return NOWHERE
+
+
+def clean_environment(package_root: Path, home: Path) -> dict[str, str]:
+    """The whole environment for a run of the connector at ``package_root``."""
+    settings = home / "settings"
+    for folder in (settings, home / "tmp"):
+        folder.mkdir(parents=True, exist_ok=True)
+    values = {}
+    for read in census(package_root):
+        if read.kind == "read" and read.name:
+            value = setting_value(read.name, home)
+            if value is not None:
+                values[read.name] = value
+    # What the interpreter and the SDK need goes last, so no test value replaces it.
+    values |= {
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "TMPDIR": str(home / "tmp"),
+        "LANG": "C.UTF-8",
+        "PATH": str(Path(sys.executable).parent),
+        "PYTHON_DOTENV_DISABLED": "1",
+        "ARBORA_CONFIG_DIR": str(settings),
+        "XDG_CONFIG_HOME": str(settings),
+        "XDG_CACHE_HOME": str(home / "cache"),
+        "XDG_DATA_HOME": str(home / "data"),
+        "XDG_STATE_HOME": str(home / "state"),
+    }
+    for needed in ("LD_LIBRARY_PATH", "SYSTEMROOT"):
+        if needed in os.environ:
+            values[needed] = os.environ[needed]
+    return values

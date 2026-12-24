@@ -23,11 +23,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from scion_sdk.connector import ResolvedConnector
-from scion_sdk.testing.no_backend import (
-    clients_are_replaceable,
-    no_backend,
-    replaced_clients,
-)
+from scion_sdk.testing.no_backend import clients_are_replaceable, replaced_clients
 
 __all__ = ["check_approval_path"]
 
@@ -101,7 +97,14 @@ def _served(mcp: Any) -> Iterator[str]:
     import uvicorn
 
     server = uvicorn.Server(
-        uvicorn.Config(mcp.http_app(), host="127.0.0.1", port=0, log_level="error")
+        # Another event loop would connect in native code, which no check hears.
+        uvicorn.Config(
+            mcp.http_app(),
+            host="127.0.0.1",
+            port=0,
+            log_level="error",
+            loop="asyncio",
+        )
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -191,13 +194,8 @@ def check_approval_path(resolved: ResolvedConnector) -> None:
     def recorder() -> _Recorder:
         return _Recorder(calls)
 
-    with no_backend() as refused, replaced_clients(recorder):
-        try:
-            _check(resolved.package, recorder, calls)
-        except AssertionError as failed:
-            if refused:
-                failed.add_note(f"refused while the check ran: {'; '.join(refused)}")
-            raise
+    with replaced_clients(recorder):
+        _check(resolved.package, recorder, calls)
 
 
 def _check(package: str, recorder: Any, calls: list[str]) -> None:

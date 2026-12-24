@@ -23,9 +23,10 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from scion_sdk.connector import ResolvedConnector, resolve_connector
 from scion_sdk.connector_identity import CONNECTOR_ENTRY_POINT_GROUP
+from scion_sdk.testing._conformance_static import ConformanceFailure
 from scion_sdk.testing.conformance import CHECKS, Check
+from scion_sdk.testing.conformance_run import run_checks
 
 if TYPE_CHECKING:
     from scion_sdk.testing.approval import ApprovalTestVerifier
@@ -35,6 +36,7 @@ __all__ = ["ConformanceItem", "approval_verifier", "declared_package"]
 #: The SDK declares itself a content-only connector so the arbora door serves the
 #: skills it ships; it serves no tools, so its own run adds no conformance tests.
 _SDK_PACKAGE = "scion_sdk"
+_FOUND: pytest.StashKey[dict[str, str]] = pytest.StashKey()
 
 
 @pytest.fixture
@@ -93,16 +95,24 @@ def declared_package(root: Path) -> str | None:
 class ConformanceItem(pytest.Item):
     """One generated conformance test."""
 
-    def __init__(
-        self, *, check: Check, resolved: ResolvedConnector, **kwargs: Any
-    ) -> None:
+    def __init__(self, *, check: Check, package: str, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.check = check
-        self.resolved = resolved
+        self.package = package
         self.add_marker(pytest.mark.spec(check.spec))
 
     def runtest(self) -> None:
-        self.check.run(self.resolved)
+        # One process runs every check of the session; none runs in this one.
+        found = self.session.stash.get(_FOUND, None)
+        if found is None:
+            wanted = [
+                item.check.name
+                for item in self.session.items
+                if isinstance(item, ConformanceItem)
+            ]
+            found = self.session.stash[_FOUND] = run_checks(self.package, wanted)
+        if found[self.check.name]:
+            raise ConformanceFailure(found[self.check.name])
 
     def reportinfo(self) -> tuple[Path, int, str]:
         return self.path, 0, f"connector conformance: {self.check.name}"
@@ -120,7 +130,6 @@ def pytest_collection_modifyitems(
     package = declared_package(config.rootpath)
     if package is None:
         return
-    resolved = resolve_connector(package)
     pyproject = config.rootpath / "pyproject.toml"
     for check in CHECKS:
         items.append(
@@ -128,7 +137,7 @@ def pytest_collection_modifyitems(
                 session,
                 name=f"connector_conformance::{check.name}",
                 check=check,
-                resolved=resolved,
+                package=package,
                 path=pyproject,
             )
         )
