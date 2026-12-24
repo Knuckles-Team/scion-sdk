@@ -525,10 +525,10 @@ process settings do not alter the result, and an unknown profile refuses.
 
 - `SCION-CONNECTOR-CONTROL-R014.30`: `tests/test_http_dns_pinned_egress.py` covers shared-address refusal through the URL guard and governed transports.
 - `SCION-CONNECTOR-CONTROL-R014.31`: `tests/test_http_dns_pinned_egress.py` checks cancellation during blocked DNS without a transport call.
-- `SCION-CONNECTOR-CONTROL-R014.32`: a setup test sets up a source and reads the written `access` setting.
-- `SCION-CONNECTOR-CONTROL-R014.33`: a wire test per source family reads the access member of an ingested source document.
-- `SCION-CONNECTOR-CONTROL-R014.34`: a wire test reads `retention` and `legal_hold` from `_governance`.
-- `SCION-CONNECTOR-CONTROL-R014.35`: `tests/test_source_access.py` reads the member on the wire for no setting, a list, `everybody`, a record's own list and the quarantined cases; `tests/test_source_access_served.py` reads as a listed person and as another.
+- `SCION-CONNECTOR-CONTROL-R014.32`: `tests/connector_builder/test_scion_connector_cli.py::test_a_new_source_asks_who_may_read_it` (planned) sets up a source and reads the written `access` setting.
+- `SCION-CONNECTOR-CONTROL-R014.33`: `tests/test_source_access.py::test_every_source_family_sends_its_access_list` (planned) reads the access member of an ingested source document.
+- `SCION-CONNECTOR-CONTROL-R014.34`: `tests/test_source_access.py::test_retention_and_legal_hold_reach_the_engine` (planned) reads `retention` and `legal_hold` from `_governance`.
+- `SCION-CONNECTOR-CONTROL-R014.35`: `tests/test_source_access.py::test_a_record_without_a_list_gets_the_connector_readers` and its neighbours read the member on the wire for no setting, a list, `everybody`, a record's own list and the quarantined cases; `tests/test_source_access_served.py::test_a_person_named_as_reader_sees_a_record_and_another_does_not` reads as a listed person and as another.
 - `SCION-CONNECTOR-CONTROL-R047.9`: `tests/test_a2a_discovery.py` covers non-finite card refusal through governed fetch and extractor.
 
 ## Retry policy snapshot (R028.6)
@@ -1441,7 +1441,7 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-CONNECTOR-CONTROL-R067.9`: `tests/test_pack_rdf_served.py::test_a_declared_contract_is_read_back_whole` (planned) — a declaration with several privacy classes and cursor kinds is read back whole.
 - `SCION-CONNECTOR-CONTROL-R999.9`: `tests/test_schema_individuals.py::test_instance_data_is_refused_and_a_state_machine_is_not` (planned) — a state-machine individual is accepted and a data individual is refused.
 - `SCION-CONNECTOR-CONTROL-R999.10`: L3 `tests/test_seed_catalog_served.py::test_a_document_over_the_engine_bound_stops_the_own_pack` observes the name, the size and the limit for one large body and for numbered bodies; `::test_a_released_connector_with_a_large_document_is_still_captured` observes the same document in a captured pack.
-- `SCION-CONNECTOR-CONTROL-R999.11`: L3 `tests/test_seed_at_start.py` starts a connector through `build_server` with a late tool, an unknown tool and no sources, and reads the first session.
+- `SCION-CONNECTOR-CONTROL-R999.11`: L3 `tests/test_seed_at_start.py::test_a_source_naming_a_late_tool_gets_its_seed` and its neighbours start a connector through `build_server` with a late tool, an unknown tool and no sources, and read the first session.
 - `SCION-CONNECTOR-CONTROL-R973`: `tests/test_effect_by_call.py` serves tools with a class function; a lower class runs without an approval, and every other answer needs one before any effect.
 - `SCION-CONNECTOR-CONTROL-R974`: `tests/test_declared_consequences.py` refuses a name outside the closed set and proves the served and packed lists.
 - `SCION-CONNECTOR-CONTROL-R975`: `tests/test_redaction_by_name.py` proves the hidden names, strings and addresses, and that ordinary answers stay readable. `tests/httpsupport/test_httpsupport.py` proves the forms of a log line: key assignments, and an address with a password and no user.
