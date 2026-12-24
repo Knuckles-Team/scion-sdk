@@ -176,7 +176,8 @@
   hidden in addresses (SCION-CONNECTOR-CONTROL-R975).
 - A client reads the text only of an error that was written for it. A failed
   resource, prompt, listing or seed answers with a closed code, or with the
-  model, the field and the error type; the names of the declaration go to the
+  model, the field and the error type; the record of a failed ingest job holds
+  the same. The names of the declaration go to the
   log, and no value goes to either. Raise `ResourceError`, `PromptError`,
   `RefusalError` or an error of the class `WrittenForClient` for words a client
   shall read. The error messages of tools do not change
@@ -188,7 +189,7 @@
   its seed. The seed is built when everything is registered. A build that fails
   is logged as an error and named in the connector status and the handshake, and
   the conformance check `seed_served` refuses it, as it refuses declared
-  contracts without a seed catalog. After a failed build no older seed stays
+  contracts without a seed catalog. No pack is built from it. After a failed build no older seed stays
   served, and a build that succeeds later takes the message back. A record class
   that the SDK derives no longer stops the seed, also when its name differs from
   a declared class only in case or underscores (SCION-CONNECTOR-CONTROL-R999.11).

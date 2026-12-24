@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from typing import Any
+from uuid import uuid4
 
 import anyio
 import pytest
@@ -274,6 +275,35 @@ async def test_claimed_job_sends_facts_with_atom_and_span_and_does_not_resend_a_
     # The refusal surfaced as the ack detail; the batch was never resent.
     assert engine.claims == 2  # the job, then the empty queue
     assert engine.acked == [(job, "failed", ONTOLOGY_NOT_ADMITTED)]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.12")
+async def test_a_failed_job_records_a_closed_code_and_not_the_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    value = f"v{uuid4().hex}"
+    job = {"kind": "Extraction", "unit": "unit-1"}
+    engine = ExtractionEngine([job], refusal=ONTOLOGY_NOT_ADMITTED)
+
+    async def read_ontology_slice(unit: str) -> dict[str, Any]:
+        raise ConnectionError(f"no route to {value}")
+
+    engine.read_ontology_slice = read_ontology_slice
+
+    async def model(rendered: str) -> list[dict[str, Any]]:
+        return MODEL_FACTS
+
+    server = build_enumerated_freshrss_server(FakeFreshRss(freshrss_items(0, 2)))
+    worker = ConnectorWorker(
+        freshrss_descriptor(),
+        services(RecordingSink(), in_process({"freshrss-agent": server})),
+        anyio.CapacityLimiter(1),
+        ingest=IngestJobs(engine=engine, model=model),
+    )
+    await worker.run_once()
+    assert engine.acked == [(job, "failed", "UNEXPECTED_ERROR")]
+    assert "UNEXPECTED_ERROR: ConnectionError in read_ontology_slice" in caplog.text
+    assert value not in caplog.text
 
 
 #: An ``OntologySlice`` answer copied field for field from the engine type

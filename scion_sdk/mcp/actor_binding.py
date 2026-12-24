@@ -35,6 +35,7 @@ from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from mcp.shared.exceptions import MCPError
 
+from scion_sdk.error_text import client_text
 from scion_sdk.identity import (
     ActorRequiredError,
     ActorType,
@@ -44,7 +45,6 @@ from scion_sdk.identity import (
 )
 from scion_sdk.identity.transport import request_actor
 from scion_sdk.mcp.dispatch_lookup import dispatched_tool, unknown_tool
-from scion_sdk.mcp.error_text import client_text
 
 __all__ = ["ACTOR_REQUIRED_META", "ActorBindingMiddleware", "actor_required"]
 

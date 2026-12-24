@@ -33,6 +33,8 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from scion_sdk.exceptions import WrittenForClient
+
 __all__ = [
     "EXTRACTION_PROVENANCE_MISSING",
     "EXTRACTION_UNIT_EMPTY",
@@ -56,7 +58,7 @@ EXTRACTION_UNIT_EMPTY = "EXTRACTION_UNIT_EMPTY"
 ADMISSION_ONTOLOGY = "ontology"
 
 
-class EngineRefusal(Exception):
+class EngineRefusal(WrittenForClient):
     """The engine refused a call with one of its closed codes."""
 
     def __init__(self, code: str) -> None:

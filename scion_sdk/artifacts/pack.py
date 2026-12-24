@@ -53,6 +53,8 @@ if TYPE_CHECKING:
 
 __all__ = ["build_content_pack"]
 
+_STATUS_URI = "connector://status"
+
 
 _SEED_PART_PATH = re.compile(
     r"^seed://[^/]+/(?P<part>identity|catalog|references)(?:/(?P<n>0|[1-9][0-9]*))?\.ttl$"
@@ -267,6 +269,20 @@ def _require_unique_uris(entries: Sequence[CapturedArtifact]) -> None:
         raise MalformedArtifactError("a content URI is served more than once")
 
 
+async def _require_seed(session: McpSession, connector: str) -> None:
+    """Refuse a server whose status names a failed seed: its pack would lack it."""
+    served = {str(getattr(r, "uri", "")) for r in await session.list_resources()}
+    if _STATUS_URI not in served:
+        return
+    try:
+        status = json.loads(await session.read_resource(_STATUS_URI))
+    except ValueError:
+        return  # another server's own status, which names no seed
+    failure = status.get("seed") if isinstance(status, dict) else None
+    if failure:
+        raise MalformedArtifactError(f"{connector}: {failure}")
+
+
 async def build_content_pack(
     session: McpSession,
     *,
@@ -277,10 +293,12 @@ async def build_content_pack(
     """Read, validate, and archive every MCP-served entry exactly once.
 
     Raises:
-        MalformedArtifactError: an entry is malformed or two entries share a URI.
+        MalformedArtifactError: an entry is malformed, two entries share a URI or
+            the server reports that its seed was not built.
     """
     server = await session.server_identity()
     entries = await _capture_entries(session, kinds, server)
+    await _require_seed(session, connector)
     _require_unique_uris(entries)
     _validate_resource_descriptors(entries)
     entries = _scope_imports(entries)
@@ -335,7 +353,8 @@ async def build_connector_content_pack(
     identity, so composing multiple providers cannot merge their pack heads.
 
     Raises:
-        MalformedArtifactError: an entry is malformed or a document is too large.
+        MalformedArtifactError: an entry is malformed, a document is too large or
+            the seed cannot be built.
     """
     from fastmcp import FastMCP
 
@@ -349,7 +368,9 @@ async def build_connector_content_pack(
         content.connector, version=content.package_version
     )
     register_connector_content(server, content)
-    finish_seed(server)
+    failure = finish_seed(server)
+    if failure is not None:
+        raise MalformedArtifactError(f"{content.connector}: {failure}")
     endpoint = TransportEndpoint(in_process=server)
     prompt_sources = {
         path.stem: path

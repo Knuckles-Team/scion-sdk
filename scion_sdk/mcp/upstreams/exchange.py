@@ -19,13 +19,13 @@ from fastmcp.server.dependencies import get_context
 from fastmcp.server.providers.proxy import ProxyTool
 from fastmcp.tools.base import ToolResult
 
+from scion_sdk.error_text import client_text
 from scion_sdk.exchange.config import ExchangeSettings, read_exchange_settings
 from scion_sdk.exchange.inputs import ExchangeInputError
 from scion_sdk.exchange.run import ExchangeCall, exchange_call
 from scion_sdk.exchange.sinks import SinkBackends
 from scion_sdk.exchange.staging import ExchangeRunError, input_tree, output_tree
 from scion_sdk.ingest.model import ContractSource
-from scion_sdk.mcp.error_text import client_text
 from scion_sdk.mcp.upstreams.elicitation import ForwardingProxyTool
 from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_DECL_INVALID,

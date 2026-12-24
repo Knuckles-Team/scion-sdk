@@ -25,8 +25,8 @@ from fastmcp.server.transforms import (
 )
 from fastmcp.utilities.versions import VersionSpec
 
+from scion_sdk.error_text import error_text, is_written_for_client
 from scion_sdk.httpsupport.redaction import contains_secret
-from scion_sdk.mcp.error_text import error_text, is_written_for_client
 
 __all__ = ["SafeReadErrors"]
 

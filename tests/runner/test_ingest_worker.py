@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -13,6 +14,7 @@ from scion_sdk.runner.ingest_worker import (
     WorkerStopped,
     run_ingest_worker,
 )
+from scion_sdk.runner.ontology_extraction import EngineRefusal
 
 GRANT = {
     "slots": 1,
@@ -168,3 +170,33 @@ def test_a_killed_body_stops_every_slot_and_sends_no_ack_for_it() -> None:
     with pytest.raises(KeyboardInterrupt):
         run_ingest_worker(engine, body, cores=4, memory_bytes=1, sleep=lambda s: None)
     assert engine.acks == []
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.12")
+def test_the_job_record_holds_no_text_of_an_unexpected_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    details: list[str] = []
+
+    class Engine(FakeEngine):
+        def task_queue_ack(self, task_id: str, outcome: str, detail: str = "") -> None:
+            details.append(detail)
+
+    value = f"v{uuid4().hex}"
+    failures = {"a": KeyError(value), "b": EngineRefusal("SAMPLE_UNKNOWN")}
+    stops = iter([False, False, True])
+
+    def body(job: dict[str, Any]) -> None:
+        raise failures[job["task_id"]]
+
+    run_ingest_worker(
+        Engine([{"task_id": "a"}, {"task_id": "b"}]),
+        body,
+        cores=4,
+        memory_bytes=1,
+        should_stop=lambda: next(stops),
+        sleep=lambda _: None,
+    )
+    assert details == ["UNEXPECTED_ERROR", "SAMPLE_UNKNOWN"]
+    assert "UNEXPECTED_ERROR: KeyError in body" in caplog.text
+    assert value not in caplog.text

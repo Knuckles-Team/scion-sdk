@@ -40,6 +40,7 @@ from fastmcp.resources import FileResource, TextResource
 from fastmcp.skills.provider import SkillsDirectoryProvider
 from pydantic import AnyUrl
 
+from scion_sdk.error_text import ErrorText, error_text
 from scion_sdk.manifest.prompt_source import prompt_document
 from scion_sdk.manifest.release_digest import (
     ReleaseDigestError,
@@ -57,7 +58,6 @@ from scion_sdk.mcp._content_prompts import (
     _register_prompt,
 )
 from scion_sdk.mcp._content_seed_files import check_seed_predicates, seed_file_triples
-from scion_sdk.mcp.error_text import ErrorText, error_text
 from scion_sdk.mcp.prompt_pack_meta import ContentError
 
 __all__ = [

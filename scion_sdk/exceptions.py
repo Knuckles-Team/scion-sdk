@@ -93,5 +93,5 @@ class WrittenForClient(Exception):
     """An error whose message is written for the client that caused it.
 
     It repeats nothing but what that client sent. Every other error reaches a
-    client as a closed code (:mod:`scion_sdk.mcp.error_text`).
+    client as a closed code (:mod:`scion_sdk.error_text`).
     """

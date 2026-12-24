@@ -12,6 +12,7 @@ from typing import Any, Protocol, runtime_checkable
 import anyio
 
 from scion_sdk.adapters.ocr_fragments import OcrExtractor
+from scion_sdk.error_text import error_text
 from scion_sdk.ingest.backoff import Backoff
 from scion_sdk.ports.change_source import ChangeEvent, ChangeSource
 from scion_sdk.ports.session import McpSession
@@ -284,7 +285,9 @@ class ConnectorWorker:
         except EngineRefusal as exc:
             return "failed", exc.code
         except Exception as exc:
-            return "failed", repr(exc)
+            text = error_text(exc)
+            _logger.error("ingest job failed: %s", text.log)
+            return "failed", text.client
         return "failed", f"no handler for job kind {kind!r}"
 
     async def _extraction_job(self, job: Mapping[str, Any]) -> tuple[str, str]:

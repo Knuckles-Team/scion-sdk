@@ -42,15 +42,16 @@ def seed_file_triples(package_root: Path, part: str) -> tuple[SeedTriple, ...]:
     triples: set[SeedTriple] = set()
     for path in sorted((package_root / "seed" / part).glob("*.ttl")):
         graph = Graph()
+        name = path.relative_to(package_root).as_posix()
         try:
             graph.parse(data=path.read_text(encoding="utf-8"), format="turtle")
         except Exception as exc:
-            raise SeedGraphError("seed_not_turtle") from exc
+            raise SeedGraphError("seed_not_turtle", name) from exc
         for subject, predicate, obj in graph:
             if isinstance(subject, BNode) or isinstance(obj, BNode):
-                raise SeedGraphError("seed_blank_node")
+                raise SeedGraphError("seed_blank_node", name)
             if not isinstance(subject, URIRef) or not isinstance(predicate, URIRef):
-                raise SeedGraphError("seed_not_turtle")
+                raise SeedGraphError("seed_not_turtle", name)
             if isinstance(obj, Literal):
                 triples.add(
                     SeedTriple(

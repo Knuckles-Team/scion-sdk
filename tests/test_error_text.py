@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from email.message import Message
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 from uuid import uuid4
 
 import pytest
@@ -20,21 +22,24 @@ from scion_sdk.connector_builder.openapi_schema_budget import (
     SchemaBudgetExceeded,
     require_schema_budget,
 )
-from scion_sdk.exceptions import RefusalError, WrittenForClient
-from scion_sdk.exchange.inputs import ExchangeInputError
-from scion_sdk.ingest.live_declaration import DeclarationError, UnknownToolError
-from scion_sdk.manifest.prompt_source import ContentError
-from scion_sdk.manifest.resource_descriptor import ResourceDeclarationError
-from scion_sdk.mcp.data_resources import _DataResourceProvider
-from scion_sdk.mcp.declaration_resource import register_live_declaration
-from scion_sdk.mcp.error_text import (
+from scion_sdk.error_text import (
     ErrorText,
     client_text,
     error_text,
     is_written_for_client,
 )
+from scion_sdk.exceptions import RefusalError, WrittenForClient
+from scion_sdk.exchange.inputs import ExchangeInputError
+from scion_sdk.http.errors import HttpProblemError
+from scion_sdk.http.problems import ProblemDetails
+from scion_sdk.ingest.live_declaration import DeclarationError, UnknownToolError
+from scion_sdk.manifest.prompt_source import ContentError
+from scion_sdk.manifest.resource_descriptor import ResourceDeclarationError
+from scion_sdk.mcp.data_resources import _DataResourceProvider
+from scion_sdk.mcp.declaration_resource import register_live_declaration
 from scion_sdk.mcp.safe_reads import SafeReadErrors
 from scion_sdk.mcp.server import create_mcp_server
+from scion_sdk.runner.ontology_extraction import EngineRefusal
 
 R999_12 = "SCION-CONNECTOR-CONTROL-R999.12"
 VALUE = f"v{uuid4().hex}"
@@ -99,6 +104,10 @@ def _server(fail: Callable[[], Any]) -> FastMCP[Any]:
     return mcp
 
 
+def _open_an_address() -> Any:
+    raise HTTPError("https://x.invalid/" + VALUE, 404, VALUE, Message(), None)
+
+
 async def _answer(ask: Awaitable[Any]) -> str:
     try:
         return repr(await ask)
@@ -112,6 +121,7 @@ async def _answer(ask: Awaitable[Any]) -> str:
     [
         (_quote_a_value, "Settings is not valid (port int_parsing)"),
         (_lose_a_key, "UNEXPECTED_ERROR"),
+        (_open_an_address, "UNEXPECTED_ERROR"),
     ],
 )
 async def test_no_door_shows_or_logs_the_value_of_an_unexpected_error(
@@ -205,6 +215,16 @@ async def test_a_server_built_by_hand_is_guarded_by_the_transform() -> None:
             "UNEXPECTED_ERROR: FileNotFoundError",
         ),
         (
+            HTTPError("https://x.invalid/" + VALUE, 404, VALUE, Message(), None),
+            "UNEXPECTED_ERROR",
+            "UNEXPECTED_ERROR: HTTPError",
+        ),
+        (
+            HttpProblemError(ProblemDetails(title=VALUE, status=503)),
+            "UPSTREAM_UNAVAILABLE",
+            "UPSTREAM_UNAVAILABLE: HttpProblemError",
+        ),
+        (
             PermissionError(13, "Permission denied", VALUE),
             "UNEXPECTED_ERROR",
             "UNEXPECTED_ERROR: PermissionError",
@@ -225,6 +245,8 @@ def test_the_code_goes_to_the_client_and_the_names_to_the_log(
         (ToolError("the table is read only"), "the table is read only"),
         (MCPError(-32000, "the table is read only"), "the table is read only"),
         (WrittenForClient("no such board"), "no such board"),
+        (RefusalError("BOARD_CLOSED", "the board is closed"), "the board is closed"),
+        (EngineRefusal("SAMPLE_UNKNOWN"), "SAMPLE_UNKNOWN"),
         (ExchangeInputError("EXCHANGE_SINK_UNKNOWN", "no sink 'a'"), None),
     ],
 )
@@ -252,3 +274,8 @@ def test_a_schema_over_the_budget_is_named_in_the_log_only(
         enforce_disclosure([tool], budget)
     assert refused.value.error.message == "Schema budget exceeded"
     assert "demo_internal" in caplog.text
+
+    with pytest.raises(MCPError) as unchecked:
+        enforce_disclosure([tool], {**budget, "discovery": VALUE})
+    assert unchecked.value.error.message == "Schema budget not checked"
+    assert "UNEXPECTED_ERROR: ValueError" in caplog.text

@@ -42,6 +42,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent
 
 from scion_sdk.config import setting
+from scion_sdk.error_text import client_text
 from scion_sdk.identity import ActorType, current_actor
 from scion_sdk.mcp.approval import (
     APPROVAL_CODES,
@@ -85,7 +86,6 @@ from scion_sdk.mcp.dispatch_lookup import (
     repeated_typed_arguments,
     unknown_tool,
 )
-from scion_sdk.mcp.error_text import client_text
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
 from scion_sdk.privacy import sanitize_tool_response
@@ -716,8 +716,8 @@ def _inner(refusal: MCPError | None) -> MCPError:
     error = refusal.error if refusal else None
     return _InnerRefusal(
         error.code if error else _REFUSAL_RPC_CODE,
-        error.message if error else "refused",
-        error.data if error else None,
+        str(sanitize_tool_response(error.message)) if error else "refused",
+        sanitize_tool_response(error.data) if error else None,
     )
 
 
@@ -750,7 +750,10 @@ def _failed_after_possible_write(error: Exception) -> ToolResult:
     """
     meta: dict[str, Any] = {}
     if isinstance(error, MCPError):
-        meta = {"scion/code": error.error.code, **(error.error.data or {})}
+        meta = {
+            "scion/code": error.error.code,
+            **sanitize_tool_response(error.error.data or {}),
+        }
     text = str(sanitize_tool_response(str(error)))
     return ToolResult(
         content=[TextContent(type="text", text=text)],

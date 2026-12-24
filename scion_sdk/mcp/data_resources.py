@@ -13,7 +13,7 @@ from fastmcp.exceptions import ResourceError
 from fastmcp.resources import FunctionResource, Resource, ResourceResult
 from fastmcp.server.providers import Provider
 
-from scion_sdk.mcp.error_text import error_text
+from scion_sdk.error_text import client_text
 
 
 async def _surface_summary(
@@ -115,6 +115,6 @@ class _DataResourceProvider(Provider):
         try:
             return [_descriptor_resource(item) for item in self._descriptors()]
         except Exception as error:
-            text = error_text(error).log
+            safe = client_text(error)
         # The framework logs what a provider raises, with its causes.
-        raise ResourceError(text)
+        raise ResourceError(safe)
