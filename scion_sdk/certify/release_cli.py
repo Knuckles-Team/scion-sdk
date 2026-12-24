@@ -24,6 +24,7 @@ import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from scion_sdk.artifacts.delivered_pack import DeliveredPackError, wheel_pack_pins
 from scion_sdk.links.stated_edges import stated_edge_faults
 from scion_sdk.manifest.release_digest import ReleaseDigestError, wheel_release_evidence
 from scion_sdk.ontology.served_ontology import ontology_faults, served_ontologies
@@ -83,13 +84,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         wheel_sha256 = _file_digest(args.wheel)
         sdist_sha256 = _file_digest(args.sdist) if args.sdist else None
         findings = _wheel_faults(args.wheel)
-    except (ReleaseDigestError, OSError) as error:
+        pack_pins = wheel_pack_pins(args.wheel)
+    except (ReleaseDigestError, DeliveredPackError, OSError) as error:
         _logger.error("connector-release-digest: %s", error)
         return 2
     if findings:
         _logger.error("connector-release-digest: %s", "; ".join(findings))
         return 2
-    digests = [f"sha256:{wheel_sha256}", evidence.pin]
+    digests = [f"sha256:{wheel_sha256}", evidence.pin, *pack_pins]
     if sdist_sha256 is not None:
         digests.append(f"sha256:{sdist_sha256}")
     print(

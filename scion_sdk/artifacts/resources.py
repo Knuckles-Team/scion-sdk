@@ -25,6 +25,10 @@ __all__ = ["ResourceArtifactKind"]
 _RESOURCE_SCHEMES = frozenset(
     {"ontology", "shapes", "model-profile", "a2a-card", "data", "seed", "ui"}
 )
+#: What a server says about itself; no part of its pack.
+_OF_THE_SERVER = frozenset(
+    {"connector://status", "connector://release", "connector://pack"}
+)
 _logger = logging.getLogger(__name__)
 _MCP_APP_URI = re.compile(r"^ui://[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$")
 _MCP_APP_MEDIA_TYPES = frozenset({"text/html", "text/html;profile=mcp-app"})
@@ -33,6 +37,11 @@ _MCP_APP_MEDIA_TYPES = frozenset({"text/html", "text/html;profile=mcp-app"})
 def _scheme(uri: str) -> str:
     scheme, separator, _ = uri.partition("://")
     return scheme if separator else ""
+
+
+def _name(resource: object, uri: str) -> str:
+    """The name of an entry. The declaration goes by its address: hosts read it by that."""
+    return uri if uri == RESOURCES_URI else str(getattr(resource, "name", "") or uri)
 
 
 def _validate_seed(entry: CapturedArtifact) -> None:
@@ -105,10 +114,7 @@ class ResourceArtifactKind:
         unread: list[str] = []
         for resource in await session.list_resources():
             uri = str(getattr(resource, "uri", ""))
-            if _scheme(uri) == "skill" or uri in {
-                "connector://status",
-                "connector://release",
-            }:
+            if _scheme(uri) == "skill" or uri in _OF_THE_SERVER:
                 continue
             if _scheme(uri) not in _RESOURCE_SCHEMES and uri != RESOURCES_URI:
                 unread.append(uri)
@@ -117,7 +123,7 @@ class ResourceArtifactKind:
                 CapturedArtifact(
                     kind=self.kind,
                     uri=uri,
-                    name=str(getattr(resource, "name", "") or uri),
+                    name=_name(resource, uri),
                     media_type=mime_type(resource, "text/plain"),
                     body=await session.read_resource(uri),
                     server=server,

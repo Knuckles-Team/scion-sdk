@@ -104,6 +104,12 @@
 
 ### Added
 
+- A released connector brings its finished pack along, so a host builds nothing when it takes the connector in.
+  `connector-release-pack TREE` builds it before the wheel, in a closed process without network and settings, and writes
+  `connector_pack.gz` into the package; `--check` compares it with a second build. The server serves the file as
+  `connector://pack`. `connector-release-digest` prints two more entries for the release record: the digest of the pack's
+  bytes and its content digest, the one that the engine states. A connector gets its pack with its next release
+  (SCION-CONNECTOR-CONTROL-R650.1.6).
 - `scripts/pin_engine_release.py` moves every place that names the engine release
   to one version, and `--check` compares them.
 - A method-tool manifest entry can say `"output": "vendor"`: the answer is the

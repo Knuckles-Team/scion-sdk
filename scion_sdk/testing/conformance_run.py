@@ -27,7 +27,7 @@ from scion_sdk.testing._conformance_static import ConformanceFailure
 from scion_sdk.testing.no_backend import no_backend
 from scion_sdk.testing.test_values import clean_environment
 
-__all__ = ["run_check", "run_checks"]
+__all__ = ["package_folder", "run_apart", "run_check", "run_checks"]
 
 _SECONDS = 300.0
 _START = (
@@ -49,48 +49,56 @@ def run_check(name: str, package: str) -> None:
 
 def run_checks(package: str, names: Collection[str]) -> dict[str, str]:
     """What each named check found: an empty text when it passed."""
-    # The tests of a repository put folders on the path; a relative one means theirs.
-    path = [os.path.abspath(each) for each in sys.path]
     with tempfile.TemporaryDirectory(
         prefix="conformance-", ignore_cleanup_errors=True
     ) as folder:
         home = Path(folder)
-        results, said = home / "results", home / "said"
-        order = {
-            "path": path,
-            "package": package,
-            "names": list(names),
-            "results": str(results),
-        }
-        with said.open("wb") as output:
-            process = subprocess.Popen(  # nosec B603 - a fixed program
-                [sys.executable, "-I", "-B", "-c", _START],
-                stdin=subprocess.PIPE,
-                stdout=output,
-                stderr=subprocess.STDOUT,
-                env=clean_environment(_package_root(package), home),
-                cwd=home,
-                start_new_session=True,
-            )
-            try:
-                process.communicate(json.dumps(order).encode() + b"\n", _SECONDS)
-                ended = f"the run ended with status {process.returncode}"
-            except subprocess.TimeoutExpired:
-                ended = f"the run took more than {_SECONDS:.0f} seconds"
-            finally:
-                _end(process)
+        results = home / "results"
+        order = {"package": package, "names": list(names), "results": str(results)}
+        environment = clean_environment(package_folder(package), home)
+        ended, tail = run_apart(_START, order, environment, home)
         found: dict[str, str] = {}
         if results.is_file():
             for line in results.read_text(encoding="utf-8").splitlines():
                 name, failure = json.loads(line)
                 found[name] = failure
-        tail = said.read_text(encoding="utf-8", errors="replace")[-4000:]
     missing = f"the check did not finish: {ended}\n{tail}"
     return {name: found.get(name, missing) for name in names}
 
 
-def _package_root(package: str) -> Path:
-    # Finds the folder; the package itself is not imported.
+def run_apart(
+    program: str, order: dict[str, Any], environment: dict[str, str], home: Path
+) -> tuple[str, str]:
+    """Run ``program`` in a process of its own; how it ended, and the end of its output.
+
+    It reads ``order`` as one line of JSON, with the import path of this process as
+    ``path``. Everything that it started ends with it.
+    """
+    # The tests of a repository put folders on the path; a relative one means theirs.
+    order = {**order, "path": [os.path.abspath(each) for each in sys.path]}
+    said = home / "said"
+    with said.open("wb") as output:
+        process = subprocess.Popen(  # nosec B603 - a program of the SDK
+            [sys.executable, "-I", "-B", "-c", program],
+            stdin=subprocess.PIPE,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            env=environment,
+            cwd=home,
+            start_new_session=True,
+        )
+        try:
+            process.communicate(json.dumps(order).encode() + b"\n", _SECONDS)
+            ended = f"the run ended with status {process.returncode}"
+        except subprocess.TimeoutExpired:
+            ended = f"the run took more than {_SECONDS:.0f} seconds"
+        finally:
+            _end(process)
+    return ended, said.read_text(encoding="utf-8", errors="replace")[-4000:]
+
+
+def package_folder(package: str) -> Path:
+    """The folder of ``package``, which is found and not imported."""
     spec = importlib.util.find_spec(package)
     for place in (spec.submodule_search_locations or ()) if spec else ():
         return Path(place)

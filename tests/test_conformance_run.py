@@ -16,7 +16,12 @@ import pytest
 from connector_dist import build
 
 from scion_sdk.testing.conformance import CHECKS, ConformanceFailure
-from scion_sdk.testing.conformance_run import run_check, run_checks
+from scion_sdk.testing.conformance_run import (
+    package_folder,
+    run_apart,
+    run_check,
+    run_checks,
+)
 from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
 from scion_sdk.testing.test_values import (
     DUMMY_PREFIX,
@@ -137,6 +142,18 @@ def test_the_connector_sees_no_setting_and_no_file_of_the_caller(
     assert not Path(environment["KRB5CCNAME"]).exists()
     assert home == folder and not Path(home).exists(), "the home ends with the run"
     assert "democonn" not in sys.modules, "the caller never imports the connector"
+
+
+def test_a_program_apart_gets_its_order_and_says_how_it_ended(tmp_path: Path) -> None:
+    program = (
+        "import json, os, sys; run = json.loads(sys.stdin.readline());"
+        "print(run['word'], sorted(os.environ), run['path'] != []); sys.exit(3)"
+    )
+    ended, said = run_apart(program, {"word": "here"}, {"ONLY": "this"}, tmp_path)
+    assert ended == "the run ended with status 3"
+    assert said.split("\n")[0].startswith("here ['") and "'ONLY'" in said
+    assert "'HOME'" not in said and "True" in said
+    assert (package_folder("scion_sdk") / "testing").is_dir()
 
 
 def test_a_run_that_ends_early_or_a_connector_that_does_not_load_has_failed(

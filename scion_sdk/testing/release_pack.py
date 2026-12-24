@@ -1,0 +1,153 @@
+"""Build the pack of a connector the way its release does: apart, and with nothing real.
+
+The connector runs in a process of its own without network, credentials or a home
+(SCION-CONNECTOR-CONTROL-R980), and its server is read as a host reads it. The pack holds
+the whole surface: a tool that is served only with a setting is in it, and the document
+names that setting (SCION-CONNECTOR-CONTROL-R650.1.6).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import tempfile
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+from scion_sdk.artifacts.delivered_pack import (
+    DeliveredPack,
+    pack_document,
+    read_pack_document,
+)
+from scion_sdk.environment_census import census
+from scion_sdk.testing.conformance_run import package_folder, run_apart
+from scion_sdk.testing.no_backend import no_backend
+from scion_sdk.testing.test_values import clean_environment, setting_value
+
+__all__ = ["PackBuildError", "build_release_pack"]
+
+_START = (
+    "import json,sys; run=json.loads(sys.stdin.readline()); sys.path[:]=run['path'];"
+    "from scion_sdk.testing.release_pack import child; child(run)"
+)
+#: How many servers start side by side.
+_AT_ONCE = 8
+#: A setting that may add tools when it is on; without a value the default counts.
+_SWITCH = re.compile(r"(^|_)(ALLOW|ENABLED?|WRITES?)(_|$)|TOOLS?$")
+
+
+class PackBuildError(RuntimeError):
+    """The connector gave no pack; the text says why."""
+
+
+def build_release_pack(package: str) -> bytes:
+    """The document of the pack of the installed connector ``package``.
+
+    Raises:
+        PackBuildError: the server did not start or serves an entry that no pack takes.
+    """
+    names = sorted(
+        {r.name for r in census(package_folder(package)) if r.kind == "read" and r.name}
+    )
+    first = _built(package, {})
+    if isinstance(first, str):
+        raise PackBuildError(first)
+    base = first
+    with tempfile.TemporaryDirectory() as folder:
+        given = [n for n in names if setting_value(n, Path(folder)) is not None]
+    switches = [n for n in names if n not in given and _SWITCH.search(n)]
+    adds = _tried(package, switches, lambda name: {name: "true"})
+    chosen = {
+        name: "true"
+        for name, pack in adds.items()
+        if not isinstance(pack, str) and _tools(pack) > _tools(base)
+    }
+    whole = _built(package, chosen) if chosen else base
+    if isinstance(whole, str):
+        raise PackBuildError(whole)
+    return pack_document(
+        DeliveredPack(whole.pack, _conditions(package, whole, chosen, given))
+    )
+
+
+def _tools(delivered: DeliveredPack) -> set[str]:
+    entries = delivered.pack.archive.entries
+    return {str(entry.name) for entry in entries if str(entry.kind.value) == "tool"}
+
+
+def _conditions(
+    package: str,
+    whole: DeliveredPack,
+    chosen: Mapping[str, str],
+    given: Iterable[str],
+) -> dict[str, list[str]]:
+    """The settings without which a tool is missing: each is left out once."""
+    names = [*chosen, *given]
+    bare = _built(package, dict.fromkeys(names)) if names else whole
+    if not isinstance(bare, str) and _tools(bare) == _tools(whole):
+        return {}
+    found: dict[str, list[str]] = {}
+    without = _tried(package, names, lambda name: {**chosen, name: None})
+    for name, pack in without.items():
+        # A server that does not start without it needs the setting as a whole.
+        missing = set() if isinstance(pack, str) else _tools(whole) - _tools(pack)
+        for tool in missing:
+            found.setdefault(tool, []).append(name)
+    return found
+
+
+def _tried(
+    package: str,
+    names: Iterable[str],
+    settings: Callable[[str], Mapping[str, str | None]],
+) -> dict[str, DeliveredPack | str]:
+    names = list(names)
+    with ThreadPoolExecutor(_AT_ONCE) as pool:
+        packs = pool.map(lambda name: _built(package, settings(name)), names)
+        return dict(zip(names, packs, strict=True))
+
+
+def _built(package: str, settings: Mapping[str, str | None]) -> DeliveredPack | str:
+    """The pack under these settings, ``None`` for one left out; or why there is none."""
+    with tempfile.TemporaryDirectory(
+        prefix="release-pack-", ignore_cleanup_errors=True
+    ) as folder:
+        home, result = Path(folder), Path(folder) / "pack"
+        values: dict[str, str | None] = dict(
+            clean_environment(package_folder(package), home)
+        )
+        values |= settings
+        environment = {name: v for name, v in values.items() if v is not None}
+        order = {"package": package, "result": str(result)}
+        ended, said = run_apart(_START, order, environment, home)
+        if not result.is_file():
+            return f"{package} gave no pack: {ended}\n{said}"
+        return read_pack_document(result.read_bytes())
+
+
+def child(run: dict[str, Any]) -> None:
+    """The program of the child: the guard first, the connector after it."""
+    with no_backend():
+        document = asyncio.run(_served(run["package"]))
+    target = Path(run["result"])
+    target.with_suffix(".part").write_bytes(document)
+    target.with_suffix(".part").replace(target)
+    # A thread that the connector left behind does not hold the run up.
+    os._exit(0)
+
+
+async def _served(package: str) -> bytes:
+    from scion_sdk.artifacts.served_pack import build_served_pack
+    from scion_sdk.connector import build_server, resolve_connector
+    from scion_sdk.ports.session import TransportEndpoint
+    from scion_sdk.transports.mcp import McpTransport
+
+    _, server = build_server(package, command_args=[])
+    async with McpTransport().session(TransportEndpoint(in_process=server)) as session:
+        name = resolve_connector(package).name
+        return pack_document(
+            DeliveredPack(await build_served_pack(session, connector=name))
+        )

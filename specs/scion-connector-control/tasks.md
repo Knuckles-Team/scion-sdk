@@ -276,7 +276,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T267 [US1] SCION-CONNECTOR-CONTROL-R650.1.2 Digest command.
 - [ ] T268 [US1] SCION-CONNECTOR-CONTROL-R650.1.3 Verification in the runner.
 - [ ] T269 [US1] SCION-CONNECTOR-CONTROL-R650.1.4 Pin configuration.
-- [ ] T270 [US1] SCION-CONNECTOR-CONTROL-R650.1.5 Hot-path proof.
+- [ ] T270 [US1] SCION-CONNECTOR-CONTROL-R650.1.6 Hot-path proof.
 - [x] T271 [US1] SCION-CONNECTOR-CONTROL-R781.1 Route trajectory and training calls.
 - [ ] T272 [US1] SCION-CONNECTOR-CONTROL-R904.1 Ranked order.
 - [ ] T273 [US1] SCION-CONNECTOR-CONTROL-R904.2 Attempt outcome reporting.
@@ -820,3 +820,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T494 [US1] SCION-CONNECTOR-CONTROL-R993 Refuse a class with contradictory parents at the connector check and release.
 - [x] T495 [US1] SCION-CONNECTOR-CONTROL-R780.14 Follow a redirect of the Requests session only to the same origin.
 - [x] T496 [US1] SCION-CONNECTOR-CONTROL-R780.15 State each exception of the Requests session as an argument.
+- [x] T515 [US1] SCION-CONNECTOR-CONTROL-R650.1.6 Build the pack at the release, bring it along in the wheel and serve it as one resource.

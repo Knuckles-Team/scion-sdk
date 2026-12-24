@@ -25,6 +25,7 @@ less than the package declares is how provisioning drifts.
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 import logging
@@ -38,7 +39,7 @@ from weakref import WeakKeyDictionary
 
 from fastmcp.resources import FileResource, Resource, TextResource
 from fastmcp.skills.provider import SkillsDirectoryProvider
-from pydantic import AnyUrl
+from pydantic import AnyUrl, Field
 
 from scion_sdk.error_text import ErrorText, error_text
 from scion_sdk.manifest.prompt_source import prompt_document
@@ -75,6 +76,7 @@ __all__ = [
     "refresh_seed_resource",
     "register_connector_content",
     "register_ontology_resources",
+    "register_pack_resource",
     "register_release_resource",
     "register_seed_resource",
     "seed_declaration",
@@ -237,6 +239,38 @@ def register_release_resource(
     return True
 
 
+class _PackResource(Resource):
+    """The pack file of the installed package, read when somebody asks for it."""
+
+    file: Path = Field(exclude=True)
+
+    async def read(self) -> bytes:
+        return await asyncio.to_thread(self.file.read_bytes)
+
+
+def register_pack_resource(mcp: Any, content: ConnectorContent) -> bool:
+    """Serve the pack that the release built into the package as ``connector://pack``.
+
+    A host takes it with one request instead of reading every entry. It trusts none of
+    it before the digest agrees with the release record (SCION-CONNECTOR-CONTROL-R650.1.6).
+    A checkout holds no such file, and neither does a package whose wheel brings none.
+    """
+    from scion_sdk.artifacts.delivered_pack import MAX_FILE_BYTES, PACK_FILE, PACK_URI
+
+    file = content.package_root / PACK_FILE
+    if not file.is_file() or file.stat().st_size > MAX_FILE_BYTES:
+        return False
+    mcp.add_resource(
+        _PackResource(
+            uri=AnyUrl(PACK_URI),
+            name=PACK_URI,
+            mime_type="application/gzip",
+            file=file,
+        )
+    )
+    return True
+
+
 def _distribution_name(content: ConnectorContent) -> str:
     """The distribution that ships the package: the one named, else from the import name."""
     if content.distribution:
@@ -288,6 +322,7 @@ def register_connector_content(
         source = list  # no data descriptors: the seed still carries the instance data
     seed = source is not None and register_seed_resource(mcp, content, source)
     register_release_resource(mcp, content, evidence=release_evidence)
+    register_pack_resource(mcp, content)
     from scion_sdk.mcp.derived_ontology import register_derived_ontology
 
     register_derived_ontology(mcp, content)
