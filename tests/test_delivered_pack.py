@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from connector_dist import build
-from fastmcp import Client, FastMCP
+from fastmcp import FastMCP
 from fastmcp.resources import TextResource
 from pydantic import AnyUrl
 
@@ -35,7 +35,7 @@ from scion_sdk.artifacts.delivered_pack import (
 from scion_sdk.artifacts.served_pack import build_served_pack, pack_named
 from scion_sdk.certify import pack_cli
 from scion_sdk.mcp.content import ConnectorContent, register_pack_resource
-from scion_sdk.ports.errors import MalformedArtifactError
+from scion_sdk.ports.errors import MalformedArtifactError, McpTransportError
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.testing.release_pack import PackBuildError, build_release_pack
 from scion_sdk.transports.mcp import McpTransport
@@ -200,12 +200,15 @@ async def test_the_running_connector_serves_the_file_and_no_pack_holds_it(
     packed = pack_file(pack_document(await _pack()))
     (tmp_path / PACK_FILE).write_bytes(packed)
     assert register_pack_resource(server, content)
-    async with Client(server) as client:
-        (read,) = await client.read_resource(PACK_URI)
-    import base64
-
-    assert base64.b64decode(read.blob) == packed
+    server.add_resource(
+        TextResource(uri=AnyUrl("connector://note"), name="note", text="text")
+    )
     async with McpTransport().session(TransportEndpoint(in_process=server)) as session:
+        assert await session.read_resource_bytes(PACK_URI, len(packed)) == packed
+        with pytest.raises(McpTransportError, match="is over"):
+            await session.read_resource_bytes(PACK_URI, len(packed) - 3)
+        with pytest.raises(McpTransportError, match="not one binary"):
+            await session.read_resource_bytes("connector://note", 100)
         pack = await build_served_pack(session, connector="demo-mcp")
     assert PACK_URI not in {entry.uri for entry in pack.archive.entries}
 

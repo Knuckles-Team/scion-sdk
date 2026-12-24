@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -125,3 +126,17 @@ class McpClientSession:
         if not texts or not all(isinstance(text, str) for text in texts):
             raise McpTransportError(f"MCP resource {uri!r} has no text content")
         return "".join(str(text) for text in texts)
+
+    async def read_resource_bytes(self, uri: str, max_bytes: int) -> bytes:
+        """``resources/read`` of one binary content; raises for any other answer."""
+        await self._pace_request()
+        contents = await self.client.read_resource(uri)
+        blob = getattr(contents[0], "blob", None) if len(contents) == 1 else None
+        if not isinstance(blob, str):
+            raise McpTransportError(f"MCP resource {uri!r} is not one binary content")
+        if len(blob) > (max_bytes + 2) // 3 * 4:
+            raise McpTransportError(f"MCP resource {uri!r} is over {max_bytes} bytes")
+        try:
+            return base64.b64decode(blob, validate=True)
+        except ValueError:
+            raise McpTransportError(f"MCP resource {uri!r} is not base64") from None
