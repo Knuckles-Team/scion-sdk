@@ -1208,9 +1208,10 @@ class _Frame:
         for part in node.values:
             if isinstance(part, ast.Constant):
                 found: frozenset[str] = frozenset({str(part.value)})
-            else:
-                assert isinstance(part, ast.FormattedValue)
+            elif isinstance(part, ast.FormattedValue):
                 found = self._written(part.value)
+            else:
+                return _UNKNOWN
             texts = texts and _texts(a + b for a in texts for b in found)
         return _Value(texts=texts)
 
@@ -1560,8 +1561,9 @@ class _Frame:
             if func.attr in _KEEPS and any(v.kind is not _Kind.DATA for v in every):
                 self._keep(_base(func.value), _join(every))
             return self._local(node, positional, named, lost)
-        if self._looks_like_session(node, positional, named):
-            assert isinstance(func, ast.Attribute)
+        if isinstance(func, ast.Attribute) and self._looks_like_session(
+            node, positional, named
+        ):
             name = "request" if func.attr in _SENDING_NAMES else func.attr
             self._send(node, name, positional, named, lost)
         library = callee.name == "library"
