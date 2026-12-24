@@ -1146,26 +1146,29 @@ def test_a_generated_tree_with_long_upstream_names_is_hook_clean_and_ignores_its
 
 # spec: SCION-CONNECTOR-BUILDER-R020
 # spec: SCION-CONNECTOR-BUILDER-R020.8
-@pytest.mark.timeout(900)
+@pytest.mark.parametrize("part", ["tests", "gates"])
+@pytest.mark.parametrize("brief", [_rest_brief, _cli_brief], ids=["rest", "cli"])
 def test_a_brief_generated_repository_passes_its_own_gates_with_zero_hand_edits(
-    tmp_path,
+    tmp_path, brief, part
 ):
     pytest.importorskip("pipelines_hooks")
-    for label, brief in (("rest", _rest_brief()), ("cli", _cli_brief())):
-        out = tmp_path / f"out-{label}"
-        fleet, written = scaffold_brief.scaffold(
-            _write(tmp_path, f"{label}.yml", brief),
-            out,
-            catalog=CATALOG,
-            workspace=WORKSPACE,
-        )
-        repo = out / fleet
-        # Zero hand edits: the written tree is exactly the generated tree.
-        assert len(written) > 0
-        for path in written:
-            assert path.is_file()
-        python = connector_builder_support.install_connector(repo, out)
-        connector_builder_support.assert_passes_gates(python, repo, out)
+    out = tmp_path / "out"
+    fleet, written = scaffold_brief.scaffold(
+        _write(tmp_path, "brief.yml", brief()),
+        out,
+        catalog=CATALOG,
+        workspace=WORKSPACE,
+    )
+    repo = out / fleet
+    # Zero hand edits: the written tree is exactly the generated tree.
+    assert len(written) > 0
+    for path in written:
+        assert path.is_file()
+    python = connector_builder_support.install_connector(repo, out)
+    if part == "tests":
+        connector_builder_support.assert_own_tests(python, repo)
+    else:
+        connector_builder_support.assert_gates(python, repo, out)
 
 
 # spec: SCION-CONNECTOR-BUILDER-R021

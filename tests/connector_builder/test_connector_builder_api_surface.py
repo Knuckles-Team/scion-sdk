@@ -393,8 +393,10 @@ def test_generated_api_sends_each_operation_and_is_deterministic(tmp_path):
 
 
 # spec: SCION-CONNECTOR-BUILDER-R015.4
-@pytest.mark.timeout(900)
-def test_openapi_connector_serves_one_tool_per_operation_and_passes_the_gates(tmp_path):
+@pytest.mark.parametrize("part", ["surface", "tests", "gates"])
+def test_openapi_connector_serves_one_tool_per_operation_and_passes_the_gates(
+    tmp_path, part
+):
     out = tmp_path / "gen"
     _generate(out, "--openapi", str(_document(tmp_path)))
     connector = out / FLEET
@@ -415,6 +417,12 @@ def test_openapi_connector_serves_one_tool_per_operation_and_passes_the_gates(tm
     plan = (connector / f"specs/{FLEET}/plan.md").read_text(encoding="utf-8")
     assert "shop.json" in plan and str(tmp_path) not in plan
     python = connector_builder_support.install_connector(connector, tmp_path)
+    if part == "tests":
+        connector_builder_support.assert_own_tests(python, connector)
+        return
+    if part == "gates":
+        connector_builder_support.assert_gates(python, connector, tmp_path)
+        return
     tools = connector_builder_support.served_tools(python, PKG, connector)
     operations = api_surface.extract_openapi(DOCUMENT)
     assert set(tools) == {f"shop_{o.name}" for o in operations}
@@ -425,7 +433,6 @@ def test_openapi_connector_serves_one_tool_per_operation_and_passes_the_gates(tm
         )
         assert tool["read"] == (operation.risk == "read"), operation.name
         assert tool["destructive"] == (operation.risk != "read"), operation.name
-    connector_builder_support.assert_passes_gates(python, connector, tmp_path)
 
 
 def _import_upstreams(root: Path, monkeypatch, **env: str):

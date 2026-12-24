@@ -20,14 +20,13 @@ import shutil
 import socket
 import subprocess
 import sys
-import sysconfig
 import tomllib
 from pathlib import Path
 
 import connector_builder_support
 import pytest
 import yaml
-from connector_builder_support import SDK_RANGE, install_sdk_under_test
+from connector_builder_support import SDK_RANGE
 
 from scion_sdk.connector_builder import api_surface, proposed_surfaces
 
@@ -358,33 +357,9 @@ def installed(checkout, tmp_path_factory):
     """
     pytest.importorskip("scion_sdk.testing.plugin")  # 0.5.0
     pytest.importorskip("scion_sdk.auth.declare")  # 0.5.1
-    uv = shutil.which("uv")
-    if uv is None:
-        pytest.skip("uv is not installed")
-    env = tmp_path_factory.mktemp("venv")
-    subprocess.run([sys.executable, "-m", "venv", str(env)], check=True)
-    python = env / "bin" / "python"
-    site = Path(
-        subprocess.check_output(
-            [
-                str(python),
-                "-c",
-                "import sysconfig;print(sysconfig.get_path('purelib'))",
-            ],
-            text=True,
-        ).strip()
+    return connector_builder_support.install_connector(
+        checkout, tmp_path_factory.mktemp("installed")
     )
-    (site / "shared.pth").write_text(
-        "import site; site.addsitedir(" + repr(sysconfig.get_path("purelib")) + ")\n",
-        encoding="utf-8",
-    )
-    install_sdk_under_test(uv, python)
-    subprocess.run(
-        [uv, "pip", "install", "--python", str(python), "-q", "-e", str(checkout)],
-        check=True,
-        capture_output=True,
-    )
-    return python
 
 
 @pytest.fixture(scope="module")
@@ -569,7 +544,6 @@ def test_ontology_graph_check_passes_against_the_core_ontology(connector, tmp_pa
 
 
 # spec: SCION-CONNECTOR-BUILDER-R011.11
-@pytest.mark.heavy
 def test_generated_package_passes_the_sdk_conformance_plugin(installed, checkout):
     run = subprocess.run(
         [str(installed), "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rA"],
@@ -967,23 +941,11 @@ def test_wrap_mounts_the_upstream_with_governance_and_no_rest_client(wrapped):
 
 
 # spec: SCION-CONNECTOR-BUILDER-R012.3
-@pytest.mark.heavy
-def test_wrapped_repo_passes_its_own_gates(wrapped, tmp_path):
+@pytest.mark.parametrize("part", ["tests", "gates"])
+def test_wrapped_repo_passes_its_own_gates(wrapped, tmp_path, part):
     pytest.importorskip("pipelines_hooks")
     repo = _git_repo(wrapped / FLEET, tmp_path)
-    venv = tmp_path / "venv"
-    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
-    py = venv / "bin/python"
-    site = Path(
-        subprocess.check_output(
-            [str(py), "-c", "import sysconfig;print(sysconfig.get_path('purelib'))"],
-            text=True,
-        ).strip()
-    )
-    (site / "shared.pth").write_text(
-        "import site; site.addsitedir(" + repr(sysconfig.get_path("purelib")) + ")\n",
-        encoding="utf-8",
-    )
+    py = connector_builder_support.blank_environment(tmp_path / "venv")
     subprocess.run(
         [
             "uv",
@@ -998,6 +960,13 @@ def test_wrapped_repo_passes_its_own_gates(wrapped, tmp_path):
         ],
         check=True,
     )
+    if part == "gates":
+        run = _hooks("connector-name", "--root", str(repo), "--strict", cwd=repo)
+        assert run.returncode == 0, run.stdout + run.stderr
+        for module in ("files", "codespell", "standard", "effects"):
+            # The server-building gates run it in the connector's own interpreter.
+            connector_builder_support.assert_module_gate(module, py, repo)
+        return
     tests = subprocess.run(
         [
             str(py),
@@ -1025,22 +994,6 @@ def test_wrapped_repo_passes_its_own_gates(wrapped, tmp_path):
         "len(served) >= upstream_count" in coverage
         and "all(_typed(tool.inputSchema) for tool in served)" in coverage
     )
-    run = _hooks("connector-name", "--root", str(repo), "--strict", cwd=repo)
-    assert run.returncode == 0, run.stdout + run.stderr
-    for module in ("files", "codespell", "standard", "effects"):
-        done = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                f"import sys; from pipelines_hooks.connector import {module}; sys.exit({module}.main([]))",
-            ],
-            cwd=repo,
-            capture_output=True,
-            text=True,
-            # The server-building gates run it in the connector's own interpreter.
-            env={**os.environ, "PIPELINES_CONNECTOR_PYTHON": str(py)},
-        )
-        assert done.returncode == 0, module + done.stdout + done.stderr
 
 
 # spec: SCION-CONNECTOR-BUILDER-R013.1
@@ -1316,29 +1269,35 @@ def test_shipping_labels_proposal_generates_one_tool_per_listed_operation(tmp_pa
 
 
 # spec: SCION-CONNECTOR-BUILDER-R014.4
-@pytest.mark.timeout(900)
-def test_every_proposed_operation_is_one_method_and_one_tool(tmp_path):
+@pytest.mark.parametrize("part", ["surface", "tests", "gates"])
+@pytest.mark.parametrize("fleet", sorted(proposed_surfaces.PROPOSED_SURFACES))
+def test_every_proposed_operation_is_one_method_and_one_tool(tmp_path, fleet, part):
     named = re.findall(
         r"Fleet name `([a-z-]+)`",
         "\n".join(_row_text(f"SCION-CONNECTOR-BUILDER-R014.{i}") for i in (1, 2, 3)),
     )
     assert sorted(named) == sorted(proposed_surfaces.PROPOSED_SURFACES)
-    for fleet, rows in proposed_surfaces.PROPOSED_SURFACES.items():
-        base = tmp_path / fleet
-        base.mkdir()
-        connector = _proposal(fleet, base)
-        package = fleet.replace("-", "_")
-        prefix = fleet.removesuffix("-mcp").replace("-", "_")
-        python = connector_builder_support.install_connector(connector, base)
-        tools = connector_builder_support.served_tools(python, package, connector)
-        assert _surface_diff(
-            [f"{prefix}_{row['name']}" for row in rows], list(tools)
-        ) == (set(), set()), fleet
-        for operation in api_surface.extract_recorded(rows):
-            tool = tools[f"{prefix}_{operation.name}"]
-            assert tool["destructive"] == (operation.risk != "read"), operation.name
-            assert tool["read"] == (operation.risk == "read"), operation.name
-        connector_builder_support.assert_passes_gates(python, connector, base)
+    rows = proposed_surfaces.PROPOSED_SURFACES[fleet]
+    connector = _proposal(fleet, tmp_path)
+    python = connector_builder_support.install_connector(connector, tmp_path)
+    if part == "tests":
+        connector_builder_support.assert_own_tests(python, connector)
+        return
+    if part == "gates":
+        connector_builder_support.assert_gates(python, connector, tmp_path)
+        return
+    prefix = fleet.removesuffix("-mcp").replace("-", "_")
+    tools = connector_builder_support.served_tools(
+        python, fleet.replace("-", "_"), connector
+    )
+    assert _surface_diff([f"{prefix}_{row['name']}" for row in rows], list(tools)) == (
+        set(),
+        set(),
+    )
+    for operation in api_surface.extract_recorded(rows):
+        tool = tools[f"{prefix}_{operation.name}"]
+        assert tool["destructive"] == (operation.risk != "read"), operation.name
+        assert tool["read"] == (operation.risk == "read"), operation.name
 
 
 # spec: SCION-CONNECTOR-BUILDER-R016.1

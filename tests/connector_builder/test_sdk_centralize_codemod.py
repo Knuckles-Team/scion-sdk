@@ -44,7 +44,8 @@ def _tree(root: Path) -> dict[str, bytes]:
 def _materialize(src: Path, dest: Path) -> None:
     """Copy a fixture tree, restoring ``*.py.fixture`` to ``*.py`` (hooks and pytest never see fixture code)."""
     for p in src.rglob("*"):
-        if p.is_file():
+        # A linter run over the repository leaves its cache beside a fixture's pyproject.
+        if p.is_file() and ".ruff_cache" not in p.parts:
             out = dest / p.relative_to(src)
             out.parent.mkdir(parents=True, exist_ok=True)
             out = out.with_name(out.name.removesuffix(".fixture"))

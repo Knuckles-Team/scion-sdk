@@ -165,18 +165,35 @@ def test_an_api_key_is_declared_in_its_header(tmp_path):
     assert "query=" not in auth
 
 
+@pytest.fixture(scope="module")
+def checked(tmp_path_factory):
+    """A generated repository, the interpreter that holds it and a folder for copies."""
+    pytest.importorskip("pipelines_hooks")
+    base = tmp_path_factory.mktemp("checked")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(scaffold_brief, "_probe", lambda url: "free")
+        repo, _ = _generate(base)
+    python = connector_builder_support.install_connector(repo, base / "env")
+    return repo, python, base
+
+
 # spec: SCION-CONNECTOR-BUILDER-R054
 @pytest.mark.spec("SCION-CONNECTOR-BUILDER-R054")
-@pytest.mark.heavy
-def test_a_generated_connector_passes_check_and_its_gates(tmp_path, capfd):
+@pytest.mark.parametrize("part", ["tests", "gates", "check", "broken"])
+def test_a_generated_connector_passes_check_and_its_gates(checked, part):
     """The generated repository is green as a whole: its tests, the effect gate and `check`."""
-    pytest.importorskip("pipelines_hooks")
-    repo, _ = _generate(tmp_path)
-    python = connector_builder_support.install_connector(repo, tmp_path / "env")
-    connector_builder_support.assert_passes_gates(python, repo, tmp_path)
-    assert cli.check_commands(repo, python) == []
-    (repo / "tests" / "test_broken.py").write_text(
-        "def test_broken():\n    assert False\n", encoding="utf-8"
-    )
-    failed = cli.check_commands(repo, python)
-    assert [name for name, _ in failed] == ["tests"], json.dumps(failed)
+    repo, python, base = checked
+    if part == "tests":
+        connector_builder_support.assert_own_tests(python, repo)
+    elif part == "gates":
+        connector_builder_support.assert_gates(python, repo, base)
+    elif part == "check":
+        assert cli.check_commands(repo, python) == []
+    else:
+        broken = repo / "tests" / "test_broken.py"
+        broken.write_text("def test_broken():\n    assert False\n", encoding="utf-8")
+        try:
+            failed = cli.check_commands(repo, python)
+        finally:
+            broken.unlink()
+        assert [name for name, _ in failed] == ["tests"], json.dumps(failed)
