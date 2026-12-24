@@ -38,8 +38,14 @@ def test_the_check_refuses_two_statements_that_differ(
     monkeypatch.setattr(cli.scaffold_brief, "check_lock", nothing)
     monkeypatch.setattr(cli.readme_check, "check_readme", nothing)
     monkeypatch.setattr(cli, "check_commands", nothing)
+    # The methods themselves are judged in test_verb_statements.py.
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    monkeypatch.setattr(cli.verb_statements, "judged_operations", lambda *_, **__: [])
+    monkeypatch.setattr(cli.verb_tables, "reviewed_reads", lambda _: {})
     monkeypatch.syspath_prepend(str(tmp_path))
-    tool = SimpleNamespace(name="demo_look", meta={"effect_unresolved_reason": reason})
+    tool = SimpleNamespace(
+        name="demo_look", annotations=None, meta={"effect_unresolved_reason": reason}
+    )
     monkeypatch.setattr(cli, "served_tools", lambda _: [tool])
     args = argparse.Namespace(repo=tmp_path, package="demo", catalog=None)
     assert cli._check(args) == status

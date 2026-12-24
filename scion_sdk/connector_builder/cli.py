@@ -3,6 +3,7 @@
     scion-connector new brief.yml                        generate the whole connector repository
     scion-connector brief --openapi <url or file>        draft the brief from an OpenAPI 3 document
     scion-connector regenerate [repo]                    render the committed brief into the checkout
+    scion-connector move [repo]                          move the checkout to this SDK, list what a person decides
     scion-connector check [repo]                         the contract, drift and lock validations
     scion-connector verbs [repo] [--write]               state the HTTP method of each operation that states none
     scion-connector name <creative-name>-connector       is the fleet name free
@@ -34,6 +35,7 @@ from . import (
     check_tool_parity,
     check_workspace_source_drift,
     connector_codemod,
+    connector_move,
     github_publish,
     openapi_converter,
     proposed_surfaces,
@@ -223,7 +225,7 @@ def _unreviewed(
     reads = [
         tool.name
         for tool in served_tools(package)
-        if tool.annotations is not None and tool.annotations.readOnlyHint
+        if getattr(tool.annotations, "read_only_hint", None) is True
     ]
     reviews = verb_tables.reviewed_reads(package)
     return verb_statements.unreviewed_reads(judged, reads, reviews)
@@ -262,6 +264,40 @@ def _verbs(args: argparse.Namespace) -> int:
             f"sends {each.verb} ({each.file}:{each.line})"
         )
     return 1 if wrong else 0
+
+
+def _render(repo: Path, package: str, catalog: Path | None) -> list[str]:
+    """Render again what the connector is the source of; the names of what changed."""
+    from scion_sdk.ingest.live_declaration import load_connector_declaration
+
+    if (repo / scaffold_brief.BRIEF_PATH).is_file():
+        scaffold_regenerate.regenerate(None, repo, catalog)
+        return ["rendered from the brief"]
+    declaration = load_connector_declaration(repo / package)
+    if declaration is None or declaration.profile is None:
+        return []
+    text = readme_check.rendered_readme(repo, package)
+    path = repo / "README.md"
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return []
+    path.write_text(text, encoding="utf-8")
+    return ["README.md: rendered from the profile"]
+
+
+def _move(args: argparse.Namespace) -> int:
+    repo: Path = args.repo.resolve()
+    package = args.package or _package_of(repo)
+    _importable(repo)
+    found = connector_move.move_connector(
+        repo,
+        package,
+        sign_in=_sign_in(repo),
+        render=lambda: _render(repo, package, args.catalog),
+    )
+    if args.json:
+        args.json.write_text(found.json() + "\n", encoding="utf-8")
+    print("\n".join(found.lines()))
+    return 1 if found.decide else 0
 
 
 def _brief(args: argparse.Namespace) -> int:
@@ -336,6 +372,14 @@ def _parser() -> argparse.ArgumentParser:
         "--all", action="store_true", help="also list operations that state theirs"
     )
     verbs.set_defaults(run=_verbs)
+    move = commands.add_parser(
+        "move", help="move a connector to this SDK and list what a person decides"
+    )
+    move.add_argument("repo", type=Path, nargs="?", default=Path.cwd())
+    move.add_argument("--package")
+    move.add_argument("--catalog", type=Path)
+    move.add_argument("--json", type=Path, help="also write the report to this file")
+    move.set_defaults(run=_move)
     brief = commands.add_parser(
         "brief", help="draft a brief from an OpenAPI 3 document"
     )

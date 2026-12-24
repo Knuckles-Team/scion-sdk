@@ -941,3 +941,24 @@ def test_a_fault_of_the_trace_is_an_unknown_verb(
     assert proposed_verb(trace) is None
     assert [each.code for each in trace.unresolved] == ["TRACE_FAILED"]
     _tracer.cache_clear()
+
+
+class Renaming:
+    """Raises the caught error again without its text."""
+
+    def __init__(self) -> None:
+        self._http = httpx.Client()
+
+    def show(self) -> Any:
+        try:
+            answer = self._http.request("GET", "/things")
+        except Exception as error:
+            error_type = type(error)
+        else:
+            return answer.json()
+        raise error_type(f"{error_type.__name__} during GET")
+
+
+def test_the_class_of_a_caught_error_sends_nothing() -> None:
+    trace = followed_verbs(Renaming.show, Renaming)
+    assert proposed_verb(trace) == "GET" and not trace.unresolved

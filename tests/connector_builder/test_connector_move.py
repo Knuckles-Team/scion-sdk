@@ -1,0 +1,259 @@
+"""The command that moves a connector to this SDK."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+from connector_dist import CLIENT, build
+
+from scion_sdk.connector_builder import move_edits
+from scion_sdk.connector_builder.cli import main
+from scion_sdk.connector_builder.connector_move import Move, move_connector
+from scion_sdk.connector_builder.verb_statements import spoken_action
+from scion_sdk.surface_contracts import names_an_effect
+from scion_sdk.testing import conformance
+from scion_sdk.testing.conformance import Check, ConformanceFailure
+
+pytestmark = pytest.mark.spec("SCION-CONNECTOR-BUILDER-R062.7")
+
+MOVING = (
+    CLIENT.replace("class Api:", "import httpx\n\n\nclass Api:")
+    .replace(
+        "        self.base_url = base_url\n",
+        "        self.base_url = base_url\n"
+        "        self._http = httpx.Client(base_url=base_url)\n",
+    )
+    .replace(
+        "def get_client",
+        '''    def get_item(self, ident: str) -> dict[str, str]:
+        """One item."""
+        return self._http.get(f"/items/{ident}").json()
+
+    def drop_item(self, ident: str) -> dict[str, str]:
+        """Take an item away."""
+        return self._http.delete(f"/items/{ident}").json()
+
+    def restart_get(self) -> dict[str, str]:
+        """Restart the service."""
+        return self._http.get("/service/restart").json()
+
+
+def get_client''',
+    )
+)
+SENDER = '''\
+"""What the connector sends."""
+
+
+def records() -> list[dict[str, str]]:
+    return [{"node_type": "DemoItem"}, {"node_type": "Unknown"}]
+'''
+OLD_TEST = """\
+from unittest.mock import patch
+
+
+def test_old():
+    with patch("httpx.Client"):
+        assert "ontology://demo/contracts.ttl"
+    assert mapping_reference == "contract:demo#DemoItem"
+"""
+
+
+def _refuse(_connector: object) -> None:
+    raise ConformanceFailure("a finding")
+
+
+@pytest.fixture
+def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = build(tmp_path / "dist")
+    package = root / "democonn"
+    (package / "client.py").write_text(MOVING, encoding="utf-8")
+    (package / "sender.py").write_text(SENDER, encoding="utf-8")
+    (root / "tests").mkdir(exist_ok=True)
+    (root / "tests" / "test_old.py").write_text(OLD_TEST, encoding="utf-8")
+    if not (root / "pyproject.toml").is_file():
+        (root / "pyproject.toml").write_text(
+            '[project]\nname = "demo"\nversion = "0"\n', encoding="utf-8"
+        )
+    shutil.rmtree(package / "__pycache__", ignore_errors=True)
+    monkeypatch.syspath_prepend(str(root))
+    # The checks have tests of their own; here one that fails has to be named.
+    monkeypatch.setattr(conformance, "CHECKS", (Check("demo", "R1", _refuse),))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    yield root
+    for name in [n for n in sys.modules if n.partition(".")[0] == "democonn"]:
+        del sys.modules[name]
+
+
+def _run(root: Path) -> Move:
+    return move_connector(root, "democonn", sign_in=[], render=lambda: [])
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    return {str(p): p.read_bytes() for p in sorted(root.rglob("*.py"))}
+
+
+def test_a_move_states_what_is_proven_and_asks_for_the_rest(checkout: Path) -> None:
+    move = _run(checkout)
+    client = (checkout / "democonn/client.py").read_text(encoding="utf-8")
+    table = (checkout / "democonn/connector_contracts.py").read_text(encoding="utf-8")
+    assert "GET /items/{ident}" in client
+    # A GET that names an action is never written down as a read.
+    assert "demo_restart_get" in move.doubtful
+    assert "demo_get_item" not in move.doubtful
+    effects = table.partition("EFFECTS")[2]
+    assert "demo_restart_get" in effects and "demo_drop_item" in effects
+    assert "demo_get_item" not in effects
+
+
+def test_a_move_names_what_a_person_decides(checkout: Path) -> None:
+    decide = "\n".join(_run(checkout).decide)
+    assert "democonn/sender.py: sends records of Unknown" in decide
+    assert "records of DemoItem" not in decide
+    assert "check demo: ConformanceFailure: a finding" in decide
+    assert "tests/test_old.py:5: replaces httpx.Client" in decide
+    assert "tests/test_old.py:6: expects the tool-use contracts" in decide
+
+
+def test_a_second_move_changes_nothing(checkout: Path) -> None:
+    assert _run(checkout).changed
+    before = _tree(checkout)
+    assert _run(checkout).changed == []
+    assert _tree(checkout) == before
+
+
+def test_the_command_writes_the_report(
+    checkout: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    report = tmp_path / "report.json"
+    status = main(
+        ["move", str(checkout), "--package", "democonn", "--json", str(report)]
+    )
+    assert status == 1, "something is left to decide"
+    assert "asks, not proven to read:" in capsys.readouterr().out
+    assert (
+        "demo_restart_get" in json.loads(report.read_text(encoding="utf-8"))["doubtful"]
+    )
+
+
+def test_a_report_counts_each_part() -> None:
+    move = Move(changed=["a"], doubtful={"t": "why"}, declared={}, decide=[])
+    assert move.lines() == [
+        "changed: 1",
+        "  a",
+        "asks, not proven to read: 1",
+        "  t: why",
+        "declared as a read, not proven: 0",
+        "to decide: 0",
+    ]
+
+
+def test_the_driver_override_goes_and_every_other_stays() -> None:
+    both = '[tool.uv]\noverride-dependencies = [\n    "fastmcp-slim>=4",\n    "x==1",\n]\n\n[a]\n'
+    assert move_edits.drop_driver_override(both) == (
+        '[tool.uv]\noverride-dependencies = [\n    "x==1",\n]\n\n[a]\n'
+    )
+    alone = both.replace('    "x==1",\n', "")
+    assert move_edits.drop_driver_override(alone) == "[a]\n"
+
+
+def test_a_binding_names_its_contract_and_no_digest() -> None:
+    old = 'b = IngestBinding(connector="demo", stream="s", contract_digest=DIGEST)\n'
+    new = move_edits.bind_contracts(old)
+    assert (
+        new
+        == 'b = IngestBinding(connector="demo", stream="s", contract_iri="contract:demo")\n'
+    )
+    assert move_edits.bind_contracts(new) == new
+
+
+def test_an_approval_is_bound_to_its_call() -> None:
+    old = (
+        "import asyncio\n\n\nasync def go(client, name, given):\n"
+        '    await client.call_tool(name, given, meta={"arbora/approval_ref": "ok"})\n'
+    )
+    new = move_edits.bind_approvals(old)
+    assert '"arbora/approval_ref": issue_approval(name, given)' in new
+    assert "def _approvals(approval_verifier):" in new
+    assert move_edits.bind_approvals(new) == new
+    refusal = old + 'CODE = "approval_unbound"\n'
+    assert move_edits.bind_approvals(refusal) == refusal, "it tests the refusal"
+
+
+def test_a_test_transport_accepts_the_installed_version() -> None:
+    old = (
+        "import asyncio\n\n\nclass Fake:\n"
+        "    async def source_status(self, a, b):\n        return None\n\n"
+        "    async def submit(self, request):\n        return None\n"
+    )
+    new = move_edits.accept_version(old, "demo-dist")
+    assert 'return AcceptedContract(installed_version("demo-dist"))' in new
+    assert move_edits.accept_version(new, "demo-dist") == new
+
+
+def test_a_mapping_reference_has_the_form_of_the_engine() -> None:
+    old = 'a = "contract:demo#Item"\nb = r.mapping_reference.endswith("#Item")\n'
+    new = move_edits.refer_to_mappings(old)
+    assert new == (
+        'a = "connector:demo#mappings/Item"\n'
+        'b = r.mapping_reference.endswith("#mappings/Item")\n'
+    )
+    assert move_edits.refer_to_mappings(new) == new
+
+
+def test_an_edge_has_the_key_relationship_of_its_contract() -> None:
+    from scion_sdk.links import HAS_LINK_KEY, LINK_CONTRACTS
+
+    name, contract = next(
+        (n, c) for n, c in LINK_CONTRACTS.items() if c.key_relationship != HAS_LINK_KEY
+    )
+    old = f'edge = {{"contract": "{name}", "relationship": "{HAS_LINK_KEY}"}}\n'
+    assert move_edits.scoped_link_key([old]) == contract.key_relationship
+    new = move_edits.rename_link_keys(old, contract.key_relationship)
+    assert new == old.replace(HAS_LINK_KEY, contract.key_relationship)
+    assert move_edits.scoped_link_key(["nothing"]) is None
+
+
+def test_a_prompt_asks_for_each_destructive_tool_it_names() -> None:
+    prompt = json.dumps(
+        {
+            "instructions": {"core_directive": "Use demo_drop and demo_list."},
+            "agent": {"tools": ["demo_drop", "demo_list"]},
+        }
+    )
+    new = move_edits.list_approvals(prompt, {"demo_drop", "demo_other"})
+    asked = json.loads(new)["agent"]["guardrails"]["approval_required"]
+    assert asked == ["call demo_drop"]
+    assert move_edits.list_approvals(new, {"demo_drop", "demo_other"}) == new
+
+
+def test_the_record_types_of_a_module_are_read() -> None:
+    text = (
+        'a = {"node_type": "A"}\nb = Entity(node_type="B")\nc = {"node_type": kind}\n'
+    )
+    assert move_edits.sent_record_types(text) == {"A", "B"}
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "said"),
+    [
+        ("demo_app_list_queue", "List the jobs.", ""),
+        ("demo_app_get_session", "", "session"),
+        ("demo_app_get_thing", "Executes GET /things", ""),
+        ("demo_app_open_checkout", "Create a payment session.", "create"),
+        ("demo_app_ingest_items", "", "ingest"),
+    ],
+)
+def test_the_words_of_a_tool_speak_of_an_action(
+    name: str, text: str, said: str
+) -> None:
+    assert spoken_action("demo_app", name, text) == said
+
+
+def test_a_name_that_sends_or_pays_is_known() -> None:
+    assert names_an_effect("demo_send_message")
+    assert not names_an_effect("demo_list_messages")
