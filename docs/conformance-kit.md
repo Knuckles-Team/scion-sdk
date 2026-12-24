@@ -61,6 +61,10 @@ idempotency key cannot repeat an effect, and an uncertain outcome blocks retry
 until reconciliation proves either the original effect or no effect. The
 `make_writeback_fixture` reference uses only memory and never calls a vendor.
 
+Not checked: a write-back proposal that carries no state machine and no read state
+of the external record passes without a lifecycle check. The connector itself must
+make sure that, for example, a submitted document is not submitted again.
+
 ## Asserting
 
 `assert_conformant(results)` raises `ConformanceFailure` naming every failed

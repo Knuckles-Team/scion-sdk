@@ -39,6 +39,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T031 [US1] SCION-GOVERNED-WRITEBACK-R007.3 Refusal and wiring: the governed writeback refuses before the call.
 - [x] T032 [US1] SCION-GOVERNED-WRITEBACK-R007.4 Ontology: the generator emits descriptor classes that extend the core.
 - [ ] T033 [US1] SCION-GOVERNED-WRITEBACK-R007.5 Hot-path proof: a fixture connector blocks an illegal external transition.
+- [ ] T036 [US1] SCION-GOVERNED-WRITEBACK-R007.6 Require the machine and the read state from the connector (0.19.0).
 - [ ] T034 [US1] SCION-GOVERNED-WRITEBACK-R008.1 model the subsystem in the planned model file, prove `wb/exactly_once_write_back` under the pinned toolchain, and wire the bound test. Bound test: `tests/formal/test_writeback_exactly_once.py::test_one_effect_per_approval` (planned).
 - [ ] T035 [US1] SCION-GOVERNED-WRITEBACK-R009 The actuator port applies an approved robot action sequence once.
   - Files: new: `scion_sdk/writeback/actuation.py`, `scion_sdk/writeback/__init__.py`, `scion_sdk/ports/writeback_ledger.py`, `scion_sdk/writeback/inflight.py`, new: `tests/test_actuation_port.py`.
