@@ -251,3 +251,8 @@ argument = "complete"
 old = "scion_sdk.certify.rollout"
 new = "scion_sdk.testing.rollout"
 kind = "module"
+
+[[removed]]
+old = "scion_sdk.mcp.error_text"
+new = "scion_sdk.error_text"
+kind = "module"
