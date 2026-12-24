@@ -45,15 +45,33 @@ class _Recorder:
         return method
 
 
+def _value(spec: dict[str, Any], named: dict[str, Any]) -> Any:
+    """A value that ``spec`` accepts, through its references and its choices."""
+    if "$ref" in spec:
+        return _value(named[spec["$ref"].rpartition("/")[2]], named)
+    if spec.get("enum"):
+        return spec["enum"][0]
+    if "const" in spec:
+        return spec["const"]
+    for form in spec.get("anyOf") or spec.get("oneOf") or ():
+        if form.get("type") != "null":
+            return _value(form, named)
+    if spec.get("type") == "object":
+        fields = spec.get("properties", {})
+        return {
+            name: _value(fields.get(name, {}), named)
+            for name in spec.get("required", [])
+        }
+    return _DUMMY.get(spec.get("type"), {})
+
+
 def _arguments(tool: Any) -> dict[str, Any]:
     """A value for every required argument, and the confirmation when there is one."""
     schema = tool.parameters
     properties = schema.get("properties", {})
     values = {}
     for name in schema.get("required", []):
-        spec = properties.get(name, {})
-        choices = spec.get("enum")
-        values[name] = choices[0] if choices else _DUMMY.get(spec.get("type"), {})
+        values[name] = _value(properties.get(name, {}), schema.get("$defs", {}))
     if "confirm" in properties:
         values["confirm"] = True
     return values

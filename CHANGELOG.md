@@ -212,7 +212,8 @@
   The new conformance check `pack_ontology` runs with the connector's own tests
   (SCION-CONNECTOR-CONTROL-R999.16).
 - The conformance check `approval_path` no longer fails a connector whose tool
-  states an output schema with required fields (SCION-CONNECTOR-CONTROL-R980).
+  states an output schema with required fields, or takes an argument of more than
+  one type (SCION-CONNECTOR-CONTROL-R980).
 - A connector server no longer serves these statements, because the engine
   refused the whole pack for one of them. Of two disjoint parents the one that
   says the most stays, and a parent of a classification, a marking, consent,

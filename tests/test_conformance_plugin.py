@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from enum import Enum
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Literal
 
 import pytest
 from connector_dist import CLIENT, ONTOLOGY, ORPHAN, SOURCES, build
+from pydantic import BaseModel, TypeAdapter, create_model
 
 from scion_sdk.connector import resolve_connector
 from scion_sdk.testing._conformance_static import check_error_redaction
-from scion_sdk.testing.approval_path import check_approval_path
+from scion_sdk.testing.approval_path import _arguments, check_approval_path
 from scion_sdk.testing.conformance import (
     CHECKS,
     REMOVED_PROVIDER_GROUPS,
@@ -284,6 +288,26 @@ def test_a_served_connector_runs_a_destructive_tool_only_under_an_approval(
     check_approval_path(resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)
+
+
+class _Colour(Enum):
+    RED = "red"
+
+
+class _Target(BaseModel):
+    ids: list[str] | str
+    colour: _Colour
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
+@pytest.mark.parametrize(
+    "kind",
+    [list[str] | str, dict[str, int] | None, _Colour, Literal["a"], _Target, str],
+)
+def test_the_check_finds_a_value_for_every_kind_of_argument(kind: Any) -> None:
+    tool = SimpleNamespace(parameters=create_model("Input", item=(kind, ...)))
+    tool.parameters = tool.parameters.model_json_schema()
+    TypeAdapter(kind).validate_python(_arguments(tool)["item"])
 
 
 _CLOSED = {
