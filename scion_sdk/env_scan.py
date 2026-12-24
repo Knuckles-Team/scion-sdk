@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -151,8 +151,13 @@ def _is_field_call(node: ast.Call) -> bool:
 
 def alias_literals(tree: ast.AST) -> dict[str, str]:
     """``NAME = "VAR"`` constants a reader may be passed instead of a literal."""
+    return aliases_in(ast.walk(tree))
+
+
+def aliases_in(nodes: Iterable[ast.AST]) -> dict[str, str]:
+    """:func:`alias_literals` for nodes that are at hand already."""
     out: dict[str, str] = {}
-    for node in ast.walk(tree):
+    for node in nodes:
         pair = assign_pairs(node)
         name = literal_env_name(pair[1]) if pair else None
         if pair is None or not name:

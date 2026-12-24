@@ -191,6 +191,7 @@
 
 ### Fixed
 
+- The census of environment reads, which each start of a host runs, takes half the time (SCION-CONNECTOR-CONTROL-R053.2).
 - MCP sessions over HTTP read the file of the trusted authorities once for a process and again when it changes. Each
   session read it before, also for a plain address (SCION-CONNECTOR-CONTROL-R780.16).
 - A connector whose declared source names a tool that is registered late serves

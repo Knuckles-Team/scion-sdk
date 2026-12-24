@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import hashlib
 import json
@@ -11,7 +12,7 @@ import pytest
 
 import scion_sdk
 import scion_sdk.environment_census as census_module
-from scion_sdk.env_scan import scan_setting_calls
+from scion_sdk.env_scan import aliases_in, scan_setting_calls
 from scion_sdk.environment import (
     COMPONENT,
     REFUSAL_CODES,
@@ -268,3 +269,22 @@ def test_export_types_and_startup_codes_are_the_declared_surface() -> None:
     assert all(isinstance(r, EnvironmentRead) for r in census(PACKAGE))
     problems = startup_admission(export, {"SCION_BREAKER_FAILURES": "x"})
     assert {p.split(": ")[1] for p in problems} <= set(STARTUP_REFUSAL_CODES)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R053.2")
+def test_the_census_reads_whole_words_and_names_once(tmp_path: Path) -> None:
+    tree = tmp_path / "pkg"
+    tree.mkdir()
+    (tree / "reader.py").write_text(
+        "import os\nNAME = 'SCION_ONE'\none = os.getenv(NAME)\n"
+        "two = {**os.environ}\nthree = setting('SCION_TWO')\n"
+    )
+    (tree / "settings.py").write_text("settings = load_settings('SCION_NO')\n")
+    found = [(r.path, r.line, r.name, r.kind) for r in census(tree)]
+    assert found == [
+        ("pkg/reader.py", 3, "SCION_ONE", "read"),
+        ("pkg/reader.py", 4, None, "forward"),
+        ("pkg/reader.py", 5, "SCION_TWO", "read"),
+    ]
+    nodes = ast.parse("NAME = 'SCION_ONE'").body
+    assert aliases_in(nodes) == {"NAME": "SCION_ONE"}

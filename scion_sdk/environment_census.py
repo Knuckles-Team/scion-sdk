@@ -9,11 +9,12 @@ reported as its own kind.
 from __future__ import annotations
 
 import ast
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from scion_sdk.env_scan import (
-    alias_literals,
+    aliases_in,
     is_environ,
     literal_env_name,
     parse_python,
@@ -24,8 +25,11 @@ from scion_sdk.env_scan import (
 __all__ = ["EnvironmentRead", "census"]
 
 _READER_FUNCTIONS = frozenset({"_setting", "setting", "getenv"})
-#: Every read or forwarding site has one of these words in its text.
-_READER_WORDS = ("environ", *sorted(_READER_FUNCTIONS))
+#: The nodes that assign a name, read one or hand the environment on.
+_SITES = (ast.Assign, ast.AnnAssign, ast.Call, ast.Subscript, ast.Dict, ast.keyword)
+_READER_PARTS = ("environ", "getenv", "setting")
+#: Every read or forwarding site names one of these words, not only a part of a longer one.
+_READER_WORDS = re.compile(rf"\b(?:environ|{'|'.join(sorted(_READER_FUNCTIONS))})\b")
 
 
 @dataclass(frozen=True)
@@ -99,9 +103,10 @@ def _is_forward(node: ast.AST) -> bool:
 
 
 def _reads_in(tree: ast.AST, path: str) -> list[EnvironmentRead]:
-    aliases = alias_literals(tree)
+    nodes = [n for n in ast.walk(tree) if isinstance(n, _SITES)]
+    aliases = aliases_in(nodes)
     found: list[EnvironmentRead] = []
-    for node in ast.walk(tree):
+    for node in nodes:
         line = getattr(node, "lineno", 0)
         if isinstance(node, ast.Call):
             arg = _reader_arg(node)
@@ -125,7 +130,8 @@ def _may_read(py: Path) -> bool:
         text = py.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return True
-    return any(word in text for word in _READER_WORDS)
+    named = any(part in text for part in _READER_PARTS)
+    return named and _READER_WORDS.search(text) is not None
 
 
 def census(root: Path | None = None) -> tuple[EnvironmentRead, ...]:
