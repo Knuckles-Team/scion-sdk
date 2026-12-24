@@ -23,6 +23,8 @@ from scion_sdk.artifacts.delivered_pack import (
     read_pack_document,
 )
 from scion_sdk.environment_census import census
+from scion_sdk.ontology.retired_addresses import retired_in_pack
+from scion_sdk.ports.sink import CapturedConnectorPack
 from scion_sdk.testing.conformance_run import package_folder, run_apart
 from scion_sdk.testing.no_backend import no_backend
 from scion_sdk.testing.test_values import clean_environment, setting_value
@@ -47,7 +49,8 @@ def build_release_pack(package: str) -> bytes:
     """The document of the pack of the installed connector ``package``.
 
     Raises:
-        PackBuildError: the server did not start or serves an entry that no pack takes.
+        PackBuildError: the server did not start, serves an entry that no pack takes, or
+            names an address that the ontology has retired.
     """
     names = sorted(
         {r.name for r in census(package_folder(package)) if r.kind == "read" and r.name}
@@ -68,9 +71,17 @@ def build_release_pack(package: str) -> bytes:
     whole = _built(package, chosen) if chosen else base
     if isinstance(whole, str):
         raise PackBuildError(whole)
+    _require_current_addresses(whole.pack)
     return pack_document(
         DeliveredPack(whole.pack, _conditions(package, whole, chosen, given))
     )
+
+
+def _require_current_addresses(pack: CapturedConnectorPack) -> None:
+    """No pack is released with an address that the ontology has retired (R939.1)."""
+    if found := [str(use) for use in retired_in_pack(pack)]:
+        more = f"\nand {len(found) - 20} more" if len(found) > 20 else ""
+        raise PackBuildError("RETIRED_ADDRESS: " + "\n".join(found[:20]) + more)
 
 
 def _tools(delivered: DeliveredPack) -> set[str]:

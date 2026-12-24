@@ -24,6 +24,7 @@ from typing import TypedDict
 
 __all__ = [
     "CoreProperty",
+    "RetiredAddresses",
     "catalog_medulla_version",
     "catalog_source_commit",
     "classes_by_namespace",
@@ -31,6 +32,7 @@ __all__ = [
     "declared_properties",
     "disjoint_classes",
     "resolve_property",
+    "retired_addresses",
 ]
 
 
@@ -57,6 +59,15 @@ class DisjointSets:
     under: dict[str, tuple[int, ...]]
 
 
+@dataclass(frozen=True)
+class RetiredAddresses:
+    """Retired terms and namespaces, each with what replaced it, and the retired hosts."""
+
+    terms: tuple[tuple[str, str], ...]
+    namespaces: tuple[tuple[str, str], ...]
+    hosts: tuple[str, ...]
+
+
 class _Document(TypedDict):
     medulla_version: str
     source: str
@@ -64,6 +75,7 @@ class _Document(TypedDict):
     classes: list[str]
     properties: list[CoreProperty]
     disjoint: DisjointSets
+    retired: RetiredAddresses
 
 
 def _disjoint_sets(raw: object) -> DisjointSets:
@@ -82,6 +94,26 @@ def _disjoint_sets(raw: object) -> DisjointSets:
         raise ValueError(
             "the core catalog document has no disjoint classes; run scripts/gen_core_catalog.py"
         ) from exc
+
+
+def _retired(raw: object) -> RetiredAddresses:
+    try:
+        if not isinstance(raw, dict):
+            raise TypeError("retired is not an object")
+        return RetiredAddresses(
+            terms=tuple((str(old), str(new)) for old, new in raw["terms"]),
+            namespaces=tuple((str(old), str(new)) for old, new in raw["namespaces"]),
+            hosts=tuple(str(host) for host in raw["hosts"]),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(
+            "the core catalog document has no retired addresses; run scripts/gen_core_catalog.py"
+        ) from exc
+
+
+def retired_addresses() -> RetiredAddresses:
+    """The addresses that the pinned engine release retired, and what replaced them."""
+    return _document()["retired"]
 
 
 def disjoint_classes() -> DisjointSets:
@@ -121,6 +153,7 @@ def _document() -> _Document:
         "classes": classes,
         "properties": _properties(raw.get("properties")),
         "disjoint": _disjoint_sets(raw.get("disjoint")),
+        "retired": _retired(raw.get("retired")),
     }
 
 

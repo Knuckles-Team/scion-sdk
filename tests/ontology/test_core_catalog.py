@@ -9,6 +9,7 @@ import re
 import subprocess
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -30,8 +31,32 @@ CORE_CONFIGURATION_ITEM = (
 INFRASTRUCTURE_DEVICE = "https://knuckles-team.github.io/ontology/infrastructure#Device"
 
 
-def _load_generator():
+RETIRED_SOURCE = """
+pub const RETIRED_TERMS: &[(&str, &str)] = &[
+    // A comment, with ("old", "new"), is no entry.
+    (
+        medulla_types::ontology_iri!("mini#Old"),
+        medulla_types::ontology_iri!("mini#Thing"),
+    ),
+];
+pub const NAMESPACE_REWRITES: &[(&str, &str)] = &[
+    (
+        "http://old.example/kg#",
+        medulla_types::ontology_iri!("core#"),
+    ),
+    ("http://old.example/kg/", medulla_types::ontology_base!()),
+];
+const PAGES: &str = "pages.example/";
+const RETIRED_MARKERS: [&str; 2] = [
+    "old.example/",
+    PAGES,
+];
+"""
+
+
+def _load_generator() -> Any:
     spec = importlib.util.spec_from_file_location("gen_core_catalog", _SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -219,6 +244,9 @@ macro_rules! ontology_base {
 """,
         encoding="utf-8",
     )
+    retired = checkout / gen.RETIRED_TERMS
+    retired.parent.mkdir(parents=True)
+    retired.write_text(RETIRED_SOURCE, encoding="utf-8")
     (checkout / "crates" / "mini" / "ontology" / "mini-v1.ttl").write_text(
         "@prefix : <https://example.test/onto/mini#> .\n"
         "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\n"

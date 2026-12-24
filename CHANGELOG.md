@@ -4,6 +4,8 @@
 
 ### Changed
 
+- `connector-release-pack` refuses a pack that names a retired ontology address, and says what replaced it
+  (SCION-CONNECTOR-CONTROL-R939.1).
 - **Breaking:** the access list of a source now travels in the record member
   `_governance`, the one the engine reads. A configured list is applied as
   configured: after the next import only the listed readers, and the engine's

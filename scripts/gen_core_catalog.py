@@ -18,7 +18,9 @@ so this script derives it from that release's source:
   (SCION-SOURCE-INGEST-R926.2), which the link-contract certification resolves;
 * the classes of the engine's generated decision module, derived from
   ``crates/medulla-decision-run-types/src/ontology.rs`` (its contract classes) under
-  the namespace of ``crates/medulla-types/src/ontology_base.rs``.
+  the namespace of ``crates/medulla-types/src/ontology_base.rs``;
+* the retired class addresses and namespaces with what replaced each one, from
+  ``crates/medulla-h-admin-schema/src/retired_terms.rs`` (SCION-CONNECTOR-CONTROL-R939.1).
 
 A core ontology that fails to parse is a refusal: the shipped data must never
 silently differ from what the engine compiles. The output is deterministic: the
@@ -57,6 +59,7 @@ MEDULLA_URL = "https://github.com/Knuckles-Team/medulla.git"
 SCHEMA_SOURCES = "crates/medulla-graph-schema-sources/src/lib.rs"
 DECISION_ONTOLOGY = "crates/medulla-decision-run-types/src/ontology.rs"
 ONTOLOGY_BASE = "crates/medulla-types/src/ontology_base.rs"
+RETIRED_TERMS = "crates/medulla-h-admin-schema/src/retired_terms.rs"
 
 #: The engine's decision module declares one owl:Class per contract schema; the
 #: classes and their namespace are read from the pinned medulla source below.
@@ -65,6 +68,9 @@ _NAMESPACE_RE = re.compile(
     r'DECISION_NAMESPACE:\s*&str\s*=\s*medulla_types::ontology_iri!\("([^"]+)"\)'
 )
 _BASE_RE = re.compile(r'macro_rules! ontology_base\s*\{\s*\(\)\s*=>\s*\{\s*"([^"]+)"')
+_STRING = r'"((?:[^"\\]|\\.)*)"'
+_IRI = rf"(?:medulla_types::ontology_iri!\(\s*{_STRING}\s*\)|(medulla_types::ontology_base!\(\))|{_STRING})"
+_PAIR_RE = re.compile(rf"\(\s*{_IRI},\s*{_IRI},?\s*\)")
 _SPECS_RE = re.compile(r"CoreSpec \{(.*?)\}", re.S)
 
 
@@ -167,6 +173,37 @@ def decision_classes(source: str, base_source: str) -> tuple[str, list[str]]:
     if not classes:
         raise CatalogError("the decision module declares no contract classes")
     return base.group(1) + namespace.group(1), sorted(classes)
+
+
+def _list(source: str, name: str) -> str:
+    """The body of one ``const NAME: … = &[…];`` without its comments."""
+    found = re.search(rf"const {name}: [^=]+= &?\[\n(.*?)\n\];", source, re.S)
+    if found is None:
+        raise CatalogError(f"{RETIRED_TERMS} has no list {name}")
+    return re.sub(r"^\s*//.*$", "", found.group(1), flags=re.M)
+
+
+def retired_addresses(source: str, base_source: str) -> dict[str, list]:
+    """The retired terms and namespaces with their replacements, and the retired hosts."""
+    base = _BASE_RE.search(base_source)
+    if base is None:
+        raise CatalogError("cannot read the ontology base")
+
+    def iri(suffix: str, whole_base: str, plain: str) -> str:
+        return base.group(1) + suffix if suffix or whole_base else plain
+
+    def pairs(name: str) -> list[list[str]]:
+        body = _list(source, name)
+        found = [[iri(*m[:3]), iri(*m[3:])] for m in _PAIR_RE.findall(body)]
+        if not found or _PAIR_RE.sub("", body).replace(",", "").strip():
+            raise CatalogError(f"cannot read every entry of {name}")
+        return found
+
+    return {
+        "terms": pairs("RETIRED_TERMS"),
+        "namespaces": pairs("NAMESPACE_REWRITES"),
+        "hosts": re.findall(_STRING, _list(source, "RETIRED_MARKERS")),
+    }
 
 
 def _core_graphs(specs: list[dict], read: Callable[[str], str]) -> list:
@@ -319,6 +356,7 @@ def build_catalog(
     properties: list[dict[str, object]],
     source_commit: str | None = None,
     disjoint: dict | None = None,
+    retired: dict | None = None,
 ) -> dict:
     """The shipped document: deterministic, no date, user or host name.
 
@@ -338,6 +376,8 @@ def build_catalog(
     document["properties"] = properties
     if disjoint is not None:
         document["disjoint"] = disjoint
+    if retired is not None:
+        document["retired"] = retired
     return document
 
 
@@ -374,6 +414,7 @@ def _generate(version: str, read, source_commit: str | None = None) -> dict:
         declared_properties(specs, read),
         source_commit,
         disjoint_sets(specs, read),
+        retired_addresses(read(RETIRED_TERMS), read(ONTOLOGY_BASE)),
     )
 
 
