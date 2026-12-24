@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 
@@ -280,5 +281,51 @@ def test_a_served_connector_runs_a_destructive_tool_only_under_an_approval(
         tmp_path, monkeypatch, extra_files={"client.py": _DELETING_CLIENT}
     )
     check_approval_path(resolved)
+    for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
+        sys.modules.pop(name)
+
+
+_CLOSED = {
+    "type": "object",
+    "properties": {"id": {"type": "string"}},
+    "required": ["id"],
+    "additionalProperties": False,
+}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
+@pytest.mark.parametrize("gated", [True, False])
+def test_a_closed_output_model_neither_fails_the_check_nor_hides_a_missing_gate(
+    tmp_path, monkeypatch, gated
+) -> None:
+    import scion_sdk.connector as connector
+    from scion_sdk.mcp.call_context import ToolContextMiddleware
+
+    build_server = connector.build_server
+
+    def closed(*args, **kwargs):
+        """As a connector does that sets the schema of its models on its tools."""
+        served = build_server(*args, **kwargs)
+        mcp = served[1]
+        for tool in asyncio.run(mcp.list_tools(run_middleware=False)):
+            if "_item" in tool.name:
+                tool.output_schema = _CLOSED
+        if not gated:
+            mcp.middleware[:] = [
+                each
+                for each in mcp.middleware
+                if not isinstance(each, ToolContextMiddleware)
+            ]
+        return served
+
+    resolved = _install(
+        tmp_path, monkeypatch, extra_files={"client.py": _DELETING_CLIENT}
+    )
+    monkeypatch.setattr(connector, "build_server", closed)
+    if gated:
+        check_approval_path(resolved)
+    else:
+        with pytest.raises(AssertionError, match="demo_delete_item was not refused"):
+            check_approval_path(resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)

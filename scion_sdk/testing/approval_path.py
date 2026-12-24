@@ -107,6 +107,22 @@ def _require(held: object, message: object) -> None:
         raise AssertionError(message)
 
 
+async def _call(client: Any, name: str, arguments: Any, meta: Any = None) -> str:
+    """Call a tool of the recorded server; returns what it answered.
+
+    The recorder's ``{}`` does not fit an output schema with required fields, and
+    the MCP client raises for that after the server has answered. The answer is
+    not what this check judges: the recorded calls are.
+    """
+    try:
+        result = await client.call_tool(
+            name, arguments, meta=meta, raise_on_error=False
+        )
+    except RuntimeError as unfit:
+        return str(unfit)
+    return str(result.content)
+
+
 async def _walk(url: str, read: Any, destructive: Any, calls: list[str]) -> None:
     from fastmcp import Client
     from mcp.shared.exceptions import MCPError
@@ -117,16 +133,14 @@ async def _walk(url: str, read: Any, destructive: Any, calls: list[str]) -> None
 
     async def refusal(client: Any, name: str, arguments: Any, meta: Any) -> Any:
         try:
-            result = await client.call_tool(
-                name, arguments, meta=meta, raise_on_error=False
-            )
+            answer = await _call(client, name, arguments, meta)
         except MCPError as refused:
             return refused.error.data
-        raise AssertionError(f"{name} was not refused: {result.content}")
+        raise AssertionError(f"{name} was not refused: {answer}")
 
     async with Client(url) as client:
         if read is not None:
-            await client.call_tool(read.name, _arguments(read), raise_on_error=False)
+            await _call(client, read.name, _arguments(read))
             _require(
                 calls == [read.fn.__scion_method__],
                 f"{read.name}, a read, did not run without a question",
@@ -143,7 +157,7 @@ async def _walk(url: str, read: Any, destructive: Any, calls: list[str]) -> None
         # A server that asks for no token runs the call as the system actor.
         approved = issue_approval(name, arguments, caller=SYSTEM_ACTOR.actor_id)
         meta = {APPROVAL_META_KEY: approved}
-        await client.call_tool(name, arguments, meta=meta, raise_on_error=False)
+        await _call(client, name, arguments, meta)
         _require(
             calls == [destructive.fn.__scion_method__],
             f"{name} did not run once with its approval: {calls}",
