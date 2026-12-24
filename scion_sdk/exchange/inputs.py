@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 
 import httpx
 
+from scion_sdk.exceptions import WrittenForClient
 from scion_sdk.http.client import build_http_client
 from scion_sdk.http.egress_validation import validate_base_url_resolved
 from scion_sdk.http.options import HttpClientOptions
@@ -48,7 +49,7 @@ _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 _CHUNK = 64 * 1024
 
 
-class ExchangeInputError(ValueError):
+class ExchangeInputError(WrittenForClient, ValueError):
     """An input refuses before the tool runs; ``code`` names the refusal."""
 
     def __init__(self, code: str, detail: str) -> None:

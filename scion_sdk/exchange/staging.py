@@ -20,6 +20,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from scion_sdk.exceptions import WrittenForClient
+
 if TYPE_CHECKING:
     from scion_sdk.exchange.config import ExchangeSettings
 
@@ -43,7 +45,7 @@ _sweep_lock = threading.Lock()
 _last_sweep: dict[str, float] = {}
 
 
-class ExchangeRunError(ValueError):
+class ExchangeRunError(WrittenForClient, ValueError):
     """A run cannot open; ``code`` names the refusal."""
 
     def __init__(self, code: str, detail: str) -> None:

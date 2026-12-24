@@ -16,10 +16,7 @@ from fastmcp import Client, FastMCP
 from pydantic import BaseModel
 
 from scion_sdk.connector import resolve_connector
-from scion_sdk.ingest.live_declaration import DeclarationError
 from scion_sdk.manifest.resource_derivation import scan_ontology
-from scion_sdk.manifest.resource_descriptor import ResourceDeclarationError
-from scion_sdk.mcp._content_seed_failure import SeedFailure, describe_seed_failure
 from scion_sdk.mcp.change_events import serve_change_subscriptions
 from scion_sdk.mcp.content import (
     ConnectorContent,
@@ -171,8 +168,8 @@ def _bad_mapping() -> None:
     [
         (_bad_settings, "Settings is not valid (port int_parsing)"),
         (_bad_mapping, "Closed is not valid (ports int_parsing, extra_forbidden)"),
-        (ValueError(f"cannot read {SECRET}"), "unexpected error"),
-        (KeyError(SECRET), "unexpected error"),
+        (ValueError(f"cannot read {SECRET}"), "UNEXPECTED_ERROR"),
+        (KeyError(SECRET), "UNEXPECTED_ERROR"),
     ],
 )
 async def test_neither_client_nor_log_reads_a_value(
@@ -188,35 +185,6 @@ async def test_neither_client_nor_log_reads_a_value(
         assert SECRET not in text
 
 
-@pytest.mark.spec(R999_11)
-@pytest.mark.parametrize(
-    ("error", "client", "log"),
-    [
-        (
-            ResourceDeclarationError("RESOURCE_UNMAPPED", "demo_internal: no class"),
-            "RESOURCE_UNMAPPED: a data resource is refused",
-            "RESOURCE_UNMAPPED: demo_internal: no class",
-        ),
-        (
-            ResourceDeclarationError("FIELD_INVALID", f"bad field entry {SECRET}"),
-            "FIELD_INVALID: a data resource is refused",
-            "FIELD_INVALID",
-        ),
-        (
-            DeclarationError("duplicate source_id 'demo-items'"),
-            "the declared sources are refused",
-            "duplicate source_id 'demo-items'",
-        ),
-    ],
-)
-def test_a_declaration_error_is_detailed_in_the_log_only(
-    error: Exception, client: str, log: str
-) -> None:
-    assert describe_seed_failure(FastMCP("seedless"), error) == SeedFailure(
-        f"seed not built: {client}", f"seed not built: {log}"
-    )
-
-
 @pytest.fixture
 def democonn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     def forget() -> None:
@@ -230,7 +198,7 @@ def democonn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 @pytest.mark.spec(R999_11)
-async def test_a_hidden_tool_is_not_named_to_a_client(
+async def test_a_tool_is_named_in_the_log_and_never_to_a_client(
     democonn: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from scion_sdk.connector import build_server
@@ -246,9 +214,7 @@ async def test_a_hidden_tool_is_not_named_to_a_client(
     async with Client(mcp) as client:
         status = json.loads((await client.read_resource("connector://status"))[0].text)
         seen = f"{client.instructions}{status}"
-    assert status["seed"] == (
-        "seed not built: connector_sources declares an unknown tool"
-    )
+    assert status["seed"] == "seed not built: SOURCE_TOOL_UNKNOWN"
     assert "demo_internal" not in seen
     assert "demo_internal" in capsys.readouterr().err
 

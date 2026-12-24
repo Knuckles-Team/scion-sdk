@@ -85,6 +85,7 @@ from scion_sdk.mcp.dispatch_lookup import (
     repeated_typed_arguments,
     unknown_tool,
 )
+from scion_sdk.mcp.error_text import client_text
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
 from scion_sdk.privacy import sanitize_tool_response
@@ -686,14 +687,13 @@ def _refusal_of(error: BaseException) -> MCPError | None:
         return cause.to_error()
     if isinstance(cause, _InnerRefusal):
         return None
-    if isinstance(cause, MCPError) and _reason_of(cause):
+    if isinstance(cause, MCPError) and _reason_of(cause.error.data):
         return cause
     return None
 
 
-def _reason_of(error: MCPError) -> str:
-    """The closed refusal code of ``error``, else empty."""
-    data = error.error.data
+def _reason_of(data: object) -> str:
+    """The closed refusal code in the data of an error, else empty."""
     reason = data.get("reason") if isinstance(data, dict) else None
     return reason if isinstance(reason, str) and reason in REFUSAL_CODES else ""
 
@@ -705,10 +705,10 @@ def _refusal_after_entry(error: MCPError) -> MCPError | None:
     """
     if isinstance(error, _Untouched):
         return error
-    reason = _reason_of(error)
+    reason = _reason_of(error.error.data)
     if not reason:
         return None
-    return MCPError(error.error.code, error.error.message, {"reason": reason})
+    return MCPError(error.error.code, client_text(error), {"reason": reason})
 
 
 def _inner(refusal: MCPError | None) -> MCPError:

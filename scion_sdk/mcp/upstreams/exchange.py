@@ -25,6 +25,7 @@ from scion_sdk.exchange.run import ExchangeCall, exchange_call
 from scion_sdk.exchange.sinks import SinkBackends
 from scion_sdk.exchange.staging import ExchangeRunError, input_tree, output_tree
 from scion_sdk.ingest.model import ContractSource
+from scion_sdk.mcp.error_text import client_text
 from scion_sdk.mcp.upstreams.elicitation import ForwardingProxyTool
 from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_DECL_INVALID,
@@ -179,4 +180,4 @@ class ExchangeProxyTool(ForwardingProxyTool):
             )
             return result
         except (ExchangeInputError, ExchangeRunError) as exc:
-            raise ToolError(str(exc)) from None
+            raise ToolError(client_text(exc)) from None

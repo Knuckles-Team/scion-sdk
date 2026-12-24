@@ -44,6 +44,7 @@ from scion_sdk.identity import (
 )
 from scion_sdk.identity.transport import request_actor
 from scion_sdk.mcp.dispatch_lookup import dispatched_tool, unknown_tool
+from scion_sdk.mcp.error_text import client_text
 
 __all__ = ["ACTOR_REQUIRED_META", "ActorBindingMiddleware", "actor_required"]
 
@@ -94,7 +95,7 @@ async def _call_typed(context: MiddlewareContext[Any], call_next: Any) -> Any:
             raise
         raise MCPError(
             IDENTITY_REFUSAL_CODE,
-            f"{refusal.reason}: {refusal}",
+            f"{refusal.reason}: {client_text(refusal)}",
             {"reason": refusal.reason},
         ) from error
 

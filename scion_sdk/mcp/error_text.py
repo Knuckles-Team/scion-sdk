@@ -1,0 +1,125 @@
+"""What an exception says to a client and to the log: the one place that decides.
+
+SCION-CONNECTOR-CONTROL-R999.12. The text of an exception may hold a value from
+the environment or a name the server hides. A client reads the text only of an
+error that was written for it; for any other it reads a closed code. The log
+holds the text of errors that carry names from the connector's declarations,
+and the type and place of every other one.
+"""
+
+from __future__ import annotations
+
+import traceback
+from pathlib import Path
+from typing import NamedTuple
+
+from fastmcp.exceptions import (
+    DisabledError,
+    FastMCPError,
+    NotFoundError,
+)
+from mcp.shared.exceptions import MCPError
+from pydantic import ValidationError
+
+from scion_sdk.exceptions import WrittenForClient
+from scion_sdk.httpsupport.redaction import redact_text
+from scion_sdk.ingest.live_declaration import DeclarationError, UnknownToolError
+from scion_sdk.ingest.record_classes import RecordClassConflict
+from scion_sdk.manifest.prompt_source import ContentError
+from scion_sdk.manifest.resource_descriptor import ResourceDeclarationError
+from scion_sdk.manifest.seed_graph import SeedGraphError
+
+__all__ = ["ErrorText", "client_text", "error_text", "is_written_for_client"]
+
+
+class ErrorText(NamedTuple):
+    """The two texts of one exception."""
+
+    client: str
+    log: str
+
+
+def client_text(error: BaseException) -> str:
+    """What a client may read of ``error``."""
+    return error_text(error).client
+
+
+def error_text(error: BaseException) -> ErrorText:
+    """What a client and the log may read of ``error``."""
+    if is_written_for_client(error):
+        text = redact_text(
+            error.error.message if isinstance(error, MCPError) else str(error)
+        )
+        return ErrorText(text, text)
+    if isinstance(error, FastMCPError) and error.__cause__ is not None:
+        # The framework puts the text of an unexpected error into its own.
+        return error_text(error.__cause__)
+    if isinstance(error, ValidationError):
+        text = _validation_text(error)
+        return ErrorText(text, text)
+    if isinstance(error, SeedGraphError):
+        return ErrorText(error.code, redact_text(str(error)))
+    if isinstance(error, ResourceDeclarationError):
+        # A bad field entry is quoted as it was written, whatever it holds.
+        quoted = error.code == "FIELD_INVALID"
+        return ErrorText(error.code, error.code if quoted else redact_text(str(error)))
+    for kind, code in _CODES.items():
+        if isinstance(error, kind):
+            return ErrorText(code, f"{code}: {redact_text(str(error))}")
+    return ErrorText(
+        "UNEXPECTED_ERROR", f"UNEXPECTED_ERROR: {type(error).__name__}{_place(error)}"
+    )
+
+
+#: Errors that carry names from the declarations, and the code a client reads.
+_CODES: dict[type[Exception], str] = {
+    UnknownToolError: "SOURCE_TOOL_UNKNOWN",
+    ContentError: "PROMPT_INVALID",
+    DeclarationError: "SOURCES_INVALID",
+    RecordClassConflict: "RECORD_CLASS_CONFLICT",
+}
+
+
+def is_written_for_client(error: BaseException) -> bool:
+    """Whether the message was written for a client: a refusal raised on purpose."""
+    if isinstance(error, FastMCPError):
+        cause = str(error.__cause__ or "")
+        return not cause or cause not in str(error)
+    if isinstance(error, MCPError | NotFoundError | DisabledError | WrittenForClient):
+        return True
+    if isinstance(error, PermissionError):
+        return error.errno is None  # with a number it is the system's, with a path
+    code = getattr(error, "code", None)
+    return (
+        isinstance(code, int)
+        and not isinstance(code, bool)
+        and isinstance(getattr(error, "reason", None), str)
+    )
+
+
+def _validation_text(error: ValidationError) -> str:
+    """Model, field and error type; never the input, nor a key taken from it."""
+    named_model = error.title.isidentifier()
+    found = []
+    for item in error.errors(
+        include_url=False, include_context=False, include_input=False
+    ):
+        field = item["loc"][0] if item["loc"] else ""
+        named = (
+            named_model
+            and item["type"] != "extra_forbidden"
+            and isinstance(field, str)
+            and field.isidentifier()
+        )
+        found.append(f"{field} {item['type']}" if named else item["type"])
+    model = error.title if named_model else "a value"
+    return f"{model} is not valid ({', '.join(dict.fromkeys(found))})"
+
+
+def _place(error: BaseException) -> str:
+    """Where the error was raised, without its text."""
+    frames = traceback.extract_tb(error.__traceback__)
+    if not frames:
+        return ""
+    last = frames[-1]
+    return f" in {last.name} ({Path(last.filename).name}:{last.lineno})"

@@ -52,6 +52,7 @@ from scion_sdk.mcp.registry import (
     lease_ttl_seconds,
     registration_lifespan,
 )
+from scion_sdk.mcp.safe_reads import SafeReadErrors
 from scion_sdk.mcp.served_security import (
     ServedSecurityError,
     ServedSecurityOverride,
@@ -220,6 +221,7 @@ def create_mcp_server(
     )
     install_tool_paging(mcp)
     mcp.add_transform(SafeArgumentErrors())
+    mcp.add_transform(SafeReadErrors())
     install_configured_verifier()
     _register_native_primitives(mcp, name)
     serve_change_subscriptions(mcp)

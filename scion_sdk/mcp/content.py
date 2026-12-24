@@ -56,8 +56,8 @@ from scion_sdk.mcp._content_prompts import (
     PROMPT_META_KEY,
     _register_prompt,
 )
-from scion_sdk.mcp._content_seed_failure import SeedFailure, describe_seed_failure
 from scion_sdk.mcp._content_seed_files import check_seed_predicates, seed_file_triples
+from scion_sdk.mcp.error_text import ErrorText, error_text
 from scion_sdk.mcp.prompt_pack_meta import ContentError
 
 __all__ = [
@@ -298,11 +298,11 @@ _SEED_SOURCES: WeakKeyDictionary[
     Any, tuple[ConnectorContent, Callable[[], list[dict[str, Any]]]]
 ] = WeakKeyDictionary()
 #: Why the last build of a server's seed failed.
-_SEED_FAILURES: WeakKeyDictionary[Any, SeedFailure] = WeakKeyDictionary()
+_SEED_FAILURES: WeakKeyDictionary[Any, ErrorText] = WeakKeyDictionary()
 #: The data-resource descriptors the served seed was built from.
 _SEED_BUILT_FROM: WeakKeyDictionary[Any, list[dict[str, Any]]] = WeakKeyDictionary()
 #: The failure the log and the handshake instructions name at present.
-_SEED_REPORTED: WeakKeyDictionary[Any, SeedFailure] = WeakKeyDictionary()
+_SEED_REPORTED: WeakKeyDictionary[Any, ErrorText] = WeakKeyDictionary()
 
 
 def _has_instance_data(content: ConnectorContent) -> bool:
@@ -434,7 +434,9 @@ def _install_seed(mcp: Any) -> bool:
         # During the start a declared tool may not be registered yet;
         # ``finish_seed`` reports what still fails at its end.
         _withdraw_seed(mcp)
-        _SEED_FAILURES[mcp] = describe_seed_failure(mcp, error)
+        _SEED_FAILURES[mcp] = ErrorText(
+            *(f"seed not built: {text}" for text in error_text(error))
+        )
         return False
     _SEED_FAILURES.pop(mcp, None)
     _report_seed(mcp)

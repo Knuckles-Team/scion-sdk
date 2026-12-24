@@ -24,6 +24,7 @@ from mcp.shared.exceptions import MCPError
 from scion_sdk.identity import ActorType, current_actor
 from scion_sdk.mcp.actor_binding import ActorBindingMiddleware
 from scion_sdk.mcp.call_context import ToolContextMiddleware
+from scion_sdk.mcp.error_text import client_text, error_text
 
 __all__ = [
     "ActorRateLimitingMiddleware",
@@ -53,8 +54,12 @@ class TypedRefusalErrorHandlingMiddleware(ErrorHandlingMiddleware):
       that code, ``"<reason>: <message>"`` and ``{"reason": <reason>}``.
 
     Any other exception, including an unexpected failure FastMCP wrapped in a
-    ``ToolError``, still becomes an internal error.
+    ``ToolError``, still becomes an internal error. Outside a tool call its text
+    is the one :mod:`scion_sdk.mcp.error_text` gives.
     """
+
+    def _log_error(self, error: Exception, context: MiddlewareContext) -> None:
+        super()._log_error(_shown(error, context, for_log=True), context)
 
     def _transform_error(
         self, error: Exception, context: MiddlewareContext
@@ -72,10 +77,28 @@ class TypedRefusalErrorHandlingMiddleware(ErrorHandlingMiddleware):
             and not isinstance(code, bool)
             and isinstance(reason, str)
         ):
-            return MCPError(code, f"{reason}: {origin}", {"reason": reason})
+            return MCPError(
+                code, f"{reason}: {client_text(origin)}", {"reason": reason}
+            )
         if isinstance(origin, PermissionError):
-            return MCPError(REFUSAL_CODE, f"Permission denied: {origin}")
-        return super()._transform_error(error, context)
+            return MCPError(REFUSAL_CODE, f"Permission denied: {client_text(origin)}")
+        return super()._transform_error(_shown(error, context), context)
+
+
+def _shown(
+    error: Exception, context: MiddlewareContext, *, for_log: bool = False
+) -> Exception:
+    """``error`` with the text that may be shown, and with its cause.
+
+    The text of a tool's error is the tool's answer; the secret redaction and
+    the argument errors have been over it.
+    """
+    if context.method == "tools/call" or isinstance(error, MCPError):
+        return error
+    text = error_text(error)
+    shown = FastMCPError(text.log if for_log else text.client)
+    shown.__cause__ = error.__cause__ or error
+    return shown
 
 
 def caller_bucket(client_id: object, claims: object) -> str:

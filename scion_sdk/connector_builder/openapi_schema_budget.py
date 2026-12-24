@@ -8,7 +8,14 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-__all__ = ["LIMITS", "client_budget", "encoded", "require_schema_budget", "wire_tool"]
+__all__ = [
+    "LIMITS",
+    "SchemaBudgetExceeded",
+    "client_budget",
+    "encoded",
+    "require_schema_budget",
+    "wire_tool",
+]
 
 LIMITS = (
     "max_input_schema_bytes",
@@ -17,6 +24,10 @@ LIMITS = (
     "max_listing_bytes",
     "max_search_result_bytes",
 )
+
+
+class SchemaBudgetExceeded(ValueError):
+    """A tool or a listing is over the budget; the message names each."""
 
 
 def encoded(value: Any) -> bytes:
@@ -102,7 +113,9 @@ def require_schema_budget(
     if sizes["payload_bytes"] > budget["max_" + kind + "_bytes"]:
         violations.append(f"{kind}={sizes['payload_bytes']}")
     if violations:
-        raise ValueError(f"Schema budget exceeded for {budget['client']}: {violations}")
+        raise SchemaBudgetExceeded(
+            f"Schema budget exceeded for {budget['client']}: {violations}"
+        )
     return {
         **sizes,
         "client": budget["client"],

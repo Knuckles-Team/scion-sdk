@@ -174,6 +174,13 @@
   TOTP and recovery codes, `pass`, and the `value` beside a secret `name`. `session`, `salt` and `hash` are hidden only
   where a connector marks them `Redacted`. Notification addresses, known webhook paths and secret query values are
   hidden in addresses (SCION-CONNECTOR-CONTROL-R975).
+- A client reads the text only of an error that was written for it. A failed
+  resource, prompt, listing or seed answers with a closed code, or with the
+  model, the field and the error type; the names of the declaration go to the
+  log, and no value goes to either. Raise `ResourceError`, `PromptError`,
+  `RefusalError` or an error of the class `WrittenForClient` for words a client
+  shall read. The error messages of tools do not change
+  (SCION-CONNECTOR-CONTROL-R999.12).
 
 ### Fixed
 
@@ -182,8 +189,7 @@
   is logged as an error and named in the connector status and the handshake, and
   the conformance check `seed_served` refuses it, as it refuses declared
   contracts without a seed catalog. After a failed build no older seed stays
-  served, and a build that succeeds later takes the message back. A client
-  reads no value from the error and no name of a hidden tool. A record class
+  served, and a build that succeeds later takes the message back. A record class
   that the SDK derives no longer stops the seed, also when its name differs from
   a declared class only in case or underscores (SCION-CONNECTOR-CONTROL-R999.11).
 - The Requests session takes an own certificate authority, key headers, proxy
