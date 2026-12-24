@@ -10,13 +10,12 @@ from __future__ import annotations
 import logging
 import re
 
-from rdflib import Graph
-
 from scion_sdk.artifacts.annotations import _annotations_from_mcp
 from scion_sdk.artifacts.common import json_object, mime_type, require_kind
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
 from scion_sdk.manifest.seed_graph import MAX_SEED_BYTES, MAX_SEED_TRIPLES
+from scion_sdk.ontology.turtle_triples import TurtleSyntaxError, count_triples
 from scion_sdk.ports.errors import MalformedArtifactError
 from scion_sdk.ports.session import McpSession
 
@@ -42,8 +41,8 @@ def _validate_seed(entry: CapturedArtifact) -> None:
     if len(body.encode()) > MAX_SEED_BYTES:
         raise MalformedArtifactError(f"{entry.uri}: SEED_TOO_LARGE")
     try:
-        triples = len(Graph().parse(data=body, format="turtle"))
-    except Exception:
+        triples = count_triples(body)
+    except TurtleSyntaxError:
         raise MalformedArtifactError(f"{entry.uri} seed is not Turtle") from None
     if triples > MAX_SEED_TRIPLES:
         raise MalformedArtifactError(f"{entry.uri}: SEED_TOO_LARGE")

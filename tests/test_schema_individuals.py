@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from rdflib import Graph
 
 from scion_sdk.artifacts.schema_individuals import (
     ENGINE_DECLARATION_CLASSES,
@@ -47,16 +46,10 @@ CASES = [
 ]
 
 
-def _graph(body: str) -> Graph:
-    graph = Graph()
-    graph.parse(data=PREFIXES + body, format="turtle")
-    return graph
-
-
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.1")
 @pytest.mark.parametrize(("body", "expected"), CASES)
 def test_the_rule_matches_the_engine_table(body, expected) -> None:
-    found = first_schema_individual(_graph(body))
+    found = first_schema_individual(PREFIXES + body)
     if expected is None:
         assert found is None
     else:

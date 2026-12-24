@@ -90,10 +90,16 @@ def facts_from_declaration(
     tool: Any, *, operation: Mapping[str, Any] | None = None
 ) -> ToolContractFacts:
     """Build conservative facts from a live tool and its declared hints."""
+    return _facts(tool, _tool_body(tool), operation=operation)
+
+
+def _facts(
+    tool: Any, body: dict[str, Any], *, operation: Mapping[str, Any] | None = None
+) -> ToolContractFacts:
+    """The facts of a tool whose canonical body is already there."""
     # Needs the mcp extra; the module itself loads with the base install.
     from scion_sdk.mcp.action_dispatch import is_destructive_action
 
-    body = _tool_body(tool)
     annotations = read_field(tool, "annotations")
     declared = _declared_annotations(tool)
     merged = _annotations_from_mcp(tool, tool_annotations=annotations)

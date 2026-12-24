@@ -15,8 +15,8 @@ from scion_sdk.artifacts.common import (
 )
 from scion_sdk.artifacts.tool_facts import (
     ToolContractFacts,
+    _facts,
     _tool_body,
-    facts_from_declaration,
 )
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.fingerprints import tool_fingerprint
@@ -42,7 +42,7 @@ def _with_contract_facts(
 
 def _tool_entry(tool: Any, server: ServerIdentity) -> CapturedArtifact:
     body = _tool_body(tool)
-    facts = facts_from_declaration(tool)
+    facts = _facts(tool, body)
     if facts.readable_form is not None:
         body["readable_form"] = {
             "template_id": facts.readable_form.template_id,

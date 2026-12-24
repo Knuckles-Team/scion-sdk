@@ -791,6 +791,12 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T504 [US1] SCION-CONNECTOR-CONTROL-R025.7.6 Give an unexpected tool error a closed code.
 - [ ] T505 [US1] SCION-CONNECTOR-CONTROL-R999.13 Name the job and our last frame in the log of a failed job.
 - [ ] T506 [US1] SCION-CONNECTOR-CONTROL-R999.14 Refuse a pack without its seed when the status is not served.
+- [x] T507 [US1] SCION-CONNECTOR-CONTROL-R999.15 Serve no ontology statement that the engine refuses.
+- [x] T508 [US1] SCION-CONNECTOR-CONTROL-R999.16 Name each such statement at the check, the own tests and the release.
+- [x] T509 [US1] SCION-CONNECTOR-CONTROL-R999.17 List a large output schema with its references.
+- [x] T510 [US1] SCION-CONNECTOR-CONTROL-R999.18 Read the Turtle of a pack with one small reader.
+- [x] T511 [US1] SCION-CONNECTOR-CONTROL-R999.19 Admit a schema mapping with datatypes.
+- [x] T512 [US1] SCION-CONNECTOR-CONTROL-R999.20 Give every resource of a pack a content schema.
   - Files: `scion_sdk/mcp/content.py`, `scion_sdk/mcp/server.py`, `scion_sdk/connector/_serve.py`, `scion_sdk/testing/conformance.py`, `tests/test_seed_at_start.py`.
   - Outcome: A source that names a late tool must get its seed, and a failed build must be named.
   - Refusal triggers: n/a: the start is not refused.
