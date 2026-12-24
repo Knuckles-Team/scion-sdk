@@ -16,12 +16,12 @@ import pytest
 
 from scion_sdk.config.instances import ConnectorInstances
 from scion_sdk.mcp import _method_invoke
+from scion_sdk.mcp.client_stand_in import replaced_clients
 from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
 from scion_sdk.testing.no_backend import (
     BackendRefused,
     clients_are_replaceable,
     no_backend,
-    replaced_clients,
 )
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R980")
@@ -37,8 +37,12 @@ def _send(address: tuple[str, int]) -> None:
         sender.sendto(b"x", address)
 
 
-def test_every_way_out_is_refused_and_named(tmp_path: Path) -> None:
-    path = str(tmp_path / "backend.sock")
+def test_every_way_out_is_refused_and_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A name without its folder: a system limits the length of the whole path.
+    monkeypatch.chdir(tmp_path)
+    path = "backend.sock"
     with (
         ScriptedHttpServer(ScriptedResponse()) as other,
         socket.socket(socket.AF_UNIX) as listening,

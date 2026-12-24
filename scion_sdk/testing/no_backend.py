@@ -4,9 +4,9 @@ The second layer of a conformance run, inside the process that
 :mod:`scion_sdk.testing.conformance_run` starts. Two parts that hold however a
 connector registers its operations (SCION-CONNECTOR-CONTROL-R980):
 
-* :func:`replaced_clients` replaces the client of every operation tool at the one
-  place where the SDK asks for it, so a client that a connector passes in its own
-  hook is replaced as well.
+* :func:`scion_sdk.mcp.client_stand_in.replaced_clients` replaces the client of every
+  operation tool at the one place where the SDK asks for it, so a client that a
+  connector passes in its own hook is replaced as well.
 * :func:`no_backend` refuses each connection of the process that does not lead to a
   socket which the process itself has bound since, each name lookup of another host
   and each new process. It hears
@@ -21,7 +21,7 @@ from __future__ import annotations
 import importlib
 import sys
 import weakref
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from ipaddress import ip_address
 from pathlib import Path
@@ -32,7 +32,6 @@ __all__ = [
     "BackendRefused",
     "clients_are_replaceable",
     "no_backend",
-    "replaced_clients",
 ]
 
 _SDK = Path(__file__).resolve().parents[1]
@@ -191,22 +190,6 @@ def no_backend() -> Iterator[list[str]]:
     finally:
         # By identity: two lists of nothing are equal, and the outer guard stays on.
         _GUARD.running[:] = [each for each in _GUARD.running if each is not refused]
-
-
-@contextmanager
-def replaced_clients(stand_in: Callable[[], Any]) -> Iterator[None]:
-    """Give every operation tool ``stand_in()`` for its client."""
-    from scion_sdk.config.instances import ConnectorInstances
-    from scion_sdk.mcp import _method_invoke
-
-    async def resolve(_get_client: Any) -> Any:
-        return stand_in()
-
-    with (
-        patch.object(_method_invoke, "_resolve_client", resolve),
-        patch.object(ConnectorInstances, "client_for", lambda *_: stand_in()),
-    ):
-        yield
 
 
 def clients_are_replaceable(function: Any) -> bool:

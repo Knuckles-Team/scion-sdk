@@ -23,7 +23,8 @@ from contextlib import contextmanager, suppress
 from typing import Any
 
 from scion_sdk.connector import ResolvedConnector
-from scion_sdk.testing.no_backend import clients_are_replaceable, replaced_clients
+from scion_sdk.mcp.client_stand_in import replaced_clients
+from scion_sdk.testing.no_backend import clients_are_replaceable
 
 __all__ = ["check_approval_path"]
 
@@ -78,7 +79,7 @@ def _value(
             name: _value(fields.get(name, {}), named, above)
             for name in spec.get("required", [])
         }
-    return _DUMMY.get(spec.get("type"), {})
+    return _DUMMY.get(str(spec.get("type")), {})
 
 
 def _callable(tool: Any) -> bool:

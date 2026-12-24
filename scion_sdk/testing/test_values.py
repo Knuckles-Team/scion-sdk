@@ -89,7 +89,8 @@ def clean_environment(package_root: Path, home: Path) -> dict[str, str]:
         "XDG_DATA_HOME": str(home / "data"),
         "XDG_STATE_HOME": str(home / "state"),
     }
-    for needed in ("LD_LIBRARY_PATH", "SYSTEMROOT"):
-        if needed in os.environ:
-            values[needed] = os.environ[needed]
-    return values
+    needed = {
+        "LD_LIBRARY_PATH": os.environ.get("LD_LIBRARY_PATH"),
+        "SYSTEMROOT": os.environ.get("SYSTEMROOT"),
+    }
+    return values | {name: value for name, value in needed.items() if value}
