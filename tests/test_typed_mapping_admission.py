@@ -1,21 +1,25 @@
-"""Typed mappings must not be accepted without engine capability evidence."""
+"""A typed mapping reaches the engine, and a malformed one is refused before it."""
 
-import asyncio
 import json
 
 import pytest
-from live_engine import live_ingest, scoped_client  # noqa: F401
+from live_engine import live_ingest  # noqa: F401
+from live_pack import enroll, import_captured, importer_client
 from medulla.connector_pack import (
     ConnectorPackArchiveBuilder,
     ConnectorPackEntryContent,
 )
 from medulla.generated.connector_pack import PackEntryKind
 
+from scion_sdk.artifacts.pack import declaration_content_schema
+from scion_sdk.ontology_namespaces import CORE_NAMESPACE
 from scion_sdk.ports.sink import CapturedConnectorPack
 from scion_sdk.sinks.medulla import (
     MedullaSink,
     _require_supported_mapping_contract,
 )
+
+pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.19")
 
 
 def _pack(datatypes, *, declaration=None):
@@ -26,7 +30,10 @@ def _pack(datatypes, *, declaration=None):
         media_type="application/json",
         body=b'{"name":"typed-test"}',
     )
-    mapping = {"record_type": "Observation", "fields": {"time": "observationTime"}}
+    mapping = {
+        "ontology_class": f"{CORE_NAMESPACE}Observation",
+        "fields": {"time": "observationTime"},
+    }
     if datatypes is not None:
         mapping["datatypes"] = datatypes
     resource = ConnectorPackEntryContent(
@@ -39,6 +46,7 @@ def _pack(datatypes, *, declaration=None):
         else json.dumps(
             {"connector": "typed-test", "schema_mappings": {"Observation": mapping}}
         ).encode(),
+        output_schema=declaration_content_schema(),
     )
     return CapturedConnectorPack(
         connector="typed-test",
@@ -52,16 +60,16 @@ async def _unexpected_authority(connector):
     raise AssertionError(f"authority requested for refused pack {connector}")
 
 
-@pytest.mark.parametrize("datatypes", [{"time": "xsd:dateTime"}, []])
-async def test_typed_or_malformed_mapping_refused_before_pack_authority(datatypes):
+@pytest.mark.parametrize("datatypes", [[], "xsd:dateTime"])
+async def test_malformed_mapping_refused_before_pack_authority(datatypes):
     pack = _pack(datatypes)
     sink = MedullaSink(object(), _unexpected_authority)
-    with pytest.raises(ValueError, match="engine capability negotiation"):
+    with pytest.raises(ValueError, match="datatypes of a schema mapping"):
         await sink.import_pack(pack)
 
 
-@pytest.mark.parametrize("datatypes", [None, {}])
-def test_untyped_mapping_remains_admissible(datatypes):
+@pytest.mark.parametrize("datatypes", [None, {}, {"time": "xsd:dateTime"}])
+def test_a_mapping_with_or_without_datatypes_is_admissible(datatypes):
     _require_supported_mapping_contract(_pack(datatypes))
 
 
@@ -75,15 +83,14 @@ async def test_duplicate_nested_datatypes_refused_before_pack_authority():
         await sink.import_pack(_pack(None, declaration=declaration))
 
 
-def test_real_engine_refuses_typed_pack_before_authority(live_ingest):  # noqa: F811
-    async def exercise():
-        client = await scoped_client(["*"])
-        try:
-            await client.query.cypher_read("MATCH (n) RETURN n LIMIT 1")
-            sink = MedullaSink(client, _unexpected_authority)
-            with pytest.raises(ValueError, match="engine capability negotiation"):
-                await sink.import_pack(_pack({"time": "xsd:dateTime"}))
-        finally:
-            await client.close()
-
-    asyncio.run_coroutine_threadsafe(exercise(), live_ingest._loop).result(30)
+async def test_the_engine_reads_a_known_datatype_and_refuses_an_unknown_one(
+    live_ingest,  # noqa: F811
+):
+    enroll()
+    client = await importer_client()
+    try:
+        await import_captured(client, _pack({"time": "xsd:dateTime"}), "none")
+        with pytest.raises(AssertionError, match="schema mappings are invalid"):
+            await import_captured(client, _pack({"time": "xsd:invented"}))
+    finally:
+        await client.close()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastmcp import FastMCP
 
@@ -34,6 +36,7 @@ def _entry(
     )
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.20")
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R073")
 async def test_mcp_app_resource_is_captured_by_the_existing_pack_path() -> None:
     """A real in-process MCP resource survives listing and pack capture."""
@@ -67,7 +70,10 @@ async def test_mcp_app_resource_is_captured_by_the_existing_pack_path() -> None:
     app_entries = [item for item in pack.archive.entries if item.uri == APP_URI]
     assert len(app_entries) == 1
     assert app_entries[0].kind.value == "resource"
-    assert app_entries[0].output_schema is None
+    section = app_entries[0].output_schema
+    assert section is not None  # the engine takes no resource without one
+    schema = pack.archive.data[section.offset : section.offset + section.length]
+    assert json.loads(schema) == {"type": "string", "contentMediaType": "text/html"}
 
 
 @pytest.mark.parametrize(

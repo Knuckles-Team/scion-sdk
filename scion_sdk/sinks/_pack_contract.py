@@ -34,7 +34,7 @@ def _resource_declaration(pack: CapturedConnectorPack, entry: Any) -> dict[str, 
     return declaration
 
 
-def _refuse_typed_mappings(declaration: dict[str, Any]) -> None:
+def _refuse_malformed_mappings(declaration: dict[str, Any]) -> None:
     mappings = declaration.get("schema_mappings", {})
     per_source = declaration.get("source_mappings", {})
     if not isinstance(mappings, dict) or not isinstance(per_source, dict):
@@ -42,14 +42,15 @@ def _refuse_typed_mappings(declaration: dict[str, Any]) -> None:
     for mapping in (*mappings.values(), *per_source.values()):
         if not isinstance(mapping, dict):
             raise ValueError("connector schema mapping must be an object")
-        if "datatypes" in mapping and mapping["datatypes"] != {}:
-            raise ValueError(
-                "typed source mappings require engine capability negotiation"
-            )
+        if not isinstance(mapping.get("datatypes", {}), dict):
+            raise ValueError("the datatypes of a schema mapping must be an object")
 
 
 def _require_supported_mapping_contract(pack: CapturedConnectorPack) -> None:
-    """Refuse typed mappings until the connected engine can attest support."""
+    """Refuse a declaration whose mappings are malformed.
+
+    The engine reads the datatype of a field and refuses one that it does not know.
+    """
     for entry in pack.archive.entries:
         if entry.uri == "connector://resources":
-            _refuse_typed_mappings(_resource_declaration(pack, entry))
+            _refuse_malformed_mappings(_resource_declaration(pack, entry))

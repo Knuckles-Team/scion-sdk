@@ -6,6 +6,7 @@ import json
 import logging
 import re
 from collections.abc import Sequence
+from functools import cache
 from typing import TYPE_CHECKING
 
 from medulla.connector_pack import (
@@ -177,6 +178,7 @@ def _canonical_json_bytes(value: object) -> bytes:
     ).encode("utf-8")
 
 
+@cache
 def declaration_content_schema() -> bytes:
     """The JSON Schema of the ``connector://resources`` body, from its model."""
     return _canonical_json_bytes(IngestSourceDeclaration.model_json_schema())
@@ -225,6 +227,11 @@ def _entry_content(entry: CapturedArtifact) -> ConnectorPackEntryContent:
 
         output_schema = _canonical_json_bytes(
             TypeAdapter(ResourceDescriptor).json_schema()
+        )
+    elif pack_kind is PackEntryKind.RESOURCE:
+        # The engine wants the content schema of every resource, also of a page.
+        output_schema = _canonical_json_bytes(
+            {"type": "string", "contentMediaType": entry.media_type}
         )
     return ConnectorPackEntryContent(
         kind=pack_kind,
