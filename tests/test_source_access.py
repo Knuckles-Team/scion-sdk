@@ -90,6 +90,7 @@ def _no_notices(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(READERS_SETTING, raising=False)
     monkeypatch.setattr(access_notice, "_UNCONFIGURED", set())
     monkeypatch.setattr(access_notice, "_RESTRICTED", [])
+    monkeypatch.setattr(access_notice, "_UNAPPLIED", set())
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.15")
