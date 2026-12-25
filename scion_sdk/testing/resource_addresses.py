@@ -6,10 +6,21 @@ and the names of the parameters, and never a value (SCION-CONNECTOR-CONTROL-R074
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from urllib.parse import parse_qsl, urlsplit
 
 __all__ = ["address_faults", "shown_address"]
+
+#: The parameter names that carry a credential.
+_CREDENTIAL = re.compile(
+    r"(?:^|[_.-])(?:auth|authorization|credentials?|key|pass|passwd|password|pwd|secret"
+    r"|session|sid|sig|signature|token|jwt)$|(?:api|access|private|shared)[_-]?key"
+    r"|token$|secret$|password$",
+    re.IGNORECASE,
+)
+#: A template keeps the place of a value and not the value.
+_PLACE = re.compile(r"\{[^{}]*\}")
 
 
 def shown_address(address: str) -> str:
@@ -34,6 +45,9 @@ def _fault(address: str) -> str:
         return "holds user information"
     if parts.scheme.lower() == "file" or address.startswith(("/", "~", "\\\\")):
         return "names a file of the host"
+    for name, value in parse_qsl(f"{parts.query}&{parts.fragment}", True):
+        if _CREDENTIAL.search(name) and value and not _PLACE.fullmatch(value):
+            return "holds a credential in a parameter"
     return "" if parts.scheme else "has no scheme"
 
 

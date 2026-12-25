@@ -22,7 +22,7 @@ def test_an_address_with_user_information_stops_the_release() -> None:
     safe = (
         "data://demo-mcp/items",
         "skill://demo-operations/SKILL.md",
-        "https://example.org/a?key=one",
+        "https://example.org/a?page=one",
         "tool://demo-mcp/demo_get_item",
     )
     require_safe_addresses(_pack(*safe))
@@ -42,6 +42,28 @@ def test_an_address_with_user_information_stops_the_release() -> None:
     assert "https://example.org?key holds user information" in text
     assert text.count("names a file of the host") == 2
     assert "zz9" not in text and "kim" not in text
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://e.org/x?api_key=zz9",
+        "https://e.org/x?page=1&access_token=zz9",
+        "https://e.org/x?key=zz9",
+        "https://e.org/x#token=zz9",
+        "https://e.org/x?X-Amz-Signature=zz9",
+    ],
+)
+def test_a_credential_in_a_parameter_is_a_fault(address: str) -> None:
+    (fault,) = address_faults([address])
+    assert fault.endswith("holds a credential in a parameter")
+    assert "zz9" not in fault
+
+
+def test_a_template_or_another_parameter_is_no_credential() -> None:
+    assert not address_faults(
+        ["https://e.org/x?api_key={api_key}", "https://e.org/x?monkey=1&keyword=a"]
+    )
 
 
 def test_a_shown_address_has_the_names_of_the_parameters_only() -> None:
