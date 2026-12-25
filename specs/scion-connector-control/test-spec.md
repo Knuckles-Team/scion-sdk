@@ -1500,7 +1500,7 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-CONNECTOR-CONTROL-R986.2`: planned: `tests/test_approval_voucher.py::test_a_lone_surrogate_is_a_malformed_call`.
 - `SCION-CONNECTOR-CONTROL-R986.3`: planned: `tests/test_approval_voucher.py::test_a_queued_task_is_admitted_once` and `::test_two_copies_each_remember_their_own_vouchers`.
 - `SCION-CONNECTOR-CONTROL-R986.1`: `tests/test_approval_voucher.py` calls a served connector on `stdio` and on a listener with a good voucher and with one for each refusal.
-- `SCION-CONNECTOR-CONTROL-R986.4`: `tests/test_standing_approval.py` calls served tools with a proof and with a voucher: the fact missing, false, true and together with the approval in person, a tool that moves money, one that calls such a tool, a call whose own class names money, a money tool that asks nobody, a changed voucher and the setting.
+- `SCION-CONNECTOR-CONTROL-R986.4`: `tests/test_standing_approval.py` calls served tools with a proof and with a voucher: the fact missing, false, true and together with the approval in person, a tool that moves money, one that calls such a tool, a call whose own class names money, a money tool that asks nobody, alone and beside healthy tools of another server, a changed voucher and the setting.
 - `SCION-CONNECTOR-CONTROL-R986.5`: planned: `tests/test_standing_approval.py::test_a_tool_reads_what_its_approval_rests_on`.
 - `SCION-CONNECTOR-CONTROL-R986`: `tests/test_approval_redeem.py` and `tests/test_approval_hardening.py` drive the verifier against a fake issuer, with its refusals and settings.
 - `SCION-CONNECTOR-CONTROL-R987`: `tests/test_secret_arguments.py` calls a served tool with a declared secret and finds the value in no answer, error or log.

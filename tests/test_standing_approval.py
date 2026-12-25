@@ -12,6 +12,7 @@ import pytest
 from approval_support import issue, verifier_installed
 from fastmcp import Client, Context, FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.server import create_proxy
 from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 
@@ -27,7 +28,7 @@ from scion_sdk.mcp.call_context import APPROVAL_META_KEY, ToolContextMiddleware
 from scion_sdk.mcp.confirmation import ctx_confirm_destructive
 from scion_sdk.mcp.declared_effects import DeclareToolEffects, check_money_tools
 from scion_sdk.mcp.dispatch_effect import CallClass, DispatchEffect, effect_by_call
-from scion_sdk.mcp.server import _finishing_start
+from scion_sdk.mcp.server import _finishing_start, create_mcp_server
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R986.4")
 
@@ -222,7 +223,7 @@ async def test_a_call_with_another_consequence_runs(approve: Any) -> None:
 
 @pytest.mark.parametrize("marks", [None, {"readOnlyHint": True}, {}])
 async def test_a_tool_that_moves_money_and_asks_nobody_is_refused(marks: Any) -> None:
-    """At the start, in the list and at the call, also inside another tool."""
+    """At the start and at the call, also inside another tool; the list leaves it out."""
     server = _server()
 
     def give() -> str:
@@ -241,12 +242,64 @@ async def test_a_tool_that_moves_money_and_asks_nobody_is_refused(marks: Any) ->
         async with _finishing_start(None)(server):
             pytest.fail("the server has started")
     async with Client(server) as client:
-        with pytest.raises(MCPError):
-            await client.list_tools()
+        listed = {tool.name for tool in await client.list_tools()}
+        assert "give" not in listed and "drop" in listed
         for tool, call in (("give", {}), ("job", {"tool": "give"})):
             with pytest.raises((MCPError, ToolError)):
                 await client.call_tool(tool, call, meta=_proof(tool, call, **IN_PERSON))
     assert done_tools == []
+
+
+def _upstream() -> FastMCP[Any]:
+    """Another server: a healthy read and write, and two tools that are not served."""
+    other: FastMCP[Any] = FastMCP("other")
+    word = {"scion/consequences": ["teleport"]}
+    for name, marks, meta in (
+        ("look", {"readOnlyHint": True}, {}),
+        ("note", {"destructiveHint": False}, {}),
+        ("give", {"readOnlyHint": True}, {"scion/consequences": ["money"]}),
+        ("odd", {"readOnlyHint": True}, word),
+    ):
+
+        def act(name: str = name) -> dict[str, str]:
+            done_tools.append(name)
+            return {"done": name}
+
+        other.tool(act, name=name, annotations=ToolAnnotations(**marks), meta=meta)
+    return other
+
+
+@pytest.mark.parametrize("proxied", [False, True])
+async def test_one_bad_tool_of_another_server_takes_nothing_from_the_others(
+    proxied: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A client lists the tools to check an answer; that must not fail a write that ran."""
+    _, server, middlewares = create_mcp_server("demo", version="1.0", command_args=[])
+    for middleware in middlewares:
+        server.add_middleware(middleware)
+    # The server configures logging, so the records do not reach the root any more.
+    logging.getLogger("scion_sdk.mcp.declared_effects").addHandler(caplog.handler)
+    server.mount(create_proxy(_upstream()) if proxied else _upstream())
+    async with Client(server) as client:
+        for _ in range(2):
+            listed = {tool.name for tool in await client.list_tools()}
+            assert {"look", "note"} <= listed
+            assert not {"give", "odd"} & listed
+    async with Client(server) as client:  # a client that has not listed yet
+        for name in ("note", "look"):
+            answer = await client.call_tool(name, {}, raise_on_error=False)
+            assert (answer.is_error, answer.structured_content) == (
+                False,
+                {"done": name},
+            )
+        for name in ("give", "odd"):
+            with pytest.raises((MCPError, ToolError)):
+                await client.call_tool(name, {})
+        status = json.loads((await client.read_resource("connector://status"))[0].text)
+    assert done_tools == ["note", "look"]
+    assert status["tools_not_served"] == "MONEY_WITHOUT_APPROVAL: give, odd"
+    logged = [r.message for r in caplog.records if "is not served" in r.message]
+    assert sorted(text.split(": ")[2].split()[0] for text in logged) == ["give", "odd"]
 
 
 async def _run_inside(

@@ -184,7 +184,10 @@ named as always.
   (`effect_by_call`), `money` counts there too, and so does a class that is unknown.
 - A tool that declares `money` must also be declared destructive. Otherwise nobody would be
   asked, so the server refuses to start with `MONEY_WITHOUT_APPROVAL` and the name of the
-  tool. A tool that is registered later is refused in the list and at the call.
+  tool. A tool of another server, or one that is registered later, is left out of the list
+  and refused at the call; the other tools stay as they are. The log names it once, and
+  `connector://status` names it in `tools_not_served`. An unknown word in
+  `scion/consequences` counts as `money` here.
 - `CONNECTOR_APPROVAL_ACCEPT_STANDING=false` refuses every standing approval of the
   connector with `approval_standing_not_accepted`. Any value that is no plain yes does so.
   Empty means unset, as for every setting, and unset accepts them.

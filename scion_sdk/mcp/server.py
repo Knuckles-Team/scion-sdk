@@ -46,6 +46,7 @@ from scion_sdk.mcp.content import (
 )
 from scion_sdk.mcp.declared_effects import (
     DeclareToolEffects,
+    _withheld_tools,
     calling_package,
     check_money_tools,
 )
@@ -321,6 +322,8 @@ def _register_native_primitives(mcp: FastMCP[Any], name: str) -> None:
         unbuilt = seed_failure(mcp)
         if unbuilt:
             status["seed"] = unbuilt
+        if withheld := _withheld_tools(mcp):
+            status["tools_not_served"] = f"MONEY_WITHOUT_APPROVAL: {withheld}"
         return status
 
     @mcp.resource("connector://capability/{capability}", mime_type="application/json")

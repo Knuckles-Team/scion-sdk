@@ -10,6 +10,7 @@ served tool that states nothing (SCION-CONNECTOR-CONTROL-R943).
 from __future__ import annotations
 
 import importlib
+import logging
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -30,6 +31,8 @@ __all__ = [
     "declared_effects",
     "without_a_false_read",
 ]
+
+_logger = logging.getLogger(__name__)
 
 #: What a change can lead to; the closed set of ``CONSEQUENCES``. An empty list
 #: says "none of these", so the set never grows under the same key.
@@ -102,6 +105,10 @@ def declared_consequences(package: str) -> dict[str, list[str]]:
     return {name: sorted(set(values)) for name, values in table.items()}
 
 
+class _MoneyWithoutApproval(ValueError):
+    """A tool declares that it moves money, and its calls would ask nobody."""
+
+
 def _may_move_money(meta: Mapping[str, Any]) -> bool:
     """Whether the declared consequences of a tool name money, or cannot be read.
 
@@ -162,6 +169,8 @@ class DeclareToolEffects(Transform):
         self._table = None if effects is None else dict(effects)
         self._package = package
         self._consequence_table: dict[str, list[str]] | None = None
+        #: Tools found unfit and not served, until a list or a call finds them fit.
+        self.withheld: frozenset[str] = frozenset()
 
     @property
     def _consequences(self) -> dict[str, list[str]]:
@@ -186,11 +195,11 @@ class DeclareToolEffects(Transform):
         """``tool``; refused when it declares money and its calls ask nobody.
 
         Raises:
-            ValueError: ``MONEY_WITHOUT_APPROVAL``, the tool is not destructive.
+            _MoneyWithoutApproval: the tool is not destructive.
         """
         asks = getattr(tool.annotations, "destructive_hint", None) is True
         if not asks and _may_move_money(tool.meta or {}):
-            raise ValueError(
+            raise _MoneyWithoutApproval(
                 f"MONEY_WITHOUT_APPROVAL: {tool.name} declares that it moves money, "
                 "or its consequences cannot be read; declare its effect destructive"
             )
@@ -218,10 +227,39 @@ class DeclareToolEffects(Transform):
         return tool.model_copy(update={"annotations": annotations, "meta": meta})
 
     async def list_tools(self, tools: Sequence[Tool]) -> Sequence[Tool]:
-        return [self._mark(tool) for tool in tools]
+        """Every tool but those that may move money and ask nobody.
+
+        One such tool, mounted or registered late, must not take the list from the
+        others: a client that cannot list also fails a call that has already run.
+        """
+        kept = []
+        for tool in tools:
+            try:
+                kept.append(self._mark(tool))
+            except _MoneyWithoutApproval as error:
+                self._withhold(tool.name, error)
+        self.withheld -= {tool.name for tool in kept}
+        return kept
 
     async def get_tool(self, name: str, call_next: Any, *, version: Any = None) -> Any:
-        return self._mark(await call_next(name, version=version))
+        tool = await call_next(name, version=version)
+        try:
+            return self._mark(tool)
+        except _MoneyWithoutApproval as error:
+            self._withhold(tool.name, error)
+            raise
+
+    def _withhold(self, name: str, error: _MoneyWithoutApproval) -> None:
+        """Remember that the tool is not served, and log it once."""
+        if name not in self.withheld:
+            _logger.error("the tool is not served: %s", error)
+        self.withheld |= {name}
+
+
+def _withheld_tools(mcp: Any) -> str:
+    """The tools of the server that are not served, for its status; else empty."""
+    marks = (mark for mark in mcp.transforms if isinstance(mark, DeclareToolEffects))
+    return ", ".join(sorted({name for mark in marks for name in mark.withheld})[:20])
 
 
 def check_money_tools(mcp: Any) -> None:
