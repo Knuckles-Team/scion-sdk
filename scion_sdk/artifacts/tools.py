@@ -17,10 +17,10 @@ from scion_sdk.artifacts.tool_facts import (
     _facts,
     _tool_body,
 )
-from scion_sdk.artifacts.tool_labels import stated_effect, tool_labels
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.fingerprints import tool_fingerprint
 from scion_sdk.manifest.tool_schema import read_field
+from scion_sdk.mcp.tool_labels import stated_effect, tool_labels
 from scion_sdk.ports.errors import MalformedArtifactError
 from scion_sdk.ports.session import McpSession
 

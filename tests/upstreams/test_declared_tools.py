@@ -12,6 +12,7 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.providers import Provider
 from fastmcp.tools import FunctionTool
+from fastmcp.tools import Tool as ServedTool
 from mcp_types import Tool
 from upstream_fixtures import clean_upstream_env, fixture_decl, startup_marker
 
@@ -297,7 +298,7 @@ async def test_an_upstream_of_a_principal_is_listed_and_waits_for_its_call(
 async def test_a_group_of_an_agent_holds_the_declared_tools(tmp_path: Path) -> None:
     server: FastMCP[Any] = FastMCP("groups")
     decl = fixture_decl("alpha", **_dirs(tmp_path))
-    state_tools(server, decl, (Tool(name="save", input_schema={"type": "object"}),))
+    state_tools(server, decl, (ServedTool(name="save", parameters={"type": "object"}),))
     server.add_transform(DeclareToolEffects({"alpha_save": "read"}))
     served = _served_tools(server)
     assert set(served) == {"alpha_save"}

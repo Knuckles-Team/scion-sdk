@@ -41,7 +41,6 @@ from fastmcp.tools.function_tool import FunctionTool
 from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent
 
-from scion_sdk.artifacts.tool_labels import NOT_DECLARED, tool_labels
 from scion_sdk.config import setting
 from scion_sdk.error_text import client_text
 from scion_sdk.identity import ANONYMOUS_ACTOR, ActorType, current_actor
@@ -102,6 +101,7 @@ from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
 from scion_sdk.mcp.returned_refusals import marked
+from scion_sdk.mcp.tool_labels import NOT_DECLARED, tool_labels
 from scion_sdk.privacy import sanitize_tool_response
 
 __all__ = [

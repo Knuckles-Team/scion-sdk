@@ -509,6 +509,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T475 [US1] SCION-CONNECTOR-CONTROL-R966 A path is built from a template and values, one segment each.
 - [ ] T476 [US1] SCION-CONNECTOR-CONTROL-R967 A served call that ran has a result, whatever the shape of its answer.
 - [x] T549 [US1] SCION-CONNECTOR-CONTROL-R967.1 A returned refusal or failure carries the error mark.
+- [ ] T556 [US1] SCION-CONNECTOR-CONTROL-R967.2 Refuse an answer that claims an effect the tool cannot have.
 - [ ] T477 [US1] SCION-CONNECTOR-CONTROL-R969 A tool's calls to its own server belong to the client's call.
 - [ ] T478 [US1] SCION-CONNECTOR-CONTROL-R970 A running connector serves the blueprint of each of its prompts.
 - [ ] T485 [US1] SCION-CONNECTOR-CONTROL-R971 Refuse a `params_json` key that repeats a typed argument.
@@ -645,7 +646,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T408 [US1] SCION-CONNECTOR-CONTROL-R960.7 Refuse a connector with a declaration file and an unknown verb in the check; bind `tests/connector_builder/test_verb_trace.py::test_an_unknown_verb_of_a_declared_connector_fails_the_check_and_not_the_start` (planned).
 - [ ] T402 [US1] SCION-CONNECTOR-CONTROL-R960.8 Name each unresolved tool with file, line and reason and serve it with the question; bind `tests/connector_builder/test_verb_trace.py::test_the_check_names_each_unresolved_tool_with_line_and_reason` (planned).
 - [ ] T403 [US1] SCION-CONNECTOR-CONTROL-R960.9 Describe vendor library methods once in the SDK with evidence and digest; bind `tests/test_library_effects.py::test_one_entry_resolves_every_tool_of_two_connectors` (planned).
-- [ ] T492 [US1] SCION-CONNECTOR-CONTROL-R960.12 State the verbs with a tool of the build, by one rule, and refuse a read without the rule's answer or a valid review; bind `tests/connector_builder/test_verb_trace.py::test_a_verb_is_followed_through_the_calls_of_the_client`.
+- [x] T557 [US1] SCION-CONNECTOR-CONTROL-R960.12 State the verbs with a tool of the build, by one rule, and refuse a read without the rule's answer or a valid review; bind `tests/connector_builder/test_verb_trace.py::test_a_verb_is_followed_through_the_calls_of_the_client`.
 - [ ] T430 [US1] SCION-CONNECTOR-CONTROL-R960.10 Every reader of an operation's effect uses the one verb derivation.
 - [ ] T431 [US1] SCION-CONNECTOR-CONTROL-R960.11 The effect machine is proven on the served path.
 - [x] T432 [US1] SCION-CONNECTOR-CONTROL-R961.1 The agent coverage of a connector is a pure function of its finished pack.

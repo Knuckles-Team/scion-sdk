@@ -113,7 +113,7 @@ async def test_transport_wires_endpoint_pacing_without_changing_default(
     monkeypatch: pytest.MonkeyPatch, interval: float
 ) -> None:
     client = _ContextClient()
-    monkeypatch.setattr(mcp_transport, "_client", lambda _endpoint, _feed: client)
+    monkeypatch.setattr(mcp_transport, "_client", lambda *_: client)
 
     endpoint = TransportEndpoint(in_process=object(), mcp_min_interval_seconds=interval)
     async with mcp_transport.McpTransport().session(endpoint) as session:

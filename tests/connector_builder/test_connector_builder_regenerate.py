@@ -721,7 +721,7 @@ def _runner_brief() -> dict[str, object]:
                 "args": ["--junitxml=results.xml"],
                 "binary": "check",
                 "report": {"format": "junit", "file": "results.xml"},
-                "record": {"class": "ModelCard", "parent": "Document"},
+                "record": {"class": "SuiteResult", "parent": "Observation"},
             },
             {
                 "name": "run_json_suite",
@@ -735,10 +735,13 @@ def _runner_brief() -> dict[str, object]:
                     "name": "id",
                     "status": "outcome",
                 },
-                "record": {"class": "ModelCard", "parent": "Document"},
+                "record": {"class": "SuiteResult", "parent": "Observation"},
             },
         ],
     }
+    # The report of a run is a result, and not the document of the other sample.
+    joins = json.dumps(brief["joins"]).replace("ModelCard", "SuiteResult")
+    brief["joins"] = json.loads(joins.replace("core:Document", "core:Observation"))
     return brief
 
 
