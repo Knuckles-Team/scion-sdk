@@ -9,6 +9,7 @@ depend on the compression.
 
 from __future__ import annotations
 
+import configparser
 import gzip
 import hashlib
 import io
@@ -23,6 +24,7 @@ from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
+from scion_sdk.connector_identity import CONNECTOR_ENTRY_POINT_GROUP
 from scion_sdk.pack_place import MAX_FILE_BYTES, PACK_FILE, PACK_URI
 from scion_sdk.ports.sink import CapturedConnectorPack
 
@@ -170,11 +172,34 @@ def read_pack_file(packed: bytes) -> bytes:
     return document
 
 
+def _declared_connectors(archive: zipfile.ZipFile) -> list[str]:
+    """The names of the connectors that a wheel declares."""
+    declared = configparser.ConfigParser(delimiters=("=",), interpolation=None)
+    declared.optionxform = str  # type: ignore[assignment,method-assign]
+    for name in archive.namelist():
+        if name.endswith(".dist-info/entry_points.txt") and name.count("/") == 1:
+            declared.read_string(archive.read(name).decode("utf-8"))
+    group = CONNECTOR_ENTRY_POINT_GROUP
+    return list(declared[group]) if group in declared else []
+
+
+def _require_owner(document: bytes, declared: Sequence[str]) -> None:
+    """The digest proves the bytes and not whose they are, so the wheel has to say it."""
+    connector = read_pack_document(document).pack.connector
+    if connector not in declared:
+        raise DeliveredPackError(
+            "PACK_OWNER_MISMATCH",
+            f"the pack is of {connector!r}, the wheel declares {list(declared)}",
+        )
+
+
 def wheel_pack_document(wheel: Path) -> bytes | None:
     """The document in a wheel; ``None`` when the wheel brings no pack.
 
     Raises:
-        DeliveredPackError: ``PACK_INVALID`` or ``PACK_TOO_LARGE``.
+        DeliveredPackError: ``PACK_INVALID``, ``PACK_TOO_LARGE``, or
+            ``PACK_OWNER_MISMATCH`` for the pack of a connector that the wheel does
+            not declare.
     """
     try:
         with zipfile.ZipFile(wheel) as archive:
@@ -189,8 +214,16 @@ def wheel_pack_document(wheel: Path) -> bytes | None:
                 raise DeliveredPackError("PACK_INVALID", "the wheel holds two packs")
             if found[0].file_size > MAX_FILE_BYTES:
                 raise DeliveredPackError("PACK_TOO_LARGE", f"{found[0].file_size}")
-            return read_pack_file(archive.read(found[0]))
-    except (OSError, zipfile.BadZipFile, zlib.error):
+            document = read_pack_file(archive.read(found[0]))
+            _require_owner(document, _declared_connectors(archive))
+            return document
+    except (
+        OSError,
+        UnicodeDecodeError,
+        configparser.Error,
+        zipfile.BadZipFile,
+        zlib.error,
+    ):
         raise DeliveredPackError("PACK_INVALID", "the wheel is unreadable") from None
 
 

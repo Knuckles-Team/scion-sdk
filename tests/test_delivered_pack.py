@@ -174,8 +174,14 @@ async def test_the_pack_of_a_wheel_gives_the_entries_of_its_release_record(
     delivered = await _pack()
     document = pack_document(delivered)
 
-    def wheel(name: str, *files: str) -> Path:
+    def wheel(name: str, *files: str, owner: str = "demo-mcp") -> Path:
         with zipfile.ZipFile(tmp_path / name, "w") as archive:
+            archive.writestr(
+                "democonn-1.0.0.dist-info/entry_points.txt",
+                f"[scion_sdk.connector]\n{owner} = democonn:connector\n"
+                if owner
+                else "",
+            )
             for file in files:
                 archive.writestr(file, pack_file(document))
         return tmp_path / name
@@ -189,6 +195,12 @@ async def test_the_pack_of_a_wheel_gives_the_entries_of_its_release_record(
     assert wheel_pack_pins(wheel("none.whl", "democonn/__init__.py")) == ()
     with pytest.raises(DeliveredPackError, match="two packs"):
         wheel_pack_document(wheel("two.whl", f"a/{PACK_FILE}", f"b/{PACK_FILE}"))
+    # The digest proves the bytes; only the wheel says whose pack may lie in it.
+    for owner in ("other-mcp", ""):
+        foreign = wheel("foreign.whl", f"democonn/{PACK_FILE}", owner=owner)
+        for read in (wheel_pack_document, wheel_pack_pins):
+            with pytest.raises(DeliveredPackError, match="PACK_OWNER_MISMATCH"):
+                read(foreign)
 
 
 async def test_the_running_connector_serves_the_file_and_no_pack_holds_it(
