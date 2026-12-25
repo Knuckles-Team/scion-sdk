@@ -190,6 +190,19 @@ def test_a_connector_with_a_money_tool_that_asks_nobody_does_not_start(
         check_startup(resolve_connector("democonn"))
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R994.4")
+def test_a_connector_with_a_tool_that_confirms_itself_does_not_start(
+    democonn, monkeypatch
+) -> None:
+    @tool(name="demo_wipe", annotations={"destructiveHint": True})
+    def wipe(confirm: bool = False) -> str:
+        """Remove all."""
+        return "gone" if confirm else "pass confirm=true"
+
+    with pytest.raises(ValueError, match=r"SELF_CONFIRMED demo_wipe\.confirm"):
+        _server(monkeypatch, Connector(inline_tools=(wipe,)))
+
+
 # --- routes and readiness -------------------------------------------------------------------------
 async def _version(_request: Request) -> Response:
     return PlainTextResponse("v")
