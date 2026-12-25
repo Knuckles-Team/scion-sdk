@@ -32,8 +32,11 @@ operator enablement plus an approval that the serving gate redeemed. HTTP reques
 bounds and exactly one attempt, including PUT and DELETE. Transport uncertainty
 never triggers an automatic write retry.
 
-Every write is listed as destructive, so the gate asks for an approval of exactly this
-call. An answer of the client is no approval. Test one refused and one approved write.
+A DELETE is destructive and asks for an approval of exactly this call. A POST, PUT or
+PATCH has no stated effect, so it asks too, until a person states it as a plain write:
+`EFFECTS` says `write` and `PLAIN_WRITES` says in half a sentence why nothing is lost.
+Such a write runs without a question. An answer of the client is no approval. Test one
+refused, one approved and, where one is stated, one plain write.
 
 HTTP to a non-loopback provider, and credential-bearing HTTP even on loopback,
 is refused by default. An operator may set the
@@ -225,10 +228,10 @@ The factory builds the real client with the supplied MockTransport; the MCP
 adapter binds that client to the actual native registered tool. Both surfaces
 must issue exactly one expected request. Missing fixtures, blocked dispatch,
 validation errors or MCP errors fail the check. Keep schema validation,
-credential requirements and confirmation enabled; no production policy patching.
+credential requirements and approvals enabled; no production policy patching.
 
 Run authorization/refusal fixtures separately. A protocol unable to complete a
-required confirmation is a remaining MCP acceptance blocker, not evidence of a
+required approval is a remaining MCP acceptance blocker, not evidence of a
 successful write. Mocked coverage never certifies live endpoints. Record live
 verification separately and call only operations authorized for that check.
 

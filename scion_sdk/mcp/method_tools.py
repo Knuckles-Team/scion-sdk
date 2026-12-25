@@ -37,10 +37,12 @@ from functools import partial
 from types import UnionType
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
+from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp._method_introspect import (
     CONTRADICTED,
+    NOT_STATED,
     OPERATION_TAG,
     READ_VERBS,
     VERB_CHOSEN,
@@ -54,6 +56,7 @@ from scion_sdk.mcp._method_introspect import (
     _tool_name,
     operation_tool_names,
     operation_verb,
+    operation_words,
     resolve_verb,
     top_package,
 )
@@ -68,10 +71,18 @@ from scion_sdk.mcp.consequences import stated_row
 from scion_sdk.mcp.declared_effects import (
     CONSEQUENCES_META_KEY,
     calling_package,
+    declared_consequences,
     declared_effects,
     declared_verb_arguments,
 )
 from scion_sdk.mcp.destructive import is_declared_destructive
+from scion_sdk.mcp.plain_writes import (
+    WRITE_CODES,
+    WRITE_NOT_STATED,
+    closed,
+    plain_writes,
+    settled_write,
+)
 from scion_sdk.mcp.secret_arguments import plain_arguments_meta, secret_arguments_meta
 from scion_sdk.mcp.secret_redaction import VENDOR_OUTPUT_META_KEY
 
@@ -100,7 +111,7 @@ DECLARED_BELOW_VERB = "EFFECT_DECLARED_BELOW_VERB"
 #: A merge method without ``owner_approval_required``; its tool needs the approval.
 APPROVAL_FLAG_MISSING = "TOOL_APPROVAL_FLAG_MISSING"
 #: The reasons a release is refused for: a statement of the connector is wrong.
-_MISSTATED = frozenset({CONTRADICTED, DECLARED_BELOW_VERB, APPROVAL_FLAG_MISSING})
+_MISSTATED = WRITE_CODES | {CONTRADICTED, DECLARED_BELOW_VERB, APPROVAL_FLAG_MISSING}
 #: The strictest last.
 _EFFECT_ORDER = ("read", "write", "destructive")
 
@@ -108,6 +119,8 @@ _EFFECT_ORDER = ("read", "write", "destructive")
 UNRESOLVED_META_KEY = "effect_unresolved"
 #: Tool meta with the reason code of an effect that is not settled.
 UNRESOLVED_REASON_META_KEY = "effect_unresolved_reason"
+#: Tool meta that says what speaks against a stated write.
+UNRESOLVED_DOUBT_META_KEY = "scion/effectDoubt"
 #: Tag stamped on every operation tool and every compatibility action tool.
 GRANULAR_TAG = "granular"
 #: Tag stamped on every served tool, held back from a default session view.
@@ -135,7 +148,8 @@ def operation_annotations(
     GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; every other verb, and a verb nobody knows,
     changes the other system (SCION-CONNECTOR-CONTROL-R960.1). An explicit
     declaration beats the verb: a GET declared destructive is not read-only and
-    not idempotent, and a POST declared ``read`` is a read.
+    not idempotent, and a POST declared ``read`` is a read. An effect that nobody
+    states has the hints of a destructive one, so that the call asks.
     """
     effect = _effect(verb, declared_destructive, declared_effect) or "destructive"
     return ToolAnnotations(
@@ -148,10 +162,10 @@ def operation_annotations(
 
 
 def _verb_effect(verb: str | None) -> str | None:
-    """The effect of an HTTP verb; ``None`` for a verb nobody knows."""
-    if verb is None:
-        return None
-    return "read" if verb in READ_VERBS else "destructive"
+    """What an HTTP verb settles alone: a read and a DELETE, and nothing else."""
+    if verb in READ_VERBS:
+        return "read"
+    return "destructive" if verb == "DELETE" else None
 
 
 def _effect(
@@ -299,7 +313,9 @@ def _declaration_below_verb(
         return False
     if chosen or resolved.reason in (CONTRADICTED, VERB_CHOSEN, VERB_UNKNOWN):
         return True
-    return resolved.verb in WRITE_VERBS and not reasoned
+    if resolved.verb == "DELETE":
+        return not reasoned
+    return resolved.verb in WRITE_VERBS and stated == "read" and not reasoned
 
 
 def _vendor_output(
@@ -364,6 +380,21 @@ def _argument_meta(
     return meta | plain_arguments_meta(*plain, secret=secret or ())
 
 
+def _given_schema(
+    build: Callable[..., Any], operation: Mapping[str, Any]
+) -> Mapping[str, Any] | None:
+    """The input schema that the caller of this tool will see; ``None`` without types."""
+    typed, _ = build(destructive=True, writes=True)
+    if typed is None:
+        return None
+    try:
+        given = Tool.from_function(typed()).parameters
+    except (TypeError, ValueError):
+        return None
+    # A type of the signature drops a field that it does not list; a manifest does not.
+    return closed(given) if _manifest_parameters(operation) is None else given
+
+
 def _register_operation(
     mcp: Any,
     *,
@@ -377,7 +408,9 @@ def _register_operation(
     typed_returns: bool,
     instances: Any = None,
     stated: str | None = None,
+    why: str | None = None,
     consequences: list[str] | None = None,
+    named: Collection[str] = (),
     asked_about: Collection[str] = (),
 ) -> bool:
     resolved = resolve_verb(method, operation, asked_about=asked_about)
@@ -406,6 +439,33 @@ def _register_operation(
     effect = operation_effect(
         verb, declared_destructive=declared, declared_effect=stated
     )
+    vendor = _vendor_output(tool_name, method, operation, typed_returns)
+    build = partial(
+        _build_tool,
+        method_name=method_name,
+        method=method,
+        get_client=get_client,
+        operation=operation,
+        coercer=coercer,
+        returns=_json_return(method) if typed_returns and not vendor else Any,
+        instances=instances,
+        approval_required=approval_required,
+    )
+    doubt = ""
+    # A write that nobody confirmed asks: one rule, whatever verb the operation states.
+    weighs = verb in WRITE_VERBS or stated == "write"
+    if weighs and effect != "read" and not declared and reason in ("", NOT_STATED):
+        effect, reason, doubt = settled_write(
+            verb,
+            stated="destructive" if approval_required else stated,
+            why=why,
+            words=operation_words(tool_name, method, operation),
+            schema=_given_schema(build, operation)
+            if stated == "write" and why
+            else None,
+            consequences=[*(consequences or ()), *named],
+        )
+        stated = effect
     options: dict[str, Any] = {
         "name": tool_name,
         "description": _description(method, operation),
@@ -414,10 +474,13 @@ def _register_operation(
             method_name,
             verb,
             declared_destructive=declared,
-            declared_effect=stated,
+            # What nobody states has the hints of a destructive tool.
+            declared_effect=effect or "destructive",
         ),
     }
     options["meta"] = {"effect": effect}
+    if doubt:
+        options["meta"][UNRESOLVED_DOUBT_META_KEY] = doubt
     if unflagged:
         options["meta"][UNRESOLVED_META_KEY] = True
         options["meta"][UNRESOLVED_REASON_META_KEY] = APPROVAL_FLAG_MISSING
@@ -429,24 +492,12 @@ def _register_operation(
         options["meta"]["scion/readOperation"] = operation["read_operation"]
     if approval_required:
         options["meta"]["owner_approval_required"] = True
-    vendor = _vendor_output(tool_name, method, operation, typed_returns)
     if vendor:
         options["meta"][VENDOR_OUTPUT_META_KEY] = "vendor"
     if consequences is not None:
         options["meta"][CONSEQUENCES_META_KEY] = consequences
     options["meta"] |= _argument_meta(tool_name, method, operation)
-    tools = _build_tool(
-        method_name=method_name,
-        method=method,
-        get_client=get_client,
-        operation=operation,
-        destructive=effect in (None, "destructive"),
-        writes=effect != "read",
-        coercer=coercer,
-        returns=_json_return(method) if typed_returns and not vendor else Any,
-        instances=instances,
-        approval_required=approval_required,
-    )
+    tools = build(destructive=effect in (None, "destructive"), writes=effect != "read")
     return _register_tool(mcp, options, tools)
 
 
@@ -501,9 +552,14 @@ def register_method_tools(
             stated[name] = max(
                 stated.get(name, effect), effect, key=_EFFECT_ORDER.index
             )
+    reasons: dict[str, str] = {}
+    named: dict[str, list[str]] = {}
     asked_about: dict[str, frozenset[str]] = {}
     for package in filter(None, packages):
         asked_about |= declared_verb_arguments(package)
+        reasons |= plain_writes(package)
+        for tool, consequences in declared_consequences(package).items():
+            named[tool] = [*named.get(tool, ()), *consequences]
     registered: list[str] = []
     for method_name in owners:
         operation = operations.get(method_name, {})
@@ -522,12 +578,14 @@ def register_method_tools(
             typed_returns=result_coercer is None,
             instances=instances,
             stated=stated.get(tool_name),
+            why=reasons.get(tool_name),
             consequences=stated_row(
                 packages[0] or packages[1],
                 client_cls,
                 getattr(client_cls, method_name),
                 operation,
             ),
+            named=named.get(tool_name, ()),
             asked_about=asked_about.get(tool_name, ()),
         )
         if not typed:
@@ -566,7 +624,20 @@ def _warn_unresolved(mcp: Any, names: list[str]) -> None:
             len(misstated),
             ", ".join(f"{name} ({code})" for name, code in misstated.items()),
         )
-    unknown = sorted(str(tool.name) for tool in marked if tool.name not in misstated)
+    left = {
+        str(tool.name): (tool.meta or {}).get(UNRESOLVED_REASON_META_KEY)
+        for tool in marked
+        if tool.name not in misstated
+    }
+    writes = sorted(name for name, code in left.items() if code == WRITE_NOT_STATED)
+    if writes:
+        logger.warning(
+            "%d operation tool(s) change something and nobody states that they only "
+            "write, so each call asks: %s",
+            len(writes),
+            ", ".join(writes),
+        )
+    unknown = sorted(left.keys() - set(writes))
     if unknown:
         logger.warning(
             "%d operation tool(s) do not state their HTTP method and ask before each "

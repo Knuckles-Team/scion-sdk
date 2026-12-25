@@ -210,6 +210,25 @@ def resolve_verb(
     return OperationVerb(verb)
 
 
+def operation_words(
+    tool_name: str, method: Callable[..., Any], operation: Mapping[str, Any]
+) -> list[str]:
+    """What an operation says about itself: names, addresses and its first sentence."""
+    text = inspect.getdoc(method) or ""
+    summary = str(operation.get("summary") or "")
+    addresses = [line for line in text.splitlines() if re.search(r"(^|\s)/\S", line)]
+    said = [tool_name, method.__name__, summary, text.partition(".")[0], *addresses]
+    said += [str(operation.get(key) or "") for key in ("http", "path")]
+    try:
+        source = inspect.getsource(method)
+    except (OSError, TypeError):
+        source = "override"
+    if re.search(r"method.?override", source, re.IGNORECASE):
+        # A header by which one method carries another one.
+        said.append("override")
+    return said
+
+
 def _strictness(verb: str) -> int:
     if verb in WRITE_VERBS:
         return WRITE_VERBS.index(verb)

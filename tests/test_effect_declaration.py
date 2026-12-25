@@ -42,7 +42,7 @@ def test_the_effect_name_tokens_are_destructive(name: str) -> None:
 def test_the_operation_effect_is_stated_only_when_exact() -> None:
     assert operation_effect("GET") == "read"
     assert operation_effect("DELETE") == "destructive"
-    assert operation_effect("POST") == "destructive"
+    assert operation_effect("POST") is None, "the verb alone does not settle a write"
     assert operation_effect("POST", declared_effect="read") == "read"
     assert operation_effect("GET", declared_destructive=True) == "destructive"
     assert operation_effect(None) is None

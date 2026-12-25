@@ -22,7 +22,8 @@ from .upstreams import UPSTREAMS
 connector = Connector(
     instructions=(
         "Operate {Display} through its provider tools, served as {short_snake}_<tool>. "
-        "Read before you change. Every write asks for approval first."
+        "Read before you change. A tool asks for approval "
+        "unless its effect is stated as a read or a plain write."
     ),
     upstreams=UPSTREAMS,
     extra_registrations=(register_governance,),
@@ -167,8 +168,9 @@ ROLES = (
 
 GOVERNANCE = """\"\"\"Governance on every served {Display} tool: refusals, approval, scope and audit.
 
-Every call passes this middleware before the upstream. A write needs approval
-through the SDK confirmation; an unapproved write sends nothing upstream. A
+Every call passes this middleware before the upstream. A tool that is
+destructive, or whose effect nobody states, needs an approval that the gate
+redeemed; without it nothing is sent upstream. A stated plain write runs. A
 call that names a scope outside the allow list is refused before any request.
 Failures return a typed code, never a raw exception. Every write is audited
 without the credential.
@@ -186,8 +188,8 @@ from fastmcp.tools import ToolResult
 from pydantic import BaseModel
 from scion_sdk.approved_call import gate_admitted
 from scion_sdk.config import setting
-from scion_sdk.mcp.ask_first import AskFirst
 from scion_sdk.mcp.dispatch_lookup import dispatched_tool, unknown_tool
+from scion_sdk.tool_labels import needs_approval
 
 from .upstreams import NAMESPACE
 
@@ -320,13 +322,12 @@ class GovernanceMiddleware(Middleware):
                     SCOPE_NOT_ALLOWED, f"{{argument}} is outside {{ALLOWED_SCOPES_SETTING}}"
                 )
         write = is_write(name, getattr(tool, "annotations", None))
-        approval = None
-        if write:
-            # The serving gate redeemed it for this tool and these arguments. What the
-            # client answers to a question is no approval.
-            if not gate_admitted():
-                return _refusal(WRITE_NOT_APPROVED, f"{{name}} needs approval")
-            approval = "redeemed"
+        # A write that the effect table states runs by the ordinary rules. A destructive
+        # one, and one that nobody has stated, needs the approval that the serving gate
+        # redeemed; what the client answers to a question is none.
+        if (write if tool is None else needs_approval(tool)) and not gate_admitted():
+            return _refusal(WRITE_NOT_APPROVED, f"{{name}} needs approval")
+        approval = "redeemed" if gate_admitted() else None
         try:
             result = await call_next(context)
         except Exception as error:
@@ -356,7 +357,6 @@ def register_governance(ctx: Any) -> None:
     \"\"\"Install the governance middleware on the connector's server.\"\"\"
     server = ctx.server
     server.add_middleware(GovernanceMiddleware())
-    server.add_transform(AskFirst(is_write))
 
     @server.tool(name="connector_refusal_codes", annotations={{"readOnlyHint": True}})
     def refusal_codes() -> RefusalContract:

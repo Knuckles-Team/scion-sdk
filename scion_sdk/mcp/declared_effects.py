@@ -22,6 +22,7 @@ from mcp.types import ToolAnnotations
 from scion_sdk.mcp._method_introspect import OPERATION_TAG
 from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.tool_labels import declares_destructive, needs_approval
+from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
     "CONSEQUENCE_VALUES",
@@ -220,6 +221,20 @@ def without_a_false_read(tool: Any) -> Any:
     return tool.model_copy(update={"annotations": annotations})
 
 
+def _with_a_consequence(tool: Any) -> Any:
+    """An operation tool with a named consequence: it is no plain write (R960.15)."""
+    from scion_sdk.mcp.plain_writes import WRITE_NOT_STATED
+
+    meta = dict(tool.meta or {})
+    open_write = meta.get("effect_unresolved_reason") == WRITE_NOT_STATED
+    if meta.get("effect") != "write" and not open_write:
+        return tool
+    meta["effect"] = "destructive"
+    meta.pop("effect_unresolved", None)
+    meta.pop("effect_unresolved_reason", None)
+    return tool.model_copy(update={"meta": meta})
+
+
 class DeclareToolEffects(Transform):
     """Serves each declared tool with the annotations and metadata its effect states."""
 
@@ -288,12 +303,21 @@ class DeclareToolEffects(Transform):
                 named = sorted({*held, *named})
             meta = {**(tool.meta or {}), CONSEQUENCES_META_KEY: named}
             tool = tool.model_copy(update={"meta": meta})
+            if named and OPERATION_TAG in (tool.tags or ()):
+                tool = _with_a_consequence(tool)
         effect = self._effects.get(tool.name)
         if effect is None:
             return tool
         if effect != "destructive" and OPERATION_TAG in (tool.tags or ()):
             # Registration weighed this declaration against the stated verb.
             return tool
+        if effect == "write" and UPSTREAM_META_KEY in (tool.meta or {}):
+            effect, open_because = self._weighed(tool)
+            if effect is None:
+                # The hints of a proxied tool ask already.
+                return tool.model_copy(
+                    update={"meta": {**(tool.meta or {}), **open_because}}
+                )
         title = getattr(tool.annotations, "title", None)
         annotations = ToolAnnotations(
             title=title,
@@ -304,6 +328,23 @@ class DeclareToolEffects(Transform):
         )
         meta = {**(tool.meta or {}), "effect": effect}
         return tool.model_copy(update={"annotations": annotations, "meta": meta})
+
+    def _weighed(self, tool: Any) -> tuple[str | None, dict[str, Any]]:
+        """Whether a tool of an upstream that is stated as a write is a plain one."""
+        # The rule reads the tables of this module.
+        from scion_sdk.mcp.plain_writes import plain_writes, settled_write
+
+        meta = tool.meta or {}
+        effect, code, doubt = settled_write(
+            None,
+            stated="write",
+            why=plain_writes(self._package).get(tool.name) if self._package else None,
+            words=[tool.name, (tool.description or "").partition(".")[0]],
+            schema=tool.parameters,
+            consequences=meta.get(CONSEQUENCES_META_KEY),
+        )
+        found = {"effect_unresolved": True, "effect_unresolved_reason": code}
+        return effect, {**found, "scion/effectDoubt": doubt} if doubt else found
 
     async def list_tools(self, tools: Sequence[Tool]) -> Sequence[Tool]:
         """The tools as :meth:`settle` leaves them."""

@@ -89,9 +89,7 @@ async def _served(
         return {tool.name: tool for tool in await client.list_tools()}
 
 
-async def test_every_write_verb_is_served_destructive_and_every_read_verb_read_only() -> (
-    None
-):
+async def test_every_write_verb_asks_and_every_read_verb_is_read_only() -> None:
     verbs = (*_READS, *_WRITES)
     tools = await _served(_client(**{f"op_{verb.lower()}": verb for verb in verbs}))
     for verb in verbs:
@@ -100,7 +98,9 @@ async def test_every_write_verb_is_served_destructive_and_every_read_verb_read_o
         read = verb in _READS
         served = (hints.read_only_hint, hints.destructive_hint, hints.idempotent_hint)
         assert served == ((True, False, True) if read else (False, True, None)), verb
-        assert tool.meta["effect"] == ("read" if read else "destructive")
+        known = "read" if read else "destructive" if verb == "DELETE" else None
+        assert tool.meta.get("effect") == known, verb
+        assert tool.meta.get("effect_unresolved", False) is (known is None)
         assert "confirm" not in tool.input_schema["properties"]
 
 
@@ -110,7 +110,7 @@ async def test_name_tokens_never_classify_an_operation_tool() -> None:
         _client(**dict.fromkeys(reads, "GET"), list_items="POST", get_token="POST")
     )
     assert {tools[f"t_{name}"].meta["effect"] for name in reads} == {"read"}
-    assert tools["t_list_items"].meta["effect"] == "destructive"
+    assert tools["t_list_items"].meta["effect_unresolved"] is True
     assert tools["t_get_token"].annotations.destructive_hint is True
 
 
@@ -133,7 +133,7 @@ async def test_a_declared_destructive_get_stays_destructive_and_refuses_a_second
     api.__module__ = "effects_probe.api"
     tools = await _served(api)
     assert tools["t_start"].meta["effect"] == "destructive"
-    assert tools["t_add"].meta["effect"] == "destructive"
+    assert "effect" not in tools["t_add"].meta or not tools["t_add"].meta["effect"]
     contracts["t_start"] = "read"
     with pytest.raises(ValueError, match="declared destructive"):
         await _served(api)
@@ -263,7 +263,7 @@ async def test_a_doubtful_statement_is_never_a_read_and_the_call_asks(
 # spec: SCION-CONNECTOR-CONTROL-R960.6
 @pytest.mark.parametrize("effect", ["read", "write"])
 @pytest.mark.parametrize("verb", _WRITES)
-async def test_a_declaration_never_lowers_a_stated_write(
+async def test_a_declaration_without_a_reason_never_lowers_a_stated_write(
     verb: str, effect: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     api = _client(ran=verb)
@@ -271,9 +271,11 @@ async def test_a_declaration_never_lowers_a_stated_write(
     _contracts(monkeypatch, t_ran=effect)
     tool = (await _served(api))["t_ran"]
     assert tool.annotations.destructive_hint is True
-    assert tool.meta["effect"] == "destructive"
-    assert tool.meta["effect_unresolved_reason"] == "EFFECT_DECLARED_BELOW_VERB"
-    assert misstated_tools([tool]) == {"t_ran": "EFFECT_DECLARED_BELOW_VERB"}
+    below = effect == "read" or verb == "DELETE"
+    code = DECLARED_BELOW_VERB if below else "EFFECT_WRITE_NEEDS_REASON"
+    assert tool.meta.get("effect") == ("destructive" if verb == "DELETE" else None)
+    assert tool.meta["effect_unresolved_reason"] == code
+    assert misstated_tools([tool]) == {"t_ran": code}
     assert await _asks(api, "ran", {})
 
 
@@ -318,7 +320,7 @@ async def test_a_post_reads_only_with_its_reason_and_never_over_a_doubt() -> Non
     assert (tool.meta["effect"], tool.annotations.read_only_hint) == ("read", True)
     doubt = {**reason, "method": "ran", "http": "POST"}
     tool = (await _served(api, [doubt]))["t_ran"]
-    assert tool.meta["effect"] == "destructive"
+    assert tool.meta.get("effect") is None
     assert tool.meta["effect_unresolved_reason"] == "EFFECT_VERB_CONTRADICTED"
     assert await _asks(api, "ran", {}, [doubt])
 

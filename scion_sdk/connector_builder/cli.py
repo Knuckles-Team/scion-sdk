@@ -168,6 +168,7 @@ def _check(args: argparse.Namespace) -> int:
     failed = check_commands(repo.resolve(), _connector_python(repo.resolve()))
     # Needs the mcp extra; the command line itself loads without it.
     from scion_sdk.mcp.method_tools import APPROVAL_FLAG_MISSING, misstated_tools
+    from scion_sdk.mcp.plain_writes import WRITE_DOUBTED, WRITE_NEEDS_REASON
 
     # The server starts with such a tool and asks before each call; a release does not.
     misstated = misstated_tools(served_tools(package))
@@ -176,9 +177,14 @@ def _check(args: argparse.Namespace) -> int:
         cure = (
             "state its HTTP method, or owner_approval_required when it merges"
             if code == APPROVAL_FLAG_MISSING
+            else "a person says in PLAIN_WRITES why nothing is lost, or it states no write"
+            if code == WRITE_NEEDS_REASON
+            else "it can do more than write; take the statement out"
+            if code == WRITE_DOUBTED
             else "it states two different effects; keep the right one"
         )
         print(f"  {code}: {tool}: {cure}")
+    _tell_who_asks(package)
     judged = verb_statements.judged_operations(package, sign_in=_sign_in(repo))
     unreviewed = _unreviewed(package, judged)
     print(f"reviewed reads: {'passed' if not unreviewed else 'FAILED'}")
@@ -206,6 +212,17 @@ def _check(args: argparse.Namespace) -> int:
         output = dict(failed).get(name)
         print(f"{name}: passed" if output is None else f"{name}: FAILED\n{output}")
     return 1 if failed or misstated or unreviewed or unproven or wrong else 0
+
+
+def _tell_who_asks(package: str) -> None:
+    """How many tools ask for each reason, and the name of each that nobody stated."""
+    from scion_sdk.testing.asking_tools import asking_tools
+
+    for reason, names in asking_tools(served_tools(package)).items():
+        print(f"asks, {reason}: {len(names)}")
+        if reason == "unstated":
+            for name in names:
+                print(f"  {name}")
 
 
 def _importable(repo: Path) -> None:

@@ -98,6 +98,8 @@ class Move:
     #: Reads that a person declared and the source does not prove.
     declared: dict[str, str] = field(default_factory=dict)
     decide: list[str] = field(default_factory=list)
+    #: Tools that change something and ask until a person states their effect.
+    unstated: list[str] = field(default_factory=list)
     #: Tools proven to push their own records only; they ask no question.
     settled: list[str] = field(default_factory=list)
 
@@ -109,6 +111,7 @@ class Move:
             "declared as a read, not proven": [
                 f"{k}: {v}" for k, v in self.declared.items()
             ],
+            "asks, effect not stated": self.unstated,
             "only ingest, proven": self.settled,
             "to decide": self.decide,
         }
@@ -405,16 +408,22 @@ def _state_effects(
             asks.pop(name, None)
             for part in (move.doubtful, move.declared):
                 part.pop(name, None)
-        move.doubtful = dict(sorted((move.doubtful | passed_on | asks).items()))
-        # A write needs a declaration of its own; its verb alone is none.
-        writes = {
+        # Whether a POST, PUT or PATCH only writes is a person's statement: this command
+        # makes none, so such a tool stays without an effect and asks (R960.15).
+        changing = {
             each.tool
             for each in found
-            if each.stated in WRITE_VERBS and not each.declared and each.tool not in own
+            if each.stated in WRITE_VERBS and not each.declared
+        }
+        deletes = {each.tool for each in found if each.stated == "DELETE"}
+        move.unstated = sorted(changing - deletes - set(own))
+        doubtful = move.doubtful | passed_on | asks
+        move.doubtful = {
+            name: why for name, why in sorted(doubtful.items()) if name not in changing
         }
         new = {
             name: "destructive"
-            for name in sorted(asks.keys() | writes)
+            for name in sorted(asks.keys() - changing)
             if name in tools
         }
         _declare(repo, package, new, move)

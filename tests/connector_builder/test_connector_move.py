@@ -108,7 +108,9 @@ def test_a_move_states_what_is_proven_and_asks_for_the_rest(checkout: Path) -> N
     assert "demo_restart_get" in move.doubtful
     assert "demo_get_item" not in move.doubtful
     effects = table.partition("EFFECTS")[2]
-    assert "demo_restart_get" in effects and "demo_drop_item" in effects
+    assert "demo_restart_get" in effects
+    # Its method, DELETE, is stated and settles the effect alone.
+    assert "demo_drop_item" not in effects and "DELETE /items/{ident}" in client
     assert "demo_get_item" not in effects
 
 
@@ -251,6 +253,7 @@ def test_a_report_counts_each_part() -> None:
         "asks, not proven to read: 1",
         "  t: why",
         "declared as a read, not proven: 0",
+        "asks, effect not stated: 0",
         "only ingest, proven: 0",
         "to decide: 0",
     ]

@@ -56,11 +56,14 @@ def require_origin(base_url, *, credential_scheme, allow_plaintext):
         raise ValueError("Credential-bearing plaintext HTTP requires explicit opt-in")
 
 
-async def confirm_write(operation, arguments, client):
+async def confirm_write(operation, effect, arguments, client):
+    """Refuse a write that is not enabled, and one that needs an approval and has none."""
     if operation["read_only"]:
         return None
     if not client.allow_writes:
         raise PermissionError("Writes require explicit operator enablement")
+    if effect == "write":
+        return None
     confirmation = await confirm_this_call(
         get_context(), operation["action"], arguments
     )

@@ -156,7 +156,8 @@ meta = {VOUCHER_META_KEY: issue_voucher(key, connector="demo-mcp", tool=tool, ..
   call does: a tool has no `confirm`. The answer of a client to a question is no approval
   either. In an approved call a tool can still ask about something it found. The answer continues the accepted call once, also after the lifetime of the
   voucher.
-- A tool that states no effect needs an approval like a destructive one.
+- A tool that states no effect needs an approval like a destructive one. A server with a
+  tool that takes its approval as an argument does not start.
 - A tool gets the voucher neither as an argument nor in its request `_meta`. No upstream
   gets it, and it is never logged. The raw body of the HTTP request and private fields of
   the server library still hold it; it is used up before the tool runs.
@@ -226,7 +227,7 @@ lazy `find` and load. The SDK tags every tool `gated`, and the gateway reveals i
 | Name | `<prefix>_<method>`; `prefix` is `tool_prefix` or the service name without `-mcp`/`-agent`/`-api`/`-server` |
 | Input schema | the OpenAPI operation manifest (`manifest=`), else the method signature and type hints |
 | Description | the manifest summary, else the docstring |
-| Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; POST, PUT, PATCH and DELETE are destructive and ask before they run. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
+| Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; DELETE is destructive; POST, PUT and PATCH ask until `EFFECTS` says `write` and `PLAIN_WRITES` says why nothing is lost. Neither holds for an operation that can end, send, pay, give access or take any field. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
 
 ### Move to a new SDK
 

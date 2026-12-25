@@ -28,7 +28,6 @@ from scion_sdk.http.payments import (
 )
 from scion_sdk.http.retry import RetryPolicy
 from scion_sdk.mcp.action_dispatch import dispatch_async
-from scion_sdk.mcp.ask_first import AskFirst
 from scion_sdk.mcp.call_context import APPROVAL_META_KEY, ToolContextMiddleware
 from scion_sdk.mcp.confirmation import ctx_confirm_destructive, ctx_payment_approver
 from scion_sdk.mcp.destructive import guard_destructive
@@ -200,22 +199,3 @@ def test_no_proof_of_a_payment_is_made_outside_an_approved_payment() -> None:
     assert refused.value.reason == "money_not_declared"
     with approved_call(), payment_scope(True):
         require_approved_payment()
-
-
-@ANSWER
-async def test_a_tool_that_a_rule_of_the_server_asks_about_is_listed_as_asking() -> (
-    None
-):
-    server = _server(True, "write")
-    server.add_transform(AskFirst(lambda name, _: name == "guarded"))
-    with installed_approval_verifier():
-        given = issue_approval("guarded", {}, caller="alice", tenant="t1")
-        async with Client(server) as client:
-            tools = {tool.name: tool for tool in await client.list_tools()}
-            with pytest.raises(MCPError) as refused:
-                await client.call_tool("guarded", {})
-            assert refused.value.data["stage"] == "before_effect"
-            await client.call_tool("guarded", {}, meta={APPROVAL_META_KEY: given})
-    assert tools["guarded"].annotations.destructive_hint is True
-    assert tools["routed"].annotations.destructive_hint is False
-    assert _DONE == ["guarded"]

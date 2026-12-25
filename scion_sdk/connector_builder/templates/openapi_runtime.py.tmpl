@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,13 @@ from scion_sdk.http.client import build_http_client
 from scion_sdk.http.options import HttpClientOptions
 from scion_sdk.http.retry import RetryPolicy
 from scion_sdk.mcp.concurrency import run_blocking
+from scion_sdk.mcp.declared_effects import declared_consequences, declared_effects
+from scion_sdk.mcp.plain_writes import (
+    closed,
+    plain_writes,
+    settled_write,
+    undeclared,
+)
 from fastmcp.tools import Tool, ToolResult
 from fastmcp.tools.base import InputRequiredToolResult
 from jsonschema import Draft202012Validator, FormatChecker
@@ -177,14 +185,57 @@ def operation_input_schema(action):
     return inputs
 
 
+def operation_effect(operation):
+    """What the operation does, or ``None`` when nobody has stated it.
+
+    The method settles a read and a DELETE. That any other method only writes is said by
+    a person, in ``EFFECTS`` and ``PLAIN_WRITES`` of ``connector_contracts``; the rule of
+    the SDK weighs it, and without it the call asks.
+    """
+    return _settled(operation["action"])[0]
+
+
+@cache
+def _settled(action):
+    """The effect of an operation, and the code and the doubt when it is open."""
+    operation = CONTRACT["operations"][action]
+    if operation["method"] in {"GET", "HEAD", "OPTIONS"}:
+        return "read", "", ""
+    package, name = __name__.partition(".")[0], operation_tool_name(action)
+    schema = operation_input_schema(action)
+    # The parts of the request are no arguments of their own.
+    fields = {}
+    for part, value in schema.get("properties", {}).items():
+        inner = value.get("properties") if part in {"path", "query"} else None
+        fields.update({part: value} if inner is None else inner)
+    return settled_write(
+        operation["method"],
+        stated=declared_effects(package).get(name),
+        why=plain_writes(package).get(name),
+        words=[name, operation.get("path", ""), operation.get("summary") or ""],
+        # `OpenApiTool.run` refuses a field that the description does not list.
+        schema=closed({**schema, "properties": fields}),
+        consequences=declared_consequences(package).get(name),
+    )
+
+
+def operation_meta(operation):
+    """The effect in the metadata of the tool, or that it is not stated."""
+    effect, code, doubt = _settled(operation["action"])
+    if effect is not None:
+        return {"effect": effect}
+    said = {"effect_unresolved": True, "effect_unresolved_reason": code}
+    return {**said, "scion/effectDoubt": doubt} if doubt else said
+
+
 def operation_annotations(operation):
-    """Annotations from the HTTP verb: GET read-only, DELETE destructive."""
+    """The hints of the stated effect; an operation without one asks."""
     method = operation["method"]
-    read_only = method in {"GET", "HEAD", "OPTIONS"}
+    effect = operation_effect(operation)
     return ToolAnnotations(
         title=operation.get("summary") or operation["action"],
-        readOnlyHint=read_only,
-        destructiveHint=not read_only,
+        readOnlyHint=effect == "read",
+        destructiveHint=effect not in {"read", "write"},
         idempotentHint=method in {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"},
         openWorldHint=True,
     )
@@ -199,11 +250,14 @@ class OpenApiTool(Tool):
 
     async def run(self, arguments):
         validate(arguments, self.parameters)
-        arguments = {**arguments, "action": self.action}
         operation = CONTRACT["operations"][self.action]
+        effect = operation_effect(operation)
+        if effect == "write" and (extra := undeclared(self.parameters, arguments)):
+            raise ValueError(f"INVALID_ARGUMENT: {extra} is not in the description")
+        arguments = {**arguments, "action": self.action}
         require_authorization(operation, CONTRACT)
         client = self.client_factory()
-        confirmation = await confirm_write(operation, arguments, client)
+        confirmation = await confirm_write(operation, effect, arguments, client)
         if isinstance(confirmation, InputRequiredResult):
             return InputRequiredToolResult(confirmation)
         result = await run_blocking(client.execute, self.domain, arguments)
@@ -227,5 +281,6 @@ def register_domain(mcp, domain, client_factory):
                 output_schema=outputs,
                 tags={domain, "operation"},
                 annotations=operation_annotations(operation),
+                meta=operation_meta(operation),
             )
         )
