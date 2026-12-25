@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Only an object with nothing but the fields of a refusal gets the error mark, also when it is JSON text; a record
+  that has such a field beside others is data (SCION-CONNECTOR-CONTROL-R967.1).
 - An address with a key, a token or a password in a parameter stops the release (SCION-CONNECTOR-CONTROL-R074.10).
 - A recorded answer shape names every object under `look_at` whose members are all empty or differ from record to
   record (SCION-CONNECTOR-CONTROL-R021.1).

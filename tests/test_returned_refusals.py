@@ -41,6 +41,8 @@ READ = {"read_only_hint": True}
         ({"outcome": "refused", "id": 7}, None),
         ({"refused": False}, None),
         ({"failed": True, "id": 7}, None),
+        ({"id": 7, "refused": True, "reason": "too late"}, None),
+        ({"outcome": "failed", "reason": "no_stock", "order": 7}, None),
         ({"items": [{"refused": True}]}, None),
     ],
 )
@@ -59,6 +61,26 @@ async def test_a_returned_refusal_has_the_error_mark_on_the_wire(
     assert got.is_error is (reason is not None)
     assert got.structured_content == answer
     assert (got.meta or {}).get("reason") == reason
+
+
+async def test_a_refusal_as_json_text_has_the_error_mark() -> None:
+    server: FastMCP[Any] = FastMCP("refusals")
+    server.add_middleware(ToolContextMiddleware(connector_id="refusals"))
+
+    @server.tool(annotations=READ)
+    def ask() -> str:
+        return '{"refused": true, "code": "SCOPE_NOT_ALLOWED"}'
+
+    @server.tool(annotations=READ, output_schema=None)
+    def record() -> str:
+        return '{"refused": true, "code": "X", "invoice": 7}'
+
+    async with Client(server) as client:
+        got = await client.call_tool("ask", {}, raise_on_error=False)
+        data = await client.call_tool("record", {}, raise_on_error=False)
+    assert got.is_error is True
+    assert (got.meta or {}).get("reason") == "SCOPE_NOT_ALLOWED"
+    assert data.is_error is False
 
 
 def test_an_answer_without_an_object_or_with_the_mark_stays_as_it_is() -> None:
