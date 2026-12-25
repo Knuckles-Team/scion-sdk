@@ -215,6 +215,8 @@
 
 ### Fixed
 
+- A connector with a tool list (`MCP_ENABLED_TOOLS` and the like) can be onboarded. The list hid the release and the
+  description of the connector, too (SCION-CONNECTOR-CONTROL-R650.1.7).
 - The census of environment reads, which each start of a host runs, takes half the time (SCION-CONNECTOR-CONTROL-R053.2).
 - MCP sessions over HTTP read the file of the trusted authorities once for a process and again when it changes. Each
   session read it before, also for a plain address (SCION-CONNECTOR-CONTROL-R780.16).

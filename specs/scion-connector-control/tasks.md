@@ -723,6 +723,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_approval_voucher.py -q`.
 - [x] T523 [US1] SCION-CONNECTOR-CONTROL-R932.2 Each tool of the fixture fleet states its effect.
   - Accept: `pytest tests/test_fixture_fleet.py -q`.
+- [x] T526 [US1] SCION-CONNECTOR-CONTROL-R650.1.7 What describes a connector is never hidden.
+  - Accept: `pytest tests/test_connector_description.py -q`.
 - [ ] T524 [US1] SCION-CONNECTOR-CONTROL-R986.2 A call that is no valid text says so.
   - Accept: `pytest tests/test_approval_voucher.py -q`.
 - [ ] T525 [US1] SCION-CONNECTOR-CONTROL-R986.3 An approved call counts once as a background task and with several copies of a connector.

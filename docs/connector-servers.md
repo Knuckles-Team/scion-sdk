@@ -206,7 +206,16 @@ operation asks the connected user to confirm and is cancelled when it cannot.
 `MCP_ENABLED_TOOLS`, `MCP_DISABLED_TOOLS`, `MCP_ENABLED_TAGS` and
 `MCP_DISABLED_TAGS` set the server policy. HTTP clients may narrow it with query
 parameters or `x-mcp-*` headers, never widen it. A malformed filter exposes
-nothing.
+no tool, prompt or content.
+
+The lists apply to tools, prompts, skills and resources alike. With
+`MCP_ENABLED_TOOLS=one_tool` a connector shows that tool and nothing else, unless the list
+names it too. What describes the connector itself is always served, because a host reads it
+before it knows a tool: `connector://release`, `connector://pack`, `connector://resources`,
+`connector://status`, and the parts of a pack (`ontology://`, `shapes://`, `seed://`,
+`data://`, `model-profile://`, `a2a-card://`, `ui://`). A `data://` address holds the
+declared contract of a source, never its rows. The description also names tools that the
+list hides; they still cannot be called.
 
 ## Platform read and search fallback
 

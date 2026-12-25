@@ -16,19 +16,12 @@ from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
 from scion_sdk.manifest.seed_graph import MAX_SEED_BYTES, MAX_SEED_TRIPLES
 from scion_sdk.ontology.turtle_triples import TurtleSyntaxError, count_triples
+from scion_sdk.pack_place import SERVER_URIS, describes_connector
 from scion_sdk.ports.errors import MalformedArtifactError
 from scion_sdk.ports.session import McpSession
 
 __all__ = ["ResourceArtifactKind"]
 
-#: The closed list of what a pack holds, with ``connector://resources``.
-_RESOURCE_SCHEMES = frozenset(
-    {"ontology", "shapes", "model-profile", "a2a-card", "data", "seed", "ui"}
-)
-#: What a server says about itself; no part of its pack.
-_OF_THE_SERVER = frozenset(
-    {"connector://status", "connector://release", "connector://pack"}
-)
 _logger = logging.getLogger(__name__)
 _MCP_APP_URI = re.compile(r"^ui://[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$")
 _MCP_APP_MEDIA_TYPES = frozenset({"text/html", "text/html;profile=mcp-app"})
@@ -114,9 +107,9 @@ class ResourceArtifactKind:
         unread: list[str] = []
         for resource in await session.list_resources():
             uri = str(getattr(resource, "uri", ""))
-            if _scheme(uri) == "skill" or uri in _OF_THE_SERVER:
+            if _scheme(uri) == "skill" or uri in SERVER_URIS:
                 continue
-            if _scheme(uri) not in _RESOURCE_SCHEMES and uri != RESOURCES_URI:
+            if not describes_connector(uri):
                 unread.append(uri)
                 continue
             entries.append(
@@ -146,7 +139,8 @@ class ResourceArtifactKind:
             raise MalformedArtifactError(f"{entry.uri} has an unknown scheme")
         scheme = _scheme(entry.uri)
         if (
-            (scheme not in _RESOURCE_SCHEMES and entry.uri != RESOURCES_URI)
+            entry.uri in SERVER_URIS
+            or not describes_connector(entry.uri)
             or not isinstance(entry.body, str)
             or not entry.body.strip()
         ):

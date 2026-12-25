@@ -8,12 +8,21 @@ from typing import Any
 from fastmcp.server.transforms import Transform
 
 from scion_sdk.mcp.visibility_policy import VisibilityPolicy
+from scion_sdk.pack_place import describes_connector
 
 __all__ = ["VisibilityTransform"]
 
 
+def _describes(resource: Any) -> bool:
+    return describes_connector(str(getattr(resource, "uri", "")))
+
+
 class VisibilityTransform(Transform):
-    """Filters every tool, resource, template and prompt listing and lookup."""
+    """Filters every tool, resource, template and prompt listing and lookup.
+
+    What describes the connector itself is never hidden: a host reads it before it
+    knows any tool (SCION-CONNECTOR-CONTROL-R650.1.7).
+    """
 
     def __init__(self, policy: VisibilityPolicy) -> None:
         super().__init__()
@@ -29,14 +38,17 @@ class VisibilityTransform(Transform):
         return self._policy.for_current_request().visible_one(found)
 
     async def list_resources(self, resources: Sequence[Any]) -> Sequence[Any]:
-        """Visible resources."""
-        return self._policy.for_current_request().visible(resources)
+        """Visible resources, and always those that describe the connector."""
+        policy = self._policy.for_current_request()
+        return [r for r in resources if _describes(r) or policy.permits(r)]
 
     async def get_resource(
         self, uri: str, call_next: Any, *, version: Any = None
     ) -> Any:
-        """A resource only when visible."""
+        """A resource only when visible, or when it describes the connector."""
         found = await call_next(uri, version=version)
+        if _describes(found):
+            return found
         return self._policy.for_current_request().visible_one(found)
 
     async def list_resource_templates(self, templates: Sequence[Any]) -> Sequence[Any]:
