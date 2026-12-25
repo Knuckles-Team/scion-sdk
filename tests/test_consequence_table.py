@@ -197,3 +197,16 @@ def test_a_lost_money_statement_stops_the_release() -> None:
     assert confirmed([line], "v2") == set()
     with pytest.raises(ValueError):
         confirmed(["v1 | shop POST /pay | Kim"], "v1")
+
+
+def test_a_table_under_another_name_is_no_first_release(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = runpy.run_path(str(SCRIPT))
+    known = script["main"].__globals__
+    files = "scion_sdk/mcp/effects_of/openbao.json\n"
+    monkeypatch.setitem(known, "_git", lambda *a: "" if "-r" not in a else files)
+    assert script["main"](["--since", "v1"]) == 1
+    assert "CONSEQUENCE_TABLE_MOVED" in capsys.readouterr().err
+    monkeypatch.setitem(known, "_git", lambda *a: "" if "-r" not in a else "a.py\n")
+    assert script["main"](["--since", "v1"]) == 0

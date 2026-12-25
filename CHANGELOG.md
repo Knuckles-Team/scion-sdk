@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The release stops when the consequence table is not where the last release had it
+  (SCION-CONNECTOR-CONTROL-R974.2).
 - An operation that hands on headers or open keyword arguments of its caller is no proven read
   (SCION-CONNECTOR-CONTROL-R960.12).
 - Only an object with nothing but the fields of a refusal gets the error mark, also when it is JSON text; a record

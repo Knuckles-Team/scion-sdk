@@ -5,7 +5,8 @@ SCION-CONNECTOR-CONTROL-R974.2. The build of a release runs it. A row that no lo
 ``money``, or that is gone, stops the release until a person confirms that one operation.
 A confirmation is a line in ``confirmed_consequence_changes.txt``: the last release, the
 operation, the person and the reason, separated by ``|``. It counts for the changes since
-that release only.
+that release only. A release that had this check had a table, so a folder that is not
+there has another name now, and the build stops.
 
 Usage: ``python3 scripts/check_consequence_changes.py [--since TAG]``
 """
@@ -36,6 +37,13 @@ def _released(tag: str) -> Iterator[tuple[str, str]]:
             yield Path(path).name, _git("show", f"{tag}:{path}")
 
 
+def _had_a_table(tag: str, names: Iterable[str]) -> bool:
+    """Whether the release had the table, in whatever folder."""
+    files = _git("ls-tree", "-r", "--name-only", tag).splitlines()
+    wanted = {*names, Path(__file__).name}
+    return any(Path(each).name in wanted for each in files)
+
+
 def confirmed(lines: Iterable[str], since: str) -> set[str]:
     """The operations confirmed for the changes since ``since``.
 
@@ -63,7 +71,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--since", help="the release to compare with")
     since = parser.parse_args(argv).since
     since = since or _git("describe", "--tags", "--abbrev=0", "HEAD^").strip()
-    changes, lost = row_changes(read_table(_released(since)), consequence_table())
+    released = list(_released(since))
+    now = [path.name for path in (ROOT / FOLDER).glob("*.json")]
+    if not now or (not released and _had_a_table(since, now)):
+        print(
+            f"CONSEQUENCE_TABLE_MOVED: no table in {FOLDER} of {since} or of this "
+            "release, so nothing can be compared",
+            file=sys.stderr,
+        )
+        return 1
+    changes, lost = row_changes(read_table(released), consequence_table())
     print(f"consequence rows changed since {since}: {len(changes)}")
     print("\n".join(changes))
     allowed = confirmed(CONFIRMED.read_text(encoding="utf-8").splitlines(), since)
