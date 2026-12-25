@@ -42,6 +42,7 @@ from scion_sdk.identity import ANONYMOUS_ACTOR, current_actor
 __all__ = [
     "APPROVAL_CODES",
     "CONFIGURE_HINT",
+    "ApprovalBasis",
     "ApprovalProof",
     "ApprovalRefused",
     "ApprovalState",
@@ -78,6 +79,9 @@ APPROVAL_CODES = frozenset(
         "approval_verifier_unconfigured",
         "approval_transition_refused",
         "approval_self_approved",
+        "approval_contradictory",
+        "approval_standing_moves_money",
+        "approval_standing_not_accepted",
         "approval_caller_anonymous",
         "approval_gate_required",
         # Why the voucher of a host was refused (:mod:`scion_sdk.mcp.approval_voucher`).
@@ -135,6 +139,14 @@ _EDGES: dict[tuple[ApprovalState, str], ApprovalState] = {
 }
 
 
+class ApprovalBasis(StrEnum):
+    """What a spent approval rests on; the receipt of the call names it."""
+
+    ANOTHER_PERSON = "another_person"
+    SOLE_APPROVER_IN_PERSON = "sole_approver_in_person"
+    STANDING_APPROVAL = "standing_approval"
+
+
 class ApprovalRefused(Exception):
     """An approval did not redeem; ``code`` is one of :data:`APPROVAL_CODES`."""
 
@@ -182,6 +194,9 @@ class ApprovalVerdict(BaseModel):
     #: The issuer's own answer: the approver is the person who started the call.
     own_approval: bool
     sole_approver_in_person: bool
+    #: Nobody looked at this call: the person, or the operator of the host, approved
+    #: such calls beforehand. An issuer that does not send the field says no.
+    standing_approval: bool = False
 
 
 @runtime_checkable
@@ -361,6 +376,7 @@ class _Held(NamedTuple):
     #: The one-use value of the question: the identity of the call to continue.
     question: str
     until: datetime
+    basis: ApprovalBasis
 
 
 #: Calls waiting for the client's answer (approval id or voucher -> held). The answer
@@ -376,11 +392,12 @@ def _hold(
     question: str,
     until: datetime,
     now: datetime,
+    basis: ApprovalBasis,
 ) -> None:
     for old, held in list(_continuations.items()):
         if held.until <= now:
             del _continuations[old]
-    _continuations[key] = _Held(bound, approver, asker, question, until)
+    _continuations[key] = _Held(bound, approver, asker, question, until, basis)
 
 
 def _take(
@@ -391,7 +408,7 @@ def _take(
     question: object,
     now: datetime,
     default_false_previews: Collection[str],
-) -> str | None:
+) -> Redemption | None:
     held = _continuations.get(key)
     if (
         held is None
@@ -400,7 +417,9 @@ def _take(
     ):
         return None
     del _continuations[key]
-    return held.approver if now < held.until else None
+    if now >= held.until:
+        return None
+    return Redemption(ApprovalState.SPENT, held.approver, held.basis)
 
 
 def hold_continuation(
@@ -410,10 +429,20 @@ def hold_continuation(
     asker: tuple[str, ...],
     question: str,
     now: datetime,
+    basis: ApprovalBasis = ApprovalBasis.ANOTHER_PERSON,
 ) -> None:
     """Remember that the call this reference admitted awaits its answer."""
     proof = _parse(reference)
-    _hold(proof.approval_id, proof, approver, asker, question, proof.expires_at, now)
+    _hold(
+        proof.approval_id,
+        proof,
+        approver,
+        asker,
+        question,
+        proof.expires_at,
+        now,
+        basis,
+    )
 
 
 def take_continuation(
@@ -431,6 +460,29 @@ def take_continuation(
     The reference, tool and argument digest must be those the call was admitted
     on, asked by the same asker with the same one-use value, and in date.
     """
+    continued = _continue_proof(
+        reference,
+        tool=tool,
+        arguments=arguments,
+        asker=asker,
+        question=question,
+        now=now,
+        default_false_previews=default_false_previews,
+    )
+    return continued.approver if continued else None
+
+
+def _continue_proof(
+    reference: Any,
+    *,
+    tool: str,
+    arguments: Mapping[str, Any] | None,
+    asker: tuple[str, ...],
+    question: object,
+    now: datetime,
+    default_false_previews: Collection[str],
+) -> Redemption | None:
+    """:func:`take_continuation` with all that is known of the approval."""
     if not isinstance(reference, str) or not reference:
         return None
     try:
@@ -452,10 +504,11 @@ def take_continuation(
 
 
 class Redemption(NamedTuple):
-    """A spent approval and the principal that approved it."""
+    """A spent approval, the principal that approved it and what it rests on."""
 
     state: ApprovalState
     approver: str
+    basis: ApprovalBasis = ApprovalBasis.ANOTHER_PERSON
 
 
 async def redeem(
@@ -467,12 +520,14 @@ async def redeem(
     tenant: str,
     now: datetime,
     default_false_previews: Collection[str] = (),
+    standing_refusal: str | None = "approval_standing_not_accepted",
 ) -> Redemption:
     """Redeem ``reference`` for this exact call; return ``SPENT`` or raise :class:`ApprovalRefused`.
 
     ``now`` must be timezone-aware. ``caller`` and ``tenant`` are the
     authenticated transport actor. The verifier is asked once, and only for a
-    proof already bound to this call and still in date.
+    proof already bound to this call and still in date. ``standing_refusal`` is the
+    code that refuses a standing approval of this call; only ``None`` accepts one.
     """
     state = ApprovalState.REQUESTED
     if not isinstance(reference, str) or not reference:
@@ -495,20 +550,41 @@ async def redeem(
         raise ApprovalRefused("approval_unbound", transition(state, "reject"))
     if now >= proof.expires_at:
         raise ApprovalRefused("approval_expired", transition(state, "lapse"))
-    return _approved(proof.caller, await _ask(verifier, proof, state), state)
+    verdict = await _ask(verifier, proof, state)
+    return _approved(proof.caller, verdict, state, standing_refusal)
 
 
 def _approved(
-    caller: str, verdict: ApprovalVerdict, state: ApprovalState
+    caller: str,
+    verdict: ApprovalVerdict,
+    state: ApprovalState,
+    standing_refusal: str | None,
 ) -> Redemption:
     """The rules on who approved, for the answer of an issuer and for a voucher alike."""
-    if not verdict.person:
-        raise ApprovalRefused("approval_not_a_person", transition(state, "reject"))
     own = verdict.own_approval or caller in (verdict.approver, verdict.person)
-    if own and not verdict.sole_approver_in_person:
-        raise ApprovalRefused("approval_self_approved", transition(state, "reject"))
+    basis = _basis(verdict)
+    code = None
+    if not verdict.person:
+        code = "approval_not_a_person"
+    elif verdict.standing_approval and verdict.sole_approver_in_person:
+        # Nobody looked, and somebody looked in person: one of the two is untrue.
+        code = "approval_contradictory"
+    elif verdict.standing_approval:
+        code = standing_refusal
+    elif own and basis is ApprovalBasis.ANOTHER_PERSON:
+        code = "approval_self_approved"
+    if code is not None:
+        raise ApprovalRefused(code, transition(state, "reject"))
     state = transition(state, "verify")
-    return Redemption(transition(state, "spend"), verdict.approver)
+    return Redemption(transition(state, "spend"), verdict.approver, basis)
+
+
+def _basis(verdict: ApprovalVerdict) -> ApprovalBasis:
+    if verdict.standing_approval:
+        return ApprovalBasis.STANDING_APPROVAL
+    if verdict.sole_approver_in_person:
+        return ApprovalBasis.SOLE_APPROVER_IN_PERSON
+    return ApprovalBasis.ANOTHER_PERSON
 
 
 async def _ask(

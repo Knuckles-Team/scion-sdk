@@ -426,9 +426,10 @@ def test_a_held_call_continues_once_after_the_time_of_its_voucher(
             "question": "q",
             "arguments": ARGUMENTS,
         } | changed
-        return approval_voucher._continue_voucher(
+        approval = approval_voucher._continue_voucher(
             text, tool="drop", now=now, default_false_previews=(), **call
         )
+        return approval.approver if approval else None
 
     assert back(_voucher(now=held)) is None
     assert back(asker=("bob", "one")) is None

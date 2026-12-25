@@ -118,6 +118,12 @@
 - A host that starts a connector itself can vouch for an approved call, on `stdio` too and without an identity provider:
   both share `CONNECTOR_APPROVAL_VOUCHER_KEY`, and the host sends a signed voucher with the call
   (`scion_sdk.mcp.approval_voucher`, SCION-CONNECTOR-CONTROL-R986.1).
+- An issuer or a host can say that a call has a standing approval: `ApprovalVerdict.standing_approval`, nobody
+  looked at this call and a person approved such calls beforehand. It lets the caller's own approval pass, as
+  `sole_approver_in_person` does; both together are refused `approval_contradictory`. A tool that declares the
+  consequence `money` refuses it (`approval_standing_moves_money`), and an operator turns it off with
+  `CONNECTOR_APPROVAL_ACCEPT_STANDING=false`. The receipt names what an approval rests on (`approval_basis`)
+  (SCION-CONNECTOR-CONTROL-R986.4).
 - A released connector brings its finished pack along, so a host builds nothing when it takes the connector in.
   `connector-release-pack TREE` builds it before the wheel, in a closed process without network and settings, and writes
   `connector_pack.gz` into the package; `--check` compares it with a second build. The server serves the file as

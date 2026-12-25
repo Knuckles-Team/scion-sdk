@@ -34,6 +34,7 @@ __all__ = [
 #: says "none of these", so the set never grows under the same key.
 #: ``outsiders`` is any message or change that leaves the organisation;
 #: ``mass_send`` is a message to a list of recipients.
+#: ``money`` is a payment, a transfer, a spent balance or an order.
 CONSEQUENCE_VALUES = frozenset(
     {
         "access",
@@ -98,6 +99,17 @@ def declared_consequences(package: str) -> dict[str, list[str]]:
             f"CONSEQUENCES takes lists of {sorted(CONSEQUENCE_VALUES)}: {unknown}"
         )
     return {name: sorted(set(values)) for name, values in table.items()}
+
+
+def _may_move_money(meta: Mapping[str, Any]) -> bool:
+    """Whether the declared consequences of a tool name money, or cannot be read.
+
+    A tool without a declaration says nothing: there the rule of the host decides.
+    """
+    if CONSEQUENCES_META_KEY not in meta:
+        return False
+    declared = meta[CONSEQUENCES_META_KEY]
+    return not _consequence_list(declared) or "money" in declared
 
 
 def declared_effects(package: str) -> dict[str, str]:

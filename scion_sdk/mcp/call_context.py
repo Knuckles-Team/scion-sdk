@@ -47,12 +47,15 @@ from scion_sdk.identity import ANONYMOUS_ACTOR, ActorType, current_actor
 from scion_sdk.mcp.approval import (
     APPROVAL_CODES,
     CONFIGURE_HINT,
+    ApprovalBasis,
     ApprovalRefused,
+    ApprovalState,
+    Redemption,
+    _continue_proof,
     approval_id_of,
     gate_scope,
     hold_continuation,
     redeem,
-    take_continuation,
 )
 from scion_sdk.mcp.approval_voucher import (
     VOUCHER_META_KEY,
@@ -76,6 +79,7 @@ from scion_sdk.mcp.context import (
 from scion_sdk.mcp.declared_effects import (
     CONSEQUENCE_VALUES,
     CONSEQUENCES_META_KEY,
+    _may_move_money,
 )
 from scion_sdk.mcp.destructive import (
     honoured_previews,
@@ -187,6 +191,7 @@ class _CallState:
     #: The client call's declaration, and the approver of its approval.
     ceiling: _Ceiling = _NOTHING
     approver: str | None = None
+    basis: ApprovalBasis | None = None
     counters: dict[str, int] = field(
         default_factory=lambda: {"cache_hits": 0, "notification_loss": 0}
     )
@@ -266,9 +271,10 @@ class ToolContextMiddleware(Middleware):
         try:
             execution = self._execution(fast_ctx, tool, meta)
             outer = self._outer(execution)
-            approver = await self._admit(
+            admitted = await self._admit(
                 tool, execution, meta, judged, context.message.arguments, outer, resumed
             )
+            approver = admitted.approver if admitted else None
         except ToolRefusal as refusal:
             raise _gate_refusal(refusal.code, judged, _state.get()) from None
         state = self._state_for(execution, fast_ctx, outer)
@@ -280,6 +286,8 @@ class ToolContextMiddleware(Middleware):
         else:
             state.ceiling = ceiling
             state.approver = approver or (outer.approver if outer else None)
+            source = admitted or outer
+            state.basis = source.basis if source else None
         # A call its own declaration puts below destructive is not asked about.
         lowered = bool(judged.because) and not judged.destructive
         covered = not preview and bool(outer and outer.approver)
@@ -342,6 +350,7 @@ class ToolContextMiddleware(Middleware):
                 asker=resumed[0],
                 question=question,
                 now=self._clock(),
+                basis=state.basis or ApprovalBasis.ANOTHER_PERSON,
             )
         return result
 
@@ -438,15 +447,16 @@ class ToolContextMiddleware(Middleware):
         arguments: dict[str, Any] | None = None,
         outer: _CallState | None = None,
         resumed: tuple[tuple[str, ...], object] = ((), None),
-    ) -> str | None:
-        """Admit the call; the approver when an approval was redeemed for it (SCION-CONNECTOR-CONTROL-R944)."""
+    ) -> Redemption | None:
+        """Admit the call; the approval when one was redeemed for it (SCION-CONNECTOR-CONTROL-R944)."""
         if outer is None and _ledger_key(execution) in self._ledger:
             raise ToolRefusal("recovery_unavailable")
         preview = is_declared_preview(arguments, judged.previews)
         if outer is not None:
-            if not preview:
-                _require_within(outer.ceiling, tool, judged)
-            return outer.approver if judged.destructive and not preview else None
+            if preview:
+                return None
+            _require_within(outer.ceiling, tool, judged)
+            return _of_the_outer_call(outer, judged)
         if not judged.destructive or preview:
             return None
         if meta.get(APPROVAL_STATE_META_KEY) == "absent":
@@ -457,7 +467,7 @@ class ToolContextMiddleware(Middleware):
             # It decides alone: a refused one is never followed by a redemption.
             return self._vouched(voucher, tool, execution, judged, arguments, resumed)
         reference = meta.get(APPROVAL_META_KEY)
-        continued = take_continuation(
+        continued = _continue_proof(
             reference,
             tool=tool,
             arguments=arguments,
@@ -469,7 +479,7 @@ class ToolContextMiddleware(Middleware):
         if continued:
             return continued
         try:
-            redemption = await redeem(
+            return await redeem(
                 reference,
                 tool=tool,
                 arguments=arguments,
@@ -477,10 +487,10 @@ class ToolContextMiddleware(Middleware):
                 tenant=execution.tenant_id,
                 now=self._clock(),
                 default_false_previews=judged.default_false_previews,
+                standing_refusal=_standing_refusal(judged),
             )
         except ApprovalRefused as refused:
             raise ToolRefusal(refused.code) from None
-        return redemption.approver
 
     def _vouched(
         self,
@@ -490,30 +500,28 @@ class ToolContextMiddleware(Middleware):
         judged: _Judgement,
         arguments: dict[str, Any] | None,
         resumed: tuple[tuple[str, ...], object],
-    ) -> str:
-        """The approver that the voucher of the host names for this call."""
+    ) -> Redemption:
+        """The approval that the voucher of the host states for this call."""
         if execution.actor_id == ANONYMOUS_ACTOR.actor_id:
             raise ToolRefusal("approval_caller_anonymous")
         now, previews = self._clock(), judged.default_false_previews
         try:
-            return (
-                _continue_voucher(
-                    voucher,
-                    tool=tool,
-                    arguments=arguments,
-                    asker=resumed[0],
-                    question=resumed[1],
-                    now=now,
-                    default_false_previews=previews,
-                )
-                or check_voucher(
-                    voucher,
-                    connector=self._connector,
-                    tool=tool,
-                    arguments=arguments,
-                    now=now,
-                    default_false_previews=previews,
-                ).approver
+            return _continue_voucher(
+                voucher,
+                tool=tool,
+                arguments=arguments,
+                asker=resumed[0],
+                question=resumed[1],
+                now=now,
+                default_false_previews=previews,
+            ) or check_voucher(
+                voucher,
+                connector=self._connector,
+                tool=tool,
+                arguments=arguments,
+                now=now,
+                default_false_previews=previews,
+                standing_refusal=_standing_refusal(judged),
             )
         except ApprovalRefused as refused:
             raise ToolRefusal(refused.code) from None
@@ -629,6 +637,8 @@ class _Judgement(NamedTuple):
     because: str = ""
     #: What its class function judged the call by.
     state: Any = None
+    #: By its own declaration; true as well when that cannot be read.
+    moves_money: bool = False
 
 
 def _default_false(tool: Any, names: frozenset[str]) -> frozenset[str]:
@@ -667,7 +677,7 @@ async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
         _logger.warning(
             "tool lookup failed; the call is treated as destructive", exc_info=True
         )
-        return _Judgement(True, True)
+        return _Judgement(True, True, moves_money=True)
     annotations = getattr(tool, "annotations", None)
     destructive = bool(getattr(annotations, "destructive_hint", False))
     read_only = bool(getattr(annotations, "read_only_hint", False))
@@ -693,7 +703,31 @@ async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
         ),
         because,
         state,
+        _may_move_money(getattr(tool, "meta", None) or {}),
     )
+
+
+def _standing_refusal(judged: _Judgement) -> str | None:
+    """Why this connector takes no standing approval for the call; ``None`` takes it."""
+    if judged.moves_money:
+        return "approval_standing_moves_money"
+    # A value that is no plain yes refuses, so a typing error never opens anything.
+    if not setting("CONNECTOR_APPROVAL_ACCEPT_STANDING", True):
+        return "approval_standing_not_accepted"
+    return None
+
+
+def _of_the_outer_call(outer: _CallState, judged: _Judgement) -> Redemption | None:
+    """The approval of the client's call, for a destructive call made inside it.
+
+    A standing approval covers there only what it would cover as a call of its own.
+    """
+    if not judged.destructive or outer.approver is None:
+        return None
+    basis = outer.basis or ApprovalBasis.ANOTHER_PERSON
+    if basis is ApprovalBasis.STANDING_APPROVAL and (code := _standing_refusal(judged)):
+        raise ToolRefusal(code)
+    return Redemption(ApprovalState.SPENT, outer.approver, basis)
 
 
 def _require_flaggable(tool: Any) -> None:
@@ -895,6 +929,7 @@ def _receipt_body(
         "terminal_reason": reason,
         "state": result.state,
         "approval_ref": _accepted_approval(meta) if state.approver else None,
+        "approval_basis": state.basis,
         "effect_receipt_ref": result.effect_receipt_ref,
         "counters": dict(state.counters),
     }

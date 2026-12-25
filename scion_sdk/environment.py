@@ -177,6 +177,7 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "bool",
         ("scion_sdk.writeback_sinks.sinks.ciso_assistant",),
     ),
+    ("CONNECTOR_APPROVAL_ACCEPT_STANDING", "bool", ("scion_sdk.mcp.call_context",)),
     ("CONNECTOR_APPROVAL_AUDIENCE", "str", ("scion_sdk.mcp.approval_redeem",)),
     ("CONNECTOR_APPROVAL_CLIENT_ID", "str", ("scion_sdk.mcp.approval_redeem",)),
     ("CONNECTOR_APPROVAL_CLIENT_SECRET_REF", "str", ("scion_sdk.mcp.approval_redeem",)),

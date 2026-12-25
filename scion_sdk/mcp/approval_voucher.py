@@ -26,6 +26,7 @@ from scion_sdk.config import setting
 from scion_sdk.exposure import NetworkExposureError
 from scion_sdk.identity import ANONYMOUS_ACTOR
 from scion_sdk.mcp.approval import (
+    ApprovalBasis,
     ApprovalRefused,
     ApprovalState,
     ApprovalVerdict,
@@ -157,7 +158,7 @@ def issue_voucher(
 ) -> str:
     """The value of :data:`VOUCHER_META_KEY` for exactly one call.
 
-    ``arguments`` are those of the ``tools/call``, unchanged. ``verdict`` holds the four
+    ``arguments`` are those of the ``tools/call``, unchanged. ``verdict`` holds the
     facts that an issuer answers at a redemption.
 
     Raises:
@@ -247,12 +248,14 @@ def check_voucher(
     arguments: Mapping[str, Any] | None,
     now: datetime,
     default_false_previews: Collection[str] = (),
+    standing_refusal: str | None = "approval_standing_not_accepted",
 ) -> Redemption:
     """Accept a voucher once, for exactly this call; the approver comes back.
 
     ``connector`` is the name of this connector; ``CONNECTOR_APPROVAL_CONNECTOR`` goes
     before it when the host knows the connector under another one. After the voucher
-    the same rules on the approver apply as after a redemption.
+    the same rules on the approver apply as after a redemption, with the same
+    ``standing_refusal``.
 
     Raises:
         ApprovalRefused: a code for each reason. The call has not begun.
@@ -273,17 +276,25 @@ def check_voucher(
     _require_in_time(voucher, held.since, now)
     if voucher.actor.id == ANONYMOUS_ACTOR.actor_id and not voucher.actor.local_person:
         raise ApprovalRefused("approval_caller_anonymous", ApprovalState.REFUSED)
-    redemption = _approved(voucher.actor.id, voucher.verdict, ApprovalState.REQUESTED)
+    redemption = _approved(
+        voucher.actor.id, voucher.verdict, ApprovalState.REQUESTED, standing_refusal
+    )
     _spend(voucher, now)
     return redemption
 
 
 def _hold_voucher(
-    text: str, approver: str, *, asker: tuple[str, ...], question: str, now: datetime
+    text: str,
+    approver: str,
+    *,
+    asker: tuple[str, ...],
+    question: str,
+    now: datetime,
+    basis: ApprovalBasis = ApprovalBasis.ANOTHER_PERSON,
 ) -> None:
     """The call that this voucher admitted waits for the answer to its own question."""
     voucher = _parse(_read(text)[1])
-    _hold(text, voucher, approver, asker, question, now + _ANSWER, now)
+    _hold(text, voucher, approver, asker, question, now + _ANSWER, now, basis)
 
 
 def _continue_voucher(
@@ -295,8 +306,8 @@ def _continue_voucher(
     question: object,
     now: datetime,
     default_false_previews: Collection[str],
-) -> str | None:
-    """The approver, once, when the held call comes back with its answer.
+) -> Redemption | None:
+    """The approval, once, when the held call comes back with its answer.
 
     Its nonce is used and its time may be over. The whole text has to be the one that
     was accepted.

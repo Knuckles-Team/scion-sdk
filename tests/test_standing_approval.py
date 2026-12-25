@@ -1,0 +1,247 @@
+"""Nobody looked at the call; a person approved such calls beforehand (SCION-CONNECTOR-CONTROL-R986.4)."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from approval_support import issue, verifier_installed
+from fastmcp import Client, Context, FastMCP
+from mcp.shared.exceptions import MCPError
+from mcp.types import ToolAnnotations
+
+from scion_sdk.identity import ActorContext, ActorType, use_actor
+from scion_sdk.mcp import approval_voucher
+from scion_sdk.mcp.approval import ApprovalBasis, ApprovalVerdict
+from scion_sdk.mcp.approval_voucher import (
+    VOUCHER_META_KEY,
+    VoucherActor,
+    issue_voucher,
+)
+from scion_sdk.mcp.call_context import APPROVAL_META_KEY, ToolContextMiddleware
+from scion_sdk.mcp.confirmation import ctx_confirm_destructive
+
+pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R986.4")
+
+KEY = "v" * 40
+ALICE = ActorContext("alice", ActorType.HUMAN, tenant_id="t1", authenticated=True)
+STANDING = {"standing_approval": True}
+IN_PERSON = {"sole_approver_in_person": True}
+done_tools: list[str] = []
+
+
+@pytest.fixture(autouse=True)
+def _served(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    done_tools.clear()
+    own = approval_voucher._Held(KEY.encode(), "", datetime.now(UTC) - timedelta(1))
+    monkeypatch.setattr(approval_voucher, "_held", [own])
+    monkeypatch.setattr(approval_voucher, "_nonces", {})
+    monkeypatch.setattr(approval_voucher, "_forgotten", [])
+    with use_actor(ALICE), verifier_installed():
+        yield
+
+
+def _server() -> FastMCP[Any]:
+    server: FastMCP[Any] = FastMCP("demo")
+    server.add_middleware(ToolContextMiddleware("demo"))
+
+    def serve(name: str, **meta: Any) -> None:
+        def act() -> str:
+            done_tools.append(name)
+            return name
+
+        marks = ToolAnnotations(destructiveHint=True)
+        server.tool(act, name=name, annotations=marks, meta=meta)
+
+    serve("drop")
+    serve("post", **{"scion/consequences": ["outsiders"]})
+    serve("pay", **{"scion/consequences": ["delete", "money"]})
+    serve("unclear", **{"scion/consequences": [{"money": {"unless": "x"}}]})
+
+    @server.tool(annotations=ToolAnnotations(destructiveHint=True))
+    async def job(tool: str, ctx: Context) -> str:
+        await ctx.fastmcp.call_tool(tool, {})
+        return "job"
+
+    @server.tool(annotations=ToolAnnotations(destructiveHint=True))
+    async def ask_and_run(tool: str, ctx: Context) -> Any:
+        answer = await ctx_confirm_destructive(
+            ctx, "ask", confirmation_arguments={"n": tool}
+        )
+        if answer is not True:
+            return answer
+        await ctx.fastmcp.call_tool(tool, {})
+        return "asked"
+
+    return server
+
+
+def _proof(tool: str, arguments: dict[str, Any], **facts: Any) -> dict[str, Any]:
+    chosen: dict[str, Any] = {"approver": "alice", **facts}
+    return {APPROVAL_META_KEY: issue(tool, arguments, "alice", **chosen)}
+
+
+def _voucher(tool: str, arguments: dict[str, Any], **facts: Any) -> dict[str, Any]:
+    person = facts.pop("person", True)
+    verdict = ApprovalVerdict(
+        approver="alice",
+        person="alice" if person else "",
+        own_approval=True,
+        **{"sole_approver_in_person": False, **facts},
+    )
+    actor = VoucherActor(id="alice", name="Alice", kind="human", local_person=False)
+    text = issue_voucher(
+        KEY,
+        connector="demo",
+        tenant="t1",
+        actor=actor,
+        tool=tool,
+        arguments=arguments,
+        approval_id="a1",
+        plan_digest="",
+        verdict=verdict,
+    )
+    return {VOUCHER_META_KEY: text}
+
+
+@pytest.fixture(params=[_proof, _voucher], ids=["proof", "voucher"])
+def approve(request: pytest.FixtureRequest) -> Any:
+    return request.param
+
+
+async def _call(tool: str, meta: dict[str, Any], **arguments: Any) -> Any:
+    """The receipt of the call, or the code of its refusal."""
+    async with Client(_server()) as client:
+        try:
+            result = await client.call_tool(tool, arguments, meta=meta)
+        except MCPError as refused:
+            assert refused.error.data["stage"] == "before_effect"
+            assert done_tools == []
+            return refused.error.data["reason"]
+    return result.meta["scion/receipt"]
+
+
+@pytest.mark.parametrize(
+    ("facts", "outcome"),
+    [
+        ({}, "approval_self_approved"),
+        ({"standing_approval": False}, "approval_self_approved"),
+        (STANDING, ApprovalBasis.STANDING_APPROVAL),
+        (IN_PERSON, ApprovalBasis.SOLE_APPROVER_IN_PERSON),
+        (STANDING | IN_PERSON, "approval_contradictory"),
+        (STANDING | {"person": False}, "approval_not_a_person"),
+    ],
+)
+async def test_an_own_approval_is_in_person_or_standing_and_never_both(
+    approve: Any, facts: dict[str, Any], outcome: str
+) -> None:
+    answer = await _call("drop", approve("drop", {}, **facts))
+    if isinstance(answer, str):
+        assert answer == outcome
+        return
+    assert answer["approval_basis"] == outcome
+    assert done_tools == ["drop"]
+
+
+async def test_the_log_says_which_approval_it_was(
+    approve: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    await _call("drop", approve("drop", {}, **STANDING))
+    assert '"approval_basis": "standing_approval"' in caplog.text
+
+
+async def test_the_approval_of_another_person_is_named_as_such() -> None:
+    receipt = await _call("drop", _proof("drop", {}, approver="bob"))
+    assert receipt["approval_basis"] == ApprovalBasis.ANOTHER_PERSON
+
+
+@pytest.mark.parametrize("tool", ["pay", "unclear"])
+@pytest.mark.parametrize("approver", ["alice", "bob"])
+async def test_a_tool_that_declares_money_never_runs_on_a_standing_approval(
+    tool: str, approver: str
+) -> None:
+    """Whatever the issuer says; the approval of a person who looked still counts."""
+    standing = _proof(tool, {}, approver=approver, **STANDING)
+    assert await _call(tool, standing) == "approval_standing_moves_money"
+    assert await _call(tool, _voucher(tool, {}, **STANDING)) == (
+        "approval_standing_moves_money"
+    )
+    await _call(tool, _proof(tool, {}, **IN_PERSON))
+    await _call(tool, _voucher(tool, {}, **IN_PERSON))
+    assert done_tools == [tool, tool]
+
+
+async def test_a_tool_with_other_consequences_runs(approve: Any) -> None:
+    await _call("post", approve("post", {}, **STANDING))
+    assert done_tools == ["post"]
+
+
+async def _run_inside(
+    client: Client[Any], tool: str, arguments: dict[str, Any], meta: dict[str, Any]
+) -> Any:
+    return await client.call_tool(tool, arguments, meta=meta, raise_on_error=False)
+
+
+async def test_a_tool_that_calls_a_money_tool_does_not_carry_the_approval_there(
+    approve: Any,
+) -> None:
+    for facts, done in ((STANDING, []), (IN_PERSON, ["pay"])):
+        call = {"tool": "pay"}
+        async with Client(_server()) as client:
+            answer = await _run_inside(
+                client, "job", call, approve("job", call, **facts)
+            )
+        assert answer.is_error is not bool(done)
+        assert done_tools == done
+
+
+async def test_the_answer_to_a_question_keeps_what_the_approval_was(
+    approve: Any,
+) -> None:
+    async def yes(*_: Any) -> dict[str, bool]:
+        return {"confirmed": True}
+
+    call = {"tool": "pay"}
+    async with Client(_server(), elicitation_handler=yes) as client:
+        meta = approve("ask_and_run", call, **STANDING)
+        answer = await _run_inside(client, "ask_and_run", call, meta)
+    assert answer.is_error
+    assert done_tools == []
+
+
+async def test_a_voucher_changed_to_standing_is_forged() -> None:
+    text = _voucher("drop", {})[VOUCHER_META_KEY]
+    changed = text.replace('"standing_approval":false', '"standing_approval":true')
+    assert changed != text
+    assert await _call("drop", {VOUCHER_META_KEY: changed}) == (
+        "approval_voucher_forged"
+    )
+
+
+@pytest.mark.parametrize("value", ["false", "no", "perhaps"])
+async def test_the_operator_of_a_connector_can_refuse_standing_approvals(
+    approve: Any, value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CONNECTOR_APPROVAL_ACCEPT_STANDING", value)
+    refused = await _call("drop", approve("drop", {}, **STANDING))
+    assert refused == "approval_standing_not_accepted"
+    await _call("drop", approve("drop", {}, **IN_PERSON))
+    assert done_tools == ["drop"]
+
+
+def test_an_issuer_that_does_not_know_the_field_says_no_standing_approval() -> None:
+    old = {
+        "approver": "a",
+        "person": "p",
+        "own_approval": True,
+        "sole_approver_in_person": False,
+    }
+    assert ApprovalVerdict.model_validate(old).standing_approval is False
+    with pytest.raises(ValueError):
+        ApprovalVerdict.model_validate(old | {"standing_approval": "true"})
+    assert json.loads(ApprovalVerdict(**old).model_dump_json())["person"] == "p"

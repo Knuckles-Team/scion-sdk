@@ -96,4 +96,5 @@ A connector that serves its real entry point as a subprocess runs it as `python 
 scion_sdk.testing.approval_launch HEXKEY package.module:function [args]`, where `HEXKEY` is the key the
 test gives `installed_approval_verifier(bytes.fromhex(key))`, so proofs the test issues verify in the child. `issue(..., approver=...)`
 names the approving principal (default `test-approver`); an approver equal to the caller is refused
-`approval_self_approved`.
+`approval_self_approved`, unless the test adds `sole_approver_in_person=True` or `standing_approval=True`.
+A test for a tool that moves money passes the latter and expects `approval_standing_moves_money`.

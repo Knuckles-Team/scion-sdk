@@ -142,8 +142,9 @@ meta = {VOUCHER_META_KEY: issue_voucher(key, connector="demo-mcp", tool=tool, ..
   tool adds is not part of them.
 - `connector` is the name of the connector, or `CONNECTOR_APPROVAL_CONNECTOR` when the
   host knows it under another one.
-- `verdict` holds the four facts that an issuer answers, and the same rules apply to them.
+- `verdict` holds the facts that an issuer answers, and the same rules apply to them.
   For the person at the machine, `own_approval` and `sole_approver_in_person` are true.
+  When nobody looked at the call, see [below](#a-standing-approval).
 - A voucher counts once. It has to arrive within its lifetime, at most 60 seconds; the
   call itself may take longer. Sign it when the connector is connected: one from before
   the start of the process is refused, because a restart forgets which ones were used.
@@ -164,6 +165,28 @@ within its time, on that one call and without any further right. Each copy of a
 connector behind one address remembers only its own vouchers, so somebody who copies a
 voucher could use it once with each copy while it lives. A connector on another host
 needs a correct clock; 5 seconds of difference are allowed.
+
+### A standing approval
+
+A host may let a person approve calls beforehand, for a time. Nobody looks at the single
+call then. An issuer or a voucher must say so with `standing_approval: true` in its
+verdict, and never with `sole_approver_in_person`. The `person` who gave the approval is
+named as always.
+
+- Both facts together are refused `approval_contradictory`. An issuer that does not send
+  the new one says no, and an own approval is then refused `approval_self_approved`.
+- A tool that moves money or places orders takes no standing approval, whatever the issuer
+  says: `approval_standing_moves_money`. The connector states that with `money` in the
+  table `CONSEQUENCES` of its `connector_contracts` module. The refusal also holds when
+  another tool calls it. **A tool without an entry in that table is not recognised here.**
+  Then only the rule of the host protects it, so state the consequences of every tool that
+  pays, transfers or orders.
+- `CONNECTOR_APPROVAL_ACCEPT_STANDING=false` refuses every standing approval of the
+  connector with `approval_standing_not_accepted`. Any value that is no plain yes does so.
+- An issuer consumes an approval before it answers, so a refused one is used up.
+- The receipt of the call, in the answer and in the log, says under `approval_basis` what
+  the approval rests on: `another_person`, `sole_approver_in_person` or
+  `standing_approval`.
 
 ## Authentication
 

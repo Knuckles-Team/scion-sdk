@@ -108,6 +108,7 @@ class ApprovalTestVerifier:
         approver: str = DEFAULT_APPROVER,
         person: bool = True,
         sole_approver_in_person: bool = False,
+        standing_approval: bool = False,
         tenant: str | None = None,
         connector: str = "test-connector",
         approval_id: str | None = None,
@@ -136,6 +137,7 @@ class ApprovalTestVerifier:
             person=approver if person else "",
             own_approval=approver == fields["caller"],
             sole_approver_in_person=sole_approver_in_person,
+            standing_approval=standing_approval,
         )
         return json.dumps({**fields, "evidence": self._evidence(fields)})
 
