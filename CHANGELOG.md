@@ -150,7 +150,8 @@
   host at every port, an entry with a port only that port; another Host gets 400. With `MCP_ALLOWED_ORIGINS` or on a
   loopback address, a browser origin that is not listed gets 403; an exposed listener without that list warns, and
   release 0.19.0 will refuse there too. A proxy has to be in `MCP_TRUSTED_PROXY_CIDRS`. `/health`
-  answers every Host. A certificate that does not fit its key refuses the start (SCION-CONNECTOR-CONTROL-R025.3.1).
+  answers every Host. A certificate that does not fit its key refuses the start. A server that was built for `stdio` refuses to
+  listen on a port: pass `--transport` when it is built (SCION-CONNECTOR-CONTROL-R025.3.1).
 - A host can demand a key of everybody who calls the connector that it started: `MCP_LISTENER_KEY` in the environment,
   `X-Scion-Listener-Key` in each request (SCION-CONNECTOR-CONTROL-R025.3.2).
 - A confirmation answer counts once. The question carries a random one-use value, and the digest of

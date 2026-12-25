@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
 import uvicorn
@@ -11,7 +10,6 @@ from fastmcp import FastMCP
 
 from scion_sdk.mcp.exposure import NetworkExposureError, is_loopback_host
 from scion_sdk.mcp.http_boundary import _OriginPolicyMiddleware
-from scion_sdk.mcp.listener_key import LISTENER_KEY_SETTING
 from scion_sdk.mcp.network import NetworkServingConfig
 
 __all__ = ["BoundedServer"]
@@ -46,23 +44,15 @@ class BoundedServer(FastMCP[Any]):
         """Serve HTTP until the process is stopped.
 
         Raises:
-            NetworkExposureError: the caller names another listener than the one that
-                was validated.
+            NetworkExposureError: the server was built for stdio, or the caller names
+                another listener than the one that was validated.
         """
         boundary = self._boundary
         if boundary is None:
-            if LISTENER_KEY_SETTING in os.environ:
-                raise NetworkExposureError(
-                    f"{LISTENER_KEY_SETTING} needs a server that was built for a port"
-                )
-            _logger.warning(
-                "This server was built for stdio and now listens on a port without "
-                "the checked network settings. Pass --transport when it is built."
+            raise NetworkExposureError(
+                "LISTENER_NOT_CHECKED: this server was built for stdio, so no network "
+                "setting was checked for it; pass --transport when it is built"
             )
-            await super().run_http_async(
-                middleware=middleware, uvicorn_config=uvicorn_config, **options
-            )
-            return
         _require_validated(boundary, options)
         app: Any = self.http_app(
             path=options.get("path"),

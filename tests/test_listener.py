@@ -353,18 +353,9 @@ async def test_another_listener_than_the_checked_one_is_refused() -> None:
         await mcp.run_http_async(allowed_hosts=["*"])
 
 
-async def test_a_server_built_for_stdio_warns_when_it_listens(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    async def ended(_server: uvicorn.Server) -> None:
-        return None
-
-    monkeypatch.setattr(uvicorn.Server, "serve", ended)
+async def test_a_server_built_for_stdio_does_not_listen() -> None:
     _, mcp, _ = create_mcp_server("demo", version="1", command_args=[])
-    await mcp.run_http_async(host="127.0.0.1", port=0)
-    assert "without the checked network settings" in capsys.readouterr().err
-    monkeypatch.setenv(LISTENER_KEY_SETTING, KEY)
-    with pytest.raises(NetworkExposureError, match=LISTENER_KEY_SETTING):
+    with pytest.raises(NetworkExposureError, match="LISTENER_NOT_CHECKED"):
         await mcp.run_http_async(host="127.0.0.1", port=0)
 
 
