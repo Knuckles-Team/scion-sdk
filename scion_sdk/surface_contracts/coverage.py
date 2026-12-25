@@ -20,6 +20,7 @@ __all__ = [
     "agent_coverage",
     "asks_a_person",
     "expanded_agent",
+    "goal_fault",
 ]
 
 #: What an agent block names, and the member that names it.
@@ -31,6 +32,30 @@ _OR_MARK = (
     "in its front matter"
 )
 _WILD = re.compile(r"[*?\[]")
+#: A goal that says by what the agent works: its tools, or one more use case.
+_MEANS = re.compile(
+    r"\b(?:through|using|uses?|via|with)\s+(?:[^\s.;:,]+\s+){0,5}tools?\b"
+    r"|\buse case of\b",
+    re.IGNORECASE,
+)
+_WORDS = re.compile(r"[A-Za-z]+")
+#: Words that fit every connector. A goal that has only these says nothing of its own.
+_GENERAL = frozenset(
+    _WORDS.findall(
+        "a accurate all an and any api app are as at be by call changed changes "
+        "complete completely connector current correct correctly data do every "
+        "exactly everything for from handle in instance is it item items its keep "
+        "make manage of on operate or perform platform properly record records "
+        "reliably report run safe safely server service so system task tasks the "
+        "their them these this to up use user users what whole with work"
+    )
+)
+_GOAL_REPAIRS = {
+    "AGENT_GOAL_NAMES_THE_MEANS": "say what a person gets and on which records, not that "
+    "the agent uses its tools",
+    "AGENT_GOAL_WITHOUT_SUBJECT": "this fits every connector; name the records of this "
+    "agent and the result",
+}
 
 
 @dataclass(frozen=True)
@@ -123,6 +148,18 @@ def asks_a_person(annotations: Any) -> bool:
     return destroys is True or (not read and destroys is None)
 
 
+def goal_fault(goal: str, connector: str) -> str:
+    """The code of a goal that says nothing about the job, or an empty text.
+
+    A goal says what a person gets and on which records (SCION-CONNECTOR-CONTROL-R961.13).
+    """
+    if _MEANS.search(goal):
+        return "AGENT_GOAL_NAMES_THE_MEANS"
+    known = _GENERAL | {word.casefold() for word in _WORDS.findall(connector)}
+    left = [w for w in map(str.casefold, _WORDS.findall(goal)) if w not in known]
+    return "" if len(left) > 1 else "AGENT_GOAL_WITHOUT_SUBJECT"
+
+
 def approval_entries(agent: Mapping[str, Any]) -> list[str]:
     """What the agent asks a person about, as written."""
     return _strings(_mapping(agent.get("guardrails")).get("approval_required"))
@@ -201,6 +238,7 @@ class _Walk:
         self.patterns: dict[tuple[str, str, str], tuple[str, ...]] = {}
         self.held: dict[str, set[str]] = {kind: set() for kind in KINDS}
         self.agents = 0
+        self.goals: set[str] = set()
 
     def add(self, code: str, name: str, agent: str, repair: str) -> None:
         where = self.surface.connector
@@ -219,6 +257,18 @@ class _Walk:
             repair = "name the tools of its job"
             self.add("AGENT_WITHOUT_TOOLS", name, name, repair)
         self._patterns(name, agent)
+        self._goal(name, str(_mapping(document.get("identity")).get("goal") or ""))
+
+    def _goal(self, agent: str, goal: str) -> None:
+        said = " ".join(goal.split()).casefold()
+        if not said:
+            return
+        if code := goal_fault(goal, self.surface.connector):
+            self.add(code, goal, agent, _GOAL_REPAIRS[code])
+        elif said in self.goals:
+            repair = "another agent has this goal; say what this one does"
+            self.add("AGENT_GOAL_REPEATED", goal, agent, repair)
+        self.goals.add(said)
 
     def _names(self, agent: str, kind: str, said: list[str]) -> None:
         served = self.surface.names(kind)

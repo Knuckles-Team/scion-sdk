@@ -22,6 +22,8 @@ from rdflib.plugins.parsers.notation3 import BadSyntax
 
 from scion_sdk.ontology.shapes import render_shapes
 
+from .agent_goals import agent_goals
+
 __all__ = ["complete"]
 
 CORE_IRI = "https://knuckles-team.github.io/ontology/core"
@@ -382,12 +384,15 @@ def complete(
         names = [loc["name"] for loc in locations]
         first, first_tools = sorted(domains.items())[0]
         role_name = f"{display} {first.replace('-', ' ')} steward"
+        kinds = [d.replace("-", " ").title().replace(" ", "") for d in sorted(domains)]
+        goal, _ = agent_goals(display, kinds, own=klass, changes=True)
+        _, steward_goal = agent_goals(display, kinds[:1], own=klass, changes=True)
         plans: list[dict[str, Any]] = [
             dict(
                 prompt=f"{short}-operator",
                 role=f"{display} operator",
                 kind="operator",
-                goal=f"Keep {display} data correct with the {display} tools.",
+                goal=goal,
                 tools=all_tools,
                 skills=all_skills,
                 task=f"{short}-{first}",
@@ -396,7 +401,7 @@ def complete(
                 prompt=f"{short}-{first}-steward",
                 role=role_name,
                 kind="business-role",
-                goal=f"Keep {display} {first.replace('-', ' ')} records accurate.",
+                goal=steward_goal,
                 tools=[t for t, _ in first_tools],
                 skills=[skills[first]] if first in skills else [],
                 task=f"{short}-{first}",

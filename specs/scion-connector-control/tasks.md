@@ -663,6 +663,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T533 [US1] SCION-CONNECTOR-CONTROL-R961.10 The published use cases name agents and tools that the packs hold.
 - [x] T534 [US1] SCION-CONNECTOR-CONTROL-R961.11 An agent gets a resource with the tool that reads it.
 - [x] T536 [US1] SCION-CONNECTOR-CONTROL-R961.12 The skill about changing a connector belongs to the developer agent of the host.
+- [x] T575 [US1] SCION-CONNECTOR-CONTROL-R961.13 The goal of an agent says what a person gets and on which records.
 - [ ] T409 [US1] SCION-CONNECTOR-CONTROL-R963 A connector is its descriptions and one declaration: prove the child rows.
 - [ ] T427 [US1] SCION-CONNECTOR-CONTROL-R963.1 Load the one declaration file with a closed schema and line numbers; bind `tests/connector_runtime/test_declaration_file.py::test_every_fault_names_its_line_and_key` (planned).
 - [ ] T428 [US1] SCION-CONNECTOR-CONTROL-R963.2 Declare named systems with their own description, address, sign-in and limits; bind `tests/connector_runtime/test_systems.py::test_one_and_two_systems_use_one_shape` (planned).

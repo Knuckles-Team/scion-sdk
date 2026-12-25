@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .agent_goals import agent_goals
 from .api_surface import Operation, SurfaceError
 from .scaffold_catalog import CatalogError
 from .scaffold_overlap import OverlapError
@@ -287,7 +288,7 @@ PROMPT = {
     "description": "Operate the {Display} connector.",
     "identity": {
         "role": "{Display} operator",
-        "goal": "Use the {Display} tools safely.",
+        "goal": "{operator_goal}",
     },
     "metadata": {"topic": "{short}"},
     "prompt_version": "1",
@@ -300,7 +301,7 @@ ROLE_PROMPT = {
     "description": "Keep {Display} items correct.",
     "identity": {
         "role": "{Display} item steward",
-        "goal": "Keep every {Display} item accurate and current.",
+        "goal": "{steward_goal}",
     },
     "metadata": {"topic": "{short}"},
     "prompt_version": "1",
@@ -920,6 +921,9 @@ def tree(
     # The mapped class every stream declaration names: the geospatial-v1 class
     # under the recipe, the sample item class in the default mode (R016.4).
     n["domain_class"] = geospatial or f"{n['Class']}Item"
+    n["operator_goal"], n["steward_goal"] = agent_goals(
+        n["Display"], [n["domain_class"]], own=n["Class"], changes=True
+    )
     n["geo_stdlib"] = "\nfrom pathlib import Path" if geospatial else ""
     n["geo_imports"] = (
         f'\nfrom {n["pkg"]}.connector_sources import SOURCES\n\nPKG = Path(__file__).resolve().parents[1] / "{n["pkg"]}"'

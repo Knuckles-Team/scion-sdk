@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import sys
 import sysconfig
@@ -185,6 +186,7 @@ def _check(args: argparse.Namespace) -> int:
         )
         print(f"  {code}: {tool}: {cure}")
     _tell_who_asks(package)
+    print("\n".join(_link_lines(package)))
     judged = verb_statements.judged_operations(package, sign_in=_sign_in(repo))
     unreviewed = _unreviewed(package, judged)
     print(f"reviewed reads: {'passed' if not unreviewed else 'FAILED'}")
@@ -223,6 +225,37 @@ def _tell_who_asks(package: str) -> None:
         if reason == "unstated":
             for name in names:
                 print(f"  {name}")
+
+
+def _link_lines(package: str) -> list[str]:
+    """Each link that the records can take, and why the connector declares none."""
+    from scion_sdk.ingest.live_declaration import DeclarationError, load_declaration
+    from scion_sdk.links.proposals import link_proposals, no_link_reason
+
+    try:
+        declared = load_declaration(package)
+    except DeclarationError as exc:
+        return [f"links: not read: {exc}"]
+    reason = no_link_reason(declared)
+    lines = [f"links: none declared: {reason}" if reason else "links: declared"]
+    for each in link_proposals(declared):
+        place = f"{each.source_id}: {each.record_type}"
+        place += f".{each.field}" if each.field else ""
+        what = (
+            json.dumps(each.edge())
+            if each.code == "LINK_PROPOSED"
+            else " ".join(filter(None, (each.key, each.contract)))
+        )
+        lines.append(f"  {each.code}: {place}: {what}")
+    return lines
+
+
+def _links(args: argparse.Namespace) -> int:
+    repo: Path = args.repo
+    package = args.package or _package_of(repo)
+    _importable(repo)
+    print("\n".join(_link_lines(package)))
+    return 0
 
 
 def _importable(repo: Path) -> None:
@@ -434,6 +467,14 @@ def _parser() -> argparse.ArgumentParser:
         "--all", action="store_true", help="also list operations that state theirs"
     )
     verbs.set_defaults(run=_verbs)
+    links = commands.add_parser(
+        "links", help="propose the links to records of other systems"
+    )
+    links.add_argument("repo", type=Path, nargs="?", default=Path.cwd())
+    links.add_argument(
+        "--package", help="the package directory (default: from the entry point)"
+    )
+    links.set_defaults(run=_links)
     move = commands.add_parser(
         "move", help="move a connector to this SDK and list what a person decides"
     )

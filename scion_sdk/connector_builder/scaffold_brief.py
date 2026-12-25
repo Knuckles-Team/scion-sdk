@@ -52,6 +52,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .agent_goals import agent_goals
 from .api_surface import (
     DESTRUCTIVE_TOKENS,
     Operation,
@@ -3114,19 +3115,25 @@ def _prompt_docs(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
         if model["upstreams"]
         else ["The run result and its artifacts."]
     )
+    operator_goal, steward_goal = agent_goals(
+        n["Display"],
+        [record.cls for record in model["records"]],
+        own=n["Class"],
+        changes=bool(approval),
+    )
     docs: dict[str, str] = {}
     for name, kind, role, goal in (
         (
             "operator",
             "operator",
             f"{n['Display']} operator",
-            f"Use the {n['Display']} tools safely.",
+            operator_goal,
         ),
         (
             "steward",
             "business-role",
             f"{n['Display']} record steward",
-            f"Keep every {n['Display']} record accurate and current.",
+            steward_goal,
         ),
     ):
         agent: dict[str, Any] = {

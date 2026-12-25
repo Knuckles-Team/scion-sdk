@@ -438,3 +438,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T430 [US1] SCION-SOURCE-INGEST-R926.26 Name the edges with no property in the build result.
 - [ ] T431 [US1] SCION-SOURCE-INGEST-R017.8 Compare a named digest with the accepted pack.
 - [x] T432 [US1] SCION-SOURCE-INGEST-R926.27 Name the record types and values that the engine would refuse.
+- [x] T433 [US1] SCION-SOURCE-INGEST-R926.28 The builder proposes the links that the records of a connector can take.

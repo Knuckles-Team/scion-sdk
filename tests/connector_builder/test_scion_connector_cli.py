@@ -412,3 +412,31 @@ def test_tool_runs_a_maintenance_tool_and_refuses_an_unknown_one(capsys):
     assert cli.main(["tool", "no-such-tool"]) == 2
     assert "usage: scion-connector tool" in capsys.readouterr().err
     assert cli.main(["tool", "proposed-surfaces", "no-such-fleet"]) == 2
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.28")
+def test_the_links_command_names_each_link_and_the_reason_for_none(monkeypatch, capsys):
+    from scion_sdk.ingest import live_declaration
+    from scion_sdk.manifest.sources import IngestSourceDeclaration
+
+    declared = IngestSourceDeclaration.model_validate(
+        {
+            "connector": "tide-mcp",
+            "sources": [
+                {
+                    "source_id": "tide-keepers",
+                    "record_type": "User",
+                    "tools": ["tide_list_keepers"],
+                    "id_field": "id",
+                }
+            ],
+            "schema_mappings": {
+                "User": {"ontology_class": "User", "fields": {"email": "email"}}
+            },
+        }
+    )
+    monkeypatch.setattr(live_declaration, "load_declaration", lambda package: declared)
+    assert cli.main(["links", ".", "--package", "tide_mcp"]) == 0
+    told = capsys.readouterr().out
+    assert "links: none declared: LINK_PROPOSED" in told
+    assert "tide-keepers: User.email" in told and "identity-alias-links" in told

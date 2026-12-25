@@ -44,6 +44,14 @@ release that runs it. Never hand-write what it generates.
    file holds `PROFILE`, the sentence, three questions, example call, purposes
    and settings the README is rendered from; edit it, then run
    `scion-connector readme --write`. Every served tool needs a declared effect.
+   Then read the goal of each agent in `<package>/prompts/`. A goal says what a
+   person gets and on which records: "Find a part by its number and say where it is
+   stored and how many are left." Write it from the tools and the record types of
+   that agent. "Use the tools safely" or "Keep every record accurate" fits every
+   connector, so the check refuses it, and it refuses a goal that two agents share.
+   Run `scion-connector links .` and read each proposed link to another system. Add
+   the edge to its source in `<package>/connector_sources.py` when a real value shows
+   that the field holds the key. The command says why when there is no link.
 6. **Test.** In the generated repository run `uv run --all-extras pytest` and
    `uvx --from "scion-sdk[builder]" --with "pipelines-hooks @
    git+https://github.com/Knuckles-Team/pipelines@main" scion-connector check .`;

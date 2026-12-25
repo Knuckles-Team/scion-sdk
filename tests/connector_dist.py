@@ -125,7 +125,9 @@ def _prompt(kind: str, role: str = "") -> str:
             "description": "Demo.",
             "identity": {
                 "role": role or "demo operator",
-                "goal": "Keep the demo items listed.",
+                "goal": "Name the items that are out of stock, with their shelf."
+                if role
+                else "Find an item by its label and say which shelf holds it.",
             },
             "instructions": {"core_directive": "Operate the demo."},
             "agent": agent,
