@@ -4,6 +4,7 @@
 
 ### Changed
 
+- A generated argument keeps the type, the closed values, the limits and the first sentence of its description. A description that is split over files is read as one document; nothing is fetched (SCION-CONNECTOR-BUILDER-R015.7, R015.8).
 - A read of a generated connector that is answered with a web page or a markup document refuses with `UNREADABLE_ANSWER` and names the content type. It was returned as data.
 - The answer of a tool holds at most 3 MiB. A read over the bound names the arguments that ask for less. `Connector(max_answer_bytes=...)` lowers the bound.
 - `client_factory(default_url=...)` gives a public service its address, so its connector answers without a setting.

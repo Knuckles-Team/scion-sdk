@@ -1,6 +1,6 @@
 """Draft a connector brief from an OpenAPI document (SCION-CONNECTOR-BUILDER-R042).
 
-    scion-connector brief --openapi <url or file> [--name <creative-name>] [--output brief.yml]
+    scion-connector brief --openapi <file> [--name <creative-name>] [--output brief.yml]
 
 The draft holds what the document states: the operations (one per path and
 method, read through `api_surface`), the authentication it declares, a creative
@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -26,10 +24,10 @@ import yaml
 
 from . import api_surface, scaffold_catalog, scaffold_overlap
 from .api_surface import Operation, SurfaceError
+from .description_file import read_description
 
 __all__ = ["draft"]
 
-_DOCUMENT_BYTES = 16 * 1024 * 1024
 _WORD = re.compile(r"[a-z0-9]+")
 #: The brief type name of each Python type an operation argument carries.
 _BRIEF_TYPES = {
@@ -37,7 +35,6 @@ _BRIEF_TYPES = {
     "int": "integer",
     "float": "number",
     "bool": "boolean",
-    "list[Any]": "array",
     "dict[str, Any]": "object",
 }
 #: The scalar types a query argument may carry.
@@ -73,26 +70,8 @@ _STOP = frozenset(
 
 
 def read_document(source: str) -> dict[str, Any]:
-    """The OpenAPI document at a URL or in a file (JSON or YAML); a document that cannot be read refuses."""
-    try:
-        if source.startswith(("http://", "https://")):
-            request = urllib.request.Request(
-                source, headers={"User-Agent": "scion-connector"}
-            )
-            with urllib.request.urlopen(request, timeout=30) as reply:  # nosec B310 - http or https only, checked above
-                data = reply.read(_DOCUMENT_BYTES + 1)
-        else:
-            data = Path(source).read_bytes()
-    except (OSError, urllib.error.URLError) as error:
-        raise SurfaceError("SURFACE_UNREADABLE", f"{source}: {error}") from None
-    if len(data) > _DOCUMENT_BYTES:
-        raise SurfaceError(
-            "SURFACE_UNREADABLE", f"{source}: larger than {_DOCUMENT_BYTES} bytes"
-        )
-    try:
-        document = yaml.safe_load(data)  # JSON is YAML
-    except yaml.YAMLError as error:
-        raise SurfaceError("SURFACE_UNREADABLE", f"{source}: {error}") from None
+    """The OpenAPI document in a file (JSON or YAML); nothing is fetched."""
+    document, _ = read_description(Path(source))
     if not isinstance(document, dict):
         raise SurfaceError(
             "SURFACE_UNREADABLE", f"{source}: expected an OpenAPI document"
@@ -158,6 +137,10 @@ def _authentication(document: dict[str, Any]) -> tuple[str, dict[str, str], str]
     return "none", {}, note
 
 
+def _brief_type(kind: str) -> str:
+    return "array" if kind.startswith("list") else _BRIEF_TYPES.get(kind, "string")
+
+
 def _row(operation: Operation) -> dict[str, Any]:
     """One brief operation of an extracted operation."""
     row: dict[str, Any] = {
@@ -172,7 +155,7 @@ def _row(operation: Operation) -> dict[str, Any]:
         if p.place == "query"
     ]
     body = [
-        f"{p.wire}{'' if p.required else '?'}:{_BRIEF_TYPES.get(p.type, 'string')}"
+        f"{p.wire}{'' if p.required else '?'}:{_brief_type(p.type)}"
         for p in operation.params
         if p.place == "body"
     ]
@@ -279,7 +262,7 @@ def draft(
         "joins": joins,
     }
     header = (
-        f"# Drafted from {source if source.startswith('http') else Path(source).name} by `scion-connector brief`.\n"
+        f"# Drafted from {Path(source).name} by `scion-connector brief`.\n"
         f"# {note}.\n"
         f"# Review before generating: the record class ({klass}) and the joins, whose partner connectors\n"
         f"# ({', '.join(peers[:2])}) were picked by word overlap with the fleet manifest.\n"

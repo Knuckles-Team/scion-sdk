@@ -17,7 +17,6 @@ list of what a call can lead to (SCION-CONNECTOR-CONTROL-R943.1), written by a p
 
 from __future__ import annotations
 
-import json
 import keyword
 import re
 from dataclasses import dataclass
@@ -31,6 +30,7 @@ __all__ = [
     "extract_openapi",
     "extract_recorded",
     "load_surface",
+    "undefined_names",
 ]
 
 METHODS = ("get", "head", "post", "put", "patch", "delete")
@@ -67,6 +67,7 @@ DESTRUCTIVE_TOKENS = frozenset(
 )
 #: The response media types an operation may document, and the decoder each selects.
 _MEDIA = {"application/json": "json", "text/csv": "csv", "text/plain": "text"}
+_SCALAR_TYPES = ("str", "int", "float", "bool")
 _PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 _PYTHON_TYPES = {
     "string": "str",
@@ -96,6 +97,11 @@ class Param:
     type: str
     required: bool
     place: str  # path, query or body
+    description: str = ""  # the first sentence the description gives, on one line
+    enum: tuple[Any, ...] = ()  # the only values the system accepts
+    minimum: float | None = None
+    maximum: float | None = None
+    example: Any = None  # a value the description states, for the live check
 
 
 @dataclass(frozen=True)
@@ -123,6 +129,11 @@ class Operation:
     consequences: tuple[str, ...] | None = (
         None  # what a person stated that a call can lead to; nothing is stated by itself
     )
+    response: dict[str, Any] | None = None  # the schema of the answer of a success
+    request_type: str = ""  # the media type of the body, when it is not JSON
+    response_type: str = ""  # the media type of the answer, when it is not JSON
+    tags: tuple[str, ...] = ()
+    unsent: tuple[str, ...] = ()  # header and cookie arguments that no client sends
 
     @property
     def risk(self) -> str:
@@ -202,52 +213,195 @@ def _resolve(node: Any, document: dict[str, Any], depth: int = 0) -> Any:
                 else None
             )
         if target is None:
-            raise SurfaceError("SURFACE_EXTERNAL_REF", ref)
+            raise SurfaceError("SURFACE_REF_UNDEFINED", ref)
         node, depth = target, depth + 1
     return node
 
 
+def _schema(node: Any, document: dict[str, Any], depth: int = 0) -> dict[str, Any]:
+    """The schema at ``node``. One that the document names and never defines is open.
+
+    A published description can name a schema that its server fills in when it runs.
+    Its operations are still true, so only the shape of that value is not known.
+    """
+    if not isinstance(node, dict) or depth > _MAX_REF_DEPTH:
+        return {}
+    try:
+        found = _resolve(node, document)
+    except SurfaceError as error:
+        if error.code == "SURFACE_EXTERNAL_REF":
+            raise
+        return {}
+    if not isinstance(found, dict):
+        return {}
+    for key in ("allOf", "anyOf", "oneOf"):
+        parts = [_schema(p, document, depth + 1) for p in found.get(key) or []]
+        parts = [p for p in parts if p.get("type") != "null"]
+        if "type" not in found and (len(parts) == 1 or key == "allOf"):
+            for part in parts:
+                merged = {**part, **{k: v for k, v in found.items() if k != key}}
+                if "properties" in part and "properties" in found:
+                    merged["properties"] = {**part["properties"], **found["properties"]}
+                found = merged
+    return found
+
+
+def undefined_names(document: dict[str, Any]) -> list[str]:
+    """The references inside the document that point to nothing, sorted."""
+    missing: set[str] = set()
+
+    def look(node: Any) -> None:
+        if isinstance(node, dict):
+            if isinstance(node.get("$ref"), str):
+                try:
+                    _resolve({"$ref": node["$ref"]}, document)
+                except SurfaceError:
+                    missing.add(node["$ref"])
+            for value in node.values():
+                look(value)
+        elif isinstance(node, list):
+            for value in node:
+                look(value)
+
+    look(document)
+    return sorted(missing)
+
+
 def _type_of(schema: Any, document: dict[str, Any]) -> str:
-    schema = _resolve(schema, document) if isinstance(schema, dict) else {}
+    schema = _schema(schema, document)
     kind = schema.get("type")
     if isinstance(kind, list):
         kind = next((k for k in kind if k != "null"), None)
+    if kind is None and schema.get("enum"):
+        kind = "string" if all(isinstance(v, str) for v in schema["enum"]) else None
+    if kind == "array":
+        # One level only: a list can hold itself.
+        item = _PYTHON_TYPES.get(
+            str(_schema(schema.get("items"), document).get("type")), "Any"
+        )
+        return f"list[{item if item in _SCALAR_TYPES else 'Any'}]"
     return _PYTHON_TYPES.get(str(kind), "Any")
+
+
+def _one_line(text: Any, limit: int = 200) -> str:
+    """The text on one line, cut at a sentence or a word, without its markup."""
+    plain = re.sub(r"<[^>]*>|[`*]", "", str(text or ""))
+    plain = " ".join(plain.replace("\\", "/").replace('"', "'").split())
+    if len(plain) <= limit:
+        return plain
+    head = plain[:limit]
+    end = head.rfind(". ")
+    return head[: end + 1] if end > limit // 3 else head.rsplit(" ", 1)[0]
+
+
+def _facts(
+    raw: dict[str, Any], schema: Any, document: dict[str, Any]
+) -> dict[str, Any]:
+    """What a description states of one argument beside its type."""
+    found = _schema(schema, document)
+
+    def number(key: str) -> float | None:
+        value = found.get(key)
+        real = isinstance(value, int | float) and not isinstance(value, bool)
+        return value if real else None
+
+    values = found.get("enum") or []
+    example = raw.get("example", found.get("example", found.get("default")))
+    if example is None:
+        named = raw.get("examples") or found.get("examples")
+        first = next(iter(named.values()), None) if isinstance(named, dict) else None
+        example = first.get("value") if isinstance(first, dict) else None
+        if isinstance(named, list) and named:
+            example = named[0]
+    return {
+        "description": _one_line(raw.get("description") or found.get("description")),
+        "enum": tuple(v for v in values if isinstance(v, str | int) and v != ""),
+        "minimum": number("minimum"),
+        "maximum": number("maximum"),
+        "example": example if isinstance(example, str | int | float | bool) else None,
+    }
 
 
 def _body_params(
     operation: dict[str, Any], document: dict[str, Any]
-) -> tuple[list[tuple[str, str, bool]], bool]:
-    """(name, type, required) per body property, and whether the body is one opaque object."""
+) -> tuple[list[tuple[str, str, bool, dict[str, Any]]], bool, str]:
+    """(name, type, required, facts) per body property, whether the body is one opaque
+    object, and its media type when that is not JSON."""
     body = _resolve(operation.get("requestBody"), document) or {}
     content = body.get("content", {}) if isinstance(body, dict) else {}
-    media = content.get("application/json") or next(iter(content.values()), None)
-    if media is None:
-        return [], False
-    schema = _resolve(media.get("schema", {}), document)
-    properties = schema.get("properties") if isinstance(schema, dict) else None
+    kind, media = _json_first(content)
+    if media is None or kind:
+        return [], False, kind
+    schema = _schema(media.get("schema", {}), document)
+    properties = schema.get("properties")
     if (
         schema.get("type") not in (None, "object")
         or not isinstance(properties, dict)
         or not properties
     ):
-        return [("body", "dict[str, Any]", bool(body.get("required")))], True
+        kind = _type_of(schema, document)
+        whole = kind if kind.startswith("list") else "dict[str, Any]"
+        facts = {"description": _one_line(schema.get("description"))}
+        return [("body", whole, bool(body.get("required")), facts)], True, ""
     required = set(schema.get("required", []))
-    return [
-        (wire, _type_of(prop, document), wire in required)
-        for wire, prop in properties.items()
-    ], False
+    return (
+        [
+            (
+                wire,
+                _type_of(prop, document),
+                wire in required,
+                _facts(_schema(prop, document), prop, document),
+            )
+            for wire, prop in properties.items()
+            if not _schema(prop, document).get("readOnly")
+        ],
+        False,
+        "",
+    )
+
+
+def _json_first(content: Any) -> tuple[str, Any]:
+    """The JSON form of a body, else the media type it has instead."""
+    if not isinstance(content, dict) or not content:
+        return "", None
+    for kind, media in content.items():
+        name = kind.partition(";")[0].strip().lower()
+        if name.endswith("json") or name == "*/*":
+            return "", media if isinstance(media, dict) else {}
+    kind, media = next(iter(content.items()))
+    return kind.partition(";")[0].strip().lower(), media
+
+
+def _answer(
+    operation: dict[str, Any], document: dict[str, Any]
+) -> tuple[dict[str, Any] | None, str]:
+    """The schema of the answer of a success, and its media type when that is not JSON."""
+    replies = operation.get("responses") or {}
+    for status in sorted(replies, key=str):
+        if not str(status).startswith("2"):
+            continue
+        reply = _resolve(replies[status], document)
+        content = reply.get("content") if isinstance(reply, dict) else None
+        if not content:
+            continue
+        kind, media = _json_first(content)
+        if kind:
+            return None, kind
+        return _schema((media or {}).get("schema"), document) or None, ""
+    return None, ""
 
 
 def _params(
     path: str, operation: dict[str, Any], shared: list[Any], document: dict[str, Any]
-) -> tuple[tuple[Param, ...], bool]:
+) -> tuple[tuple[Param, ...], bool, str, tuple[str, ...]]:
     found: dict[tuple[str, str], Param] = {}
     declared = [
         _resolve(p, document) for p in [*shared, *operation.get("parameters", [])]
     ]
+    unsent = []
     for raw in declared:
         if raw.get("in") not in ("path", "query"):
+            unsent.append(f"{raw.get('name')}{'!' if raw.get('required') else ''}")
             continue
         place = str(raw["in"])
         found[(place, str(raw["name"]))] = Param(
@@ -258,17 +412,19 @@ def _params(
             _type_of(raw.get("schema", {}), document),
             place == "path" or bool(raw.get("required")),
             place,
+            **_facts(raw, raw.get("schema", {}), document),
         )
     for wire in _PLACEHOLDER.findall(path):
         found.setdefault(
             ("path", wire), Param(_path_name(path, wire), wire, "str", True, "path")
         )
-    body, as_object = _body_params(operation, document)
-    for wire, kind, required in body:
-        found[("body", wire)] = Param(
-            _identifier(wire, "arg"), wire, kind, required, "body"
-        )
-    return tuple(found.values()), as_object
+    body, as_object, request_type = _body_params(operation, document)
+    taken = {param.name for param in found.values()}
+    for wire, kind, required, facts in body:
+        name = _identifier(wire, "arg")
+        name = f"new_{name}" if name in taken else name
+        found[("body", wire)] = Param(name, wire, kind, required, "body", **facts)
+    return tuple(found.values()), as_object, request_type, tuple(unsent)
 
 
 def _order(params: tuple[Param, ...]) -> tuple[Param, ...]:
@@ -311,7 +467,7 @@ def extract_openapi(document: dict[str, Any]) -> list[Operation]:
             raw = item.get(method)
             if not isinstance(raw, dict):
                 continue
-            params, as_object = _params(
+            params, as_object, request_type, unsent = _params(
                 str(path), raw, item.get("parameters", []), document
             )
             name = (
@@ -326,6 +482,7 @@ def extract_openapi(document: dict[str, Any]) -> list[Operation]:
                     or name.replace("_", " ")
                 ).split()
             )
+            response, response_type = _answer(raw, document)
             operations.append(
                 Operation(
                     name,
@@ -335,7 +492,13 @@ def extract_openapi(document: dict[str, Any]) -> list[Operation]:
                     _order(params),
                     raw.get("x-destructive") is True,
                     as_object,
+                    media="text" if response_type.startswith("text/") else "json",
                     consequences=_stated_list(raw, "x-consequences"),
+                    response=response,
+                    request_type=request_type,
+                    response_type=response_type,
+                    tags=tuple(str(t) for t in raw.get("tags") or ()),
+                    unsent=unsent,
                 )
             )
     return _validated(operations)
@@ -432,29 +595,9 @@ def _validated(operations: list[Operation]) -> list[Operation]:
 
 def load_surface(source: str | Path) -> list[Operation]:
     """The operations of an OpenAPI document or a recorded list, from a JSON or YAML file."""
-    path = Path(source)
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as error:
-        raise SurfaceError(
-            "SURFACE_UNREADABLE", f"{path.name}: {error.strerror}"
-        ) from None
-    try:
-        if path.suffix.lower() in (".yml", ".yaml"):
-            import yaml
+    from .description_file import read_description
 
-            document = yaml.safe_load(text)
-        else:
-            document = json.loads(text)
-    except (ValueError, ImportError) as error:
-        raise SurfaceError(
-            "SURFACE_UNREADABLE", f"{path.name}: {type(error).__name__}"
-        ) from None
+    document, _ = read_description(Path(source))
     if isinstance(document, list):
         return extract_recorded(document)
-    if isinstance(document, dict):
-        return extract_openapi(document)
-    raise SurfaceError(
-        "SURFACE_UNREADABLE",
-        f"{path.name}: expected an OpenAPI document or an operation list",
-    )
+    return extract_openapi(document)

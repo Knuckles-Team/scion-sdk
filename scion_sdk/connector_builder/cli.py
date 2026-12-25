@@ -1,7 +1,7 @@
 """The `scion-connector` command: generate, regenerate, check and draft a connector (SCION-CONNECTOR-BUILDER-R040).
 
     scion-connector new brief.yml                        generate the whole connector repository
-    scion-connector brief --openapi <url or file>        draft the brief from an OpenAPI 3 document
+    scion-connector brief --openapi <file>               draft the brief from an OpenAPI 3 document
     scion-connector regenerate [repo]                    render the committed brief into the checkout
     scion-connector move [repo]                          move the checkout to this SDK, list what a person decides
     scion-connector check [repo]                         the contract, drift and lock validations
@@ -427,7 +427,7 @@ def _parser() -> argparse.ArgumentParser:
     brief = commands.add_parser(
         "brief", help="draft a brief from an OpenAPI 3 document"
     )
-    brief.add_argument("--openapi", required=True, metavar="URL_OR_FILE")
+    brief.add_argument("--openapi", required=True, metavar="FILE")
     brief.add_argument(
         "--name", help="the creative name (default: from the document title)"
     )
