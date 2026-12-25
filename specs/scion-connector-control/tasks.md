@@ -858,4 +858,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T496 [US1] SCION-CONNECTOR-CONTROL-R780.15 State each exception of the Requests session as an argument.
 - [x] T515 [US1] SCION-CONNECTOR-CONTROL-R650.1.6 Build the pack at the release, bring it along in the wheel and serve it as one resource.
 - [x] T516 [US1] SCION-CONNECTOR-CONTROL-R780.16 Read the trusted authorities once for all MCP sessions of a process.
+- [x] T531 [US1] SCION-CONNECTOR-CONTROL-R780.17 Take the HTTP client of the caller for an MCP session.
 - [x] T517 [US1] SCION-CONNECTOR-CONTROL-R939.1 Refuse a retired ontology address when the release builds the pack.

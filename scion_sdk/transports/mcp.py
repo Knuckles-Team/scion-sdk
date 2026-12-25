@@ -16,21 +16,29 @@ require_mcp_extra("scion_sdk.transports.mcp")
 import functools
 import os
 import ssl
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
 import anyio
 import httpx2
 from fastmcp import Client
-from fastmcp.client.transports import StreamableHttpTransport, infer_transport
+from fastmcp.client.transports import (
+    SSETransport,
+    StreamableHttpTransport,
+    infer_transport,
+)
 
 from scion_sdk.httpsupport.rate_limit import RateLimiter
 from scion_sdk.ports.session import McpSession, TransportEndpoint
 from scion_sdk.transports.mcp_changes import ChangeFeed
 from scion_sdk.transports.mcp_session import McpClientSession
 
-__all__ = ["McpTransport", "client_target"]
+__all__ = ["HttpClientFactory", "McpTransport", "client_target"]
+
+#: Builds the HTTP client of one session. The MCP library calls it by keyword with
+#: ``headers``, ``timeout`` and ``auth``, and may add more.
+HttpClientFactory = Callable[..., httpx2.AsyncClient]
 
 
 def _changed(path: str) -> tuple[str, int]:
@@ -76,19 +84,35 @@ def _http_client(
     )
 
 
-def _http_target(url: str) -> Any:
+def _http_target(url: str, http_client: HttpClientFactory | None) -> Any:
     transport = infer_transport(url)
+    if http_client is not None:
+        return _with_client(transport, http_client)
     if isinstance(transport, StreamableHttpTransport):
         transport.httpx_client_factory = _http_client
     return transport
 
 
-def client_target(endpoint: TransportEndpoint) -> Any:
-    """The FastMCP client target for an endpoint."""
+def _with_client(transport: Any, http_client: HttpClientFactory) -> Any:
+    """The transport over the caller's client, never silently over another one."""
+    if not isinstance(transport, (StreamableHttpTransport, SSETransport)):
+        kind = type(transport).__name__
+        raise TypeError(f"{kind} takes no HTTP client of the caller")
+    transport.httpx_client_factory = http_client
+    return transport
+
+
+def client_target(
+    endpoint: TransportEndpoint, *, http_client: HttpClientFactory | None = None
+) -> Any:
+    """The FastMCP client target for an endpoint.
+
+    ``http_client`` builds the HTTP client of a URL endpoint in place of the default one.
+    """
     if endpoint.in_process is not None:
         return endpoint.in_process
     if endpoint.url:
-        return _http_target(endpoint.url)
+        return _http_target(endpoint.url, http_client)
     server = {
         "command": endpoint.command,
         "args": list(endpoint.args),
@@ -98,21 +122,31 @@ def client_target(endpoint: TransportEndpoint) -> Any:
 
 
 class McpTransport:
-    """Opens :class:`McpClientSession` sessions to MCP servers."""
+    """Opens :class:`McpClientSession` sessions to MCP servers.
+
+    ``http_client`` builds the HTTP client of every session to a URL endpoint, for a
+    caller with rules of its own about where a request may go. The other endpoints open
+    no HTTP connection and do not use it.
+    """
 
     name = "mcp"
+
+    def __init__(self, *, http_client: HttpClientFactory | None = None) -> None:
+        self._http_client = http_client
 
     def session(
         self, endpoint: TransportEndpoint
     ) -> AbstractAsyncContextManager[McpSession]:
         """A context manager that connects on entry and closes on exit."""
-        return _open(endpoint)
+        return _open(endpoint, self._http_client)
 
 
 @asynccontextmanager
-async def _open(endpoint: TransportEndpoint) -> AsyncIterator[McpSession]:
+async def _open(
+    endpoint: TransportEndpoint, http_client: HttpClientFactory | None
+) -> AsyncIterator[McpSession]:
     feed = ChangeFeed()
-    client = _client(endpoint, feed)
+    client = _client(endpoint, feed, http_client)
     limiter = (
         RateLimiter(endpoint.mcp_min_interval_seconds)
         if endpoint.mcp_min_interval_seconds > 0
@@ -128,9 +162,13 @@ def _auth(endpoint: TransportEndpoint) -> Any:
     return endpoint.auth or endpoint.bearer_token or None
 
 
-def _client(endpoint: TransportEndpoint, feed: ChangeFeed) -> Client[Any]:
+def _client(
+    endpoint: TransportEndpoint,
+    feed: ChangeFeed,
+    http_client: HttpClientFactory | None,
+) -> Client[Any]:
     return Client(
-        client_target(endpoint),
+        client_target(endpoint, http_client=http_client),
         timeout=endpoint.timeout_seconds,
         auth=_auth(endpoint),
         message_handler=feed.on_message,
