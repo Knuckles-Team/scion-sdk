@@ -169,6 +169,7 @@ async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_p
     from scion_sdk.writeback.connector import DurableWritableConnector
     from scion_sdk.writeback.durable_ledger import FileWriteBackLedger
     from scion_sdk.writeback.durable_transport import FileWriteBackTransport
+    from scion_sdk.writeback.errors import AuthorizationDeniedError
 
     patch = {
         "operation": "create_invoice",
@@ -250,6 +251,29 @@ async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_p
     )
     assert (await admitted.execute(user, wrong_req)).reason == "invalid_request"
     assert (await transport.read_current(change)).source_version == "v1"
+
+    class Lost:
+        """A writer whose answer never comes, or comes as a denial."""
+
+        def __init__(self, error):
+            self.error = error
+
+        async def apply(self, change):
+            raise self.error
+
+    for error in (AuthorizationDeniedError("denied"), TimeoutError("late")):
+
+        class LostAdmission:
+            async def admit(self, actor, request, capability, error=error):
+                return EnterpriseWriteTarget(Lost(error), ledger)
+
+        lost = await EnterpriseDispatcher(
+            cap,
+            authority=Authority(),
+            reader=Reader(change.connector_id),
+            write_admission=LostAdmission(),
+        ).execute(user, req.model_copy(update={"company_id": "company"}))
+        assert (lost.outcome, lost.reason) == ("failed", "effect_unknown")
     server = FastMCP("erp")
     register_enterprise_tools(server, admitted)
     sent = req.model_copy(update={"company_id": "company"}).model_dump(mode="json")

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from connector_dist import CLIENT, build
+from pydantic import BaseModel
 
 from scion_sdk.artifacts.delivered_pack import (
     PACK_FILE,
@@ -21,6 +22,7 @@ from scion_sdk.artifacts.pack import build_connector_content_pack
 from scion_sdk.connector import build_server
 from scion_sdk.mcp.agent_groups import agent_groups, remember_groups, write_exact_names
 from scion_sdk.mcp.content import ConnectorContent
+from scion_sdk.mcp.data_resources import resource_operations
 from scion_sdk.ports.errors import MalformedArtifactError
 from scion_sdk.testing.agent_coverage import main, pack_surface, use_case_findings
 from scion_sdk.testing.conformance_run import run_check
@@ -34,6 +36,12 @@ from scion_sdk.testing.release_pack import (
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-BUILDER-R048.1")
 CHECKED = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R961.2")
 CASES = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R961.10")
+
+
+class _Person(BaseModel):
+    id: str
+    name: str
+
 
 GROUPS = ["demo_delete_*", "demo_l*"]
 TOOLS = ["demo_delete_item", "demo_list_items"]
@@ -106,7 +114,59 @@ def test_exact_names_leave_the_server_as_it_was(
     monkeypatch.syspath_prepend(str(_tree(tmp_path, *TOOLS)))
     _, server = build_server("democonn", command_args=[])
     remember_groups(server, "demo-mcp", tmp_path / "democonn")
-    assert agent_groups(server) is None and write_exact_names(server) is False
+    groups = agent_groups(server)
+    assert groups is not None and not groups.paths
+    assert write_exact_names(server) is False and groups.written == ()
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R961.11")
+def test_an_agent_gets_the_resource_of_its_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _tree(tmp_path, "demo_list_items")
+    operator = root / "democonn" / "prompts" / "demo.json"
+    document = json.loads(operator.read_text("utf-8"))
+    document["agent"]["tools"] = ["demo_list_items", "demo_list_people"]
+    operator.write_text(json.dumps(document), encoding="utf-8")
+    curator = root / "democonn" / "prompts" / "demo-curator.json"
+    document = json.loads(curator.read_text("utf-8"))
+    document["agent"]["tools"] = ["demo_delete_item"]
+    curator.write_text(json.dumps(document), encoding="utf-8")
+    monkeypatch.syspath_prepend(str(root))
+    _, server = build_server("democonn", command_args=[])
+    assert resource_operations(server) == {}
+
+    # Only a typed answer describes a record, and so gives a data resource.
+    @server.tool(
+        name="demo_list_people",
+        annotations={"readOnlyHint": True, "destructiveHint": False},
+    )
+    def people() -> list[_Person]:
+        """List the people."""
+        return []
+
+    assert write_exact_names(server) is True
+    operations = resource_operations(server)
+    assert set(operations.values()) == {"demo_list_people"}
+    read = set(operations)
+    groups = agent_groups(server)
+    assert groups is not None
+    written = {name: json.loads(text)["agent"] for name, text in groups.written}
+    assert set(written) == {"demo"}
+    assert read <= set(written["demo"]["resources"])
+    assert write_exact_names(server) is False
+
+    @server.tool(
+        name="demo_view",
+        annotations={"readOnlyHint": True},
+        meta={"ui": {"resourceUri": "ui://demo-mcp/view.html"}},
+    )
+    def view() -> str:
+        """Show it."""
+        return ""
+
+    # No agent has the tool of this view, so no agent gets it.
+    assert write_exact_names(server) is False
 
 
 def test_a_content_pack_refuses_a_group(tmp_path: Path) -> None:

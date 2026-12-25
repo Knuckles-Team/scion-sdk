@@ -39,6 +39,7 @@ Reason = Literal[
     "unauthorized",
     "invalid_request",
     "backend_failed",
+    "effect_unknown",
 ]
 
 

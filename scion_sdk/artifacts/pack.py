@@ -376,7 +376,8 @@ async def build_connector_content_pack(
         content.connector, version=content.package_version
     )
     register_connector_content(server, content)
-    if groups := agent_groups(server):
+    groups = agent_groups(server)
+    if groups and groups.paths:
         # Only a server knows its tools; nothing here can stand for a group.
         names = ", ".join(groups.paths)
         raise MalformedArtifactError(f"AGENT_PATTERN_IN_CONTENT: {names}")

@@ -213,6 +213,18 @@ def check_dispatch_reach(resolved: ResolvedConnector) -> None:
     _require(not findings, "dead tool calls: " + "; ".join(map(str, findings)))
 
 
+def check_returned_errors(resolved: ResolvedConnector) -> None:
+    """No tool returns an error as if the call had succeeded."""
+    from scion_sdk.testing.returned_errors import returned_errors
+
+    found = returned_errors(resolved)
+    _require(
+        not found,
+        "a tool returns only an error, and its caller reads success; raise it: "
+        + ", ".join(found),
+    )
+
+
 def check_kg_ingest(resolved: ResolvedConnector) -> None:
     """The ingest module imports and binds under the fleet name."""
     if importlib.util.find_spec(f"{resolved.package}.kg_ingest") is None:
@@ -252,6 +264,7 @@ CHECKS: tuple[Check, ...] = (
     Check("agent_coverage", "SCION-CONNECTOR-CONTROL-R961.2", check_agent_coverage),
     Check("approval_path", "SCION-CONNECTOR-CONTROL-R980", check_approval_path),
     Check("dispatch_reach", "SCION-CONNECTOR-CONTROL-R916.10", check_dispatch_reach),
+    Check("returned_errors", "SCION-CONNECTOR-CONTROL-R967.1", check_returned_errors),
     Check(
         "repository_hydration",
         "SCION-REPOSITORY-TRANSPORT-R002",

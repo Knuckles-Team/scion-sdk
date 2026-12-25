@@ -64,9 +64,14 @@ from scion_sdk.mcp._method_params import (
     _method_parameters,
     _ParamShape,
 )
-from scion_sdk.mcp.declared_effects import calling_package, declared_effects
+from scion_sdk.mcp.consequences import stated_row
+from scion_sdk.mcp.declared_effects import (
+    CONSEQUENCES_META_KEY,
+    calling_package,
+    declared_effects,
+)
 from scion_sdk.mcp.destructive import is_declared_destructive
-from scion_sdk.mcp.secret_arguments import secret_arguments_meta
+from scion_sdk.mcp.secret_arguments import plain_arguments_meta, secret_arguments_meta
 from scion_sdk.mcp.secret_redaction import VENDOR_OUTPUT_META_KEY
 
 __all__ = [
@@ -328,6 +333,35 @@ def _is_plain_json(annotation: Any) -> bool:
     return annotation in (Any, object, str, int, float, bool, dict, list, type(None))
 
 
+def _argument_meta(
+    tool_name: str, method: Callable[..., Any], operation: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The secret and the plain arguments that the operation states.
+
+    Raises:
+        ValueError: a plain argument is no parameter of the operation.
+    """
+    secret = operation.get("secret_arguments")
+    plain = operation.get("plain_arguments")
+    meta = {} if secret is None else secret_arguments_meta(*secret)
+    if plain is None:
+        return meta
+    parameters = inspect.signature(method).parameters
+    known = {
+        *parameters,
+        *(str(p.get("name")) for p in operation.get("parameters", ())),
+    }
+    # A free body has names that nobody declares.
+    free = any(p.kind is p.VAR_KEYWORD for p in parameters.values())
+    unknown = [path for path in plain if str(path).split(".")[0] not in known]
+    if unknown and not free:
+        raise ValueError(
+            f"operation tool {tool_name!r}: plain_arguments names no parameter: "
+            + ", ".join(map(str, unknown))
+        )
+    return meta | plain_arguments_meta(*plain, secret=secret or ())
+
+
 def _register_operation(
     mcp: Any,
     *,
@@ -341,6 +375,7 @@ def _register_operation(
     typed_returns: bool,
     instances: Any = None,
     stated: str | None = None,
+    consequences: list[str] | None = None,
 ) -> bool:
     resolved = resolve_verb(method, operation)
     verb, reason = resolved.verb, resolved.reason
@@ -394,8 +429,9 @@ def _register_operation(
     vendor = _vendor_output(tool_name, method, operation, typed_returns)
     if vendor:
         options["meta"][VENDOR_OUTPUT_META_KEY] = "vendor"
-    if secret := operation.get("secret_arguments"):
-        options["meta"] |= secret_arguments_meta(*secret)
+    if consequences is not None:
+        options["meta"][CONSEQUENCES_META_KEY] = consequences
+    options["meta"] |= _argument_meta(tool_name, method, operation)
     tools = _build_tool(
         method_name=method_name,
         method=method,
@@ -480,6 +516,12 @@ def register_method_tools(
             typed_returns=result_coercer is None,
             instances=instances,
             stated=stated.get(tool_name),
+            consequences=stated_row(
+                packages[0] or packages[1],
+                client_cls,
+                getattr(client_cls, method_name),
+                operation,
+            ),
         )
         if not typed:
             untyped.add(tool_name)

@@ -1,0 +1,12 @@
+{
+  "system": "openbao",
+  "operations": {
+    "POST /auth/token/renew": {
+      "consequences": [
+        "credentials"
+      ],
+      "evidence": "Extends the life of a token.",
+      "source": "openbao-mcp: openbao_mcp/api/api_client_full.py, Renew"
+    }
+  }
+}

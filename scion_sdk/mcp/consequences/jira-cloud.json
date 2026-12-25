@@ -1,0 +1,19 @@
+{
+  "system": "jira-cloud",
+  "operations": {
+    "PUT /rest/api/3/field/{fieldId}/context/{contextId}/option/move": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Changes the order of the options of a custom field.",
+      "source": "atlassian-agent: atlassian_agent/api/api_client_jira_cloud.py, jira_cloud_reorder_custom_field_options"
+    },
+    "PUT /rest/api/3/issuetypescheme/{issueTypeSchemeId}/issuetype/move": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Changes the order of the issue types of a scheme.",
+      "source": "atlassian-agent: atlassian_agent/api/api_client_jira_cloud.py, jira_cloud_reorder_issue_types_in_issue_type_scheme"
+    }
+  }
+}

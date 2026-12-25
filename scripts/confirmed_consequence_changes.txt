@@ -1,0 +1,2 @@
+# Operations that a person confirmed to cost no money any more, one for each line:
+# last release | system VERB /path | person | reason

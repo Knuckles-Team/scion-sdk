@@ -252,7 +252,19 @@ def is_write(name: str, annotations: Any = None) -> bool:
 
 def _refusal(code: str, detail: str) -> ToolResult:
     payload = {{"refused": True, "code": code, "detail": detail}}
-    return ToolResult(content=json.dumps(payload), structured_content=payload)
+    return ToolResult(
+        content=json.dumps(payload), structured_content=payload, is_error=True
+    )
+
+
+def _failure(code: str, detail: str, *, write: bool) -> ToolResult:
+    \"\"\"The upstream failed. A change that was sent may have taken place.\"\"\"
+    payload = {{"failed": True, "code": code, "detail": detail}}
+    if write:
+        payload["effect"] = "unknown"
+    return ToolResult(
+        content=json.dumps(payload), structured_content=payload, is_error=True
+    )
 
 
 def _allowed_scopes() -> frozenset[str]:
@@ -322,7 +334,9 @@ class GovernanceMiddleware(Middleware):
         except Exception as error:
             # Every upstream failure becomes a typed code; the trace goes to the log only.
             LOG.warning("upstream call failed", exc_info=True)
-            return _refusal(_failure_code(error), type(error).__name__)
+            return _failure(
+                _failure_code(error), type(error).__name__, write=write
+            )
         if write:
             caller = getattr(context.fastmcp_context, "client_id", None)
             AUDIT.info(

@@ -30,6 +30,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+          # The consequence rows are compared with those of the last release.
+          fetch-depth: 0
       - name: Set up the pinned Python toolchain
         uses: ./.github/actions/setup-uv
         id: wheel_toolchain
@@ -51,6 +53,7 @@ jobs:
             UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/pack-$version" uv sync --locked --python "$version" --no-default-groups --extra mcp -q
           done
           export PACK_PYTHONS="$RUNNER_TEMP/pack-3.14/bin/python $RUNNER_TEMP/pack-3.12/bin/python"
+          "$RUNNER_TEMP/pack-3.14/bin/python" scripts/check_consequence_changes.py
           bash scripts/release_build.sh "$(git rev-parse HEAD)" dist
           python3 -c "from pathlib import Path; w=sorted(Path('dist').glob('*.whl')); s=sorted(Path('dist').glob('*.tar.gz')); assert len(w)==len(s)==1, (w, s); ver=w[0].name.split('-')[1]; assert s[0].name.endswith(f'-{ver}.tar.gz'), (w, s); print('pair', w[0].name, s[0].name)"
       # The pinned engine wheel from PyPI (scripts/engine_release.json). The

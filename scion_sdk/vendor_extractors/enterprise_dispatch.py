@@ -60,6 +60,7 @@ _Reason = Literal[
     "unauthorized",
     "invalid_request",
     "backend_failed",
+    "effect_unknown",
 ]
 
 
@@ -296,8 +297,14 @@ class EnterpriseDispatcher:
             return self._result(request, "unauthorized")
         if _operation_digest(request) != admitted_digest:
             return self._result(request, "invalid_request")
-        attempt = await target.writer.apply(change)
-        receipt = await _find_receipt(target, change, attempt)
+        try:
+            attempt = await target.writer.apply(change)
+            receipt = await _find_receipt(target, change, attempt)
+        except Exception:
+            # The change was handed over: whatever the error says, it may have happened.
+            return self._result(request, "effect_unknown").model_copy(
+                update={"outcome": "failed"}
+            )
         outcome: Literal["ok", "failed"] = (
             "ok" if receipt.outcome.value == "applied" else "failed"
         )

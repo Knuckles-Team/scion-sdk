@@ -10,14 +10,18 @@ import pytest
 from fastmcp import Client, FastMCP
 from mcp.types import ElicitRequest, ElicitRequestFormParams, InputRequiredResult
 
+from scion_sdk.artifacts.tools import _tool_entry
+from scion_sdk.contracts import ServerIdentity
 from scion_sdk.mcp._method_invoke import _answer
 from scion_sdk.mcp.dispatch_effect import _class_of_call
 from scion_sdk.mcp.method_tools import register_method_tools
 from scion_sdk.mcp.secret_arguments import (
+    PLAIN_ARGUMENTS_META_KEY,
     SECRET_ARGUMENTS_META_KEY,
     mask_arguments,
     mask_values,
     masking,
+    plain_arguments_meta,
     secret_arguments_meta,
     secret_values,
 )
@@ -75,8 +79,15 @@ def test_a_free_body_given_as_an_object_is_masked_by_path() -> None:
 
 def test_the_declaration_names_each_argument() -> None:
     assert secret_arguments_meta("a.b") == {SECRET_ARGUMENTS_META_KEY: ["a.b"]}
+    # A person looked and found none.
+    assert secret_arguments_meta() == {SECRET_ARGUMENTS_META_KEY: []}
     with pytest.raises(ValueError):
-        secret_arguments_meta()
+        secret_arguments_meta("")
+    # What is secret, or lies in or around a secret, is never called plain.
+    plain = plain_arguments_meta(
+        "token", "pin", "key.id", "body", secret=["pin", "key", "body.x"]
+    )
+    assert plain == {PLAIN_ARGUMENTS_META_KEY: ["token"]}
 
 
 async def test_a_served_call_never_shows_the_value_again(
@@ -203,3 +214,40 @@ async def test_a_question_of_the_tool_does_not_show_the_value() -> None:
     message = asked.input_requests["q"].params.message
     assert message == "use [REDACTED_SECRET]?"
     assert asked.request_state
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R987.1")
+async def test_a_plain_argument_is_declared_and_a_secret_one_wins() -> None:
+    class Client_:
+        def grant(self, wallet_token: str, pin: str, body: dict[str, Any]) -> str:
+            """Grant it.
+
+            POST /grants
+            """
+            return "ok"
+
+    def entry(**changes: Any) -> list[dict[str, Any]]:
+        return [{"method": "grant", **changes}]
+
+    server: FastMCP[Any] = FastMCP("plain")
+    manifest = entry(
+        plain_arguments=["wallet_token", "pin", "body.key.id", "body"],
+        secret_arguments=["pin", "body.key"],
+    )
+    register_method_tools(server, Client_, Client_, prefix="demo_", manifest=manifest)
+    async with Client(server) as client:
+        (tool,) = await client.list_tools()
+    assert (tool.meta or {})[PLAIN_ARGUMENTS_META_KEY] == ["wallet_token"]
+    server_id = ServerIdentity(name="demo-mcp", version="1")
+    body = json.loads(_tool_entry(tool, server_id).body)
+    assert body["plain_arguments"] == ["wallet_token"]
+    assert body["secret_arguments"] == ["pin", "body.key"]
+    for wrong in ("", "a..b", "nobody"):
+        with pytest.raises(ValueError):
+            register_method_tools(
+                FastMCP("wrong"),
+                Client_,
+                Client_,
+                prefix="demo_",
+                manifest=entry(plain_arguments=[wrong]),
+            )

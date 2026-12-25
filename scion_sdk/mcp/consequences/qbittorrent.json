@@ -1,0 +1,62 @@
+{
+  "system": "qbittorrent",
+  "operations": {
+    "POST /api/v2/torrents/setDownloadLimit": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Sets a transfer limit of the client; no other system is reached.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, torrents_set_download_limit"
+    },
+    "POST /api/v2/torrents/setShareLimits": {
+      "consequences": [
+        "delete",
+        "settings"
+      ],
+      "evidence": "Sets the share limits. At the limit the client stops the torrent or removes it, with its files if it is set so.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, torrents_set_share_limits"
+    },
+    "POST /api/v2/torrents/setUploadLimit": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Sets a transfer limit of the client; no other system is reached.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, torrents_set_upload_limit"
+    },
+    "POST /api/v2/transfer/setDownloadLimit": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Sets a transfer limit of the client; no other system is reached.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, transfer_set_download_limit"
+    },
+    "POST /api/v2/transfer/setUploadLimit": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Sets a transfer limit of the client; no other system is reached.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, transfer_set_upload_limit"
+    },
+    "POST /api/v2/transfer/setSpeedLimitsMode": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Sets a transfer limit of the client; no other system is reached.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, transfer_set_speed_limits_mode"
+    },
+    "POST /api/v2/transfer/toggleSpeedLimitsMode": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Sets a transfer limit of the client; no other system is reached.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, transfer_toggle_speed_limits_mode"
+    },
+    "POST /api/v2/transfer/banPeers": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Adds addresses to the list of banned peers of the client.",
+      "source": "qbittorrent-agent: qbittorrent_agent/api/client.py, transfer_ban_peers"
+    }
+  }
+}

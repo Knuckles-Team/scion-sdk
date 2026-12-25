@@ -209,6 +209,10 @@ class DeclareToolEffects(Transform):
 
     def _declared(self, tool: Any) -> Any:
         if (named := self._consequences.get(tool.name)) is not None:
+            # The table of the package adds to what the operation states (R974.2).
+            held = (tool.meta or {}).get(CONSEQUENCES_META_KEY)
+            if isinstance(held, list) and _consequence_list(held):
+                named = sorted({*held, *named})
             meta = {**(tool.meta or {}), CONSEQUENCES_META_KEY: named}
             tool = tool.model_copy(update={"meta": meta})
         effect = self._effects.get(tool.name)

@@ -1,0 +1,12 @@
+{
+  "system": "radarr",
+  "operations": {
+    "PUT /api/v3/delayprofile/reorder/{id}": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Changes the order of the delay profiles.",
+      "source": "arr-mcp: arr_mcp/api/api_client_radarr.py, put_delayprofile_reorder_id"
+    }
+  }
+}

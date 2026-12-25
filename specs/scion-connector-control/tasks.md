@@ -275,7 +275,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T258 [US1] SCION-CONNECTOR-CONTROL-R074.7 Default declarations.
 - [ ] T542 [US1] SCION-CONNECTOR-CONTROL-R074.8 A system that describes its own tables is read when it is connected.
 - [ ] T543 [US1] SCION-CONNECTOR-CONTROL-R074.9 The richer pack stays within the loading time.
-- [ ] T544 [US1] SCION-CONNECTOR-CONTROL-R074.10 The address of a resource holds no credential and no path of the host.
+- [x] T544 [US1] SCION-CONNECTOR-CONTROL-R074.10 The address of a resource holds no credential and no path of the host.
 - [x] T259 [US1] SCION-CONNECTOR-CONTROL-R075.1 No file fallback.
 - [x] T260 [US1] SCION-CONNECTOR-CONTROL-R075.2 Data sources are declared in code and served live.
 - [x] T261 [US1] SCION-CONNECTOR-CONTROL-R075.3 The runner and certification read the live declaration.
@@ -508,7 +508,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T474 [US1] SCION-CONNECTOR-CONTROL-R965 No request path with a dot segment leaves the SDK.
 - [ ] T475 [US1] SCION-CONNECTOR-CONTROL-R966 A path is built from a template and values, one segment each.
 - [ ] T476 [US1] SCION-CONNECTOR-CONTROL-R967 A served call that ran has a result, whatever the shape of its answer.
-- [ ] T549 [US1] SCION-CONNECTOR-CONTROL-R967.1 A returned refusal or failure carries the error mark.
+- [x] T549 [US1] SCION-CONNECTOR-CONTROL-R967.1 A returned refusal or failure carries the error mark.
 - [ ] T477 [US1] SCION-CONNECTOR-CONTROL-R969 A tool's calls to its own server belong to the client's call.
 - [ ] T478 [US1] SCION-CONNECTOR-CONTROL-R970 A running connector serves the blueprint of each of its prompts.
 - [ ] T485 [US1] SCION-CONNECTOR-CONTROL-R971 Refuse a `params_json` key that repeats a typed argument.
@@ -516,7 +516,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T458 [US1] SCION-CONNECTOR-CONTROL-R973 The class of a call may follow from its arguments.
 - [ ] T459 [US1] SCION-CONNECTOR-CONTROL-R974 A tool declares what its calls can lead to.
 - [x] T550 [US1] SCION-CONNECTOR-CONTROL-R974.1 Effects and consequences appear as MCP tags.
-- [ ] T551 [US1] SCION-CONNECTOR-CONTROL-R974.2 One table states the consequences of the operations of a system.
+- [x] T551 [US1] SCION-CONNECTOR-CONTROL-R974.2 One table states the consequences of the operations of a system.
+- [ ] T553 [US1] SCION-CONNECTOR-CONTROL-R974.3 A change of a person's legal choice has its own consequence.
 - [ ] T460 [US1] SCION-CONNECTOR-CONTROL-R975 A served answer hides values that their name shows to be secret.
 - [ ] T461 [US1] SCION-CONNECTOR-CONTROL-R978 Ingest reaches the engine and says what it did not store.
 - [ ] T462 [US1] SCION-CONNECTOR-CONTROL-R979 A derived resource with no ontology class does not stop the pack.
@@ -526,7 +527,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T466 [US1] SCION-CONNECTOR-CONTROL-R985 What an upstream says about itself does not lower a gate.
 - [ ] T467 [US1] SCION-CONNECTOR-CONTROL-R986 A connector process redeems an approval at its issuer.
 - [ ] T468 [US1] SCION-CONNECTOR-CONTROL-R987 A declared secret argument is never shown again.
-- [ ] T552 [US1] SCION-CONNECTOR-CONTROL-R987.1 An argument that only sounds like a secret is declared as plain.
+- [x] T552 [US1] SCION-CONNECTOR-CONTROL-R987.1 An argument that only sounds like a secret is declared as plain.
 - [ ] T469 [US1] SCION-CONNECTOR-CONTROL-R988 A read by a write method is declared with its source.
 - [ ] T470 [US1] SCION-CONNECTOR-CONTROL-R989 A pack an older engine stored can be imported again.
 - [ ] T471 [US1] SCION-CONNECTOR-CONTROL-R990 A connector answers its handshake without loading what only later work needs.
@@ -657,7 +658,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T439 [US1] SCION-CONNECTOR-CONTROL-R961.8 The fleet takes agent coverage with one version propagation and no hand edit.
 - [ ] T440 [US1] SCION-CONNECTOR-CONTROL-R961.9 The connector pack states as facts which agent uses a tool and which one acts.
 - [x] T533 [US1] SCION-CONNECTOR-CONTROL-R961.10 The published use cases name agents and tools that the packs hold.
-- [ ] T534 [US1] SCION-CONNECTOR-CONTROL-R961.11 An agent gets a resource with the tool that reads it.
+- [x] T534 [US1] SCION-CONNECTOR-CONTROL-R961.11 An agent gets a resource with the tool that reads it.
 - [x] T536 [US1] SCION-CONNECTOR-CONTROL-R961.12 The skill about changing a connector belongs to the developer agent of the host.
 - [ ] T409 [US1] SCION-CONNECTOR-CONTROL-R963 A connector is its descriptions and one declaration: prove the child rows.
 - [ ] T427 [US1] SCION-CONNECTOR-CONTROL-R963.1 Load the one declaration file with a closed schema and line numbers; bind `tests/connector_runtime/test_declaration_file.py::test_every_fault_names_its_line_and_key` (planned).

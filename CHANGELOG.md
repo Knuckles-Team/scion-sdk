@@ -4,6 +4,12 @@
 
 ### Changed
 
+- An answer that says it was refused or has failed carries the error mark and a reason. A connector whose tool
+  returns only an `error` key fails its conformance tests (SCION-CONNECTOR-CONTROL-R967.1).
+- An invoice that was handed over and then failed is `effect_unknown`, never `unauthorized`
+  (SCION-CONNECTOR-CONTROL-R967.1).
+- No release has an address with a credential or a path of the host (SCION-CONNECTOR-CONTROL-R074.10).
+- The oldest supported FastMCP is 4.2.10.
 - An effect that nobody stated is no fact any more: the pack holds `effect_unresolved` and no `side_effects`,
   and the tool still asks (SCION-CONNECTOR-CONTROL-R045.8.1).
 - A data location names declared classes. A bare name means the connector's own class, or a core class that a
@@ -137,6 +143,13 @@
 
 ### Added
 
+- One table states the consequences of the operations of a system. A connector adds to a row and never takes
+  away; a release that takes `money` away stops until a person confirms it (SCION-CONNECTOR-CONTROL-R974.2).
+- `plain_arguments` names an argument that only sounds like a secret, so that a person who approves sees it. A
+  secret path wins. An empty `secret_arguments` says that a person looked (SCION-CONNECTOR-CONTROL-R987.1).
+- An agent gets the `data://` and `ui://` resources of the tools that it has (SCION-CONNECTOR-CONTROL-R961.11).
+- `scion_sdk.ontology.answer_shape` keeps the field names, types and nesting of recorded answers and never a
+  value (SCION-CONNECTOR-CONTROL-R021.1).
 - Effects and consequences appear as MCP tags and as `labels` in the pack: `reads`, `money`, `not declared`.
   They come from the declaration only and give no right (SCION-CONNECTOR-CONTROL-R974.1).
 - `KvSourceCheckpoints` takes `shared=False`: a host then keeps its source checkpoints in the scope of its

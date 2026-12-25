@@ -1,0 +1,27 @@
+{
+  "system": "mattermost",
+  "operations": {
+    "POST /api/v4/config/reload": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Loads the configuration of the server again.",
+      "source": "mattermost-mcp: mattermost_mcp/api/api_client_system.py, reload_config"
+    },
+    "POST /api/v4/channels/{channel_id}/bookmarks/{bookmark_id}/sort_order": {
+      "consequences": [],
+      "evidence": "Changes the position of one bookmark in a channel.",
+      "source": "mattermost-mcp: mattermost_mcp/api/api_client_bookmarks.py, update_channel_bookmark_sort_order"
+    },
+    "POST /api/v4/channels/{channel_id}/views/{view_id}/sort_order": {
+      "consequences": [],
+      "evidence": "Changes the position of one view in a channel.",
+      "source": "mattermost-mcp: mattermost_mcp/api/api_client_views.py, update_channel_view_sort_order"
+    },
+    "PUT /api/v4/users/{user_id}/teams/{team_id}/channels/categories/order": {
+      "consequences": [],
+      "evidence": "Changes the order of the sidebar of one user.",
+      "source": "mattermost-mcp: mattermost_mcp/api/api_client_channels.py, update_sidebar_category_order_for_team_for_user"
+    }
+  }
+}

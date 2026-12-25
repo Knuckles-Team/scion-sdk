@@ -1,0 +1,19 @@
+{
+  "system": "seerr",
+  "operations": {
+    "DELETE /api/v1/user/{userId}/pushSubscription/{endpoint}": {
+      "consequences": [
+        "delete"
+      ],
+      "evidence": "Deletes one browser notification address of a user.",
+      "source": "arr-mcp: arr_mcp/api/api_client_seerr.py, delete_user_id_push_subscription_endpoint"
+    },
+    "POST /api/v1/user/registerPushSubscription": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Registers a browser for the notifications of the signed-in user.",
+      "source": "arr-mcp: arr_mcp/api/api_client_seerr.py, post_user_register_push_subscription"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "system": "ciso-assistant",
+  "operations": {
+    "POST /api/pmbok/responsibility-matrices/{id}/reorder-activities/": {
+      "consequences": [],
+      "evidence": "Changes the order of the activities of one matrix.",
+      "source": "ciso-assistant-api: ciso_assistant_api/api/api_client_resilience.py, api_pmbok_responsibility_matrices_reorder_activities_create"
+    },
+    "POST /api/pmbok/responsibility-matrices/{id}/reorder-actors/": {
+      "consequences": [],
+      "evidence": "Changes the order of the actors of one matrix.",
+      "source": "ciso-assistant-api: ciso_assistant_api/api/api_client_resilience.py, api_pmbok_responsibility_matrices_reorder_actors_create"
+    },
+    "POST /api/privacy/data-transfers/": {
+      "consequences": [],
+      "evidence": "Records a transfer of personal data in the register; sends no data.",
+      "source": "ciso-assistant-api: ciso_assistant_api/api/api_client_privacy.py, api_privacy_data_transfers_create"
+    },
+    "PATCH /api/privacy/data-transfers/{id}/": {
+      "consequences": [],
+      "evidence": "Changes one record of the register.",
+      "source": "ciso-assistant-api: ciso_assistant_api/api/api_client_privacy.py, api_privacy_data_transfers_partial_update"
+    },
+    "PUT /api/privacy/data-transfers/{id}/": {
+      "consequences": [],
+      "evidence": "Replaces one record of the register.",
+      "source": "ciso-assistant-api: ciso_assistant_api/api/api_client_privacy.py, api_privacy_data_transfers_update"
+    },
+    "DELETE /api/privacy/data-transfers/{id}/": {
+      "consequences": [
+        "delete"
+      ],
+      "evidence": "Deletes one record of the register.",
+      "source": "ciso-assistant-api: ciso_assistant_api/api/api_client_privacy.py, api_privacy_data_transfers_delete"
+    },
+    "POST /api/privacy/data-transfers/batch-action/": {
+      "consequences": [
+        "delete"
+      ],
+      "evidence": "Runs one action on many records. The source does not name the actions, so deleting counts as possible.",
+      "source": "ciso-assistant-api: ciso_assistant_api/api/api_client_privacy.py, api_privacy_data_transfers_batch_action_create"
+    }
+  }
+}

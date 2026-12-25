@@ -29,6 +29,7 @@ from scion_sdk.ports.sink import CapturedConnectorPack
 from scion_sdk.testing.agent_coverage import coverage_faults
 from scion_sdk.testing.conformance_run import package_folder, run_apart
 from scion_sdk.testing.no_backend import no_backend
+from scion_sdk.testing.resource_addresses import address_faults
 from scion_sdk.testing.test_values import clean_environment, setting_value
 
 __all__ = [
@@ -37,6 +38,7 @@ __all__ = [
     "made_with",
     "require_agent_coverage",
     "require_current_addresses",
+    "require_safe_addresses",
     "whole_pack",
 ]
 
@@ -68,11 +70,13 @@ def build_release_pack(package: str) -> bytes:
 
     Raises:
         PackBuildError: the server did not start, serves an entry that no pack takes,
-            names an address that the ontology has retired, or serves something that
-            none of its agents has.
+            names an address that the ontology has retired, holds a credential or a
+            path of the host in an address, or serves something that none of its
+            agents has.
     """
     whole, chosen, given = _whole(package)
     require_current_addresses(whole.pack)
+    require_safe_addresses(whole.pack)
     require_agent_coverage(whole.pack)
     conditions = _conditions(package, whole, chosen, given)
     return pack_document(DeliveredPack(whole.pack, conditions, made_with()))
@@ -115,6 +119,12 @@ def require_current_addresses(pack: CapturedConnectorPack) -> None:
     if found := [str(use) for use in retired_in_pack(pack)]:
         more = f"\nand {len(found) - 20} more" if len(found) > 20 else ""
         raise PackBuildError("RETIRED_ADDRESS: " + "\n".join(found[:20]) + more)
+
+
+def require_safe_addresses(pack: CapturedConnectorPack) -> None:
+    """No pack is released with a credential or a host path in an address (R074.10)."""
+    if found := address_faults(str(entry.uri) for entry in pack.archive.entries):
+        raise PackBuildError("RESOURCE_ADDRESS_UNSAFE:\n" + "\n".join(found))
 
 
 def require_agent_coverage(pack: CapturedConnectorPack) -> None:

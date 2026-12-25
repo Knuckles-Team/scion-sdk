@@ -1,0 +1,12 @@
+{
+  "system": "chaptarr",
+  "operations": {
+    "PUT /api/v1/delayprofile/reorder/{id}": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Changes the order of the delay profiles.",
+      "source": "arr-mcp: arr_mcp/api/api_client_chaptarr.py, put_delayprofile_reorder_id"
+    }
+  }
+}

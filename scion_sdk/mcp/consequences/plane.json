@@ -1,0 +1,10 @@
+{
+  "system": "plane",
+  "operations": {
+    "POST /projects/{project_id}/cycles/{cycle_id}/transfer-issues/": {
+      "consequences": [],
+      "evidence": "Moves the open work items of one cycle to another.",
+      "source": "plane-agent: plane_agent/api/api_client_cycles.py, transfer_cycle_work_items"
+    }
+  }
+}

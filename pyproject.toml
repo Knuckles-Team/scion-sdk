@@ -298,6 +298,7 @@ scion_sdk = [
     "ontology/shapes/*.ttl",
     "ontology/core_catalog.json",
     "ontology/reviewed_core_names.json",
+    "mcp/consequences/*.json",
     "fixtures/fleet/**/*.json",
     "connector_builder/*.json",
     "connector_builder/*.tsv",
@@ -402,6 +403,8 @@ public_modules = [
     "scion_sdk.mcp.declared_effects",
     "scion_sdk.fixtures.coverage",
     "scion_sdk.skills",
+    # Run by a person over recorded answers.
+    "scion_sdk.ontology.answer_shape",
     "scion_sdk.connector_builder.cli",
     "scion_sdk.fixtures.fleet",
     "scion_sdk.fixtures.fleet.__main__",

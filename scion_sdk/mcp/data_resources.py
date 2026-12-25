@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -119,3 +120,20 @@ class _DataResourceProvider(Provider):
             safe = client_text(error)
         # The framework logs what a provider raises, with its causes.
         raise ResourceError(safe)
+
+
+def resource_operations(mcp: Any) -> dict[str, str]:
+    """The address of each data resource of the server, with the tool that reads it.
+
+    Empty while the descriptors cannot be built: the seed is built from the same ones and
+    says why.
+    """
+    found: dict[str, str] = {}
+    for provider in mcp.providers:
+        if isinstance(provider, _DataResourceProvider):
+            with contextlib.suppress(Exception):
+                found |= {
+                    str(item["uri"]): str(item["operation"])
+                    for item in provider._descriptors()
+                }
+    return found

@@ -1,0 +1,45 @@
+{
+  "system": "firefly-iii",
+  "operations": {
+    "GET /v1/insight/expense/bill": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_expense_bill"
+    },
+    "GET /v1/insight/expense/no-bill": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_expense_no_bill"
+    },
+    "GET /v1/insight/transfer/asset": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_transfers"
+    },
+    "GET /v1/insight/transfer/category": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_transfer_category"
+    },
+    "GET /v1/insight/transfer/no-category": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_transfer_no_category"
+    },
+    "GET /v1/insight/transfer/tag": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_transfer_tag"
+    },
+    "GET /v1/insight/transfer/no-tag": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_transfer_no_tag"
+    },
+    "GET /v1/insight/transfer/total": {
+      "consequences": [],
+      "evidence": "Reads sums over booked transactions; books nothing.",
+      "source": "firefly-iii-mcp: firefly_iii_mcp/api/api_client_insight.py, insight_transfer_total"
+    }
+  }
+}

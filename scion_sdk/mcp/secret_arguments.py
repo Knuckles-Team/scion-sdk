@@ -17,15 +17,18 @@ from contextvars import ContextVar
 from typing import Any, Final
 
 __all__ = [
+    "PLAIN_ARGUMENTS_META_KEY",
     "SECRET_ARGUMENTS_META_KEY",
     "mask_arguments",
     "mask_values",
     "masking",
+    "plain_arguments_meta",
     "secret_arguments_meta",
     "secret_values",
 ]
 
 SECRET_ARGUMENTS_META_KEY: Final = "scion/secretArguments"
+PLAIN_ARGUMENTS_META_KEY: Final = "scion/plainArguments"
 _MASK = "[REDACTED_SECRET]"
 #: A shorter value is masked only where it is the whole text, else every answer
 #: would be shredded.
@@ -35,11 +38,35 @@ _current: ContextVar[frozenset[str]] = ContextVar(
 )
 
 
+def _paths(paths: tuple[Any, ...], kind: str) -> list[str]:
+    for path in paths:
+        if not isinstance(path, str) or not all(path.split(".")):
+            raise ValueError(f"name each {kind} argument by a non-empty dotted path")
+    return list(paths)
+
+
 def secret_arguments_meta(*paths: str) -> dict[str, Any]:
-    """Tool metadata naming the arguments whose values are secrets."""
-    if not paths or not all(isinstance(path, str) and path for path in paths):
-        raise ValueError("name each secret argument by a non-empty dotted path")
-    return {SECRET_ARGUMENTS_META_KEY: list(paths)}
+    """Tool metadata naming the arguments whose values are secrets.
+
+    Without a path it says that a person looked and found none.
+    """
+    return {SECRET_ARGUMENTS_META_KEY: _paths(paths, "secret")}
+
+
+def plain_arguments_meta(*paths: str, secret: Collection[str] = ()) -> dict[str, Any]:
+    """Tool metadata naming the arguments that only sound like a secret.
+
+    A host shows their values to the person who approves. A path that is also ``secret``,
+    or lies in or around a secret one, is left out: the secret counts
+    (SCION-CONNECTOR-CONTROL-R987.1).
+    """
+    plain = [
+        path
+        for path in _paths(paths, "plain")
+        if not any(f"{path}.".startswith(f"{s}.") for s in secret)
+        and not any(f"{s}.".startswith(f"{path}.") for s in secret)
+    ]
+    return {PLAIN_ARGUMENTS_META_KEY: plain}
 
 
 def _leaves(value: Any) -> Iterator[str]:

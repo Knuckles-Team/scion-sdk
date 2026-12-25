@@ -64,6 +64,8 @@ def _tool_entry(tool: Any, server: ServerIdentity) -> CapturedArtifact:
         body["consequences"] = meta["scion/consequences"]
     if isinstance(meta.get("scion/secretArguments"), list):
         body["secret_arguments"] = meta["scion/secretArguments"]
+    if isinstance(meta.get("scion/plainArguments"), list):
+        body["plain_arguments"] = meta["scion/plainArguments"]
     if isinstance(meta.get("scion/readOperation"), str):
         body["read_operation"] = meta["scion/readOperation"]
     if meta.get("scion/output") == "vendor":

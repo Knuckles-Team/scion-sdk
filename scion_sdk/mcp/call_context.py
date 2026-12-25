@@ -101,6 +101,7 @@ from scion_sdk.mcp.dispatch_lookup import (
 from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
+from scion_sdk.mcp.returned_refusals import marked
 from scion_sdk.privacy import sanitize_tool_response
 
 __all__ = [
@@ -370,7 +371,11 @@ class ToolContextMiddleware(Middleware):
         token = _state.set(state)
         reason, outcome = "succeeded", "succeeded"
         try:
-            result = await call_next(context)
+            answer = await call_next(context)
+            result = marked(answer, REFUSAL_CODES)
+            if result is not answer:
+                reason = str(result.meta["reason"])
+                outcome = "uncertain" if state.effect_started else "failed"
         except ToolRefusal as refusal:
             reason = outcome = refusal.code
             raise refusal.to_error() from None

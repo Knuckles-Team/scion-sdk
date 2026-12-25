@@ -1,0 +1,12 @@
+{
+  "system": "kubernetes",
+  "operations": {
+    "PATCH /api/v1/namespaces/{namespace}/resourcequotas/{name}": {
+      "consequences": [
+        "settings"
+      ],
+      "evidence": "Changes the resource limits of one namespace. A lower limit can stop new workloads.",
+      "source": "container-manager-mcp: container_manager_mcp/k8s/governance.py, call of patch_namespaced_resource_quota"
+    }
+  }
+}
