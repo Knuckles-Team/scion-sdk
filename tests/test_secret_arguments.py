@@ -39,13 +39,38 @@ def test_values_are_found_by_path_also_in_a_free_body() -> None:
     assert found == {VALUE, "tok-1234", "12", "987654"}
     free = {"params_json": json.dumps({"password": VALUE})}
     assert secret_values(free, paths) == {VALUE}
-    assert secret_values({"params_json": "not json"}, paths) == frozenset()
+    assert secret_values({"params_json": "not json"}, paths) == {"not json"}
     masked = mask_values({"echo": f"got {VALUE}", "pin": 12, "n": 120}, found)
     assert masked == {
         "echo": "got [REDACTED_SECRET]",
         "pin": "[REDACTED_SECRET]",
         "n": 120,
     }
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "[" * 200_000,
+        f'{{"password": "{VALUE}"',
+        f'{{"password": "{VALUE}", "password": "other"}}',
+        json.dumps([{"password": VALUE}]),
+    ],
+    ids=["too deep", "no JSON", "a name twice", "a list"],
+)
+def test_a_free_body_that_nobody_can_read_is_masked_whole(body: str) -> None:
+    given = {"params_json": body, "name": "kim"}
+    secrets = secret_values(given, ["password"])
+    shown = mask_arguments(given, ["password"], secrets)
+    assert shown == {"params_json": "[REDACTED_SECRET]", "name": "kim"}
+    assert VALUE not in mask_values(f"refused: {body}", secrets)
+    assert secret_values(given, []) == frozenset()
+
+
+def test_a_free_body_given_as_an_object_is_masked_by_path() -> None:
+    given = {"params_json": {"password": VALUE, "user": "kim"}}
+    shown = mask_arguments(given, ["password"], secret_values(given, ["password"]))
+    assert shown == {"params_json": {"password": "[REDACTED_SECRET]", "user": "kim"}}
 
 
 def test_the_declaration_names_each_argument() -> None:

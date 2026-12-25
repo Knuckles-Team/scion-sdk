@@ -63,13 +63,23 @@ def _at(value: Any, parts: list[str]) -> Iterator[str]:
         yield from _at(value[parts[0]], parts[1:])
 
 
-def _free_body(arguments: Mapping[str, Any]) -> Mapping[str, Any]:
-    """The arguments given as one JSON text, when the tool takes them that way."""
-    try:
-        parsed = json.loads(arguments.get("params_json") or "{}")
-    except (TypeError, ValueError):
-        return {}
-    return parsed if isinstance(parsed, Mapping) else {}
+def _names_once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """One JSON object; refused when a name stands in it twice, as readers differ."""
+    held = dict(pairs)
+    if len(held) != len(pairs):
+        raise ValueError("a name stands twice")
+    return held
+
+
+def _free_body(arguments: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The arguments given as one JSON text; ``None`` when nobody can read it."""
+    body = arguments.get("params_json") or {}
+    if isinstance(body, str):
+        try:
+            body = json.loads(body, object_pairs_hook=_names_once)
+        except (RecursionError, ValueError):
+            return None
+    return body if isinstance(body, Mapping) else None
 
 
 def secret_values(
@@ -78,9 +88,13 @@ def secret_values(
     """The texts of the declared arguments of one call, as they could appear again."""
     given = arguments or {}
     found: set[str] = set()
-    for source in (given, _free_body(given)):
+    body = _free_body(given)
+    for source in (given, body or {}):
         for path in paths:
             found.update(_at(source, path.split(".")))
+    if body is None and paths:
+        # A declared secret may stand anywhere in it, so the whole of it is one.
+        found.update(_leaves(given["params_json"]))
     escaped = {
         json.dumps(value, ensure_ascii=ascii_only)[1:-1]
         for value in found
@@ -100,8 +114,8 @@ def mask_arguments(
     shown: dict[str, Any] = dict(arguments)
     for path in paths:
         shown = _masked_at(shown, path.split("."))
-    if isinstance(body := shown.get("params_json"), str):
-        shown["params_json"] = mask_values(body, secrets)
+    if "params_json" in shown:
+        shown["params_json"] = mask_values(shown["params_json"], secrets)
     return shown
 
 
