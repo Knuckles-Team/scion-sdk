@@ -14,6 +14,7 @@ import re
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,12 @@ from scion_sdk.testing.conformance_run import package_folder, run_apart
 from scion_sdk.testing.no_backend import no_backend
 from scion_sdk.testing.test_values import clean_environment, setting_value
 
-__all__ = ["PackBuildError", "build_release_pack"]
+__all__ = [
+    "PackBuildError",
+    "build_release_pack",
+    "made_with",
+    "require_current_addresses",
+]
 
 _START = (
     "import json,sys; run=json.loads(sys.stdin.readline()); sys.path[:]=run['path'];"
@@ -39,6 +45,15 @@ _START = (
 _AT_ONCE = 8
 #: A setting that may add tools when it is on; without a value the default counts.
 _SWITCH = re.compile(r"(^|_)(ALLOW|ENABLED?|WRITES?)(_|$)|TOOLS?$")
+
+
+#: What decides how a pack is built.
+_MAKERS = ("fastmcp", "medulla", "scion-sdk")
+
+
+def made_with() -> dict[str, str]:
+    """The versions that build a pack here."""
+    return {name: version(name) for name in _MAKERS}
 
 
 class PackBuildError(RuntimeError):
@@ -71,13 +86,12 @@ def build_release_pack(package: str) -> bytes:
     whole = _built(package, chosen) if chosen else base
     if isinstance(whole, str):
         raise PackBuildError(whole)
-    _require_current_addresses(whole.pack)
-    return pack_document(
-        DeliveredPack(whole.pack, _conditions(package, whole, chosen, given))
-    )
+    require_current_addresses(whole.pack)
+    conditions = _conditions(package, whole, chosen, given)
+    return pack_document(DeliveredPack(whole.pack, conditions, made_with()))
 
 
-def _require_current_addresses(pack: CapturedConnectorPack) -> None:
+def require_current_addresses(pack: CapturedConnectorPack) -> None:
     """No pack is released with an address that the ontology has retired (R939.1)."""
     if found := [str(use) for use in retired_in_pack(pack)]:
         more = f"\nand {len(found) - 20} more" if len(found) > 20 else ""

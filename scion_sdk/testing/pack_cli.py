@@ -6,6 +6,12 @@ where the wheel takes it from; the file is never committed. ``--check`` builds t
 again and compares it with the file: run it on a second Python version. The digests are
 printed as one JSON document (SCION-CONNECTOR-CONTROL-R650.1.6).
 
+``connector-release-pack TREE --content`` builds the pack of a package's skills, prompts
+and ontologies alone, with its digest beside it. That is the pack that a host reads at its
+start; in a source checkout run it after each change of the content. With a wheel in place
+of the tree it reads the content pack of the wheel as a start does
+(SCION-CONNECTOR-CONTROL-R650.1.8).
+
 Exit ``0``: written, or equal. ``2``: refused, with the reason.
 """
 
@@ -19,6 +25,10 @@ import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
+from scion_sdk.artifacts.content_pack import (
+    CONTENT_PACK_DIGEST_FILE,
+    CONTENT_PACK_FILE,
+)
 from scion_sdk.artifacts.delivered_pack import (
     CONTENT_PIN,
     PACK_FILE,
@@ -31,6 +41,7 @@ from scion_sdk.artifacts.delivered_pack import (
     read_pack_file,
 )
 from scion_sdk.connector_identity import ConnectorIdentityError
+from scion_sdk.testing.release_pack import PackBuildError, build_release_pack
 
 __all__ = ["main"]
 
@@ -39,6 +50,15 @@ _logger = logging.getLogger(__name__)
 
 class _Refused(Exception):
     pass
+
+
+_REFUSALS = (
+    _Refused,
+    PackBuildError,
+    DeliveredPackError,
+    ConnectorIdentityError,
+    OSError,
+)
 
 
 def _package(tree: Path) -> str:
@@ -77,6 +97,8 @@ def _ship(tree: Path, file: Path) -> None:
 def _first_difference(built: DeliveredPack, stands: DeliveredPack) -> str:
     if built.conditions != stands.conditions:
         return "the settings that tools need"
+    if built.made_with != stands.made_with:
+        return f"made with {dict(built.made_with)}, not {dict(stands.made_with)}"
     ours, theirs = (
         {
             e.uri: e.model_dump(exclude={"body": {"offset"}})
@@ -103,19 +125,32 @@ def _compare(document: bytes, file: Path) -> None:
         )
 
 
-def _run(tree: Path, check: bool) -> dict[str, object]:
-    from scion_sdk.testing.release_pack import PackBuildError, build_release_pack
-
+def _served(tree: Path) -> tuple[Path, bytes]:
+    """Where the pack of the tree's connector goes, and the pack."""
     package = _package(tree)
     file = _content_folder(tree, package) / PACK_FILE
-    try:
-        document = build_release_pack(package)
-    except PackBuildError as error:
-        raise _Refused(str(error)) from None
+    return file, build_release_pack(package)
+
+
+def _content(tree: Path) -> tuple[Path, bytes]:
+    """Where the pack of the tree's content goes, and the pack."""
+    from scion_sdk.testing.content_release import build_content_document, tree_content
+
+    content = tree_content(tree)
+    return content.package_root / CONTENT_PACK_FILE, build_content_document(content)
+
+
+def _run(tree: Path, *, check: bool, content: bool) -> dict[str, object]:
+    file, document = (_content if content else _served)(tree)
     if check:
         _compare(document, file)
     else:
         file.write_bytes(pack_file(document))
+    if content and not check:
+        # The project names the files for its wheel, and the check of the wheel says so.
+        beside = file.with_name(CONTENT_PACK_DIGEST_FILE)
+        beside.write_text(document_pin(document) + "\n", "utf-8")
+    elif not check:
         _ship(tree, file)
     delivered = read_pack_document(document)
     return {
@@ -124,6 +159,7 @@ def _run(tree: Path, check: bool) -> dict[str, object]:
         "compressed": file.stat().st_size,
         "entries": len(delivered.pack.archive.entries),
         "conditions": {t: list(s) for t, s in delivered.conditions.items()},
+        "made_with": dict(delivered.made_with),
         "digests": [
             document_pin(document),
             CONTENT_PIN + content_digest(delivered.pack),
@@ -131,16 +167,34 @@ def _run(tree: Path, check: bool) -> dict[str, object]:
     }
 
 
+def _read_wheel(wheel: Path) -> dict[str, object]:
+    from scion_sdk.testing.content_release import read_wheel_content
+
+    pack = read_wheel_content(wheel)
+    return {
+        "file": wheel.name,
+        "entries": len(pack.archive.entries),
+        "digests": [CONTENT_PIN + content_digest(pack)],
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run ``connector-release-pack``; returns the process exit code."""
     logging.basicConfig(stream=sys.stderr, format="%(message)s", level=logging.INFO)
     parser = argparse.ArgumentParser(prog="connector-release-pack")
-    parser.add_argument("tree", type=Path)
-    parser.add_argument("--check", action="store_true")
+    parser.add_argument("tree", type=Path, help="the project, or a wheel of content")
+    parser.add_argument("--check", action="store_true", help="build again and compare")
+    parser.add_argument(
+        "--content", action="store_true", help="the content alone, without a server"
+    )
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     try:
-        report = _run(args.tree.resolve(), args.check)
-    except (_Refused, DeliveredPackError, ConnectorIdentityError, OSError) as error:
+        place = args.tree.resolve()
+        if place.suffix == ".whl":
+            report = _read_wheel(place)
+        else:
+            report = _run(place, check=args.check, content=args.content)
+    except _REFUSALS as error:
         _logger.error("connector-release-pack: %s", error)
         return 2
     print(json.dumps(report, sort_keys=True))

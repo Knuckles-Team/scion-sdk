@@ -63,19 +63,12 @@ def setting_value(name: str, home: Path) -> str | None:
     return NOWHERE
 
 
-def clean_environment(package_root: Path, home: Path) -> dict[str, str]:
-    """The whole environment for a run of the connector at ``package_root``."""
+def bare_environment(home: Path) -> dict[str, str]:
+    """What the interpreter and the SDK need, with every folder under ``home``."""
     settings = home / "settings"
     for folder in (settings, home / "tmp"):
         folder.mkdir(parents=True, exist_ok=True)
-    values = {}
-    for read in census(package_root):
-        if read.kind == "read" and read.name:
-            value = setting_value(read.name, home)
-            if value is not None:
-                values[read.name] = value
-    # What the interpreter and the SDK need goes last, so no test value replaces it.
-    values |= {
+    values = {
         "HOME": str(home),
         "USERPROFILE": str(home),
         "TMPDIR": str(home / "tmp"),
@@ -94,3 +87,15 @@ def clean_environment(package_root: Path, home: Path) -> dict[str, str]:
         "SYSTEMROOT": os.environ.get("SYSTEMROOT"),
     }
     return values | {name: value for name, value in needed.items() if value}
+
+
+def clean_environment(package_root: Path, home: Path) -> dict[str, str]:
+    """The whole environment for a run of the connector at ``package_root``."""
+    values = {}
+    for read in census(package_root):
+        if read.kind == "read" and read.name:
+            value = setting_value(read.name, home)
+            if value is not None:
+                values[read.name] = value
+    # What the interpreter and the SDK need goes last, so no test value replaces it.
+    return values | bare_environment(home)

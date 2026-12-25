@@ -148,7 +148,9 @@ async def test_what_is_not_a_pack_is_refused_by_name(
     document = pack_document(await _pack())
     head, _, data = document.partition(b"\n")
     newer = json.dumps({**json.loads(head), "schema": 2}).encode() + b"\n" + data
-    for wrong in (b"", b"{}\n", head, document[:-1], newer, b"[]\n" + data):
+    with pytest.raises(DeliveredPackError, match="PACK_FORMAT_UNKNOWN"):
+        read_pack_document(newer)
+    for wrong in (b"", b"{}\n", head, document[:-1], b"[]\n" + data):
         with pytest.raises(DeliveredPackError, match="PACK_INVALID"):
             read_pack_document(wrong)
     packed = pack_file(document)

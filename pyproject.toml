@@ -291,6 +291,7 @@ include = ["scion_sdk*"]
 [tool.setuptools.package-data]
 scion_sdk = [
     "py.typed",
+    "content_pack.*",
     "skills/**/*",
     "ontology/*.ttl",
     "ontology/shapes/*.ttl",

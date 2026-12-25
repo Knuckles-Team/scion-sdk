@@ -44,3 +44,7 @@ scratch/
 
 # Spec status is computed at read time (pipelines-hook spec-status --write), never committed.
 specs/*/status.json
+# The finished packs are built by the release and by `connector-release-pack`
+connector_pack.gz
+content_pack.gz
+content_pack.digest

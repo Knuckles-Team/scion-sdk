@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import subprocess
 import sys
 import tarfile
@@ -102,10 +103,13 @@ def test_a_stray_bytecode_file_in_the_working_tree_never_reaches_the_wheel(
             check=True,
             cwd=ROOT,
             capture_output=True,
+            env=os.environ | {"PACK_PYTHONS": f"{sys.executable} {sys.executable}"},
         )
         (wheel,) = out.glob("*.whl")
         with zipfile.ZipFile(wheel) as built:
             assert not [n for n in built.namelist() if n.endswith(".pyc")]
+            held = {n for n in built.namelist() if "/content_pack." in n}
+        assert held == {"scion_sdk/content_pack.gz", "scion_sdk/content_pack.digest"}
         (sdist,) = out.glob("*.tar.gz")
         with tarfile.open(sdist) as source:
             assert not [n for n in source.getnames() if n.endswith(".pyc")]
@@ -117,7 +121,6 @@ def test_a_stray_bytecode_file_in_the_working_tree_never_reaches_the_wheel(
 def test_a_normalized_sdist_is_the_same_bytes_whatever_the_builder_and_time(
     tmp_path: Path,
 ) -> None:
-    import os
     import time
 
     def archive(name: str, mtime: int, uid: int, user: str) -> Path:
@@ -146,3 +149,20 @@ def test_a_normalized_sdist_is_the_same_bytes_whatever_the_builder_and_time(
         assert {(m.uid, m.gid, m.uname, m.mtime) for m in sdist.getmembers()} == {
             (0, 0, "", 0)
         }
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R650.1.8")
+def test_there_is_no_release_without_a_content_pack(tmp_path: Path) -> None:
+    script = ROOT / "scripts" / "release_build.sh"
+    environment = {k: v for k, v in os.environ.items() if k != "PACK_PYTHONS"}
+    ended = subprocess.run(
+        ["bash", str(script), "HEAD", str(tmp_path / "dist")],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ended.returncode != 0
+    assert "the interpreters that build the content pack" in ended.stderr
+    assert not (tmp_path / "dist").exists()

@@ -159,6 +159,10 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T150 [US1] SCION-CONNECTOR-CONTROL-R053.3 Wiring.
 - [ ] T151 [US1] SCION-CONNECTOR-CONTROL-R053.4 Refusal.
 - [ ] T152 [US1] SCION-CONNECTOR-CONTROL-R053.5 Evidence.
+- [ ] T530 [US1] SCION-CONNECTOR-CONTROL-R053.7 Give each declared setting the type that its reader takes.
+  - Files: `scion_sdk/environment.py`, new: `tests/test_environment_declarations.py`.
+  - Outcome: The test must compare each entry of the table with the reader of the setting.
+  - Accept: `pytest tests/test_environment_declarations.py -q`.
 - [ ] T153 [US1] SCION-CONNECTOR-CONTROL-R053.6 Hot-path proof.
 - [x] T154 [US1] SCION-CONNECTOR-CONTROL-R054.1 Model.
 - [x] T155 [US1] SCION-CONNECTOR-CONTROL-R054.2 Behavior.
@@ -725,6 +729,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_fixture_fleet.py -q`.
 - [x] T526 [US1] SCION-CONNECTOR-CONTROL-R650.1.7 What describes a connector is never hidden.
   - Accept: `pytest tests/test_connector_description.py -q`.
+- [x] T529 [US1] SCION-CONNECTOR-CONTROL-R650.1.8 A package of content brings its finished pack along, and a start only reads it.
+  - Accept: `pytest tests/test_content_pack.py -q`.
 - [x] T527 [US1] SCION-CONNECTOR-CONTROL-R986.4 A standing approval says that nobody looked, and never moves money.
   - Accept: `pytest tests/test_standing_approval.py -q`.
 - [ ] T528 [US1] SCION-CONNECTOR-CONTROL-R986.5 A tool can read what the approval of its call rests on.

@@ -10,6 +10,11 @@
   `lifecycle_state`, which stays the argument (SCION-CONNECTOR-CONTROL-R917.4).
 - `connector-release-pack` refuses a pack that names a retired ontology address, and says what replaced it
   (SCION-CONNECTOR-CONTROL-R939.1).
+- `connector-release-pack TREE --content` builds the finished pack of a package of skills, prompts and
+  ontologies, and `read_content_pack` reads and checks it. A host builds no such pack at its start any more.
+  Name `content_pack.*` in the package data, run the command before the wheel is built, and then with the
+  wheel in place of the tree. A pack names the versions it was made with; they decide nothing, and an unknown
+  format of a pack is refused with `PACK_FORMAT_UNKNOWN` (SCION-CONNECTOR-CONTROL-R650.1.8).
 - **Breaking:** the access list of a source now travels in the record member
   `_governance`, the one the engine reads. A configured list is applied as
   configured: after the next import only the listed readers, and the engine's

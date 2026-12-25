@@ -15,7 +15,14 @@ import zipfile
 from pathlib import Path
 
 #: Files a build generates that no commit tracks, by name within the distribution root.
-GENERATED = frozenset({"PKG-INFO", "setup.cfg"})
+GENERATED = frozenset(
+    {
+        "PKG-INFO",
+        "setup.cfg",
+        "scion_sdk/content_pack.digest",
+        "scion_sdk/content_pack.gz",
+    }
+)
 #: Directories a build generates, by name of the directory that holds the metadata.
 GENERATED_DIR_SUFFIXES = (".dist-info", ".egg-info")
 

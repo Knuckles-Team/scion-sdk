@@ -53,6 +53,7 @@ PACK_PIN = "pack-sha256:"
 CONTENT_PIN = "pack-content-sha256:"
 #: The largest document a reader unpacks.
 MAX_DOCUMENT_BYTES = 64 << 20
+#: The format of a document. Nothing else decides whether a reader takes it.
 _SCHEMA = 1
 
 
@@ -71,6 +72,11 @@ class DeliveredPack:
     pack: CapturedConnectorPack
     #: Tool name to the settings without which the connector does not serve it.
     conditions: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    #: What built it, by distribution. This says where the pack comes from and decides
+    #: nothing; it is no part of the content digest.
+    made_with: Mapping[str, str] = field(default_factory=dict)
+    #: The digest of the files that a content pack was made from.
+    sources: str = ""
 
 
 @cache
@@ -85,8 +91,10 @@ def pack_document(delivered: DeliveredPack) -> bytes:
     head["resource_uris"] = sorted(head["resource_uris"])
     lines = {
         "conditions": {t: sorted(s) for t, s in delivered.conditions.items()},
+        "made_with": dict(delivered.made_with),
         "pack": head,
         "schema": _SCHEMA,
+        "sources": delivered.sources,
     }
     text = json.dumps(lines, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return text.encode() + b"\n" + pack.archive.data
@@ -96,21 +104,29 @@ def read_pack_document(document: bytes) -> DeliveredPack:
     """Take a document over. Check its digest first: this reads the content only.
 
     Raises:
-        DeliveredPackError: ``PACK_INVALID``.
+        DeliveredPackError: ``PACK_INVALID``, or ``PACK_FORMAT_UNKNOWN`` for a document
+            of another format.
     """
     text, _, data = document.partition(b"\n")
     try:
         head = json.loads(text)
         if head["schema"] != _SCHEMA:
-            raise ValueError("another schema")
+            raise DeliveredPackError(
+                "PACK_FORMAT_UNKNOWN",
+                f"the pack has format {head['schema']!r:.20}, this release reads {_SCHEMA}",
+            )
         head["pack"]["archive"]["data"] = data
         pack = _packs().validate_python(head["pack"])
         conditions = {str(t): tuple(map(str, s)) for t, s in head["conditions"].items()}
+        made_with = {str(d): str(v) for d, v in head.get("made_with", {}).items()}
+        sources = str(head.get("sources", ""))
         for entry in (pack.archive.server, *pack.archive.entries):
             _check_sections(entry, data)
+    except DeliveredPackError:
+        raise
     except (KeyError, TypeError, AttributeError, ValueError, ValidationError):
         raise DeliveredPackError("PACK_INVALID", "the pack is not readable") from None
-    return DeliveredPack(pack, conditions)
+    return DeliveredPack(pack, conditions, made_with, sources)
 
 
 def _check_sections(entry: Any, data: bytes) -> None:
