@@ -29,6 +29,7 @@ from mcp_types import (
     CONNECTION_CLOSED,
     INTERNAL_ERROR,
     INVALID_REQUEST,
+    METHOD_NOT_FOUND,
     PARSE_ERROR,
     REQUEST_TIMEOUT,
     ElicitRequestFormParams,
@@ -66,6 +67,9 @@ def _answered(error: MCPError) -> bool:
     """Whether the upstream itself refused the call, and says so."""
     data = error.error.data
     stated = isinstance(data, Mapping) and bool(data.get("reason"))
+    if error.error.code == METHOD_NOT_FOUND and error.error.message == "Not Found":
+        # The transport writes this for an HTTP 404: a page on the way, not the server.
+        return stated
     return stated or error.error.code not in _NO_ANSWER
 
 

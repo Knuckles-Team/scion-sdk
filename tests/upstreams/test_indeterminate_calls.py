@@ -134,7 +134,7 @@ class _Upstream(BaseHTTPRequestHandler):
             return
         form = sent["params"]["name"]
         self.called.append(form)
-        if form in ("500", "502"):
+        if form in ("404", "500", "502"):
             self._json(b"{}", int(form))
         elif form == "broken":
             self._json(b"{not json")
@@ -143,6 +143,9 @@ class _Upstream(BaseHTTPRequestHandler):
             self.close_connection = True
         elif form == "wrong":
             answer["result"] = {"content": "no list"}
+            self._json(json.dumps(answer).encode())
+        elif form == "unknown":
+            answer["error"] = {"code": -32601, "message": "no such tool"}
             self._json(json.dumps(answer).encode())
         elif form == "refused":
             answer["error"] = {
@@ -181,7 +184,9 @@ async def _answer_of(url: str, form: str) -> str:
     return str(refused.value)
 
 
-@pytest.mark.parametrize("form", ["500", "502", "broken", "half", "wrong", "dropped"])
+@pytest.mark.parametrize(
+    "form", ["404", "500", "502", "broken", "half", "wrong", "dropped"]
+)
 async def test_a_lost_or_broken_answer_says_that_the_call_may_have_run(
     form: str, paying: str
 ) -> None:
@@ -191,7 +196,8 @@ async def test_a_lost_or_broken_answer_says_that_the_call_may_have_run(
 
 
 async def test_a_refusal_that_the_upstream_states_stays_a_refusal(paying: str) -> None:
-    assert "INDETERMINATE" not in await _answer_of(paying, "refused")
+    for form in ("refused", "unknown"):
+        assert "INDETERMINATE" not in await _answer_of(paying, form)
 
 
 async def test_a_failed_connection_is_no_sent_call() -> None:
