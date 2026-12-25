@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from fastmcp import Client
+from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp.content import ConnectorContent
 from scion_sdk.mcp.fixture_mode import (
@@ -23,6 +24,7 @@ from scion_sdk.mcp.fixture_mode import (
 )
 from scion_sdk.mcp.server import create_mcp_server
 
+_READ = ToolAnnotations(readOnlyHint=True)
 _RECORDED = {"city": "Lyon"}
 
 
@@ -53,7 +55,7 @@ def _server(content: ConnectorContent, args: list[str]) -> Any:
     )
     calls: list[dict[str, Any]] = []
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def weather(city: str) -> str:
         """A live tool: reading a credential or the network here is a defect."""
         calls.append({"city": city})
@@ -107,7 +109,7 @@ def test_fixture_mode_is_explicit_and_never_implied(tmp_path: Path) -> None:
     # Without the flag the live tool runs: a fixture is never read.
     ran: list[str] = []
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def weather(city: str) -> str:
         """Live."""
         ran.append(city)

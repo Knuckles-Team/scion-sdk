@@ -48,6 +48,7 @@ DOCUMENT = {
             },
             "post": {
                 "operationId": "createOrder",
+                "x-consequences": ["money"],
                 "summary": 'Create an order with "quotes" & {braces}',
                 "requestBody": {
                     "required": True,
@@ -76,12 +77,13 @@ DOCUMENT = {
                 }
             ],
             "get": {"operationId": "getOrder", "summary": "Read one order"},
-            "delete": {"summary": "Delete an order"},
+            "delete": {"summary": "Delete an order", "x-consequences": ["delete"]},
         },
         "/orders/{orderId}/refund": {
             "post": {
                 "operationId": "refundOrder",
                 "x-destructive": True,
+                "x-consequences": ["money"],
                 "summary": "Refund an order",
             },
         },
@@ -326,9 +328,9 @@ def _api(tmp_path: Path):
 
 # spec: SCION-CONNECTOR-BUILDER-R015.2
 def test_destructive_name_tokens_match_the_sdk_classification():
-    from scion_sdk.mcp import action_dispatch
+    from scion_sdk import tool_labels
 
-    assert api_surface.DESTRUCTIVE_TOKENS == action_dispatch._DESTRUCTIVE_ACTION_TOKENS
+    assert api_surface.DESTRUCTIVE_TOKENS == tool_labels.DESTRUCTIVE_NAME_WORDS
     unassign = api_surface.extract_recorded(
         [{"name": "unassign_ip", "method": "POST", "path": "/ips/{ip}/actions"}]
     )
@@ -390,6 +392,21 @@ def test_generated_api_sends_each_operation_and_is_deterministic(tmp_path):
         )
         == source
     )
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R994.1")
+def test_the_generated_tables_state_what_the_description_states(tmp_path):
+    out = tmp_path / "gen"
+    _generate(out, "--openapi", str(_document(tmp_path)))
+    contracts = (out / FLEET / PKG / "connector_contracts.py").read_text("utf-8")
+    assert "CONSEQUENCES = {" in contracts
+    assert '"shop_refund_order": ["money"]' in contracts
+    assert '"shop_delete_orders_by_order_id": ["delete"]' in contracts
+    # An operation that states nothing gets no entry.
+    assert contracts.split("CONSEQUENCES = {")[1].count(": [") == 3
+    row = {"name": "pay", "method": "POST", "path": "/pay", "consequences": "money"}
+    with pytest.raises(api_surface.SurfaceError, match="list of names"):
+        api_surface.extract_recorded([row])
 
 
 # spec: SCION-CONNECTOR-BUILDER-R015.4

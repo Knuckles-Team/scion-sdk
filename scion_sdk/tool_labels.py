@@ -20,6 +20,36 @@ __all__ = ["NOT_DECLARED", "needs_approval", "stated_effect", "tool_labels"]
 NOT_DECLARED = "not declared"
 #: The mark of ``destructive_operation`` on a function.
 DECLARED_DESTRUCTIVE = "__scion_destructive__"
+#: Words of a tool name that say that it destroys something.
+DESTRUCTIVE_NAME_WORDS = frozenset(
+    {
+        "cancel",
+        "deactivate",
+        "delete",
+        "destroy",
+        "drop",
+        "disable",
+        "erase",
+        "exec",
+        "invite",
+        "kill",
+        "publish",
+        "prune",
+        "purge",
+        "remove",
+        "restart",
+        "restore",
+        "revoke",
+        "rollback",
+        "send",
+        "sign",
+        "terminate",
+        "truncate",
+        "unassign",
+        "uninstall",
+        "wipe",
+    }
+)
 _CONSEQUENCES = "scion/consequences"
 #: A proxied tool gets the hints of a destructive one until its connector says more.
 _UPSTREAM = "scion/upstream"
@@ -44,18 +74,17 @@ def stated_effect(tool: Any) -> str | None:
     hints = read_field(tool, "annotations")
     destroys = read_field(hints, "destructiveHint", attr_names=("destructive_hint",))
     if meta.get("effect") in _LABEL_OF:
-        return "destructive" if destroys is True else str(meta["effect"])
+        # The hints of a proxied tool state nothing, so there the declaration stands.
+        stricter = destroys is True and _UPSTREAM not in meta
+        return "destructive" if stricter else str(meta["effect"])
     if _UPSTREAM in meta or ("effect" in meta and meta["effect"] is None):
         return None
     reads = read_field(hints, "readOnlyHint", attr_names=("read_only_hint",))
     if destroys is True:
         return "destructive"
     if reads is True:
-        # Needs the mcp extra; the module itself loads with the base install.
-        from scion_sdk.mcp.action_dispatch import is_destructive_action
-
-        name = str(read_field(tool, "name") or "")
-        return None if is_destructive_action(name, None) else "read"
+        words = str(read_field(tool, "name") or "").casefold().split("_")
+        return None if DESTRUCTIVE_NAME_WORDS.intersection(words) else "read"
     return "write" if destroys is False else None
 
 

@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
-from scion_sdk.mcp.tool_labels import stated_effect
+from scion_sdk.tool_labels import stated_effect
 
 __all__ = ["MONEY_NOT_DECLARED", "undeclared_payments"]
 

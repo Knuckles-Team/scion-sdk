@@ -32,6 +32,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp.call_context import ToolRefusal, record_effect, refuse_untouched
+from scion_sdk.mcp.confirmation import ctx_confirm_destructive
 from scion_sdk.mcp.destructive import destructive_operation, guard_destructive
 from scion_sdk.mcp.dispatch_effect import CallClass, DispatchEffect, effect_by_call
 
@@ -58,8 +59,9 @@ async def run(ctx: Context, command: str, dry_run: bool = False) -> ToolResult:
         await guard_destructive(ctx, "run", {"command": command})
         DONE.append("second")
     if command == "ask":
-        asked = await guard_destructive(ctx, "run", {"command": command})
-        if asked is not None:
+        # The approval of the call does not answer a question of the tool's own.
+        asked = await ctx_confirm_destructive(ctx, "drop the found rows")
+        if asked is not True:
             return asked
     if command == "stale":
         raise ToolRefusal("approval_required")

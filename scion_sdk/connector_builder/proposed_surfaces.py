@@ -27,6 +27,7 @@ def op(
     body: tuple[str, ...] = (),
     fixed: dict[str, Any] | None = None,
     destructive: bool = False,
+    consequences: list[str] | None = None,
 ) -> dict[str, Any]:
     """One recorded operation."""
     row: dict[str, Any] = {"name": name, "method": method, "path": path}
@@ -38,6 +39,8 @@ def op(
     ):
         if value:
             row[key] = value
+    if consequences is not None:
+        row["consequences"] = consequences
     return row
 
 
@@ -114,67 +117,83 @@ PAYMENTS = [
         "POST",
         "/v1/products",
         body=("name", "description?", "active?:boolean"),
+        consequences=[],
     ),
     op(
         "update_product",
         "POST",
         "/v1/products/{id}",
         body=("name?", "description?", "active?:boolean"),
+        consequences=[],
     ),
     op(
         "create_price",
         "POST",
         "/v1/prices",
         body=("product", "unit_amount:integer", "currency", "recurring?:object"),
+        consequences=[],
     ),
     op(
         "update_price",
         "POST",
         "/v1/prices/{id}",
         body=("nickname?", "metadata?:object"),
+        consequences=[],
     ),
     op(
         "create_payment_link",
         "POST",
         "/v1/payment_links",
         body=("line_items:array", "restrictions?:object", "metadata?:object"),
+        consequences=["money", "outsiders"],
     ),
     op(
         "update_payment_link",
         "POST",
         "/v1/payment_links/{id}",
         body=("active?:boolean", "restrictions?:object", "metadata?:object"),
+        consequences=["money", "outsiders"],
     ),
     op(
         "create_checkout_session",
         "POST",
         "/v1/checkout/sessions",
         body=("mode", "line_items:array", "success_url", "cancel_url?"),
+        consequences=["money", "outsiders"],
     ),
-    op("expire_checkout_session", "POST", "/v1/checkout/sessions/{id}/expire"),
+    op(
+        "expire_checkout_session",
+        "POST",
+        "/v1/checkout/sessions/{id}/expire",
+        consequences=["money"],
+    ),
     op(
         "create_payment_intent",
         "POST",
         "/v1/payment_intents",
         body=("amount:integer", "currency", "customer?", "metadata?:object"),
+        consequences=["money"],
     ),
     op(
         "confirm_payment_intent",
         "POST",
         "/v1/payment_intents/{id}/confirm",
         body=("payment_method?",),
+        consequences=["money"],
     ),
     op(
         "cancel_payment_intent",
         "POST",
         "/v1/payment_intents/{id}/cancel",
         body=("cancellation_reason?",),
+        consequences=["money"],
     ),
     op(
         "create_tax_calculation",
         "POST",
         "/v1/tax/calculations",
         body=("currency", "line_items:array", "customer_details?:object"),
+        consequences=[],
     ),
     op(
         "create_refund",
@@ -182,14 +201,22 @@ PAYMENTS = [
         "/v1/refunds",
         body=("payment_intent?", "charge?", "amount?:integer", "reason?"),
         destructive=True,
+        consequences=["money"],
     ),
-    op("cancel_payout", "POST", "/v1/payouts/{id}/cancel", destructive=True),
+    op(
+        "cancel_payout",
+        "POST",
+        "/v1/payouts/{id}/cancel",
+        destructive=True,
+        consequences=["money"],
+    ),
     op(
         "close_dispute",
         "POST",
         "/v1/disputes/{id}/close",
         body=("evidence?:object",),
         destructive=True,
+        consequences=["money", "outsiders"],
     ),
     op(
         "archive_price",
@@ -197,6 +224,7 @@ PAYMENTS = [
         "/v1/prices/{id}",
         fixed={"active": False},
         destructive=True,
+        consequences=[],
     ),
 ]
 
@@ -496,15 +524,29 @@ SHIPPING_LABELS = [
         "/labels",
         body=("shipment_id", "rate_id"),
         destructive=True,
+        consequences=["money"],
     ),
-    op("void_label", "POST", "/labels/{label_id}/void", destructive=True),
-    op("refund_label", "POST", "/labels/{label_id}/refund", destructive=True),
+    op(
+        "void_label",
+        "POST",
+        "/labels/{label_id}/void",
+        destructive=True,
+        consequences=["money"],
+    ),
+    op(
+        "refund_label",
+        "POST",
+        "/labels/{label_id}/refund",
+        destructive=True,
+        consequences=["money"],
+    ),
     op(
         "buy_postage",
         "POST",
         "/postage",
         body=("carrier_account_id", "amount:number"),
         destructive=True,
+        consequences=["money"],
     ),
 ]
 

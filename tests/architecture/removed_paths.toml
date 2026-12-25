@@ -259,5 +259,5 @@ kind = "module"
 
 [[removed]]
 old = "scion_sdk.artifacts.tool_labels"
-new = "scion_sdk.mcp.tool_labels"
+new = "scion_sdk.tool_labels"
 kind = "module"

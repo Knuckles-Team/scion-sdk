@@ -29,6 +29,8 @@ from scion_sdk.mcp.tool_surface import register_tool_surface
 from tests.approval_support import issue, verifier_installed
 from tests.test_tool_context_served import _As
 
+_READ = ToolAnnotations(readOnlyHint=True)
+_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 ALICE = ActorContext("alice", ActorType.HUMAN, tenant_id="t1", authenticated=True)
 _DESTRUCTIVE = ToolAnnotations(destructiveHint=True)
 
@@ -40,12 +42,12 @@ def _server(ran: list[str], later: list[asyncio.Task[Any]]) -> FastMCP[Any]:
     mcp.add_middleware(_As(ALICE))
     mcp.add_middleware(ToolContextMiddleware("inner"))
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     async def read() -> str:
         ran.append("read")
         return "read"
 
-    @mcp.tool
+    @mcp.tool(annotations=_WRITE)
     async def mark() -> str:
         record_effect("effect:inner")
         return "marked"
@@ -60,11 +62,11 @@ def _server(ran: list[str], later: list[asyncio.Task[Any]]) -> FastMCP[Any]:
             await ctx.fastmcp.call_tool(name, {})
         return "done"
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     async def poll(ctx: Context) -> str:
         return await thrice(ctx, "read")
 
-    @mcp.tool
+    @mcp.tool(annotations=_WRITE)
     async def read_then_wipe(ctx: Context) -> str:
         await ctx.fastmcp.call_tool("read", {})
         await ctx.fastmcp.call_tool("wipe", {})
@@ -80,12 +82,12 @@ def _server(ran: list[str], later: list[asyncio.Task[Any]]) -> FastMCP[Any]:
         await ctx.fastmcp.call_tool("clean", {})
         return "done"
 
-    @mcp.tool
+    @mcp.tool(annotations=_WRITE)
     async def mark_then_fail(ctx: Context) -> str:
         await ctx.fastmcp.call_tool("mark", {})
         raise RuntimeError("late")
 
-    @mcp.tool
+    @mcp.tool(annotations=_WRITE)
     async def start(ctx: Context) -> str:
         async def after() -> None:
             await asyncio.sleep(0.05)
@@ -203,11 +205,11 @@ def _jobs(calls: list[str], asked: list[str]) -> FastMCP[Any]:
     async def job(ctx: Context) -> str:
         return await steps(ctx)
 
-    @mcp.tool
+    @mcp.tool(annotations=_WRITE)
     async def quiet_job(ctx: Context) -> str:
         return await steps(ctx)
 
-    @mcp.tool
+    @mcp.tool(annotations=_WRITE)
     async def helper(ctx: Context) -> str:
         return await steps(ctx)
 

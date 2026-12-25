@@ -6,11 +6,13 @@ one `Operation` per API operation in document order. The renderer in
 here sends a request or writes a file.
 
 A recorded operation list is a JSON array of objects with the keys `name`, `method`,
-`path`, and optionally `summary`, `query`, `body`, `fixed` and `destructive`. An entry
+`path`, and optionally `summary`, `query`, `body`, `fixed`, `destructive` and
+`consequences`. An entry
 of `query` or `body` is `name`, `name:type`, `name?:type` or `name!:type`: a query argument
 is optional unless its name ends in `!`, and a body argument is required unless its name
 ends in `?`. `fixed` maps the fields the operation always sends to their constant values;
-they are never arguments.
+they are never arguments. `consequences`, in an OpenAPI document `x-consequences`, is the
+list of what a call can lead to (SCION-CONNECTOR-CONTROL-R943.1), written by a person.
 """
 
 from __future__ import annotations
@@ -118,6 +120,9 @@ class Operation:
     header: tuple[
         tuple[str, Any], ...
     ] = ()  # where a csv reply's header row is: skip, match, stop
+    consequences: tuple[str, ...] | None = (
+        None  # what a person stated that a call can lead to; nothing is stated by itself
+    )
 
     @property
     def risk(self) -> str:
@@ -330,6 +335,7 @@ def extract_openapi(document: dict[str, Any]) -> list[Operation]:
                     _order(params),
                     raw.get("x-destructive") is True,
                     as_object,
+                    consequences=_stated_list(raw, "x-consequences"),
                 )
             )
     return _validated(operations)
@@ -392,9 +398,20 @@ def extract_recorded(rows: list[Any]) -> list[Operation]:
                 tuple((str(k), str(v)) for k, v in (row.get("columns") or {}).items()),
                 tuple(row.get("guards") or ()),
                 tuple(sorted((row.get("header") or {}).items())),
+                consequences=_stated_list(row, "consequences"),
             )
         )
     return _validated(operations)
+
+
+def _stated_list(row: dict[str, Any], key: str) -> tuple[str, ...] | None:
+    """The list of consequences an operation states; ``None`` when it states none."""
+    if key not in row:
+        return None
+    values = row[key]
+    if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+        raise SurfaceError("SURFACE_INVALID_OPERATION", f"{key} takes a list of names")
+    return tuple(values)
 
 
 def _validated(operations: list[Operation]) -> list[Operation]:

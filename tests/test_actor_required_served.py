@@ -10,6 +10,7 @@ from fastmcp import Client, FastMCP
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
 from fastmcp.server.providers.addressing import hash_tool, hashed_backend_name
 from mcp.shared.exceptions import MCPError
+from mcp.types import ToolAnnotations
 from test_actor_binding_served import AUDIENCE, ISSUER, _jwt_server, _serving
 
 from scion_sdk.identity import ActorRequiredError, current_actor
@@ -21,16 +22,17 @@ from scion_sdk.mcp.actor_binding import (
 from scion_sdk.mcp.server import create_mcp_server
 from scion_sdk.mcp.tool_surface import register_tool_surface
 
+_READ = ToolAnnotations(readOnlyHint=True)
 BODY_RUNS: list[str] = []
 
 
 def _register(mcp: FastMCP[Any]) -> None:
-    @mcp.tool(meta={ACTOR_REQUIRED_META: True})
+    @mcp.tool(meta={ACTOR_REQUIRED_META: True}, annotations=_READ)
     def flagged() -> str:
         BODY_RUNS.append("flagged")
         return current_actor().actor_id
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def ordinary() -> str:
         return current_actor().actor_id
 

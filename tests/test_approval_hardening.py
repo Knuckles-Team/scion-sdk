@@ -42,6 +42,7 @@ from scion_sdk.mcp.call_context import (
 from scion_sdk.mcp.context import ctx_confirm_destructive
 from scion_sdk.testing.approval import installed_approval_verifier, issue_approval
 
+_READ = ToolAnnotations(readOnlyHint=True)
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R986")
 
 NOW = datetime.now(UTC)
@@ -278,7 +279,7 @@ async def test_no_approval_or_sdk_meta_reaches_a_proxied_server() -> None:
     seen: list[dict[str, Any]] = []
     upstream: FastMCP[Any] = FastMCP("third")
 
-    @upstream.tool
+    @upstream.tool(annotations=_READ)
     async def look(ctx: Context) -> str:
         meta = ctx.request_context.meta or {}
         seen.append(dict(meta))

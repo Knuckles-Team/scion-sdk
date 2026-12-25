@@ -34,8 +34,6 @@ from dataclasses import dataclass, field, is_dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
-from scion_sdk.mcp.concurrency import run_blocking
-
 from ._plain_values import PlainValues, plain_annotation
 from ._verb_sources import SDK_LOCAL, is_harmless, is_session_class, top_package
 from .verb_statements import READS, Judgement, judge
@@ -135,9 +133,16 @@ _VALUE_METHODS = frozenset(
     "total_seconds",
 }
 #: They run the function that is their first argument and give its answer.
-_RUNNERS = (asyncio.to_thread, run_blocking)
 #: What a tool may do with the context of its call.
 _TOLD = frozenset({"debug", "error", "info", "log", "report_progress", "warning"})
+
+
+def _is_runner(found: Any) -> bool:
+    """Whether a call of ``found`` runs its first argument in a thread."""
+    # The command line of the builder starts without the ``mcp`` extra (R014.17).
+    from scion_sdk.mcp.concurrency import run_blocking
+
+    return found in (asyncio.to_thread, run_blocking)
 
 
 @dataclass
@@ -424,7 +429,7 @@ class _Body:
                     self.walk.gives_data(each, asked=self.asked) for each in own
                 )
             return self._answers(func)
-        if found in _RUNNERS:
+        if _is_runner(found):
             return bool(node.args) and self._answers(node.args[0])
         handed = all(map(plain.holds, _handed(node)))
         if isinstance(found, type):

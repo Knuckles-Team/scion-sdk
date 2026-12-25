@@ -15,7 +15,7 @@ from scion_sdk.contracts import ServerIdentity
 from scion_sdk.mcp.call_context import ToolContextMiddleware
 from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.method_tools import register_method_tools
-from scion_sdk.mcp.tool_labels import NOT_DECLARED, stated_effect, tool_labels
+from scion_sdk.tool_labels import NOT_DECLARED, stated_effect, tool_labels
 
 UNKNOWN = "SCION-CONNECTOR-CONTROL-R045.8.1"
 LABELS = "SCION-CONNECTOR-CONTROL-R974.1"

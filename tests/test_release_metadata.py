@@ -50,7 +50,11 @@ def _table() -> list[dict[str, str]]:
 
 @pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R046.2")
 def test_changelog_names_every_removed_path_of_the_table() -> None:
-    section = _section(CUTOVER_VERSION)
+    # A move is listed in the section of the release that made it, never before the cutover.
+    lines = _changelog_lines()
+    after = lines[lines.index(f"## {CUTOVER_VERSION}") + 1 :]
+    end = next(line for line in after if line.startswith("## "))
+    section = "\n".join(lines[: lines.index(end)])
     for entry in _table():
         old, new, kind = entry["old"], entry["new"], entry["kind"]
         if kind == "module":

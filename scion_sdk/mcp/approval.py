@@ -38,7 +38,7 @@ from typing import Any, NamedTuple, Protocol, runtime_checkable
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from scion_sdk.identity import ANONYMOUS_ACTOR, current_actor
-from scion_sdk.mcp.tool_labels import needs_approval
+from scion_sdk.tool_labels import needs_approval
 
 __all__ = [
     "APPROVAL_CODES",

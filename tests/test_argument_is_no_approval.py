@@ -25,7 +25,6 @@ from scion_sdk.mcp.destructive import (
     guard_destructive,
 )
 from scion_sdk.mcp.method_tools import register_method_tools
-from scion_sdk.mcp.tool_labels import needs_approval, stated_effect
 from scion_sdk.testing.approval import installed_approval_verifier, issue_approval
 from scion_sdk.testing.money_tools import MONEY_NOT_DECLARED, undeclared_payments
 from scion_sdk.testing.self_approval import (
@@ -33,6 +32,7 @@ from scion_sdk.testing.self_approval import (
     SELF_CONFIRMED,
     self_approvals,
 )
+from scion_sdk.tool_labels import needs_approval, stated_effect
 from tests.test_effect_by_call import ALICE
 from tests.test_tool_context_served import _As
 
@@ -150,6 +150,11 @@ async def test_a_hand_registered_tool_asks_when_it_destroys_or_says_nothing(
         said = await _refusal(client, tool, arguments)
         assert await _refusal(client, "look", {}) == "ran"
         assert await _refusal(client, "route", {"action": "list"}) == "ran"
+        if tool != "route":
+            with pytest.raises(MCPError) as refused:
+                await client.call_tool(tool, arguments)
+            because = "declared" if tool == "drop_all" else "unstated"
+            assert refused.value.data["because"] == because
     assert "approval_required" in said and _RAN == ["list"]
 
 

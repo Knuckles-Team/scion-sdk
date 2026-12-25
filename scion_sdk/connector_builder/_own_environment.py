@@ -46,7 +46,7 @@ def run_again(module: str, arguments: Sequence[str]) -> int:
             env={
                 "HOME": home,
                 "LANG": "C.UTF-8",
-                "PATH": os.environ.get("PATH", os.defpath),
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "PYTHONDONTWRITEBYTECODE": "1",
                 "PYTHONPATH": str(Path(scion_sdk.__file__).parent.parent),
                 "TMPDIR": home,

@@ -8,6 +8,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
+from mcp.types import ToolAnnotations
 
 from scion_sdk.exceptions import RefusalError
 from scion_sdk.mcp.method_tools import register_method_tools
@@ -15,6 +16,8 @@ from scion_sdk.mcp.middleware import (
     TypedRefusalErrorHandlingMiddleware,
     build_middleware,
 )
+
+_READ = ToolAnnotations(readOnlyHint=True)
 
 
 class CodedRefusal(Exception):
@@ -31,19 +34,19 @@ class Denied(PermissionError):
 def _server() -> FastMCP[Any]:
     mcp: FastMCP[Any] = FastMCP("refusals")
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def tool_refusal() -> str:
         raise ToolError("not_permitted: the table is read only")
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def coded() -> str:
         raise CodedRefusal("daily quota spent")
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def denied() -> str:
         raise Denied("no grant for incident.write")
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def crash() -> str:
         raise RuntimeError("boom")
 

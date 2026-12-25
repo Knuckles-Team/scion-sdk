@@ -247,6 +247,24 @@ def effects_table(effects: dict[str, str]) -> str:
     )
 
 
+def consequences_table(tools: dict[str, Operation]) -> str:
+    """The `CONSEQUENCES` declaration for the operations whose description states them.
+
+    Nothing is derived from a name: a payment that states nothing is a finding of the
+    release check until a person states it (SCION-CONNECTOR-CONTROL-R994.1)."""
+    rows = "".join(
+        f"    {json.dumps(name)}: {json.dumps(list(operation.consequences))},\n"
+        for name, operation in tools.items()
+        if operation.consequences is not None
+    )
+    if not rows:
+        return ""
+    return (
+        "#: What a call of the tool can lead to, as the description of the system states it.\n"
+        f"CONSEQUENCES = {{\n{rows}}}\n"
+    )
+
+
 def declare_in_api_package(n: dict[str, str], out: dict[str, str]) -> None:
     """Declare every client class under `<pkg>/api/` (SCION-CONNECTOR-BUILDER-R015.3).
 
@@ -671,6 +689,7 @@ def contracts(
         + effects_table(
             {tool_name(prefix, o.name): "read" for o in operations if o.risk == "read"}
         )
+        + consequences_table({tool_name(prefix, o.name): o for o in operations})
     )
 
 

@@ -145,6 +145,7 @@ async def test_an_upstream_refusal_is_served_with_its_stable_code(
 ) -> None:
     from fastmcp import Client, FastMCP
     from mcp.shared.exceptions import MCPError
+    from mcp.types import ToolAnnotations
 
     from scion_sdk.mcp.middleware import build_middleware
 
@@ -159,7 +160,7 @@ async def test_an_upstream_refusal_is_served_with_its_stable_code(
         get_client = _factory(monkeypatch, server)
         mcp: FastMCP = FastMCP("upstream")
 
-        @mcp.tool
+        @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
         def read_thing() -> dict:
             return get_client().get("/thing").json()
 

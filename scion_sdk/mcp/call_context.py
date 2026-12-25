@@ -102,13 +102,13 @@ from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
 from scion_sdk.mcp.returned_refusals import marked
-from scion_sdk.mcp.tool_labels import (
+from scion_sdk.privacy import sanitize_tool_response
+from scion_sdk.tool_labels import (
     DECLARED_DESTRUCTIVE,
     NOT_DECLARED,
     needs_approval,
     tool_labels,
 )
-from scion_sdk.privacy import sanitize_tool_response
 
 __all__ = [
     "APPROVAL_META_KEY",
@@ -651,6 +651,8 @@ class _Judgement(NamedTuple):
     because: str = ""
     #: What its class function judged the call by.
     state: Any = None
+    #: The tool says nothing about its effect, which is why its call asks.
+    unstated: bool = False
     #: By the declaration of the tool or the class of this call; true as well when
     #: one of them cannot be read.
     moves_money: bool = False
@@ -723,8 +725,19 @@ async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
         ),
         because,
         state,
-        moves_money or _may_move_money(getattr(tool, "meta", None) or {}),
+        unstated=destructive and _unstated(tool, routed),
+        moves_money=moves_money or _may_move_money(getattr(tool, "meta", None) or {}),
     )
+
+
+def _unstated(tool: Any, routed: frozenset[str]) -> bool:
+    """Whether an asking tool has no statement of its effect: that is why it asks."""
+    if tool is None or routed:
+        return False
+    hint = getattr(getattr(tool, "annotations", None), "destructive_hint", None)
+    declared = getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False)
+    effect = (getattr(tool, "meta", None) or {}).get("effect")
+    return hint is not True and declared is not True and effect != "destructive"
 
 
 def _standing_refusal(judged: _Judgement) -> str | None:
@@ -902,7 +915,8 @@ def _gate_refusal(code: str, judged: _Judgement, running: object) -> MCPError:
     """
     data = {"reason": code, "stage": _STAGE}
     if code == "approval_required":
-        data |= {"effect": "destructive", "because": judged.because or "declared"}
+        reason = "unstated" if judged.unstated else "declared"
+        data |= {"effect": "destructive", "because": judged.because or reason}
     if code == "approval_verifier_unconfigured":
         data["configure"] = CONFIGURE_HINT
     if getattr(running, "running", False):

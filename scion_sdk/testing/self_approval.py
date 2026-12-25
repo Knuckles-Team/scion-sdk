@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from scion_sdk.mcp.tool_labels import stated_effect
+from scion_sdk.tool_labels import stated_effect
 
 __all__ = ["APPROVER_NAMED_BY_CALLER", "SELF_CONFIRMED", "self_approvals"]
 

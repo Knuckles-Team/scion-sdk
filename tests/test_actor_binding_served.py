@@ -21,6 +21,7 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.auth.providers.jwt import JWTVerifier, RSAKeyPair
 from mcp.shared.exceptions import MCPError
+from mcp.types import ToolAnnotations
 
 from scion_sdk.entitlements import identity_scoped_resources, require_entitled
 from scion_sdk.identity import (
@@ -46,30 +47,32 @@ from scion_sdk.mcp.middleware import (
 )
 from scion_sdk.mcp.server import create_mcp_server
 
+_READ = ToolAnnotations(readOnlyHint=True)
+_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 INVENTORY = ("prod-a", "prod-b", "lab", "edge")
 ISSUER = "https://idp.example.invalid/realms/demo"
 AUDIENCE = "fixture-hosts"
 
 
 def _register_host_tools(mcp: FastMCP[Any]) -> None:
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def list_hosts() -> list[str]:
         """List the aliases the caller is entitled to (tunnel-manager shape)."""
         return list(identity_scoped_resources("ssh", list(INVENTORY)))
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def get_host(alias: str) -> str:
         """Return one alias, refusing an alias the caller is not entitled to."""
         require_entitled("ssh", alias)
         return alias
 
-    @mcp.tool
+    @mcp.tool(annotations=_READ)
     def whoami() -> dict[str, Any]:
         """The bound actor's id and whether it is the anonymous actor."""
         actor = current_actor()
         return {"actor_id": actor.actor_id, "anonymous": is_anonymous(actor)}
 
-    @mcp.tool
+    @mcp.tool(annotations=_WRITE)
     def add_host(alias: str) -> str:
         """A mutation: only an authenticated actor may add an alias."""
         actor = require_authenticated_actor()
@@ -388,7 +391,7 @@ async def test_a_bare_authenticated_server_uses_the_token_identity_and_denies() 
 async def test_the_binding_middleware_refuses_typed_on_a_bare_server() -> None:
     bare: FastMCP[Any] = FastMCP("bare")
 
-    @bare.tool
+    @bare.tool(annotations=_READ)
     def whoami() -> str:
         return current_actor().actor_id
 

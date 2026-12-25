@@ -36,7 +36,7 @@ from mcp.types import InputRequiredResult
 
 from scion_sdk.config import setting
 from scion_sdk.mcp.confirmation import confirm_this_call, confirmation_refusal
-from scion_sdk.mcp.tool_labels import DECLARED_DESTRUCTIVE
+from scion_sdk.tool_labels import DECLARED_DESTRUCTIVE
 
 __all__ = [
     "ALLOW_DESTRUCTIVE_SETTING",

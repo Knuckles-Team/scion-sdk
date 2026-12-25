@@ -905,6 +905,7 @@ units = [
     "streaming",
     "taxonomy",
     "state_machine",
+    "tool_labels",
     "transports",
     "vendor_extractors",
     "writeback",

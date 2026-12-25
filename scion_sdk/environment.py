@@ -297,6 +297,7 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("OPENBAO_ADDR", "str", ("scion_sdk.credentials.openbao",)),
     ("OPENBAO_NAMESPACE", "str", ("scion_sdk.credentials.openbao",)),
     ("OPENBAO_TOKEN_REF", "str", ("scion_sdk.credentials.openbao",)),
+    ("PATH", "str", ("scion_sdk.connector_builder._own_environment",)),
     ("PERSISTENCE_IDENTITY_HMAC_KEY_REF", "str", ("scion_sdk.privacy_reference",)),
     ("PERSISTENCE_PRIVACY_DENY_TERMS_REF", "str", ("scion_sdk.privacy_rules",)),
     ("PLANE_ENABLE_WRITE", "bool", ("scion_sdk.writeback_sinks.sinks.issue_tracker",)),

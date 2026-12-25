@@ -182,6 +182,8 @@ def _row(operation: Operation) -> dict[str, Any]:
         row["body"] = body
     if operation.destructive:
         row["destructive"] = True
+    if operation.consequences is not None:
+        row["consequences"] = list(operation.consequences)
     return row
 
 

@@ -34,6 +34,7 @@ from scion_sdk.mcp.tool_context import (
     ObservedResult,
     attach_observation,
 )
+from scion_sdk.tool_labels import DESTRUCTIVE_NAME_WORDS
 
 __all__ = [
     "DISCOVERY_ACTIONS",
@@ -52,36 +53,6 @@ __all__ = [
 DISCOVERY_ACTIONS = ("list_actions", "help", "actions")
 
 _MAX_JSON_OBJECT_INPUT = 64 * 1024
-
-_DESTRUCTIVE_ACTION_TOKENS = frozenset(
-    {
-        "cancel",
-        "deactivate",
-        "delete",
-        "destroy",
-        "drop",
-        "disable",
-        "erase",
-        "exec",
-        "invite",
-        "kill",
-        "publish",
-        "prune",
-        "purge",
-        "remove",
-        "restart",
-        "restore",
-        "revoke",
-        "rollback",
-        "send",
-        "sign",
-        "terminate",
-        "truncate",
-        "unassign",
-        "uninstall",
-        "wipe",
-    }
-)
 
 
 def public_actions(client: Any) -> list[str]:
@@ -129,7 +100,7 @@ def is_destructive_action(
             return bool(operation["destructive"])
         if verb_word(operation.get("http", "")) in WRITE_VERBS:
             return True
-    return bool(_DESTRUCTIVE_ACTION_TOKENS.intersection(action.casefold().split("_")))
+    return bool(DESTRUCTIVE_NAME_WORDS.intersection(action.casefold().split("_")))
 
 
 def suggest(action: str, valid: Iterable[str], *, n: int = 3) -> list[str]:

@@ -307,6 +307,7 @@ _OPERATION = {
         "body": {"type": "array", "items": {"type": "string"}},
         "fixed": {"type": "object"},
         "destructive": {"type": "boolean"},
+        "consequences": {"type": "array", "items": {"type": "string"}},
         "response": {"type": "object"},
         "content_type": {"enum": ["application/json", "text/csv", "text/plain"]},
         "header": {
@@ -2302,7 +2303,7 @@ def _contracts(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
     roles += ["    ),", ")"]
     aggregator += roles
     files[f"{pkg}/contracts/__init__.py"] = "\n".join(aggregator) + "\n"
-    from .scaffold_surface import effects_table
+    from .scaffold_surface import consequences_table, effects_table
 
     declared = {
         tool_name(upstream.prefix, operation.name): "read"
@@ -2314,7 +2315,18 @@ def _contracts(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
         tool_name(n["short_snake"], vector.name): _vector_effect(vector)
         for vector in model["vectors"]
     }
-    effects = effects_table(declared)
+    consequences = consequences_table(
+        {
+            tool_name(upstream.prefix, operation.name): operation
+            for upstream in model["upstreams"]
+            for operation in upstream.operations
+        }
+    )
+    effects = effects_table(declared) + consequences
+    names = ["CONTRACTS", "LINKS", "LOCATIONS", "ROLES"]
+    names += ["CONSEQUENCES"] if consequences else []
+    names += ["EFFECTS"] if declared else []
+    exported = ", ".join(json.dumps(name) for name in sorted(names))
     files[f"{pkg}/connector_contracts.py"] = (
         f'"""What the {n["Display"]} surface declares: tool use, links, data locations and roles.\n\n'
         'The SDK serves these as the `ontology://` contracts resource and answers "how\n'
@@ -2326,10 +2338,9 @@ def _contracts(n: dict[str, str], model: dict[str, Any]) -> dict[str, str]:
         "from .contracts import CONTRACTS, LINKS, LOCATIONS, ROLES\n"
         "\n"
         + (
-            '__all__ = ("CONTRACTS", "EFFECTS", "LINKS", "LOCATIONS", "ROLES")\n\n'
-            f"{effects}"
+            f"__all__ = ({exported})\n\n{effects}"
             if effects
-            else '__all__ = ("CONTRACTS", "LINKS", "LOCATIONS", "ROLES")\n'
+            else f"__all__ = ({exported})\n"
         )
     )
     return files

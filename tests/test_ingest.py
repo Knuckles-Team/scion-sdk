@@ -813,6 +813,7 @@ async def test_an_unreadable_accepted_pack_refuses_and_says_how_to_repair() -> N
         await transport.accepted_contract("demo-agent")
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R978")
 def test_a_first_use_without_an_engine_says_so() -> None:
     """Nobody imported the error before: the module loads its names on first use."""
     code = (
@@ -831,3 +832,4 @@ def test_a_first_use_without_an_engine_says_so() -> None:
         check=True,
     )
     assert done.stdout.startswith("IngestUnavailableError knowledge ingest is not")
+    assert "MEDULLA_ENDPOINT" in done.stdout
