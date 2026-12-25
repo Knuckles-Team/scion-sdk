@@ -99,15 +99,15 @@ def _prompt_tags(document: dict[str, Any]) -> set[str]:
     return tags
 
 
-def _register_prompt(mcp: Any, path: Path) -> None:
-    document = prompt_document(path)
+def _register_prompt(mcp: Any, path: Path, exact: dict[str, Any] | None = None) -> None:
+    document = prompt_document(path) if exact is None else exact
     text = composed_text(path, document)
 
     def render() -> str:
         return text
 
     meta = _prompt_pack_metadata(document, _prompt_meta(document))
-    blueprint = served_blueprint(path, connector=mcp.name)
+    blueprint = served_blueprint(path, connector=mcp.name, document=document)
     if blueprint:
         meta[BLUEPRINT_META_KEY] = blueprint
     else:

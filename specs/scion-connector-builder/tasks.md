@@ -106,7 +106,7 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T140 SCION-CONNECTOR-BUILDER-R054 Run the connector's tests and the effect gate in `check`.
 - [ ] T141 SCION-CONNECTOR-BUILDER-R055 An API key can be sent in a header.
 - [ ] T128 [US3] SCION-CONNECTOR-BUILDER-R015.6 Every generated operation that is not a read states it, where the fleet effect gate reads it.
-- [ ] T129 [US7] SCION-CONNECTOR-BUILDER-R048.1 The SDK derives three roles from the effects of the served tools.
+- [x] T129 [US7] SCION-CONNECTOR-BUILDER-R048.1 An agent definition may name a group, and the pack holds the exact names.
 - [ ] T099 [US7] SCION-CONNECTOR-BUILDER-R048.2 A brief can declare domain roles as data.
 - [ ] T100 [US7] SCION-CONNECTOR-BUILDER-R048.3 One command prints, checks and packs the derived prompts, the coverage table and the drafts.
 - [ ] T101 [US7] SCION-CONNECTOR-BUILDER-R048.4 The tool graph of a connector is derived from its contracts and its schemas.

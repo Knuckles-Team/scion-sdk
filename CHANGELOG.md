@@ -4,6 +4,12 @@
 
 ### Changed
 
+- `connector-release-pack` and the conformance checks of a connector refuse a tool, a skill or a resource
+  that no agent has, and a name in an agent that is not served. `connector-agent-coverage` lists each one
+  with its repair, and `--use-cases` compares a published catalogue with the packs
+  (SCION-CONNECTOR-CONTROL-R961.2, R961.10).
+- An agent definition may name a group, such as `items_*`. The server and the pack hold the exact names, and
+  the destructive tools of the group ask a person (SCION-CONNECTOR-BUILDER-R048.1).
 - The seed of a server is an explicit state machine (`none`, `deferred`, `served`, `failed`); an event that
   a state does not know is refused with `SEED_TRANSITION_ILLEGAL` (SCION-CONNECTOR-CONTROL-R999.11). A
   `Readiness` holds one lifecycle state, and `ready` follows from it: read `state` in place of

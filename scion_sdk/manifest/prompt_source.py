@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -79,9 +80,18 @@ def _task_from(name: str, connector: str) -> str:
     return task_slug(name)
 
 
-def completed_blueprint(name: str, path: Path, *, connector: str) -> dict[str, Any]:
-    """The declared file with the envelope fields it leaves out, not yet validated."""
-    document = dict(prompt_document(path))
+def completed_blueprint(
+    name: str,
+    path: Path,
+    *,
+    connector: str,
+    document: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The declared file with the envelope fields it leaves out, not yet validated.
+
+    ``document`` is what the file says with exact names, when the file names a group.
+    """
+    document = dict(prompt_document(path) if document is None else document)
     composed_text(path, document)
     document.setdefault("schema_version", BLUEPRINT_SCHEMA_VERSION)
     task = document.get("task")
@@ -92,13 +102,17 @@ def completed_blueprint(name: str, path: Path, *, connector: str) -> dict[str, A
     return document
 
 
-def served_blueprint(path: Path, *, connector: str) -> str:
+def served_blueprint(
+    path: Path, *, connector: str, document: Mapping[str, Any] | None = None
+) -> str:
     """The pack body of the package's own prompt file, or empty when too large.
 
     Carried in the listing so a packer with no access to the files reads it over
     the same connection; the caller names no path.
     """
-    document = completed_blueprint(path.stem, path, connector=connector)
+    document = completed_blueprint(
+        path.stem, path, connector=connector, document=document
+    )
     body = json.dumps(
         document, sort_keys=True, separators=(",", ":"), ensure_ascii=True
     )

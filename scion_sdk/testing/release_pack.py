@@ -26,6 +26,7 @@ from scion_sdk.artifacts.delivered_pack import (
 from scion_sdk.environment_census import census
 from scion_sdk.ontology.retired_addresses import retired_in_pack
 from scion_sdk.ports.sink import CapturedConnectorPack
+from scion_sdk.testing.agent_coverage import coverage_faults
 from scion_sdk.testing.conformance_run import package_folder, run_apart
 from scion_sdk.testing.no_backend import no_backend
 from scion_sdk.testing.test_values import clean_environment, setting_value
@@ -34,7 +35,9 @@ __all__ = [
     "PackBuildError",
     "build_release_pack",
     "made_with",
+    "require_agent_coverage",
     "require_current_addresses",
+    "whole_pack",
 ]
 
 _START = (
@@ -64,16 +67,34 @@ def build_release_pack(package: str) -> bytes:
     """The document of the pack of the installed connector ``package``.
 
     Raises:
-        PackBuildError: the server did not start, serves an entry that no pack takes, or
-            names an address that the ontology has retired.
+        PackBuildError: the server did not start, serves an entry that no pack takes,
+            names an address that the ontology has retired, or serves something that
+            none of its agents has.
     """
+    whole, chosen, given = _whole(package)
+    require_current_addresses(whole.pack)
+    require_agent_coverage(whole.pack)
+    conditions = _conditions(package, whole, chosen, given)
+    return pack_document(DeliveredPack(whole.pack, conditions, made_with()))
+
+
+def whole_pack(package: str) -> bytes:
+    """The document of the same pack before a release judges it.
+
+    Raises:
+        PackBuildError: the server did not start, or serves an entry that no pack takes.
+    """
+    return pack_document(_whole(package)[0])
+
+
+def _whole(package: str) -> tuple[DeliveredPack, dict[str, str], list[str]]:
+    """The pack with every tool, the switches that it took and the settings given."""
     names = sorted(
         {r.name for r in census(package_folder(package)) if r.kind == "read" and r.name}
     )
-    first = _built(package, {})
-    if isinstance(first, str):
-        raise PackBuildError(first)
-    base = first
+    base = _built(package, {})
+    if isinstance(base, str):
+        raise PackBuildError(base)
     with tempfile.TemporaryDirectory() as folder:
         given = [n for n in names if setting_value(n, Path(folder)) is not None]
     switches = [n for n in names if n not in given and _SWITCH.search(n)]
@@ -86,9 +107,7 @@ def build_release_pack(package: str) -> bytes:
     whole = _built(package, chosen) if chosen else base
     if isinstance(whole, str):
         raise PackBuildError(whole)
-    require_current_addresses(whole.pack)
-    conditions = _conditions(package, whole, chosen, given)
-    return pack_document(DeliveredPack(whole.pack, conditions, made_with()))
+    return whole, chosen, given
 
 
 def require_current_addresses(pack: CapturedConnectorPack) -> None:
@@ -96,6 +115,35 @@ def require_current_addresses(pack: CapturedConnectorPack) -> None:
     if found := [str(use) for use in retired_in_pack(pack)]:
         more = f"\nand {len(found) - 20} more" if len(found) > 20 else ""
         raise PackBuildError("RETIRED_ADDRESS: " + "\n".join(found[:20]) + more)
+
+
+def require_agent_coverage(pack: CapturedConnectorPack) -> None:
+    """No pack is released with a tool, skill or resource that no agent has (R961.2)."""
+    if found := coverage_faults(pack):
+        raise PackBuildError(f"AGENT_COVERAGE:\n{found}")
+
+
+async def whole_pack_here(package: str) -> CapturedConnectorPack:
+    """The pack of ``package`` with each switch on that adds a tool, in this process.
+
+    The conformance run asks for it, whose process may start no other.
+    """
+    names = {r.name for r in census(package_folder(package)) if r.kind == "read"}
+    best = read_pack_document(await _served(package))
+    for name in sorted(n for n in names if n and _SWITCH.search(n)):
+        before = os.environ.get(name)
+        os.environ[name] = "true"
+        try:
+            more = read_pack_document(await _served(package))
+        except Exception:  # a switch without its settings starts no server
+            more = best
+        if _tools(more) > _tools(best):
+            best = more
+        elif before is None:
+            del os.environ[name]
+        else:
+            os.environ[name] = before
+    return best.pack
 
 
 def _tools(delivered: DeliveredPack) -> set[str]:

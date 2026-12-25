@@ -246,6 +246,10 @@ def test_the_release_pack_holds_every_tool_and_names_the_setting_it_needs(
     tree = _tree(tmp_path / "tree")
     init = tree / "democonn" / "__init__.py"
     init.write_text(init.read_text("utf-8") + _SWITCHED, encoding="utf-8")
+    for prompt in (tree / "democonn" / "prompts").glob("*.json"):
+        names = '["demo_list_items", "demo_ex*", "demo_re*"]'
+        text = prompt.read_text("utf-8").replace('["demo_list_items"]', names)
+        prompt.write_text(text, encoding="utf-8")
     monkeypatch.syspath_prepend(str(tree))
     monkeypatch.setenv("DEMO_ENABLE_REPORTS", "false")
     assert pack_cli.main([str(tree)]) == 0

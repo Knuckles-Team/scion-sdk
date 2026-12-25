@@ -196,6 +196,15 @@ def check_surface_complete(resolved: ResolvedConnector) -> None:
     _require(not findings, "surface incomplete: " + "; ".join(findings))
 
 
+def check_agent_coverage(resolved: ResolvedConnector) -> None:
+    """Every tool, skill and resource belongs to an agent, and every name exists."""
+    from scion_sdk.testing.agent_coverage import coverage_faults
+    from scion_sdk.testing.release_pack import whole_pack_here
+
+    found = coverage_faults(asyncio.run(whole_pack_here(resolved.package)))
+    _require(not found, f"agent coverage:\n{found}")
+
+
 def check_dispatch_reach(resolved: ResolvedConnector) -> None:
     """Every call a served tool makes reaches a method that exists and takes its arguments."""
     from scion_sdk.testing.dispatch_reach import dead_calls
@@ -240,6 +249,7 @@ CHECKS: tuple[Check, ...] = (
         check_error_redaction,
     ),
     Check("surface_complete", "SCION-CONNECTOR-CONTROL-R916.5", check_surface_complete),
+    Check("agent_coverage", "SCION-CONNECTOR-CONTROL-R961.2", check_agent_coverage),
     Check("approval_path", "SCION-CONNECTOR-CONTROL-R980", check_approval_path),
     Check("dispatch_reach", "SCION-CONNECTOR-CONTROL-R916.10", check_dispatch_reach),
     Check(

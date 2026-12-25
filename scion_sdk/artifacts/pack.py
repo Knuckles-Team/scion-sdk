@@ -368,6 +368,7 @@ async def build_connector_content_pack(
     from scion_sdk.artifacts.prompts import PromptArtifactKind
     from scion_sdk.artifacts.resources import ResourceArtifactKind
     from scion_sdk.artifacts.skills import SkillArtifactKind
+    from scion_sdk.mcp.agent_groups import agent_groups
     from scion_sdk.mcp.content import finish_seed, register_connector_content
     from scion_sdk.transports.mcp import McpTransport
 
@@ -375,6 +376,10 @@ async def build_connector_content_pack(
         content.connector, version=content.package_version
     )
     register_connector_content(server, content)
+    if groups := agent_groups(server):
+        # Only a server knows its tools; nothing here can stand for a group.
+        names = ", ".join(groups.paths)
+        raise MalformedArtifactError(f"AGENT_PATTERN_IN_CONTENT: {names}")
     failure = finish_seed(server)
     if failure is not None:
         raise MalformedArtifactError(f"{content.connector}: {failure}")

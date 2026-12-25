@@ -29,6 +29,7 @@ __all__ = [
     "check_money_tools",
     "declared_consequences",
     "declared_effects",
+    "settled_tools",
     "without_a_false_read",
 ]
 
@@ -268,9 +269,19 @@ def check_money_tools(mcp: Any) -> None:
     Raises:
         ValueError: ``MONEY_WITHOUT_APPROVAL``, with the name of the tool.
     """
+    settled_tools(mcp)
+
+
+def settled_tools(mcp: Any) -> dict[str, Any]:
+    """The registered tools by name, each with the effect that a client is told.
+
+    Raises:
+        ValueError: ``MONEY_WITHOUT_APPROVAL``, with the name of the tool.
+    """
     from scion_sdk.mcp.tool_surface import registered_tools
 
+    tools = registered_tools(mcp)
     for marks in mcp.transforms:
         if isinstance(marks, DeclareToolEffects):
-            for tool in registered_tools(mcp).values():
-                marks._mark(tool)
+            tools = {name: marks._mark(tool) for name, tool in tools.items()}
+    return tools

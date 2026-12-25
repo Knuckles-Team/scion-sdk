@@ -56,6 +56,13 @@ from scion_sdk.mcp._content_prompts import (
 )
 from scion_sdk.mcp._content_seed_files import check_seed_predicates, seed_file_triples
 from scion_sdk.mcp._described import _DescribedFile, _DescribedText
+from scion_sdk.mcp.agent_groups import (
+    AgentGroups,
+    ExactAgents,
+    agent_groups,
+    remember_groups,
+    write_exact_names,
+)
 from scion_sdk.mcp.prompt_pack_meta import ContentError
 from scion_sdk.mcp.seed_machine import SeedState, ServerSeed
 from scion_sdk.pack_place import MAX_FILE_BYTES, PACK_FILE, PACK_URI
@@ -311,6 +318,7 @@ def register_connector_content(
     )
     for path in prompt_paths:
         _register_prompt(mcp, path)
+    remember_groups(mcp, content.connector, content.package_root)
     resources = ontology_resources(content.connector, content.package_root / "ontology")
     for resource in resources:
         mcp.add_resource(resource)
@@ -348,7 +356,9 @@ def _has_instance_data(content: ConnectorContent) -> bool:
 
 
 @lru_cache(maxsize=8)
-def _surface_triples(content: ConnectorContent) -> tuple[SeedTriple, ...]:
+def _surface_triples(
+    content: ConnectorContent, exact: ExactAgents = ()
+) -> tuple[SeedTriple, ...]:
     """The surface contracts of the package as seed triples (R936.2); none without a declaration."""
     from scion_sdk.surface_contracts import load_surface, surface_seed_triples
 
@@ -362,11 +372,14 @@ def _surface_triples(content: ConnectorContent) -> tuple[SeedTriple, ...]:
         for path in sorted((content.package_root / "prompts").glob("*.json"))
         if not path.name.startswith("_")
     }
+    prompts.update((name, json.loads(document)) for name, document in exact)
     return surface_seed_triples(declaration, prompts)
 
 
 def seed_declaration(
-    content: ConnectorContent, descriptors: list[dict[str, Any]]
+    content: ConnectorContent,
+    descriptors: list[dict[str, Any]],
+    exact: ExactAgents = (),
 ) -> SeedGraphDeclaration:
     """The seed of one connector.
 
@@ -381,7 +394,7 @@ def seed_declaration(
             instance, f"{_SEED_NS}version", content.package_version, literal=True
         ),
     ]
-    catalog: list[SeedTriple] = list(_surface_triples(content))
+    catalog: list[SeedTriple] = list(_surface_triples(content, exact))
     references: list[SeedTriple] = []
     for descriptor in descriptors:
         resource = f"seed://{content.connector}/resource/{descriptor['name']}"
@@ -403,11 +416,15 @@ def seed_declaration(
 
 
 def _seed_resources(
-    content: ConnectorContent, descriptors: list[dict[str, Any]]
+    content: ConnectorContent,
+    groups: AgentGroups | None,
+    descriptors: list[dict[str, Any]],
 ) -> tuple[list[_DescribedText], str]:
     from scion_sdk.manifest.seed_graph import emit_seed_turtle
 
-    emitted = emit_seed_turtle(seed_declaration(content, descriptors))
+    emitted = emit_seed_turtle(
+        seed_declaration(content, descriptors, groups.written if groups else ())
+    )
     resources = []
     for part in SEED_PARTS:
         bodies = emitted.sub_parts[part]
@@ -445,7 +462,7 @@ def register_seed_resource(
     Returns whether the seed is served now.
     """
     seed = _SEEDS.setdefault(mcp, ServerSeed())
-    seed.declare(source, partial(_seed_resources, content))
+    seed.declare(source, partial(_seed_resources, content, agent_groups(mcp)))
     return seed.install(mcp, last=False)
 
 
@@ -466,9 +483,10 @@ def finish_seed(mcp: Any) -> str | None:
     compares the descriptors, so a tool replaced under its name counts; the
     seed is emitted again only when they changed.
     """
+    renamed = write_exact_names(mcp)
     seed = _SEEDS.get(mcp)
     if seed is not None:
-        seed.install(mcp, last=True)
+        seed.install(mcp, last=True, again=renamed)
     return seed_failure(mcp)
 
 
