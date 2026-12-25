@@ -111,7 +111,10 @@ class DeclaredProvider(ProxyProvider):
         def client_for(name: str) -> Callable[[], Awaitable[Any]]:
             async def ready_client() -> Any:
                 await self._require_ready(name)
-                return await factory()
+                client = await factory()
+                if not self._shared:
+                    await self._require_declared(client, name)
+                return client
 
             return ready_client
 
@@ -172,6 +175,27 @@ class DeclaredProvider(ProxyProvider):
             self._start = asyncio.get_running_loop().create_task(self._listen())
         return self._start
 
+    def _refuse_changed(self, tool: str, listed: Sequence[Any] | None = None) -> None:
+        namespace = self._decl.effective_namespace
+        if code := self._registry.declared_tool_refusal(namespace, tool, listed):
+            raise UpstreamError(
+                code,
+                f"the running {namespace} does not serve {tool} as declared; "
+                f"{_NOT_SENT}; see registry_status",
+            )
+
+    async def _require_declared(self, client: Any, tool: str) -> None:
+        """Compare what the process of this principal lists, before its call."""
+        try:
+            async with client:
+                listed = await client.list_tools()
+        except Exception as exc:
+            raise UpstreamError(
+                failure_code(exc),
+                f"{self._decl.effective_namespace} does not list its tools; {_NOT_SENT}",
+            ) from exc
+        self._refuse_changed(tool, listed)
+
     async def _require_ready(self, tool: str) -> None:
         """Wait for an upstream that does not answer yet, no longer than ``wait_s``.
 
@@ -198,12 +222,7 @@ class DeclaredProvider(ProxyProvider):
                 raise UpstreamError(
                     code, f"{namespace} does not run; {_NOT_SENT}; see registry_status"
                 )
-        if code := self._registry.declared_tool_refusal(namespace, tool):
-            raise UpstreamError(
-                code,
-                f"the running {namespace} does not serve {tool} as declared; "
-                f"{_NOT_SENT}; see registry_status",
-            )
+        self._refuse_changed(tool)
 
     @asynccontextmanager
     async def lifespan(self) -> AsyncGenerator[None, None]:

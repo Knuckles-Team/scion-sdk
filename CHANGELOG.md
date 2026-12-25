@@ -4,6 +4,8 @@
 
 ### Changed
 
+- A changed or removed tool of an upstream is refused also when each principal has its own process
+  (SCION-CONNECTOR-CONTROL-R914.14).
 - A lost, broken or half answer of an upstream, and an HTTP error, refuse with `INDETERMINATE` too, once the call
   was sent (SCION-CONNECTOR-CONTROL-R914.15).
 - `scion-connector move` lowers no effect that a connector states, and names such a tool to a person. The proof of

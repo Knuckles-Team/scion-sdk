@@ -164,14 +164,21 @@ class UpstreamRegistry:
         report = self._drift.get(decl.effective_namespace)
         return bool(report and report.is_drifted and decl.on_drift == "refuse")
 
-    def declared_tool_refusal(self, namespace: str, tool: str) -> str | None:
+    def declared_tool_refusal(
+        self, namespace: str, tool: str, listed: Sequence[Any] | None = None
+    ) -> str | None:
         """The code that refuses a declared tool which the upstream serves otherwise.
 
         Its effect was stated for the declared form. The report of the drift is cut
         at 50 names, so the decision reads the whole listing. ``None`` when the tool
-        is as declared, or before the upstream has listed anything.
+        is as declared, or before the upstream has listed anything. ``listed`` is what
+        the process of this call lists, when each principal has its own.
         """
-        live = self._live.get(namespace)
+        live = (
+            self._live.get(namespace)
+            if listed is None
+            else tool_fingerprint_map(listed)
+        )
         if live is None or live.get(tool) == self._fingerprints[namespace].get(tool):
             return None
         return UPSTREAM_DRIFT_REFUSED if tool in live else UPSTREAM_TOOL_REMOVED

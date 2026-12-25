@@ -195,6 +195,32 @@ async def test_a_tool_that_the_running_upstream_serves_otherwise_is_not_called(
     assert (report.removed, report.changed) == (("gone",), ("read",))
 
 
+async def test_a_changed_tool_of_an_upstream_for_each_principal_is_not_called(
+    tmp_path: Path,
+) -> None:
+    dirs = _dirs(tmp_path)
+    known = await _listed(fixture_decl("alpha", **dirs))
+    other = {"type": "object", "properties": {"item": {"type": "integer"}}}
+    declared = (
+        *(
+            t.model_copy(update={"input_schema": other}) if t.name == "read" else t
+            for t in known
+        ),
+        Tool(name="gone", input_schema={"type": "object"}),
+    )
+    decl = fixture_decl(
+        "alpha", **dirs, declared_tools=declared, pool_scope="principal"
+    )
+    server: FastMCP[Any] = FastMCP("declared")
+    attach_upstreams(server, (decl,))
+    async with Client(server) as client:
+        with pytest.raises(ToolError, match=r"UPSTREAM_TOOL_REMOVED.*gone.*not sent"):
+            await client.call_tool("alpha_gone", {})
+        with pytest.raises(ToolError, match=r"UPSTREAM_DRIFT_REFUSED.*read.*not sent"):
+            await client.call_tool("alpha_read", {"item": 1})
+        assert await client.call_tool("alpha_whoami", {})
+
+
 async def test_a_difference_beyond_the_reported_names_is_refused_too(
     tmp_path: Path,
 ) -> None:
