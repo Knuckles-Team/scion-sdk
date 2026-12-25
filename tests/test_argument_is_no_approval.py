@@ -30,6 +30,7 @@ from scion_sdk.testing.money_tools import MONEY_NOT_DECLARED, undeclared_payment
 from scion_sdk.testing.self_approval import (
     APPROVER_NAMED_BY_CALLER,
     SELF_CONFIRMED,
+    check_self_approvals,
     self_approvals,
 )
 from scion_sdk.tool_labels import needs_approval, stated_effect
@@ -246,3 +247,16 @@ def test_a_destructive_hint_wins_and_silence_asks(
     tool = SimpleNamespace(name="t", annotations=ToolAnnotations(**hints), meta=meta)
     assert needs_approval(tool) is asks
     assert stated_effect(tool) == label
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R994.4")
+def test_a_server_with_a_tool_that_confirms_itself_does_not_start() -> None:
+    server: FastMCP[Any] = FastMCP("own")
+
+    @server.tool(annotations={"destructiveHint": True})
+    def wipe(name: str, confirm: bool = False) -> str:
+        """Remove one."""
+        return "gone" if confirm else "pass confirm=true"
+
+    with pytest.raises(ValueError, match=f"{SELF_CONFIRMED} wipe.confirm"):
+        check_self_approvals(server)

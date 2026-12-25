@@ -896,3 +896,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T566 [US1] SCION-CONNECTOR-CONTROL-R020.12 A closed type is the whole list of actions.
 - [x] T567 [US1] SCION-CONNECTOR-CONTROL-R994.2 What a client answers is never an approval.
 - [x] T568 [US1] SCION-CONNECTOR-CONTROL-R994.3 A payment is refused where it is made, unless a person approved a payment.
+- [x] T569 [US1] SCION-CONNECTOR-CONTROL-R994.4 A tool that takes its approval as an argument does not start.

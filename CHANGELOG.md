@@ -4,6 +4,7 @@
 
 ### Changed
 
+- A server with a tool that takes its approval as an argument does not start; the error names each such argument (SCION-CONNECTOR-CONTROL-R994.4).
 - An HTTP 404 after a call was sent to an upstream refuses with `INDETERMINATE`, because the call may have run (SCION-CONNECTOR-CONTROL-R914.15).
 - A question that an upstream server asks begins with the namespace of that server. The gate decides the call before it is sent, so the answer is only an input to that server (SCION-CONNECTOR-CONTROL-R914.10).
 - The answer of a client to a question is never an approval. `guard_destructive`, `dispatch_async` and

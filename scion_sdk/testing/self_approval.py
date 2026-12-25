@@ -13,7 +13,12 @@ from typing import Any
 
 from scion_sdk.tool_labels import stated_effect
 
-__all__ = ["APPROVER_NAMED_BY_CALLER", "SELF_CONFIRMED", "self_approvals"]
+__all__ = [
+    "APPROVER_NAMED_BY_CALLER",
+    "SELF_CONFIRMED",
+    "check_self_approvals",
+    "self_approvals",
+]
 
 SELF_CONFIRMED = "SELF_CONFIRMED"
 APPROVER_NAMED_BY_CALLER = "APPROVER_NAMED_BY_CALLER"
@@ -50,3 +55,18 @@ def self_approvals(tools: Iterable[Any]) -> list[str]:
             if name in _NAMES
         }
     return sorted(found)
+
+
+def check_self_approvals(server: Any) -> None:
+    """Refuse the start of a server with a tool that takes its approval as an argument.
+
+    Raises:
+        ValueError: every such argument, with its code.
+    """
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    if found := self_approvals(registered_tools(server).values()):
+        raise ValueError(
+            f"{', '.join(found)}: the caller can write this argument itself; the gate "
+            "asks for the approval, so take it out of the tool"
+        )
