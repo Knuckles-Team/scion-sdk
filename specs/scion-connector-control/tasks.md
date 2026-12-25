@@ -28,6 +28,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T021 [US1] SCION-CONNECTOR-CONTROL-R019.2 A connector declares its bootstrap extras as typed hooks.
 - [x] T022 [US1] SCION-CONNECTOR-CONTROL-R019.3 Container config mounts are declared once with an SDK schema.
 - [x] T023 [US1] SCION-CONNECTOR-CONTROL-R021 Connector ontologies declare access contracts for virtual reads.
+- [ ] T537 [US1] SCION-CONNECTOR-CONTROL-R021.1 A connector has an access contract for every readable record type.
+- [ ] T538 [US1] SCION-CONNECTOR-CONTROL-R021.2 Access contracts state the links between record types.
 - [x] T024 [US1] SCION-CONNECTOR-CONTROL-R022 The pack builder scopes owl:imports to the pack.
 - [x] T025 [US1] SCION-CONNECTOR-CONTROL-R023 Prompt pack entries are canonical prompt blueprints.
 - [x] T026 [US1] SCION-CONNECTOR-CONTROL-R024 The build refuses a prompt that is not a canonical blueprint.
@@ -72,6 +74,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T065 [US1] SCION-CONNECTOR-CONTROL-R041 SDK declares an A2A source's access contract.
 - [x] T066 [US1] SCION-CONNECTOR-CONTROL-R042 SDK declares an API (REST) source's access contract.
 - [x] T067 [US1] SCION-CONNECTOR-CONTROL-R043 SDK declares a GraphQL source's access contract.
+- [ ] T540 [US1] SCION-CONNECTOR-CONTROL-R043.1 A GraphQL read asks only for the fields and rows that the question needs.
 - [x] T068 [US1] SCION-CONNECTOR-CONTROL-R044 SDK declares a virtual-graph access contract.
 - [x] T069 [US1] SCION-CONNECTOR-CONTROL-R045.1 Type ToolContractFacts.
 - [x] T070 [US1] SCION-CONNECTOR-CONTROL-R045.2 Close the SideEffect set.
@@ -81,6 +84,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T074 [US1] SCION-CONNECTOR-CONTROL-R045.6 Read side_effects from eg.annotations, and gate on the generated type.
 - [x] T075 [US1] SCION-CONNECTOR-CONTROL-R045.7 Reuse the destructive classification.
 - [ ] T076 [US1] SCION-CONNECTOR-CONTROL-R045.8 Attach the facts to the captured tool entry.
+- [ ] T541 [US1] SCION-CONNECTOR-CONTROL-R045.8.1 An effect that nobody stated is unknown and is no fact.
 - [x] T077 [US1] SCION-CONNECTOR-CONTROL-R045.9 Certify that a read_only tool wrote nothing in its recorded fixture.
 - [x] T078 [US1] SCION-CONNECTOR-CONTROL-R045.10 Refuse an unproven self-declared read_only.
 - [x] T079 [US1] SCION-CONNECTOR-CONTROL-R045.11 Certify checks the live declared tools and writes no file.
@@ -269,6 +273,9 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T256 [US1] SCION-CONNECTOR-CONTROL-R074.5 Refusal.
 - [x] T257 [US1] SCION-CONNECTOR-CONTROL-R074.6 Hot-path proof.
 - [x] T258 [US1] SCION-CONNECTOR-CONTROL-R074.7 Default declarations.
+- [ ] T542 [US1] SCION-CONNECTOR-CONTROL-R074.8 A system that describes its own tables is read when it is connected.
+- [ ] T543 [US1] SCION-CONNECTOR-CONTROL-R074.9 The richer pack stays within the loading time.
+- [ ] T544 [US1] SCION-CONNECTOR-CONTROL-R074.10 The address of a resource holds no credential and no path of the host.
 - [x] T259 [US1] SCION-CONNECTOR-CONTROL-R075.1 No file fallback.
 - [x] T260 [US1] SCION-CONNECTOR-CONTROL-R075.2 Data sources are declared in code and served live.
 - [x] T261 [US1] SCION-CONNECTOR-CONTROL-R075.3 The runner and certification read the live declaration.
@@ -345,6 +352,10 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T329 [US1] SCION-CONNECTOR-CONTROL-R930.3 A client method declares itself destructive once.
 - [x] T330 [US1] SCION-CONNECTOR-CONTROL-R916.9 Declared upstream tools: a proxy connector declares the tools its upstream serves.
 - [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R916.10 Wiring: every served tool reaches a client operation that exists.
+- [ ] T545 [US1] SCION-CONNECTOR-CONTROL-R916.11 Every class that a location or a contract names is declared.
+- [ ] T546 [US1] SCION-CONNECTOR-CONTROL-R916.12 Every tool states what it is for, what it needs and what it touches.
+- [ ] T547 [US1] SCION-CONNECTOR-CONTROL-R916.13 Service, skill, prompt, agent, resource and virtual graph state the same.
+- [ ] T548 [US1] SCION-CONNECTOR-CONTROL-R916.14 A connector with a missing statement is not released.
 - [ ] T357 [US1] SCION-CONNECTOR-CONTROL-R941 A prompt waits for approval on every destructive tool it names, and a tool with a sending, paying or code-running effect is declared destructive.
 - [ ] T359 [US1] SCION-CONNECTOR-CONTROL-R943 An explicit effect declaration beats the HTTP verb, and certification fails a served tool that is not provably read-only and states no effect.
 - [ ] T358 [US1] SCION-CONNECTOR-CONTROL-R942 A dispatch call has the effect of the operations inside it, resolved before it runs.
@@ -372,6 +383,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T350 [US1] SCION-CONNECTOR-CONTROL-R939 Generate the core catalog data, serve it from the ontology package and bind its tests.
 - [ ] T366 [US1] SCION-CONNECTOR-CONTROL-R948 Generate SHACL shapes from the SDK's own ontologies and bind their tests.
 - [ ] T351 [US1] SCION-CONNECTOR-CONTROL-R030.1.1 A mutation retries only with a caller idempotency key that the server honors; every attempt carries the same key.
+- [ ] T539 [US1] SCION-CONNECTOR-CONTROL-R030.2 One capability turns the schema of a GraphQL system into classes and contracts.
 - [ ] T352 [US1] SCION-CONNECTOR-CONTROL-R940 The connector client raises a stable typed refusal for a final status of 400 or above, and the SDK-served client never returns a failed reply as data.
 - [ ] T360 [US1] SCION-CONNECTOR-CONTROL-R944 A call to an effect-gated tool is one explicit machine.
 - [ ] T361 [US1] SCION-CONNECTOR-CONTROL-R944.1 An effect-gated tool never executes without a bound approval (formal).
@@ -496,12 +508,15 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T474 [US1] SCION-CONNECTOR-CONTROL-R965 No request path with a dot segment leaves the SDK.
 - [ ] T475 [US1] SCION-CONNECTOR-CONTROL-R966 A path is built from a template and values, one segment each.
 - [ ] T476 [US1] SCION-CONNECTOR-CONTROL-R967 A served call that ran has a result, whatever the shape of its answer.
+- [ ] T549 [US1] SCION-CONNECTOR-CONTROL-R967.1 A returned refusal or failure carries the error mark.
 - [ ] T477 [US1] SCION-CONNECTOR-CONTROL-R969 A tool's calls to its own server belong to the client's call.
 - [ ] T478 [US1] SCION-CONNECTOR-CONTROL-R970 A running connector serves the blueprint of each of its prompts.
 - [ ] T485 [US1] SCION-CONNECTOR-CONTROL-R971 Refuse a `params_json` key that repeats a typed argument.
 - [ ] T444 [US1] SCION-CONNECTOR-CONTROL-R972 A path joined to a base URL stays below it.
 - [ ] T458 [US1] SCION-CONNECTOR-CONTROL-R973 The class of a call may follow from its arguments.
 - [ ] T459 [US1] SCION-CONNECTOR-CONTROL-R974 A tool declares what its calls can lead to.
+- [ ] T550 [US1] SCION-CONNECTOR-CONTROL-R974.1 Effects and consequences appear as MCP tags.
+- [ ] T551 [US1] SCION-CONNECTOR-CONTROL-R974.2 One table states the consequences of the operations of a system.
 - [ ] T460 [US1] SCION-CONNECTOR-CONTROL-R975 A served answer hides values that their name shows to be secret.
 - [ ] T461 [US1] SCION-CONNECTOR-CONTROL-R978 Ingest reaches the engine and says what it did not store.
 - [ ] T462 [US1] SCION-CONNECTOR-CONTROL-R979 A derived resource with no ontology class does not stop the pack.
@@ -511,6 +526,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T466 [US1] SCION-CONNECTOR-CONTROL-R985 What an upstream says about itself does not lower a gate.
 - [ ] T467 [US1] SCION-CONNECTOR-CONTROL-R986 A connector process redeems an approval at its issuer.
 - [ ] T468 [US1] SCION-CONNECTOR-CONTROL-R987 A declared secret argument is never shown again.
+- [ ] T552 [US1] SCION-CONNECTOR-CONTROL-R987.1 An argument that only sounds like a secret is declared as plain.
 - [ ] T469 [US1] SCION-CONNECTOR-CONTROL-R988 A read by a write method is declared with its source.
 - [ ] T470 [US1] SCION-CONNECTOR-CONTROL-R989 A pack an older engine stored can be imported again.
 - [ ] T471 [US1] SCION-CONNECTOR-CONTROL-R990 A connector answers its handshake without loading what only later work needs.
