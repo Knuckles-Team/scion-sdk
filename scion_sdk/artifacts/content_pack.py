@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import os
 from collections.abc import Iterator
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
 from scion_sdk.artifacts.delivered_pack import (
@@ -87,8 +88,31 @@ def _checked_document(content: ConnectorContent) -> bytes:
     return document
 
 
+def _is_installed(content: ConnectorContent) -> bool:
+    """Whether an installer put the package there from a wheel that held the pack.
+
+    Its files and its pack come from one build then, which compared them. An editable
+    installation and a checkout on the import path are somewhere else than their record
+    says, or have none.
+    """
+    try:
+        found = distribution(content.distribution or content.connector)
+    except (PackageNotFoundError, ValueError):
+        return False
+    place = f"{content.package_root.name}/{CONTENT_PACK_FILE}"
+    if f"\n{place}," not in "\n" + (found.read_text("RECORD") or ""):
+        return False
+    return Path(str(found.locate_file(place))).resolve() == (
+        content.package_root.resolve() / CONTENT_PACK_FILE
+    )
+
+
 def _require_own(content: ConnectorContent, delivered: DeliveredPack) -> None:
-    """The pack is of this package, in this version, made from these files."""
+    """The pack is of this package, in this version, made from these files.
+
+    The files of an installed wheel are not read: thousands of them take seconds on a
+    disk that has not read them yet, and the release compared them.
+    """
     pack, version = delivered.pack, content.package_version
     if pack.connector != content.connector:
         raise _refused(
@@ -101,6 +125,8 @@ def _require_own(content: ConnectorContent, delivered: DeliveredPack) -> None:
             f"the pack is of version {pack.server_package_version}, "
             f"the package of {version}",
         )
+    if _is_installed(content):
+        return
     if delivered.sources != source_digest(content.package_root):
         raise _refused(
             "PACK_STALE", content, "the content files are not those of the pack"

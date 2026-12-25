@@ -1498,7 +1498,7 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-CONNECTOR-CONTROL-R025.3.3`: planned: `tests/test_listener.py::test_an_exposed_listener_without_a_list_refuses_each_origin`.
 - `SCION-CONNECTOR-CONTROL-R025.7.7`: planned: `tests/test_secret_shapes.py::test_each_shape_is_hidden_and_no_digest_is`.
 - `SCION-CONNECTOR-CONTROL-R650.1.7`: `tests/test_connector_description.py` onboards a connector with a tool list and proves what stays hidden.
-- `SCION-CONNECTOR-CONTROL-R650.1.8`: `tests/test_content_pack.py` proves the bytes, every refusal of the reader, the check of a wheel and that nothing is built instead; `tests/gates/test_release_build.py` proves that the release of this repository needs the pack.
+- `SCION-CONNECTOR-CONTROL-R650.1.8`: `tests/test_content_pack.py` proves the bytes, every refusal of the reader, the check of a wheel, that an installed wheel is read without its content files and an editable one is not, and that nothing is built instead; `tests/gates/test_release_build.py` proves that the release of this repository needs the pack.
 - `SCION-CONNECTOR-CONTROL-R053.7`: planned: `tests/test_environment_declarations.py::test_each_declared_type_is_the_one_its_reader_takes`.
 - `SCION-CONNECTOR-CONTROL-R932.2`: `tests/test_fixture_fleet.py` reads the effect of each recorded tool and refuses a recording with two.
 - `SCION-CONNECTOR-CONTROL-R986.2`: planned: `tests/test_approval_voucher.py::test_a_lone_surrogate_is_a_malformed_call`.

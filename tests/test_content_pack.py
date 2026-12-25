@@ -235,6 +235,54 @@ def test_the_release_reads_its_wheel_as_a_start_does(
         assert code in caplog.text
 
 
+def _install(tree: Path, site: Path, *, editable: bool) -> ConnectorContent:
+    """The project as an installer leaves it: with a record, in place or by reference."""
+    info = site / "demo_skills-1.2.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text("Name: demo-skills\nVersion: 1.2.0\n")
+    root = tree / "demo_skills"
+    if editable:
+        (info / "RECORD").write_text("__editable__.demo_skills-1.2.0.pth,,\n")
+        (site / "__editable__.demo_skills-1.2.0.pth").write_text(str(tree))
+    else:
+        root = Path(shutil.copytree(root, site / "demo_skills"))
+        files = [f for f in root.rglob("*") if f.is_file()]
+        record = "".join(f"{f.relative_to(site).as_posix()},,\n" for f in files)
+        (info / "RECORD").write_text(record)
+    return ConnectorContent("demo-skills", root, "1.2.0", "demo-skills")
+
+
+def test_an_installed_wheel_is_read_without_its_content_files(
+    tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(tmp_path / "site"))
+    content = _install(tree, tmp_path / "site", editable=False)
+    read: list[Path] = []
+
+    def files(root: Path) -> list[Path]:
+        read.append(root)
+        return []
+
+    monkeypatch.setattr("scion_sdk.artifacts.content_pack.content_files", files)
+    assert read_content_pack(content).connector == "demo-skills"
+    assert read == []
+    # The same record says nothing about a checkout elsewhere.
+    with pytest.raises(DeliveredPackError, match="PACK_STALE"):
+        read_content_pack(tree_content(tree))
+    assert read == [tree / "demo_skills"]
+
+
+def test_an_editable_installation_is_compared_with_its_files(
+    tree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(tmp_path / "site"))
+    content = _install(tree, tmp_path / "site", editable=True)
+    assert read_content_pack(content).connector == "demo-skills"
+    _changed_skill(tree)
+    with pytest.raises(DeliveredPackError, match="PACK_STALE"):
+        read_content_pack(content)
+
+
 def test_content_that_cannot_be_packed_stops_the_release(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
