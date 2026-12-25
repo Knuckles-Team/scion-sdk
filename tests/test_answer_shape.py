@@ -129,3 +129,16 @@ def test_the_program_prints_the_shape_and_never_an_answer(
     assert main(given) == 1
     said = capsys.readouterr()
     assert "zz9" not in said.out + said.err
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        # Names of persons as keys: members of mixed types, or never filled.
+        [{"n": 1, "by": {"kim": 1}}, {"n": 2, "by": {"kim": "x", "lou": 2}}],
+        [{"n": 1, "by": {"kim": None, "lou": ""}}, {"n": 2, "by": {"kim": None}}],
+        [{"n": 1, "by": {"kim": 1, "lou": "x"}}, {"n": 2, "by": {"kim": 1, "max": 2}}],
+    ],
+)
+def test_keys_that_can_be_values_are_named_for_a_look(answers: list[dict]) -> None:
+    assert ".by" in answer_shape(answers, **SEEN)["look_at"]

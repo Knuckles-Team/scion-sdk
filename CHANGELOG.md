@@ -4,6 +4,8 @@
 
 ### Changed
 
+- A recorded answer shape names every object under `look_at` whose members are all empty or differ from record to
+  record (SCION-CONNECTOR-CONTROL-R021.1).
 - A changed or removed tool of an upstream is refused also when each principal has its own process
   (SCION-CONNECTOR-CONTROL-R914.14).
 - A lost, broken or half answer of an upstream, and an HTTP error, refuse with `INDETERMINATE` too, once the call

@@ -10,7 +10,8 @@ map. The keys of an object are withheld when one of them is no plain name (an ad
 number, a date, a long text), when every member is an object, or when the members are of
 one type and differ from record to record. Each such place stands under ``look_at``, and
 only a person puts a name back, so a forgotten look leaks nothing. An object whose members
-are all of one type and always there keeps its keys and stands under ``look_at`` too.
+are all of one type, all empty, or not there in every record keeps its keys and stands
+under ``look_at`` too.
 
 Usage: ``python -m scion_sdk.ontology.answer_shape --system NAME --version V --date D
 --operation TOOL < answers.jsonl``
@@ -81,6 +82,18 @@ class _Shape:
         kind = self._one_type()
         return "object" in kind or (len(self.members) > 1 and bool(kind) and varies)
 
+    def _may_be_keyed(self) -> bool:
+        """Whether a person looks at the names, which are written.
+
+        The members say nothing against a map of values: they have one type, none of
+        them was ever filled, or their types differ from record to record.
+        """
+        if not self.members:
+            return False
+        filled = [member.types for member in self.members.values() if member.types]
+        varies = any(self.present[key] < self.objects for key in self.members)
+        return not filled or varies or bool(self._one_type())
+
     def schema(self, doubts: list[str], place: str) -> dict[str, Any]:
         if not self.types:
             return {}
@@ -104,7 +117,7 @@ class _Shape:
             seen = [shape for shape in merged if shape]
             same = seen and all(shape == seen[0] for shape in seen)
             return {"additionalProperties": seen[0] if same else True}
-        if self._one_type():
+        if self._may_be_keyed():
             doubts.append(place or ".")
         shapes = {
             key: member.schema(doubts, f"{place}.{key}")
