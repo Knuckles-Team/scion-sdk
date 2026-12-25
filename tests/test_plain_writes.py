@@ -8,8 +8,9 @@ from typing import Any, ClassVar, Literal, TypedDict
 
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.types import ToolAnnotations
 
-from scion_sdk.mcp._method_introspect import operation_words
+from scion_sdk.mcp._method_introspect import NOT_STATED, operation_words
 from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.method_tools import misstated_tools, register_method_tools
 from scion_sdk.mcp.plain_writes import (
@@ -17,6 +18,7 @@ from scion_sdk.mcp.plain_writes import (
     WRITE_DOUBTED,
     WRITE_NEEDS_REASON,
     WRITE_NOT_STATED,
+    PlainWrite,
     closed,
     plain_writes,
     settled_write,
@@ -24,10 +26,16 @@ from scion_sdk.mcp.plain_writes import (
     write_doubt,
 )
 from scion_sdk.testing.asking_tools import asking_tools
+from scion_sdk.testing.judged_effect import (
+    READ_UNPROVEN,
+    JudgedEffect,
+    judged_effect,
+)
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.15")
 
 _WHY = "adds one entry, which can be taken out again"
+_REASON = PlainWrite(_WHY)
 
 
 class Entry(TypedDict):
@@ -245,6 +253,60 @@ async def test_an_operation_that_can_do_more_asks_whatever_is_stated(
     assert Shop.ran == []
 
 
+@pytest.mark.parametrize(
+    ("name", "considered"),
+    [("by_state", "state"), ("by_sentence", "close"), ("by_body", "body")],
+)
+async def test_a_considered_word_or_argument_no_longer_asks(
+    shop: ModuleType, name: str, considered: str
+) -> None:
+    table = vars(shop)["PLAIN_WRITES"]
+    table[f"shop_{name}"] = {"why": _WHY, "considered": [considered]}
+    await _call(name)
+    assert Shop.ran == [name]
+
+
+#: Every word and argument of the operations below; no entry can answer for them.
+_NEVER = {
+    "by_path": ["delete"],
+    "by_camel_path": ["bulk", "delete"],
+    "by_flag": ["deleted_at"],
+    "by_choice": ["action", "wipe"],
+    "by_any": ["other"],
+    "by_rest": ["body", "list", "params_json"],
+    "by_header": ["override"],
+    "by_language": ["graphql", "text"],
+    "by_money": ["money", "order"],
+    "by_verb": ["delete"],
+}
+
+
+@pytest.mark.parametrize("name", sorted(_NEVER))
+async def test_no_entry_settles_what_always_asks(shop: ModuleType, name: str) -> None:
+    table = vars(shop)["PLAIN_WRITES"]
+    table[f"shop_{name}"] = {"why": _WHY, "considered": _NEVER[name]}
+    assert "approval_required" in await _call(name)
+    assert Shop.ran == []
+
+
+def test_the_doubt_names_what_an_entry_can_consider() -> None:
+    schema = {
+        "type": "object",
+        "properties": {"status": {"type": "string"}, "body": {"type": "object"}},
+    }
+    assert write_doubt(["set_status"], schema) == "argument status"
+    assert write_doubt(["set"], schema, ["status"]) == "argument body takes any field"
+    assert write_doubt(["set"], schema, ["status", "body"]) == ""
+    many = write_doubt(["bulk_set"], schema, ["bulk", "status", "body"])
+    assert many == "argument body takes any field, which always asks"
+    sends = write_doubt(["set", "Sending it"], schema, ["sending", "status", "body"])
+    assert sends == "speaks of 'sending', which always asks"
+    assert write_doubt(["sender"], None).endswith("not typed, which always asks")
+    named = {"type": "object", "properties": {"sender": {"type": "string"}}}
+    assert write_doubt(["set"], named) == "argument sender"
+    assert write_doubt(["set"], named, ["sender"]) == ""
+
+
 async def test_a_write_of_today_asks_until_a_person_gives_the_reason(
     shop: ModuleType,
 ) -> None:
@@ -277,7 +339,17 @@ async def test_an_argument_or_a_setting_states_no_write(
     assert "approval_required" in await _call("add_entry")
 
 
-@pytest.mark.parametrize("why", ["", "harmless", None, 3])
+@pytest.mark.parametrize(
+    "considered", ["status", [""], [3], {"status": "it is fine"}, None]
+)
+def test_an_entry_lists_what_it_considered(shop: ModuleType, considered: Any) -> None:
+    entry = {"why": _WHY, "considered": considered}
+    vars(shop)["PLAIN_WRITES"] = {"shop_add_entry": entry}
+    with pytest.raises(ValueError, match="a list 'considered'"):
+        plain_writes("plainshop")
+
+
+@pytest.mark.parametrize("why", ["", "harmless", None, 3, {"considered": ["status"]}])
 def test_a_reason_is_half_a_sentence(shop: ModuleType, why: Any) -> None:
     vars(shop)["PLAIN_WRITES"] = {"shop_add_entry": why}
     with pytest.raises(ValueError, match="why nothing is lost"):
@@ -288,22 +360,24 @@ def test_a_reason_is_half_a_sentence(shop: ModuleType, why: Any) -> None:
 def test_the_rule_is_one_for_each_verb(verb: str | None) -> None:
     schema = {"type": "object", "properties": {"title": {"type": "string"}}}
 
-    def rule(stated: str | None, why: str | None, **more: Any) -> tuple[Any, str]:
+    def rule(
+        stated: str | None, why: PlainWrite | None, **more: Any
+    ) -> tuple[Any, str]:
         return settled_write(
             verb, stated=stated, why=why, words=["add_entry"], schema=schema, **more
         )[:2]
 
-    assert rule("write", _WHY) == ("write", "")
+    assert rule("write", _REASON) == ("write", "")
     assert rule("write", None) == (None, WRITE_NEEDS_REASON)
-    assert rule(None, _WHY) == (None, WRITE_NOT_STATED)
-    assert rule("read", _WHY) == (None, WRITE_NOT_STATED)
-    assert rule("destructive", _WHY) == ("destructive", "")
-    assert rule("write", _WHY, consequences=["access"]) == (None, WRITE_DOUBTED)
+    assert rule(None, _REASON) == (None, WRITE_NOT_STATED)
+    assert rule("read", _REASON) == (None, WRITE_NOT_STATED)
+    assert rule("destructive", _REASON) == ("destructive", "")
+    assert rule("write", _REASON, consequences=["access"]) == (None, WRITE_DOUBTED)
     assert rule(None, None, consequences=["access"]) == ("destructive", "")
 
 
 def test_a_delete_is_destructive_whatever_is_stated() -> None:
-    found = settled_write("DELETE", stated="write", why=_WHY, words=[], schema={})
+    found = settled_write("DELETE", stated="write", why=_REASON, words=[], schema={})
     assert found[0] == "destructive"
 
 
@@ -342,3 +416,65 @@ def test_an_operation_speaks_by_its_name_its_address_and_its_first_sentence() ->
     assert any("/entries/{ident}/delete" in each for each in words)
     assert "override" in operation_words("t", Shop.by_header, {})
     assert "override" not in operation_words("t", Shop.add_entry, {})
+
+
+async def _hand_written(shop: ModuleType, name: str, **options: Any) -> Any:
+    server: FastMCP[Any] = FastMCP("shop")
+
+    def tool(title: str) -> str:
+        return title
+
+    server.tool(tool, name=name, **options)
+    server.add_transform(DeclareToolEffects(package="plainshop"))
+    (found,) = await server.list_tools()
+    return found
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.17")
+async def test_a_hand_written_write_is_judged_by_what_its_code_sends(
+    shop: ModuleType,
+) -> None:
+    vars(shop)["EFFECTS"] = {"shop_note": "write", "shop_send": "write"}
+    vars(shop)["PLAIN_WRITES"] = {"shop_send": _WHY}
+    tool = await _hand_written(shop, "shop_note")
+
+    def judged(*sends: str) -> tuple[str | None, str]:
+        return judged_effect(tool, package="plainshop", sends=sends)[:2]
+
+    assert judged() == ("write", ""), "it changes our own state only"
+    assert judged("POST") == (None, WRITE_NEEDS_REASON)
+    vars(shop)["PLAIN_WRITES"]["shop_note"] = _WHY
+    assert judged("POST", "GET") == ("write", "")
+    assert judged("POST", "DELETE") == ("destructive", "")
+    sending = await _hand_written(shop, "shop_send")
+    found = judged_effect(sending, package="plainshop", sends=["POST"])
+    assert found[:2] == (None, WRITE_DOUBTED)
+    assert "always asks" in found.why
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.17")
+async def test_a_hint_alone_states_no_effect(shop: ModuleType) -> None:
+    hint = ToolAnnotations(read_only_hint=True)
+    tool = await _hand_written(shop, "shop_look", annotations=hint)
+    found = judged_effect(tool, package="plainshop")
+    assert found == JudgedEffect("read", READ_UNPROVEN)
+    written = ToolAnnotations(read_only_hint=False, destructive_hint=False)
+    tool = await _hand_written(shop, "shop_look", annotations=written)
+    found = judged_effect(tool, package="plainshop")
+    assert found[:2] == (None, NOT_STATED)
+    vars(shop)["EFFECTS"] = {"shop_look": "read"}
+    tool = await _hand_written(shop, "shop_look", annotations=hint)
+    assert judged_effect(tool, package="plainshop") == JudgedEffect("read")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.17")
+async def test_the_judgement_of_an_operation_is_the_one_of_the_server(
+    shop: ModuleType,
+) -> None:
+    tools = {tool.name: tool for tool in await _server().list_tools()}
+    for name, tool in tools.items():
+        effect, code, _ = judged_effect(tool, package="plainshop", sends=["POST"])
+        meta = tool.meta or {}
+        is_open = meta.get("effect_unresolved") is True
+        assert effect == (None if is_open else meta.get("effect")), name
+        assert code == meta.get("effect_unresolved_reason", ""), name

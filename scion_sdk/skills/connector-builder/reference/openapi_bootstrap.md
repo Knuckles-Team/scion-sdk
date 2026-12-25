@@ -35,7 +35,11 @@ never triggers an automatic write retry.
 A DELETE is destructive and asks for an approval of exactly this call. A POST, PUT or
 PATCH has no stated effect, so it asks too, until a person states it as a plain write:
 `EFFECTS` says `write` and `PLAIN_WRITES` says in half a sentence why nothing is lost.
-Such a write runs without a question. An answer of the client is no approval. Test one
+Such a write runs without a question. When a word or an argument speaks against it, the
+check prints it, and the entry names what the person has weighed:
+`{"why": "the old state is in the history", "considered": ["status"]}`. What deletes,
+sends, pays, gives access or carries another method always asks; state it as
+`destructive`. An answer of the client is no approval. Test one
 refused, one approved and, where one is stated, one plain write.
 
 HTTP to a non-loopback provider, and credential-bearing HTTP even on loopback,

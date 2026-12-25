@@ -5,6 +5,8 @@
 ### Changed
 
 - A POST, PUT or PATCH has no stated effect until a person states one, and asks until then; it was listed as destructive. A plain write runs without a question when `EFFECTS` says `write`, `PLAIN_WRITES` says why nothing is lost, and nothing in the operation speaks against it. A `write` from before this rule asks until its reason is given (SCION-CONNECTOR-CONTROL-R960.15).
+- An entry of `PLAIN_WRITES` can name the words and arguments that a person has weighed: `{"why": reason, "considered": ["status"]}`. What deletes, sends, pays, gives access or carries another method asks whatever the entry says (SCION-CONNECTOR-CONTROL-R960.15).
+- `scion_sdk.testing.judged_effect` gives the effect of a served tool to a check that has read its code (SCION-CONNECTOR-CONTROL-R960.17).
 - `scion-connector check` counts the asking tools by reason and names each unstated one (SCION-CONNECTOR-CONTROL-R960.16).
 - The proof of an ingest tool knows a short list of harmless forms and doubts every other one. An answer that is declared as `Any` or as a container without its content is not proven (SCION-CONNECTOR-CONTROL-R960.13).
 - `scion-connector move` lowers no ingest tool that the connector states as destructive in any place: table, hint, metadata, consequence, decorator, prompt or contract (SCION-CONNECTOR-CONTROL-R960.13).

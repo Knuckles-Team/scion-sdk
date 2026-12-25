@@ -891,11 +891,12 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T561 [US1] SCION-CONNECTOR-CONTROL-R940.1 A public service answers without a setting.
 - [ ] T562 [US1] SCION-CONNECTOR-CONTROL-R978.1 A tool writes to the graph only when that is its stated job.
 - [ ] T563 [US1] SCION-CONNECTOR-CONTROL-R978.2 An ingest tool says that it replaces.
-- [ ] T564 [US1] SCION-CONNECTOR-CONTROL-R984.2 Every wait has an end.
-- [ ] T565 [US1] SCION-CONNECTOR-CONTROL-R995.4 A tool states what its answer can hold that not everybody may see.
-- [ ] T566 [US1] SCION-CONNECTOR-CONTROL-R020.12 A closed type is the whole list of actions.
+- [x] T564 [US1] SCION-CONNECTOR-CONTROL-R984.2 Every wait has an end.
+- [x] T565 [US1] SCION-CONNECTOR-CONTROL-R995.4 A tool states what its answer can hold that not everybody may see.
+- [x] T566 [US1] SCION-CONNECTOR-CONTROL-R020.12 A closed type is the whole list of actions.
 - [x] T567 [US1] SCION-CONNECTOR-CONTROL-R994.2 What a client answers is never an approval.
 - [x] T568 [US1] SCION-CONNECTOR-CONTROL-R994.3 A payment is refused where it is made, unless a person approved a payment.
 - [x] T569 [US1] SCION-CONNECTOR-CONTROL-R994.4 A tool that takes its approval as an argument does not start.
 - [x] T570 [US1] SCION-CONNECTOR-CONTROL-R960.15 A plain write runs without a question, and a person states it with the reason.
 - [x] T571 [US1] SCION-CONNECTOR-CONTROL-R960.16 The report of a connector says why its tools ask.
+- [x] T572 [US1] SCION-CONNECTOR-CONTROL-R960.17 A check outside the server judges a tool by the rule of the server.

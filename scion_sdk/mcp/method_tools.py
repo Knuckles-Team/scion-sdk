@@ -79,6 +79,7 @@ from scion_sdk.mcp.destructive import is_declared_destructive
 from scion_sdk.mcp.plain_writes import (
     WRITE_CODES,
     WRITE_NOT_STATED,
+    PlainWrite,
     closed,
     plain_writes,
     settled_write,
@@ -408,7 +409,7 @@ def _register_operation(
     typed_returns: bool,
     instances: Any = None,
     stated: str | None = None,
-    why: str | None = None,
+    why: PlainWrite | None = None,
     consequences: list[str] | None = None,
     named: Collection[str] = (),
     asked_about: Collection[str] = (),
@@ -552,7 +553,7 @@ def register_method_tools(
             stated[name] = max(
                 stated.get(name, effect), effect, key=_EFFECT_ORDER.index
             )
-    reasons: dict[str, str] = {}
+    reasons: dict[str, PlainWrite] = {}
     named: dict[str, list[str]] = {}
     asked_about: dict[str, frozenset[str]] = {}
     for package in filter(None, packages):

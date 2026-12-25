@@ -179,7 +179,7 @@ def _check(args: argparse.Namespace) -> int:
             if code == APPROVAL_FLAG_MISSING
             else "a person says in PLAIN_WRITES why nothing is lost, or it states no write"
             if code == WRITE_NEEDS_REASON
-            else "it can do more than write; take the statement out"
+            else "name what a person has weighed in 'considered', or state no write"
             if code == WRITE_DOUBTED
             else "it states two different effects; keep the right one"
         )
