@@ -123,6 +123,9 @@
 
 - `KvSourceCheckpoints` takes `shared=False`: a host then keeps its source checkpoints in the scope of its
   own identity. The default stays the shared scope (SCION-SOURCE-INGEST-R004.21).
+- `McpTransport(http_client=...)` takes a function that builds the HTTP client of its sessions, for a host
+  with rules of its own about where a request may go. Without it nothing changes
+  (SCION-CONNECTOR-CONTROL-R780.17).
 - Hosts read a configuration document with `scion_sdk.config.read_document` and the digests of a release record with
   `scion_sdk.runner.release_pins.release_digests`. `scion_sdk.pack_place.PACK_SCHEMES` lists the resource schemes of a
   pack.

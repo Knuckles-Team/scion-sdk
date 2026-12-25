@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 import uvicorn
 from fastmcp import FastMCP
@@ -78,6 +79,59 @@ async def test_a_session_opens_over_http() -> None:
             url=f"http://127.0.0.1:{port}/mcp", timeout_seconds=20.0
         )
         assert await _tools(endpoint) == {"where", "never"}
+
+
+class _Judged(httpx2.AsyncHTTPTransport):
+    """A connection that notes each request, and refuses all from the ``last`` on."""
+
+    def __init__(self, seen: list[str], last: int) -> None:
+        super().__init__()
+        self._seen = seen
+        self._last = last
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        self._seen.append(request.headers.get("authorization", ""))
+        if len(self._seen) >= self._last:
+            raise httpx2.ConnectError("not to this address")
+        return await super().handle_async_request(request)
+
+
+def _judging(seen: list[str], last: int = 1000) -> McpTransport:
+    def client(**given: Any) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(transport=_Judged(seen, last), **given)
+
+    return McpTransport(http_client=client)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.17")
+@pytest.mark.parametrize("path, kind", [("/mcp", "http"), ("/sse", "sse")])
+async def test_every_request_goes_through_the_client_of_the_caller(
+    path: str, kind: Any
+) -> None:
+    """The caller's client gets what the endpoint says, and a refusal of it ends the call."""
+    seen: list[str] = []
+    with _serving(_connector().http_app(path=path, transport=kind)) as port:
+        endpoint = TransportEndpoint(
+            url=f"http://127.0.0.1:{port}{path}",
+            timeout_seconds=20.0,
+            bearer_token=BEARER,
+        )
+        async with _judging(seen).session(endpoint) as session:
+            assert {tool.name for tool in await session.list_tools()} >= {"where"}
+        assert len(seen) > 1 and set(seen) == {f"Bearer {BEARER}"}
+        seen.clear()
+        with pytest.raises(Exception, match=r"(?i)not to this address|connect"):
+            async with _judging(seen, last=1).session(endpoint) as session:
+                await session.list_tools()
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.17")
+async def test_a_client_of_the_caller_is_only_for_http() -> None:
+    seen: list[str] = []
+    endpoint = TransportEndpoint(in_process=_connector(), timeout_seconds=20.0)
+    async with _judging(seen).session(endpoint) as session:
+        assert {tool.name for tool in await session.list_tools()} >= {"where"}
+    assert seen == []
 
 
 async def test_a_session_opens_over_stdio() -> None:
