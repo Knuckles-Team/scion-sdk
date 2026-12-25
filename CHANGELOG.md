@@ -4,6 +4,7 @@
 
 ### Changed
 
+- A function with `destructive_operation` asks also behind a mounted server, a namespace or another tool name. A bare hint does not settle a tool that is named for destroying something: state its effect in `EFFECTS` (SCION-CONNECTOR-CONTROL-R045.8.1).
 - A server with a tool that takes its approval as an argument does not start; the error names each such argument (SCION-CONNECTOR-CONTROL-R994.4).
 - An HTTP 404 after a call was sent to an upstream refuses with `INDETERMINATE`, because the call may have run (SCION-CONNECTOR-CONTROL-R914.15).
 - A question that an upstream server asks begins with the namespace of that server. The gate decides the call before it is sent, so the answer is only an input to that server (SCION-CONNECTOR-CONTROL-R914.10).

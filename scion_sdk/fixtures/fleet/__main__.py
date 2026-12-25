@@ -74,6 +74,9 @@ def build_server(role: str, port: int) -> tuple[Any, Any]:
                 description=f"Recorded answer of {name} for the {role} profile.",
                 parameters={"type": "object", "additionalProperties": True},
                 annotations=_annotations(store.effects.get(name)),
+                meta={"effect": store.effects.get(name)}
+                if store.effects.get(name)
+                else None,
             )
         )
     for middleware in middlewares:

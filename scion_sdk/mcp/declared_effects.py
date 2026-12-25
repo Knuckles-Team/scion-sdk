@@ -21,6 +21,7 @@ from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp._method_introspect import OPERATION_TAG
 from scion_sdk.mcp.listing_memo import ListingMemo
+from scion_sdk.tool_labels import declares_destructive, needs_approval
 
 __all__ = [
     "CONSEQUENCE_VALUES",
@@ -185,10 +186,25 @@ def without_a_false_read(tool: Any) -> Any:
     registration recorded in the metadata wins (SCION-CONNECTOR-CONTROL-R960.6).
     """
     meta = tool.meta or {}
+    marked = tool.annotations
+    if declares_destructive(tool):
+        if meta.get("effect") != "destructive":
+            meta = {**meta, "effect": "destructive"}
+            tool = tool.model_copy(update={"meta": meta})
+    elif (
+        # A bare hint that its name speaks against; a tool without one is told apart.
+        getattr(marked, "destructive_hint", None) is False
+        or getattr(marked, "read_only_hint", None) is True
+    ) and (
+        getattr(marked, "destructive_hint", None) is not True
+        and meta.get("effect_unresolved") is not True
+        and needs_approval(tool)
+    ):
+        meta = {**meta, "effect_unresolved": True}
+        tool = tool.model_copy(update={"meta": meta})
     asks = meta.get("effect") == "destructive" or meta.get("effect_unresolved") is True
     if not asks and meta.get("effect") != "write":
         return tool
-    marked = tool.annotations
     hints = (
         getattr(marked, "read_only_hint", None),
         getattr(marked, "destructive_hint", None),

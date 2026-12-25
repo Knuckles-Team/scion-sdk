@@ -15,7 +15,13 @@ from typing import Any
 
 from scion_sdk.manifest.tool_schema import read_field
 
-__all__ = ["NOT_DECLARED", "needs_approval", "stated_effect", "tool_labels"]
+__all__ = [
+    "NOT_DECLARED",
+    "declares_destructive",
+    "needs_approval",
+    "stated_effect",
+    "tool_labels",
+]
 
 NOT_DECLARED = "not declared"
 #: The mark of ``destructive_operation`` on a function.
@@ -66,8 +72,7 @@ def stated_effect(tool: Any) -> str | None:
     """``read``, ``write`` or ``destructive``; ``None`` when nobody stated the effect.
 
     The stricter statement wins: a tool is no read when one of its hints says that it
-    destroys. A bare read hint on a tool that is named for destroying something settles
-    nothing.
+    destroys. A bare hint on a tool that is named for destroying something settles nothing.
     """
     meta = _meta(tool)
     if meta.get("effect_unresolved") is True:
@@ -83,27 +88,69 @@ def stated_effect(tool: Any) -> str | None:
     reads = read_field(hints, "readOnlyHint", attr_names=("read_only_hint",))
     if destroys is True:
         return "destructive"
+    if _named_for_more(tool):
+        return None
     if reads is True:
-        words = str(read_field(tool, "name") or "").casefold().split("_")
-        return None if DESTRUCTIVE_NAME_WORDS.intersection(words) else "read"
+        return "read"
     return "write" if destroys is False else None
+
+
+def _named_for_more(tool: Any) -> bool:
+    words = str(read_field(tool, "name") or "").casefold().split("_")
+    return bool(DESTRUCTIVE_NAME_WORDS.intersection(words))
+
+
+def declares_destructive(tool: Any) -> bool:
+    """Whether the function behind ``tool`` declares itself destructive.
+
+    The tool of a mounted server hides its function, and a renamed tool stands before
+    another one, so both are looked through.
+    """
+    if getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False) is True:
+        return True
+    before = getattr(tool, "parent_tool", None)
+    if before is not None and declares_destructive(before):
+        return True
+    server = getattr(tool, "_server", None)
+    name = getattr(tool, "_original_name", None)
+    return server is not None and bool(name) and _declared_in(server, str(name), 0)
+
+
+def _declared_in(server: Any, name: str, depth: int) -> bool:
+    """The same of a tool of a mounted server; each mount can put a word before the name."""
+    for provider in getattr(server, "providers", ()):
+        while (inner := getattr(provider, "_inner", None)) is not None:
+            provider = inner
+        for held in (getattr(provider, "_components", None) or {}).values():
+            own = str(getattr(held, "name", ""))
+            fits = own and (name == own or name.endswith(f"_{own}"))
+            if fits and declares_destructive(held):
+                return True
+        below = getattr(provider, "server", None)
+        if below is not None and depth < 8 and _declared_in(below, name, depth + 1):
+            return True
+    return False
 
 
 def needs_approval(tool: Any) -> bool:
     """Whether a call of ``tool`` waits for an approval.
 
     A destructive one does, and one about which nothing is stated at all: a missing hint
-    means destructive in MCP, and silence is never a permission.
+    means destructive in MCP, and silence is never a permission. A bare hint does not
+    settle a tool that is named for destroying something: the connector states its effect.
     """
-    if getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False) is True:
+    if declares_destructive(tool):
         # The function was registered by hand, without the hint it declares.
         return True
     hints = read_field(tool, "annotations")
     destroys = read_field(hints, "destructiveHint", attr_names=("destructive_hint",))
     reads = read_field(hints, "readOnlyHint", attr_names=("read_only_hint",))
-    if destroys is not None or reads is True:
-        return destroys is True
-    return _meta(tool).get("effect") not in ("read", "write")
+    stated = _meta(tool).get("effect") in ("read", "write")
+    if destroys is True:
+        return True
+    if destroys is False or reads is True:
+        return not stated and _named_for_more(tool)
+    return not stated
 
 
 def tool_labels(tool: Any) -> frozenset[str]:

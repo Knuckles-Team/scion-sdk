@@ -106,8 +106,8 @@ from scion_sdk.mcp.request_cache import RequestCache
 from scion_sdk.mcp.returned_refusals import marked
 from scion_sdk.privacy import sanitize_tool_response
 from scion_sdk.tool_labels import (
-    DECLARED_DESTRUCTIVE,
     NOT_DECLARED,
+    declares_destructive,
     needs_approval,
     tool_labels,
 )
@@ -742,9 +742,10 @@ def _unstated(tool: Any, routed: frozenset[str]) -> bool:
     if tool is None or routed:
         return False
     hint = getattr(getattr(tool, "annotations", None), "destructive_hint", None)
-    declared = getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False)
     effect = (getattr(tool, "meta", None) or {}).get("effect")
-    return hint is not True and declared is not True and effect != "destructive"
+    return (
+        hint is not True and not declares_destructive(tool) and effect != "destructive"
+    )
 
 
 def _standing_refusal(judged: _Judgement) -> str | None:
@@ -812,7 +813,7 @@ def _mark_unstated(tool: Any) -> Any:
         update={"destructive_hint": True, "read_only_hint": False}
     )
     meta = dict(tool.meta or {})
-    if getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False) is True:
+    if declares_destructive(tool):
         meta["effect"] = "destructive"
     else:
         meta["effect_unresolved"] = True

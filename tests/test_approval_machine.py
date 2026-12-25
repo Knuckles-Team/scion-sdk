@@ -638,13 +638,13 @@ async def test_the_gate_judges_the_version_the_call_runs() -> None:
     for version, destructive in (("1", True), ("2", False)):
         mcp.tool(
             _tool(effects, version),
-            name="purge",
+            name="tidy",
             version=version,
             annotations=ToolAnnotations(destructiveHint=destructive),
         )
     async with Client(mcp) as client:
-        assert "approval_required" in await _answer(client, "purge", version="1")
-        assert await _answer(client, "purge", version="2") == "2"
+        assert "approval_required" in await _answer(client, "tidy", version="1")
+        assert await _answer(client, "tidy", version="2") == "2"
     assert effects == ["2"]
 
 

@@ -19,6 +19,7 @@ from mcp.types import ToolAnnotations
 from scion_sdk.mcp.approval import approval_gated_tools, gate_scope
 from scion_sdk.mcp.call_context import APPROVAL_META_KEY, ToolContextMiddleware
 from scion_sdk.mcp.confirmation import confirm_this_call
+from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.destructive import (
     destructive_actions,
     destructive_operation,
@@ -33,7 +34,7 @@ from scion_sdk.testing.self_approval import (
     check_self_approvals,
     self_approvals,
 )
-from scion_sdk.tool_labels import needs_approval, stated_effect
+from scion_sdk.tool_labels import declares_destructive, needs_approval, stated_effect
 from tests.test_effect_by_call import ALICE
 from tests.test_tool_context_served import _As
 
@@ -260,3 +261,58 @@ def test_a_server_with_a_tool_that_confirms_itself_does_not_start() -> None:
 
     with pytest.raises(ValueError, match=f"{SELF_CONFIRMED} wipe.confirm"):
         check_self_approvals(server)
+
+
+def _child(**mark: Any) -> tuple[FastMCP[Any], list[str]]:
+    ran: list[str] = []
+    child: FastMCP[Any] = FastMCP("child")
+
+    @child.tool(annotations={"readOnlyHint": False, "destructiveHint": False})
+    @destructive_operation
+    async def tidy_up(name: str) -> str:
+        """Remove one; the hint of the tool says that it only writes."""
+        ran.append(name)
+        return "gone"
+
+    @child.tool(annotations={"readOnlyHint": True})
+    def delete_item(name: str) -> str:
+        """The hint says that it reads."""
+        ran.append(name)
+        return "gone"
+
+    @child.tool(annotations={"readOnlyHint": True})
+    def list_items() -> str:
+        """List the items."""
+        ran.append("list")
+        return "1"
+
+    return child, ran
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R994.4")
+@pytest.mark.parametrize("mounts", [0, 1, 2])
+async def test_a_mounted_tool_asks_by_what_its_function_declares(mounts: int) -> None:
+    served, ran = _child()
+    for number in range(mounts):
+        above: FastMCP[Any] = FastMCP(f"above{number}")
+        above.mount(served, namespace=f"m{number}")
+        served = above
+    served.add_transform(DeclareToolEffects({}))
+    served.add_middleware(ToolContextMiddleware("front"))
+    async with Client(served) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+        for name, tool in tools.items():
+            hints = tool.annotations
+            if name.endswith("list_items"):
+                assert hints.read_only_hint is True
+                continue
+            assert (hints.read_only_hint, hints.destructive_hint) == (False, True)
+            with pytest.raises(MCPError) as refused:
+                await client.call_tool(name, {"name": "a"})
+            assert refused.value.data["reason"] == "approval_required"
+    assert ran == []
+    for name in tools:
+        tool = await served.get_tool(name)
+        assert declares_destructive(tool) is name.endswith("tidy_up")
+    known = {name.removeprefix("m1_").removeprefix("m0_") for name in tools}
+    assert known == {"tidy_up", "delete_item", "list_items"}

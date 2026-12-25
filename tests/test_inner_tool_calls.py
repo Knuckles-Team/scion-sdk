@@ -69,7 +69,7 @@ def _server(ran: list[str], later: list[asyncio.Task[Any]]) -> FastMCP[Any]:
         return await thrice(ctx, "read")
 
     @mcp.tool(annotations=_WRITE)
-    async def read_then_wipe(ctx: Context) -> str:
+    async def look_then_call(ctx: Context) -> str:
         await ctx.fastmcp.call_tool("read", {})
         await ctx.fastmcp.call_tool("wipe", {})
         return "done"
@@ -119,9 +119,9 @@ async def test_an_inner_destructive_call_needs_the_outer_approval():
         async with Client(_server(ran, [])) as client:
             # The outer tool is not destructive: nothing approves the inner wipe,
             # not even an approval of the outer call.
-            for meta in ({}, {APPROVAL_META_KEY: issue("read_then_wipe", {}, "alice")}):
+            for meta in ({}, {APPROVAL_META_KEY: issue("look_then_call", {}, "alice")}):
                 result = await client.call_tool(
-                    "read_then_wipe", {}, meta=meta, raise_on_error=False
+                    "look_then_call", {}, meta=meta, raise_on_error=False
                 )
                 assert result.is_error
             assert ran == ["read", "read"]
