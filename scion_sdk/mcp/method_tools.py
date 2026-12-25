@@ -23,9 +23,9 @@ For each operation the tool carries:
   the source of a method never classify it; an operation that states nothing
   is served with the question and carries :data:`UNRESOLVED_META_KEY`.
 
-A destructive operation asks the connected caller to confirm through
-:func:`scion_sdk.mcp.context.ctx_confirm_destructive` before the
-client is called (SCION-CONNECTOR-CONTROL-R026.1).
+A destructive operation calls its client only with an approval that the serving gate
+redeemed (:func:`scion_sdk.mcp.confirmation.confirm_this_call`,
+SCION-CONNECTOR-CONTROL-R994.2).
 """
 
 from __future__ import annotations

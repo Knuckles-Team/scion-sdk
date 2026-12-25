@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from decimal import Decimal
 
 import httpx
@@ -20,6 +21,13 @@ from scion_sdk.http.payments import (
     PaymentRefused,
 )
 from scion_sdk.http.retry import RetryPolicy
+from scion_sdk.testing.approval import approved_call
+
+
+@pytest.fixture(autouse=True)
+def _in_an_approved_payment() -> Iterator[None]:
+    with approved_call(moves_money=True):
+        yield
 
 
 def _challenge(amount: str = "1.00") -> PaymentChallenge:

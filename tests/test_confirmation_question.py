@@ -18,6 +18,7 @@ from mcp.types import ElicitResult, InputRequiredResult
 from scion_sdk.identity import ActorContext, ActorType, use_actor
 from scion_sdk.mcp import confirmation
 from scion_sdk.mcp.confirmation import ctx_confirm_destructive
+from scion_sdk.testing.approval import approved_call
 
 TYPED_VALUE = "made-up-typed-value"
 ANSWERS = {
@@ -40,9 +41,10 @@ def _context(state: str | None = None, session: str = "") -> SimpleNamespace:
 
 
 async def _ask(session: str = "one", action: str = "wipe", **arguments: Any) -> str:
-    asked = await ctx_confirm_destructive(
-        _context(session=session), action, confirmation_arguments=arguments
-    )
+    with approved_call():
+        asked = await ctx_confirm_destructive(
+            _context(session=session), action, confirmation_arguments=arguments
+        )
     assert isinstance(asked, InputRequiredResult) and asked.request_state
     return asked.request_state
 
@@ -50,9 +52,10 @@ async def _ask(session: str = "one", action: str = "wipe", **arguments: Any) -> 
 async def _answer(
     value: str, session: str = "one", action: str = "wipe", **arguments: Any
 ) -> bool:
-    result = await ctx_confirm_destructive(
-        _context(value, session), action, confirmation_arguments=arguments
-    )
+    with approved_call():
+        result = await ctx_confirm_destructive(
+            _context(value, session), action, confirmation_arguments=arguments
+        )
     return result is True
 
 
@@ -118,7 +121,7 @@ async def test_no_message_of_a_served_confirmation_holds_the_argument_or_digest(
     )
     arguments = {"password": TYPED_VALUE}
     seen: list[str] = []
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.INFO), approved_call():
         async with Client(server, elicitation_handler=lambda *a: ANSWERS) as client:
             call = client.session.call_tool
             asked = await call("reset", arguments, allow_input_required=True)

@@ -153,8 +153,8 @@ meta = {VOUCHER_META_KEY: issue_voucher(key, connector="demo-mcp", tool=tool, ..
 - A present voucher decides alone. When it is refused, no issuer is asked. Without a
   voucher nothing changes.
 - The voucher answers the question of the SDK whether the call may run. No argument of the
-  call does: a tool has no `confirm`. A tool that asks the person about something it found
-  still asks. The answer continues the accepted call once, also after the lifetime of the
+  call does: a tool has no `confirm`. The answer of a client to a question is no approval
+  either. In an approved call a tool can still ask about something it found. The answer continues the accepted call once, also after the lifetime of the
   voucher.
 - A tool that states no effect needs an approval like a destructive one.
 - A tool gets the voucher neither as an argument nor in its request `_meta`. No upstream
@@ -295,7 +295,7 @@ an `action` string into one typed tool per action. An action that an operation
 tool serves stays with that tool. `register_action_tools(mcp, entries, prefixes=...)`
 splits action tools with or without a client. `action_dispatch=True` keeps them
 whole for compatibility. No environment mode selects the surface. A destructive
-operation asks the connected user to confirm and is cancelled when it cannot.
+operation runs only with a redeemed approval and refuses with `approval_required` without one.
 
 ## Visibility
 

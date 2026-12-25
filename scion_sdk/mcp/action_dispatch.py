@@ -214,9 +214,8 @@ async def dispatch_async(
     A method that returns an ``ObservedResult`` has its envelope attached to the
     result ``_meta`` under the bound ``execution`` context (R052.3).
 
-    A destructive action requires an affirmative live-context confirmation.
-    Modern connections may return an InputRequiredResult for the client round
-    trip; a missing or negative response returns a cancellation payload.
+    A destructive action runs only in a call whose approval the serving gate redeemed;
+    any other call refuses with ``approval_required``.
     """
     if execution is None:
         execution = current_tool_context()

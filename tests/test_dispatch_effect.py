@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from mcp.shared.exceptions import MCPError
 
 from scion_sdk.mcp.dispatch_effect import (
     DispatchEffect,
@@ -46,10 +47,10 @@ def test_an_empty_dispatch_is_destructive() -> None:
 
 def test_the_guard_refuses_the_hidden_send_before_anything_runs(monkeypatch) -> None:
     monkeypatch.delenv("SCION_ALLOW_DESTRUCTIVE", raising=False)
-    refused = asyncio.run(
-        guard_dispatch(None, "batch", ["open", "send"], CLASSIFY, {"calls": 2})
-    )
-    assert refused is not None
+    with pytest.raises(MCPError, match="approval_required"):
+        asyncio.run(
+            guard_dispatch(None, "batch", ["open", "send"], CLASSIFY, {"calls": 2})
+        )
     assert (
         asyncio.run(guard_dispatch(None, "batch", ["open", "edit"], CLASSIFY)) is None
     )

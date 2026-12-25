@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from scion_sdk.mcp.context import ctx_confirm_destructive
+from scion_sdk.mcp.confirmation import confirm_this_call
 from fastmcp.server.dependencies import get_context
 from mcp.types import InputRequiredResult
 
@@ -61,8 +61,8 @@ async def confirm_write(operation, arguments, client):
         return None
     if not client.allow_writes:
         raise PermissionError("Writes require explicit operator enablement")
-    confirmation = await ctx_confirm_destructive(
-        get_context(), operation["action"], confirmation_arguments=arguments
+    confirmation = await confirm_this_call(
+        get_context(), operation["action"], arguments
     )
     if isinstance(confirmation, InputRequiredResult):
         return confirmation

@@ -932,7 +932,7 @@ def test_wrap_mounts_the_upstream_with_governance_and_no_rest_client(wrapped):
     assert 'kind="http"' in upstreams and "upstream.invalid" not in upstreams
     assert 'CREDENTIAL = "env://DEMO_TOKEN"' in upstreams
     governance = (repo / "demo_mcp/governance.py").read_text()
-    assert "ctx_confirm_destructive" in governance and '("zone_id",)' in governance
+    assert "gate_admitted" in governance and '("zone_id",)' in governance
     # The write check reads the tool that dispatch runs, as the SDK gates do.
     assert "await dispatched_tool(" in governance and ".get_tool(" not in governance
     assert (

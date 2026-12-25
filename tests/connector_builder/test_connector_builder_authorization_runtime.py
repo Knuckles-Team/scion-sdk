@@ -14,6 +14,8 @@ import pytest
 from test_connector_builder_openapi import _require_runtime
 from test_connector_builder_reviewed_redirect import redirect_case as redirect_case
 
+from scion_sdk.testing.approval import approved_call
+
 SCRIPTS = Path(__file__).parents[2] / "scion_sdk/connector_builder"
 converter = importlib.import_module("scion_sdk.connector_builder.openapi_converter")
 parity = importlib.import_module("scion_sdk.connector_builder.openapi_parity")
@@ -251,21 +253,22 @@ def test_operation_required_auth_overrides_public_root(generated, surface):
 
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("surface", ["api", "native-mcp"])
-def test_explicit_public_methods_retain_write_confirmation(generated, method, surface):
+def test_an_explicit_public_write_still_needs_an_approval(generated, method, surface):
     document = _document()
     document["security"] = []
     runtime = generated(document)
     requests, effects = [], ([], [])
+    reads = method in {"get", "head", "options"}
     with closing(_client(runtime, requests, "read-write")) as client:
-        _call(runtime, client, method + "Item", surface, effects)
+        if surface == "native-mcp" and not reads:
+            with pytest.raises(_refusals(), match="approval_required"):
+                _call(runtime, client, method + "Item", surface, effects)
+            assert not requests
+        with approved_call():
+            _call(runtime, client, method + "Item", surface, effects)
     assert len(requests) == 1
     assert requests[0].method == method.upper()
-    expected_confirmation = surface == "native-mcp" and method not in {
-        "get",
-        "head",
-        "options",
-    }
-    assert len(effects[1]) == int(expected_confirmation)
+    assert effects[1] == []
 
 
 @pytest.fixture

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from decimal import Decimal
 
 import httpx
@@ -18,6 +20,13 @@ from scion_sdk.http.payments import (
 )
 from scion_sdk.http.retry import RetryPolicy
 from scion_sdk.mcp.confirmation import ctx_payment_approver
+from scion_sdk.testing.approval import approved_call
+
+
+@asynccontextmanager
+async def approved() -> AsyncIterator[None]:
+    with approved_call(moves_money=True):
+        yield
 
 
 def _endpoint(request: httpx.Request) -> httpx.Response:
@@ -61,7 +70,7 @@ async def test_served_operation_pays_within_budget_and_refuses_over() -> None:
             return f"refused:{refusal.reason}"
         return str(reply.status_code)
 
-    async with Client(server) as client:
+    async with Client(server) as client, approved():
         paid = await client.call_tool("fetch", {"price": "2"})
         over = await client.call_tool("fetch", {"price": "4"})
     assert paid.data == "200" and over.data == "refused:over_budget"

@@ -7,16 +7,19 @@ Use the public SDK helpers; do not copy helper implementations into a connector.
 
 ## Destructive operations
 
-The SDK action dispatcher applies confirmation to actions it classifies as
-destructive. Preserve that contract and separate policy/authorization checks.
-For a direct handler outside that dispatcher, required confirmation can use:
+A destructive call runs only with an approval that the serving gate redeemed. State
+the effect of the tool; the gate and the SDK dispatcher do the rest, and no tool takes
+an argument that confirms the call. What a client answers to a question is never an
+approval, because the client can be the agent that makes the call.
 
-    if not await ctx_confirm_destructive(ctx, "delete the selected record"):
+A tool can put a question of its own to the person, about something that it found in
+an approved call:
+
+    if not await ctx_confirm_destructive(ctx, "delete the 40 records that match"):
         return {"status": "cancelled"}
 
-The helper denies when context is absent, elicitation fails or the user does not
-accept. Unsupported elicitation and unattended execution are not write permission.
-Confirmation does not replace verified authorization, optimistic source versions
+In a call without an approval the helper refuses with `approval_required`. An approval
+does not replace verified authorization, optimistic source versions
 or the write-back contract.
 
 ## Progress and logging

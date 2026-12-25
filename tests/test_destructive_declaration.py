@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 import pytest
 from fastmcp import Client, Context, FastMCP
+from fastmcp.exceptions import ToolError
 
 from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.destructive import (
@@ -72,12 +73,9 @@ async def test_declaration_becomes_destructive_hint_without_a_confirm_argument()
 async def test_undeclared_action_runs_and_declared_action_needs_confirmation() -> None:
     async with Client(_served()) as client:
         await client.call_tool("accounts_list", {})
-        refused = await client.call_tool("accounts_suspend", {})
+        with pytest.raises(ToolError, match="approval_required"):
+            await client.call_tool("accounts_suspend", {})
         assert EFFECTS == ["list"]
-        assert refused.structured_content["cancelled"] is True
-        # The caller's own word is no approval.
-        alone = await client.call_tool("accounts_suspend", {})
-        assert alone.structured_content["cancelled"] is True and EFFECTS == ["list"]
         with gate_scope("person:test"):
             await client.call_tool("accounts_suspend", {})
     assert EFFECTS == ["list", "suspend"]
@@ -113,13 +111,11 @@ async def test_declared_client_method_is_destructive_and_asks_first() -> None:
         tools = {t.name: t for t in await client.list_tools()}
         assert tools["acme_suspend_user"].annotations.destructive_hint is True
         assert tools["acme_get_user"].annotations.destructive_hint is False
-        refused = await client.call_tool("acme_suspend_user", {"user_id": "u1"})
-        assert EFFECTS == [] and refused.structured_content["cancelled"] is True
-        confirmed = {"user_id": "u1"}
-        await client.call_tool("acme_suspend_user", confirmed)
+        with pytest.raises(ToolError, match="approval_required"):
+            await client.call_tool("acme_suspend_user", {"user_id": "u1"})
         assert EFFECTS == []
         with gate_scope("person:test"):
-            await client.call_tool("acme_suspend_user", confirmed)
+            await client.call_tool("acme_suspend_user", {"user_id": "u1"})
     assert EFFECTS == ["suspend:u1"]
 
 

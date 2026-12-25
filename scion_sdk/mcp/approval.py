@@ -28,15 +28,18 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Collection, Iterator, Mapping
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Collection, Mapping
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
+from scion_sdk.approved_call import (
+    current_approver,
+    gate_admitted,
+    gate_scope,
+)
 from scion_sdk.identity import ANONYMOUS_ACTOR, current_actor
 from scion_sdk.tool_labels import needs_approval
 
@@ -219,7 +222,6 @@ class ApprovalVerifier(Protocol):
 
 
 _verifier: ApprovalVerifier | None = None
-_gate_approver: ContextVar[str | None] = ContextVar("scion_approval_gate", default=None)
 
 
 def set_approval_verifier(verifier: ApprovalVerifier | None) -> None:
@@ -231,30 +233,6 @@ def set_approval_verifier(verifier: ApprovalVerifier | None) -> None:
 def approval_verifier() -> ApprovalVerifier | None:
     """The configured verifier, or ``None``."""
     return _verifier
-
-
-def gate_admitted() -> bool:
-    """Whether the serving gate already redeemed this call's approval."""
-    return _gate_approver.get() is not None
-
-
-def current_approver() -> str | None:
-    """The principal that approved the call being served, or ``None`` when none did.
-
-    A service that must refuse an approval its own caller gave compares this with
-    the actor it runs as.
-    """
-    return _gate_approver.get()
-
-
-@contextmanager
-def gate_scope(approver: str) -> Iterator[None]:
-    """Within the block, this call's approval counts as redeemed by the serving gate."""
-    token = _gate_approver.set(approver)
-    try:
-        yield
-    finally:
-        _gate_approver.reset(token)
 
 
 def call_digest(

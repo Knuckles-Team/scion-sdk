@@ -894,3 +894,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T564 [US1] SCION-CONNECTOR-CONTROL-R984.2 Every wait has an end.
 - [ ] T565 [US1] SCION-CONNECTOR-CONTROL-R995.4 A tool states what its answer can hold that not everybody may see.
 - [ ] T566 [US1] SCION-CONNECTOR-CONTROL-R020.12 A closed type is the whole list of actions.
+- [x] T567 [US1] SCION-CONNECTOR-CONTROL-R994.2 What a client answers is never an approval.
+- [x] T568 [US1] SCION-CONNECTOR-CONTROL-R994.3 A payment is refused where it is made, unless a person approved a payment.

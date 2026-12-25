@@ -382,7 +382,7 @@ def test_a_closed_output_model_neither_fails_the_check_nor_hides_a_missing_gate(
     if gated:
         check_approval_path(resolved)
     else:
-        with pytest.raises(AssertionError, match="demo_delete_item was not refused"):
+        with pytest.raises(AssertionError, match="demo_delete_item was entered"):
             check_approval_path(resolved)
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)

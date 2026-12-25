@@ -17,6 +17,9 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
+from scion_sdk.approved_call import require_approved_payment
+from scion_sdk.exceptions import RefusalError
+
 __all__ = [
     "AsyncPaymentTransport",
     "PaymentAuthorization",
@@ -93,7 +96,11 @@ class PaymentGate:
 
 
 PaymentRefusal = Literal[
-    "over_budget", "not_approved", "no_context", "unsupported_scheme"
+    "over_budget",
+    "not_approved",
+    "money_not_declared",
+    "no_context",
+    "unsupported_scheme",
 ]
 _SUPPORTED_SCHEME = "x402"
 _PAYMENT_HEADER = "X-PAYMENT"
@@ -113,9 +120,10 @@ class PaymentAuthorization:
     """What a caller grants a client for 402 challenges.
 
     ``budget`` reads the caller's current grant (the SDK holds no spend state;
-    the default grant is zero, so nothing is paid). ``approve`` asks the caller
-    to approve one payment and may be asynchronous; ``None`` means there is no
-    approval context. ``pay`` builds the payment header value. ``record`` receives
+    the default grant is zero, so nothing is paid). ``approve`` may refuse one
+    payment and may be asynchronous; ``None`` means there is no approval context. Its
+    yes pays nothing alone: the call has to be an approved one of a tool that names
+    ``money`` (SCION-CONNECTOR-CONTROL-R994.3). ``pay`` builds the payment header value. ``record`` receives
     one :class:`PaymentRecord` per attempt, paid or refused.
     """
 
@@ -178,6 +186,12 @@ def _precheck(
         raise _refuse(auth, challenge, "over_budget")
     if auth.approve is None:
         raise _refuse(auth, challenge, "no_context")
+    try:
+        require_approved_payment()
+    except RefusalError as refused:
+        undeclared = refused.reason == "money_not_declared"
+        reason: PaymentRefusal = "money_not_declared" if undeclared else "not_approved"
+        raise _refuse(auth, challenge, reason) from None
     return challenge
 
 

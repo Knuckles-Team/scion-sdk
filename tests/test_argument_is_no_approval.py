@@ -91,7 +91,7 @@ async def _refusal(client: Client[Any], tool: str, arguments: dict, **more: Any)
         answer = await client.call_tool(tool, arguments, **more)
     except (MCPError, ToolError, RuntimeError) as error:
         return str(error)
-    return "cancelled" if "cancelled" in str(answer.content) else "ran"
+    return "ran" if answer.content else "nothing"
 
 
 @pytest.mark.parametrize(
@@ -174,10 +174,12 @@ async def test_the_list_says_which_tools_ask() -> None:
 
 async def test_the_guard_holds_without_the_gate() -> None:
     async with Client(_server(gate=False)) as client:
-        assert await _refusal(client, "guarded", {}) == "cancelled"
-        assert await _refusal(client, "t_remove_item", {"item": "x"}) == "cancelled"
-        # Its declared answer is text, so the refusal arrives as an error.
-        assert "cancelled" in await _refusal(client, "route", {"action": "purge"})
+        for tool, arguments in (
+            ("guarded", {}),
+            ("t_remove_item", {"item": "x"}),
+            ("route", {"action": "purge"}),
+        ):
+            assert "approval_required" in await _refusal(client, tool, arguments)
     assert _RAN == []
 
 
@@ -222,7 +224,8 @@ def test_the_release_check_names_a_payment_that_does_not_say_so() -> None:
 
 
 async def test_an_approval_of_the_call_is_its_answer_and_nothing_else_is() -> None:
-    assert await confirm_this_call(None, "wipe", {"confirm": True}) is False
+    with pytest.raises(MCPError, match="approval_required"):
+        await confirm_this_call(None, "wipe", {"confirm": True})
     with gate_scope("person:kim"):
         assert await confirm_this_call(None, "wipe") is True
 

@@ -189,17 +189,15 @@ The current SDK tree lacks these four producers and bindings. This packet adds d
 <!-- /spec-definition-patch -->
 
 <!-- spec-definition-patch:sdk-confirmation-r026-1 -->
-## SCION-CONNECTOR-CONTROL-R026.1 — Destructive confirmation across supported MCP eras
+## SCION-CONNECTOR-CONTROL-R026.1 — The question of a tool in an approved call
 
-**Model.** Bind each confirmation to its canonical operation and JSON arguments. Modern requests use one named elicitation form. Require a boolean `confirmed` field and a SHA-256 request-state binding. Legacy elicitation uses the same field with strict boolean validation.
+**Model.** Bind each question to its canonical operation and JSON arguments. Modern requests use one named elicitation form. Require a boolean `confirmed` field and a one-use value that the serving process holds. Legacy elicitation uses the same field with strict boolean validation.
 
-**Behavior.** Select the path from the live negotiated protocol. For 2026-07-28 and later, return an input-required result. Continue only when a matching retry accepts the form and supplies `confirmed is True`. For supported handshake-era versions, call `Context.elicit` with a `StrictBool` response model. Accept only when `confirmed is True`. The pending modern result converts to false in boolean contexts. This keeps legacy `if not await` guards fail-closed. SDK dispatchers propagate the pending result and proceed only on exact `True`. Never retry through another protocol after refusal or failure.
+**Behavior.** Refuse with `approval_required` when the gate redeemed no approval for the call. Then select the path from the live negotiated protocol. For 2026-07-28 and later, return an input-required result. Continue only when a matching retry accepts the form and supplies `confirmed is True`. For supported handshake-era versions, call `Context.elicit` with a `StrictBool` response model. The pending modern result converts to false in boolean contexts. This keeps `if not await` guards fail-closed. Never retry through another protocol after refusal or failure.
 
-**Wiring.** The shared gate is `scion_sdk/mcp/context.py::ctx_confirm_destructive`. `action_dispatch.dispatch_async` and generated method dispatch pass operation arguments to that gate. Both dispatchers propagate pending results. They call `invoke_client_method` only after explicit acceptance.
+**Wiring.** The shared function is `scion_sdk/mcp/confirmation.py::ctx_confirm_destructive`. The guards of the SDK (`dispatch_async`, the method tools, `guard_destructive`) ask `confirm_this_call`: the redeemed approval is its answer, and no question takes its place.
 
-**Explicit confirmation.** Every destructive generated tool takes an optional boolean `confirm` (absent when the operation already declares one), and `dispatch_async` and `ctx_confirm_destructive` take the same explicit flag. Only an exact `True` on this call confirms, with or without authentication, on stdio and HTTP alike. A client that did not advertise elicitation is never sent an input request it cannot answer. It receives `{"cancelled": true, "operation": ..., "reason": ...}`, where the reason names `confirm=true`.
-
-**Refusal.** Refuse before the connector effect when context or protocol identity is missing or capability is unsupported. Refuse false, nonboolean, and missing fields. Refuse decline, cancellation, binding mismatch, transport error, or malformed response. Nondestructive operations never ask for confirmation.
+**Refusal.** Refuse before the connector effect when context or protocol identity is missing or capability is unsupported. Refuse false, nonboolean, and missing fields. Refuse decline, cancellation, binding mismatch, transport error, or malformed response. Nondestructive operations never ask.
 
 **Evidence.** Record the negotiated protocol and exact FastMCP and MCP versions with served `tools/call` results. Test `tests/test_mcp_confirmation_roundtrip.py` through `HTTPX MockTransport`. Do not call a live provider. Preserve the R026 landing receipt. R026.1 starts with no landed or verified receipts.
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 
+from scion_sdk.approved_call import require_approved_payment
 from scion_sdk.payments._guard import PaymentGuard
 from scion_sdk.payments._models import (
     BudgetLimits,
@@ -87,8 +88,10 @@ class X402PaymentClient:
 
         In production, the transaction_hash comes from the blockchain wallet.
         This method wraps the signed transaction into a PaymentProof for
-        inclusion in the retry request's headers.
+        inclusion in the retry request's headers. It refuses outside an approved
+        call of a tool that names ``money`` (SCION-CONNECTOR-CONTROL-R994.3).
         """
+        require_approved_payment()
         return PaymentProof(
             challenge_id=challenge.challenge_id,
             transaction_hash=transaction_hash,

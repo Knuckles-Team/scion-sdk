@@ -9,6 +9,7 @@ from typing import Any, ClassVar, Literal
 
 import pytest
 from fastmcp import Client, FastMCP
+from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 
@@ -240,7 +241,7 @@ async def _asks(
     register_method_tools(mcp, client_cls, client_cls, prefix="t", manifest=manifest)
     async with Client(mcp) as client:
         result = await client.call_tool(f"t_{name}", arguments, raise_on_error=False)
-    return "cancelled" in str(result.content)
+    return "approval_required" in str(result.content)
 
 
 # spec: SCION-CONNECTOR-CONTROL-R960.6
@@ -462,10 +463,10 @@ async def test_a_refusal_fits_the_answer_the_tool_declares(name: str) -> None:
     server = FastMCP("shapes")
     register_method_tools(server, Shapes, Shapes, prefix="t")
     async with Client(server) as client:
-        refused = await client.call_tool(f"t_{name}", {})
+        with pytest.raises(ToolError, match="approval_required"):
+            await client.call_tool(f"t_{name}", {})
         with gate_scope("person:test"):
             answer = await client.call_tool(f"t_{name}", {})
-    assert (refused.data)["cancelled"] is True
     assert answer.data == getattr(Shapes(), name)()
 
 

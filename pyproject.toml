@@ -401,6 +401,8 @@ public_modules = [
     "scion_sdk.testing.approval_launch",
     "scion_sdk.mcp.dispatch_effect",
     "scion_sdk.mcp.declared_effects",
+    # Imported by the guard that the builder writes for an upstream server.
+    "scion_sdk.mcp.ask_first",
     "scion_sdk.fixtures.coverage",
     "scion_sdk.skills",
     # Run by a person over recorded answers.

@@ -42,6 +42,7 @@ from fastmcp.tools.function_tool import FunctionTool
 from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent, ToolAnnotations
 
+from scion_sdk.approved_call import payment_scope
 from scion_sdk.config import setting
 from scion_sdk.error_text import client_text
 from scion_sdk.identity import ANONYMOUS_ACTOR, ActorType, current_actor
@@ -310,6 +311,7 @@ class ToolContextMiddleware(Middleware):
         limit = _deadline_seconds() if judged.read_only and outer is None else None
         with (
             gate_scope(approver) if approver else nullcontext(),
+            payment_scope(bool(approver) and not preview and judged.moves_money),
             covered_by_client_call() if covered else nullcontext(),
             _judged_below() if lowered and not covered else nullcontext(),
             _judged_as(judged.state),

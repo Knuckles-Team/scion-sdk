@@ -184,7 +184,7 @@ def operation_annotations(operation):
     return ToolAnnotations(
         title=operation.get("summary") or operation["action"],
         readOnlyHint=read_only,
-        destructiveHint=method == "DELETE",
+        destructiveHint=not read_only,
         idempotentHint=method in {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"},
         openWorldHint=True,
     )

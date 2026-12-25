@@ -28,16 +28,12 @@ Each tool is bound to one exact method and route, with that operation's typed
 input schema and verb annotations. Tools do not accept arbitrary URLs or methods. Credential references use SDK API-key or
 bearer auth, and operator TLS policy is preserved. The provider base URL is its
 origin, without the OpenAPI path prefix. Writes default to disabled and require
-operator enablement plus native MCP confirmation. HTTP requests have finite
+operator enablement plus an approval that the serving gate redeemed. HTTP requests have finite
 bounds and exactly one attempt, including PUT and DELETE. Transport uncertainty
 never triggers an automatic write retry.
 
-The SDK confirmation helper must accept `confirmation_arguments=arguments` and
-return either a boolean or `mcp.types.InputRequiredResult`. The tool returns a
-pending input request immediately and dispatches only for exact `True`.
-An older SDK without that interface fails closed on writes; it is not evidence of
-modern protocol compatibility. Test actual native acceptance, denial and pending
-round trips with the reviewed SDK before admitting write operations.
+Every write is listed as destructive, so the gate asks for an approval of exactly this
+call. An answer of the client is no approval. Test one refused and one approved write.
 
 HTTP to a non-loopback provider, and credential-bearing HTTP even on loopback,
 is refused by default. An operator may set the

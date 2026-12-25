@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from mcp.shared.exceptions import MCPError
 from mcp.types import ElicitResult, InputRequiredResult
 
 from scion_sdk.mcp.action_dispatch import (
@@ -27,6 +29,7 @@ from scion_sdk.mcp.concurrency import (
     run_blocking,
 )
 from scion_sdk.mcp.context import ctx_confirm_destructive, ctx_log
+from scion_sdk.testing.approval import approved_call
 
 
 class Client:
@@ -111,31 +114,35 @@ async def test_dispatch_shapes() -> None:
     )
     with pytest.raises(ValueError):
         dispatch(client, "nothing")
-    cancelled = await dispatch_async(client, "delete_item", {"item_id": "x"})
-    assert cancelled == {"cancelled": True, "operation": "delete_item"}
     accepted = Elicitation(
         SimpleNamespace(action="accept", data=SimpleNamespace(confirmed=True))
     )
-    assert (
-        await dispatch_async(client, "delete_item", {"item_id": "x"}, ctx=accepted)
-        == "x"
-    )
+    for asked in (None, accepted):
+        with pytest.raises(MCPError, match="approval_required"):
+            await dispatch_async(client, "delete_item", {"item_id": "x"}, ctx=asked)
+    with approved_call():
+        assert await dispatch_async(client, "delete_item", {"item_id": "x"}) == "x"
 
     async def coerce(value: str) -> str:
         return value.upper()
 
-    assert (
-        await dispatch_async(
-            client, "delete_item", {"item_id": "x"}, ctx=accepted, result_coercer=coerce
+    with approved_call():
+        coerced = await dispatch_async(
+            client, "delete_item", {"item_id": "x"}, result_coercer=coerce
         )
-        == "X"
-    )
+    assert coerced == "X"
     assert (await dispatch_async(client, "list_actions"))["service"] == "Client"
     with pytest.raises(ValueError):
         await dispatch_async(client, "nothing")
 
 
-async def test_ctx_confirm_destructive_fails_closed() -> None:
+@pytest.fixture
+def in_approved_call() -> Iterator[None]:
+    with approved_call():
+        yield
+
+
+async def test_ctx_confirm_destructive_fails_closed(in_approved_call: None) -> None:
     assert not await ctx_confirm_destructive(None, "drop")
     assert not await ctx_confirm_destructive(
         Elicitation(RuntimeError("no client")), "drop"
@@ -151,7 +158,9 @@ async def test_ctx_confirm_destructive_fails_closed() -> None:
     )
 
 
-async def test_ctx_confirm_destructive_modern_round_trip_is_bound_and_strict() -> None:
+async def test_ctx_confirm_destructive_modern_round_trip_is_bound_and_strict(
+    in_approved_call: None,
+) -> None:
     action = "delete_item"
     arguments = {"item_id": "item-17"}
     initial = SimpleNamespace(

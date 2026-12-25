@@ -1,4 +1,4 @@
-"""Generated tools must use the actual SDK's modern confirmation round trip."""
+"""A generated write runs with a redeemed approval, whatever the client answers."""
 
 import asyncio
 
@@ -7,14 +7,15 @@ import pytest
 from test_connector_builder_openapi import document as document
 from test_connector_builder_openapi import runtime as runtime
 
+from scion_sdk.testing.approval import approved_call
 
-@pytest.mark.parametrize("decision", [True, False, "yes", 1, None, "decline", "cancel"])
+
+@pytest.mark.parametrize("approved", [True, False])
 @pytest.mark.parametrize("surface", ["direct", "search-proxy"])
-def test_real_modern_sdk_confirmation_never_dispatches_unconfirmed(
-    runtime, decision, surface
+def test_a_generated_write_needs_an_approval_and_not_an_answer(
+    runtime, approved, surface
 ):
     from fastmcp import Client, FastMCP
-    from fastmcp.client.elicitation import ElicitResult
     from fastmcp.exceptions import ToolError
     from mcp.shared.exceptions import MCPError
 
@@ -53,10 +54,7 @@ def test_real_modern_sdk_confirmation_never_dispatches_unconfirmed(
 
     async def consent(message, response_type, params, context):
         elicitations.append(message)
-        assert params.requested_schema["properties"]["confirmed"]["type"] == "boolean"
-        if decision in ("decline", "cancel"):
-            return ElicitResult(action=decision)
-        return {} if decision is None else {"confirmed": decision}
+        return {"confirmed": True}
 
     async def run():
         async with Client(server, elicitation_handler=consent, timeout=10) as native:
@@ -65,20 +63,18 @@ def test_real_modern_sdk_confirmation_never_dispatches_unconfirmed(
             name = "delete_item"
             if surface == "search-proxy":
                 name, arguments = "call_tool", {"name": name, "arguments": arguments}
-            call = native.call_tool(name, arguments)
-            if decision is True:
-                assert (await call).structured_content["data"] == {"ok": True}
+            tools = {tool.name: tool for tool in await server.list_tools()}
+            if surface == "direct":
+                assert tools["delete_item"].annotations.destructive_hint is True
+            if approved:
+                with approved_call():
+                    done = await native.call_tool(name, arguments)
+                assert done.structured_content["data"] == {"ok": True}
             else:
-                # The client validates a malformed answer against the requested
-                # schema and refuses it before the server sees it; either way
-                # the write is refused and never dispatched.
-                with pytest.raises(
-                    (MCPError, ToolError),
-                    match=r"Write was not confirmed|is not of type 'boolean'|is a required property",
-                ):
-                    await call
-            assert len(elicitations) == 1
-            assert len(requests) == (1 if decision is True else 0)
+                with pytest.raises((MCPError, ToolError), match="approval_required"):
+                    await native.call_tool(name, arguments)
+            assert elicitations == []
+            assert len(requests) == int(approved)
 
     try:
         asyncio.run(run())

@@ -185,13 +185,13 @@ def test_tool_confirmation_result_never_dispatches_until_exact_true(
     arguments = {"path": {"id": "one"}}
     pending = InputRequiredResult(request_state="test-state")
 
-    async def confirm(context, action, *, confirmation_arguments):
+    async def confirm(context, action, confirmation_arguments):
         assert action == "deleteItem"
         assert confirmation_arguments == {"action": "deleteItem", **arguments}
         return pending if decision == "pending" else decision
 
     execution = importlib.import_module(runtime.__package__ + ".openapi_execution")
-    monkeypatch.setattr(execution, "ctx_confirm_destructive", confirm)
+    monkeypatch.setattr(execution, "confirm_this_call", confirm)
     monkeypatch.setattr(execution, "get_context", lambda: object())
     tool = runtime.OpenApiTool(
         name=runtime.operation_tool_name("deleteItem"),

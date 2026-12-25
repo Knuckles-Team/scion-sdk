@@ -937,8 +937,9 @@ async def test_a_routed_call_confirms_unless_its_action_honours_the_preview() ->
     effects: list[str] = []
     route = _routed(effects)
     await route(action="apply", dry_run=True)
-    refused = await route(action="delete", dry_run=True)
-    assert effects == ["apply dry_run=True"], refused
+    with pytest.raises(MCPError, match="approval_required"):
+        await route(action="delete", dry_run=True)
+    assert effects == ["apply dry_run=True"]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R935")

@@ -11,6 +11,7 @@ from fastmcp.client.elicitation import ElicitResult
 from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 
+from scion_sdk.exceptions import RefusalError
 from scion_sdk.identity import ActorContext, ActorType
 from scion_sdk.mcp.call_context import (
     APPROVAL_META_KEY,
@@ -26,6 +27,7 @@ from scion_sdk.mcp.confirmation import (
 )
 from scion_sdk.mcp.destructive import guard_destructive
 from scion_sdk.mcp.tool_surface import register_tool_surface
+from scion_sdk.testing.approval import approved_call
 from tests.approval_support import issue, verifier_installed
 from tests.test_tool_context_served import _As
 
@@ -330,10 +332,14 @@ async def test_an_inner_owner_approved_method_runs_under_the_outer_approval():
     assert forge.merged == [7]
 
 
-async def test_a_payment_is_asked_even_inside_an_approved_call():
+async def test_a_payment_needs_more_than_an_approved_call():
     challenge = SimpleNamespace(amount="1", currency="EUR", payee="shop")
     assert not is_covered()
     with covered_by_client_call():
         assert is_covered()
         assert await ctx_confirm_destructive(None, "wipe") is True
-        assert await ctx_payment_approver(None)(challenge) is False
+        with pytest.raises(RefusalError):
+            await ctx_payment_approver(None)(challenge)
+        with approved_call(moves_money=True):
+            # The amount is still shown, and nobody is there to see it.
+            assert await ctx_payment_approver(None)(challenge) is False

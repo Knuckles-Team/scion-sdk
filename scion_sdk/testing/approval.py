@@ -25,6 +25,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import count
 from typing import Any
 
+from scion_sdk.approved_call import payment_scope
 from scion_sdk.identity import current_actor
 from scion_sdk.mcp.approval import (
     ApprovalProof,
@@ -34,12 +35,14 @@ from scion_sdk.mcp.approval import (
     Dispatcher,
     approval_verifier,
     call_digest,
+    gate_scope,
     set_approval_verifier,
 )
 
 __all__ = [
     "DEFAULT_APPROVER",
     "ApprovalTestVerifier",
+    "approved_call",
     "installed_approval_verifier",
     "issue_approval",
 ]
@@ -55,6 +58,19 @@ _BOUND = (
     "caller",
     "expires_at",
 )
+
+
+@contextmanager
+def approved_call(
+    approver: str = DEFAULT_APPROVER, *, moves_money: bool = False
+) -> Iterator[None]:
+    """Within the block the code runs as in a call whose approval the gate redeemed.
+
+    For the test of a function without a server; ``moves_money`` is what the tool
+    declares. A test of a served tool uses :func:`issue_approval`.
+    """
+    with gate_scope(approver), payment_scope(moves_money):
+        yield
 
 
 class ApprovalTestVerifier:

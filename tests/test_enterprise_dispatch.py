@@ -162,6 +162,7 @@ async def test_factory_serves_two_connectors_and_refuses_denied_calls():
 @pytest.mark.asyncio
 async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_path):
     from fastmcp import Client, FastMCP
+    from fastmcp.exceptions import ToolError
     from test_writeback_process_restart import _reference_change_set
 
     from scion_sdk.identity import use_actor
@@ -280,8 +281,8 @@ async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_p
     sent = req.model_copy(update={"company_id": "company"}).model_dump(mode="json")
     with use_actor(user):
         async with Client(server) as served:
-            unasked = await served.call_tool("enterprise_operation", {"request": sent})
-            assert unasked.data["cancelled"] is True
+            with pytest.raises(ToolError, match="approval_required"):
+                await served.call_tool("enterprise_operation", {"request": sent})
             assert (await transport.read_current(change)).source_version == "v1"
             with gate_scope("person:test"):
                 done = await served.call_tool("enterprise_operation", {"request": sent})

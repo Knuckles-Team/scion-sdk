@@ -218,7 +218,10 @@ async def _walk(url: str, read: Any, destructive: Any, calls: list[str]) -> None
         data = await refusal(client, name, arguments, None)
         _require(data["reason"] == "approval_required", data)
         _require(data["effect"] == "destructive", data)
-        _require(data["stage"] == "before_effect", data)
+        _require(
+            data.get("stage") == "before_effect",
+            f"{name} was entered, and refused itself; the gate did not: {data}",
+        )
         _require(calls == [], f"{name} ran without an approval")
         # A server that asks for no token runs the call as the system actor.
         approved = issue_approval(name, arguments, caller=SYSTEM_ACTOR.actor_id)

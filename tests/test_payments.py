@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 
 from scion_sdk.payments import (
@@ -13,6 +15,13 @@ from scion_sdk.payments import (
     PaymentStatus,
     X402PaymentClient,
 )
+from scion_sdk.testing.approval import approved_call
+
+
+@pytest.fixture(autouse=True)
+def _in_an_approved_payment() -> Iterator[None]:
+    with approved_call(moves_money=True):
+        yield
 
 
 def _proof(**overrides: object) -> PaymentProof:

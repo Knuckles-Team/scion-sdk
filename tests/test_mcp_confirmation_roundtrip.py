@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
 
@@ -13,9 +14,9 @@ from fastmcp.client import Client
 from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
+from mcp.types import InputRequiredResult
 
 from scion_sdk.mcp.action_dispatch import dispatch_async
-from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.confirmation import (
     confirmation_refusal as confirmation_refusal_direct,
 )
@@ -28,6 +29,13 @@ from scion_sdk.mcp.context import (
     elicitation_unavailable,
 )
 from scion_sdk.mcp.method_tools import register_method_tools
+from scion_sdk.testing.approval import approved_call
+
+
+@asynccontextmanager
+async def approved_call_async() -> AsyncIterator[None]:
+    with approved_call():
+        yield
 
 
 class _Api:
@@ -52,7 +60,6 @@ class _Api:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
-@pytest.mark.parametrize("path", ["generated_method", "action_dispatch"])
 @pytest.mark.parametrize(
     ("mode", "protocol"),
     [("auto", "2026-07-28"), ("legacy", "2025-11-25")],
@@ -70,8 +77,8 @@ class _Api:
         ("error", 0),
     ],
 )
-async def test_served_destructive_confirmation_never_bypasses_gate(
-    path: str, mode: str, protocol: str, decision: str, expected_effects: int
+async def test_the_question_of_an_approved_call_counts_only_with_a_plain_yes(
+    mode: str, protocol: str, decision: str, expected_effects: int
 ) -> None:
     observed_effects: list[str] = []
 
@@ -83,23 +90,18 @@ async def test_served_destructive_confirmation_never_bypasses_gate(
     async with httpx.AsyncClient(transport=transport) as provider:
         api = _Api(provider)
         server = FastMCP("confirmation-regression")
-        if path == "generated_method":
-            assert register_method_tools(
-                server, _Api, lambda: api, prefix="provider"
-            ) == [
-                "provider_delete_item",
-                "provider_get_item",
-            ]
-            tool_name = "provider_delete_item"
-        else:
+        tool_name = "provider_delete_item"
 
-            @server.tool(name="provider_delete_item")
-            async def delete_item(item_id: str, ctx: Context) -> Any:
-                return await dispatch_async(
-                    api, "delete_item", {"item_id": item_id}, ctx=ctx
-                )
-
-            tool_name = "provider_delete_item"
+        @server.tool(name=tool_name)
+        async def delete_item(item_id: str, ctx: Context) -> Any:
+            said = await ctx_confirm_destructive(
+                ctx, "delete_item", confirmation_arguments={"item_id": item_id}
+            )
+            if isinstance(said, InputRequiredResult):
+                return said
+            if said is not True:
+                return confirmation_refusal(ctx, "delete_item")
+            return await api.delete_item(item_id)
 
         observed_protocols: list[str] = []
         elicitation_requests: list[str] = []
@@ -133,7 +135,10 @@ async def test_served_destructive_confirmation_never_bypasses_gate(
                 return {"confirmed": "yes"}
             raise AssertionError(f"unexpected decision: {decision}")
 
-        async with Client(server, mode=mode, elicitation_handler=elicit) as mcp_client:
+        async with (
+            Client(server, mode=mode, elicitation_handler=elicit) as mcp_client,
+            approved_call_async(),
+        ):
             await mcp_client.call_tool("observed_protocol", {})
             tool_arguments = {"item_id": "x"}
             if decision == "error" and mode == "auto":
@@ -212,9 +217,11 @@ async def test_missing_or_unversioned_context_denies_before_provider_effect(
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as provider:
         api = _Api(provider)
         context = None if missing_context else SimpleNamespace(request_context=None)
-        result = await dispatch_async(api, "delete_item", {"item_id": "x"}, ctx=context)
+        with pytest.raises(MCPError, match="approval_required"):
+            await dispatch_async(api, "delete_item", {"item_id": "x"}, ctx=context)
+        with approved_call():
+            assert await ctx_confirm_destructive(context, "delete_item") is False
 
-    assert result == {"cancelled": True, "operation": "delete_item"}
     assert observed == []
 
 
@@ -249,7 +256,10 @@ async def test_legacy_boolean_guard_fails_closed_on_pending_modern_confirmation(
         async with Client(
             server, mode="auto", elicitation_handler=elicit
         ) as mcp_client:
-            with pytest.raises(ToolError, match="confirmation required"):
+            with (
+                approved_call(),
+                pytest.raises(ToolError, match="confirmation required"),
+            ):
                 await mcp_client.call_tool("legacy_generated_delete", {})
 
     assert elicitation_requests == []
@@ -285,16 +295,14 @@ async def test_without_a_question_only_a_redeemed_approval_runs_the_call(
 
         async with Client(server, mode=mode) as mcp_client:
             arguments: dict[str, Any] = {"item_id": "x"}
-            with gate_scope("person:test") if approved else nullcontext():
-                result = await mcp_client.call_tool("provider_delete_item", arguments)
+            with (
+                approved_call()
+                if approved
+                else pytest.raises(ToolError, match=r"^[^=]*approval_required$")
+            ):
+                await mcp_client.call_tool("provider_delete_item", arguments)
 
-    if approved:
-        assert observed == ["/items/x"]
-    else:
-        assert observed == []
-        assert result.data["cancelled"] is True
-        assert "a person must approve" in result.data["reason"]
-        assert "confirm=" not in result.data["reason"]
+    assert observed == (["/items/x"] if approved else [])
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
@@ -359,5 +367,6 @@ async def test_confirmation_round_trip_survives_secret_redaction() -> None:
         register_method_tools(server, _Api, lambda: api, prefix="provider")
         install_secret_redaction(server)
         async with Client(server, mode="auto", elicitation_handler=elicit) as client:
-            await client.call_tool("provider_delete_item", {"item_id": "x"})
+            with approved_call():
+                await client.call_tool("provider_delete_item", {"item_id": "x"})
     assert effects == ["/items/x"]

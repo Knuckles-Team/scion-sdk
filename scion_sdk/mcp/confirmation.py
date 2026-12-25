@@ -22,6 +22,7 @@ from mcp.types import (
 )
 from pydantic import BaseModel, StrictBool
 
+from scion_sdk.approved_call import require_approved_payment
 from scion_sdk.identity import current_actor
 from scion_sdk.mcp.approval import gate_admitted
 
@@ -229,6 +230,21 @@ def elicitation_unavailable(ctx: Any) -> bool:
         return False
 
 
+def _require_approval() -> None:
+    """Refuse a destructive step of a call that no redeemed approval stands behind.
+
+    The client answers a question, and the client can be the agent that asks for the
+    call. So an answer is never the approval: it only adds to one.
+    """
+    if gate_admitted():
+        return
+    raise MCPError(
+        -32000,
+        "approval_required",
+        {"reason": "approval_required", "effect": "destructive", "because": "step"},
+    )
+
+
 def confirmation_refusal(ctx: Any, operation: str) -> dict[str, Any]:
     """Cancellation payload for a destructive call that no person confirmed.
 
@@ -251,9 +267,10 @@ async def ctx_confirm_destructive(
     *,
     confirmation_arguments: Mapping[str, Any] | None = None,
 ) -> bool | InputRequiredResult:
-    """Require explicit confirmation in the live negotiated MCP era.
+    """Put a question of the tool's own to the person behind an approved call.
 
-    Ask before the tool's first effect: an answered question starts the tool
+    Without a redeemed approval the step refuses with ``approval_required`` and asks
+    nothing (SCION-CONNECTOR-CONTROL-R994.2). Ask before the tool's first effect: an answered question starts the tool
     again from the beginning, on the same approval.
 
     Modern MCP returns an input request and only continues when the client
@@ -269,29 +286,19 @@ async def ctx_confirm_destructive(
     """
     if _covered.get():
         return True
-    if _below.get():
-        # The class of this call was judged lower, so nobody was asked. A
-        # destructive step now needs the approval, not the caller's own word.
-        raise MCPError(
-            -32000,
-            "approval_required",
-            {
-                "reason": "approval_required",
-                "effect": "destructive",
-                "because": "step",
-            },
-        )
+    _require_approval()
     return await _ask_destructive(ctx, action_description, confirmation_arguments)
 
 
 async def confirm_this_call(
     ctx: Any, operation: str, arguments: Mapping[str, Any] | None = None
 ) -> bool | InputRequiredResult:
-    """The question whether the call itself may run, for the guards of the SDK.
+    """Whether the call itself may run, for the guards of the SDK.
 
     An approval that the serving gate redeemed was given for exactly this tool and
-    these arguments, so it is the answer. A question of the tool's own about
-    something it found goes to :func:`ctx_confirm_destructive` and is still asked.
+    these arguments, so it is the answer; without one the call refuses with
+    ``approval_required``. A question of the tool's own about something it found goes
+    to :func:`ctx_confirm_destructive` and is asked in the approved call.
     """
     if gate_admitted():
         return True
@@ -319,17 +326,19 @@ async def _ask_destructive(
 
 
 def ctx_payment_approver(ctx: Any) -> Callable[[Any], Awaitable[bool]]:
-    """An approver for ``PaymentAuthorization`` that asks the caller through ``ctx``.
+    """An approver for ``PaymentAuthorization`` that shows the payment through ``ctx``.
 
-    A payment is never approved without an accepted confirmation; an input
-    request in the modern era denies, since a payment cannot resume mid-call.
+    It asks only in an approved call of a tool that names ``money``, and refuses any
+    other call without a question. The question shows the amount and the payee, which
+    the approval of the call may not hold; an input request in the modern era denies,
+    since a payment cannot resume mid-call.
     """
 
     async def approve(challenge: Any) -> bool:
         description = (
             f"pay {challenge.amount} {challenge.currency} to {challenge.payee}"
         )
-        # Money is asked every time: no other approval covers a payment.
+        require_approved_payment()
         return await _ask_destructive(ctx, description, None) is True
 
     return approve

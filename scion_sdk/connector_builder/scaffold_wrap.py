@@ -184,8 +184,9 @@ from typing import Any
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
 from pydantic import BaseModel
+from scion_sdk.approved_call import gate_admitted
 from scion_sdk.config import setting
-from scion_sdk.mcp.confirmation import ctx_confirm_destructive
+from scion_sdk.mcp.ask_first import AskFirst
 from scion_sdk.mcp.dispatch_lookup import dispatched_tool, unknown_tool
 
 from .upstreams import NAMESPACE
@@ -244,7 +245,9 @@ class RefusalContract(BaseModel):
 
 def is_write(name: str, annotations: Any = None) -> bool:
     \"\"\"A tool writes unless it is annotated read-only or its verb reads.\"\"\"
-    if annotations is not None and getattr(annotations, "readOnlyHint", None) is True:
+    if annotations is not None and getattr(annotations, "read_only_hint", None) is True:
+        return False
+    if not name.startswith(f"{{NAMESPACE}}_"):
         return False
     bare = name.removeprefix(f"{{NAMESPACE}}_")
     return bare.split("_", 1)[0] in WRITE_VERBS
@@ -319,16 +322,11 @@ class GovernanceMiddleware(Middleware):
         write = is_write(name, getattr(tool, "annotations", None))
         approval = None
         if write:
-            approved = await ctx_confirm_destructive(
-                context.fastmcp_context,
-                f"{{name}} changes {Display} state",
-                confirmation_arguments=arguments,
-            )
-            if approved is not True:
-                if approved is not False:
-                    return approved
+            # The serving gate redeemed it for this tool and these arguments. What the
+            # client answers to a question is no approval.
+            if not gate_admitted():
                 return _refusal(WRITE_NOT_APPROVED, f"{{name}} needs approval")
-            approval = "confirmed"
+            approval = "redeemed"
         try:
             result = await call_next(context)
         except Exception as error:
@@ -358,6 +356,7 @@ def register_governance(ctx: Any) -> None:
     \"\"\"Install the governance middleware on the connector's server.\"\"\"
     server = ctx.server
     server.add_middleware(GovernanceMiddleware())
+    server.add_transform(AskFirst(is_write))
 
     @server.tool(name="connector_refusal_codes", annotations={{"readOnlyHint": True}})
     def refusal_codes() -> RefusalContract:
@@ -459,7 +458,7 @@ def test_write_verbs_and_read_only_annotation():
     assert governance.is_write(f"{{NAMESPACE}}_delete_items_id")
     assert not governance.is_write(f"{{NAMESPACE}}_get_items")
     assert not governance.is_write(
-        f"{{NAMESPACE}}_post_x", SimpleNamespace(readOnlyHint=True)
+        f"{{NAMESPACE}}_post_x", SimpleNamespace(read_only_hint=True)
     )
 
 

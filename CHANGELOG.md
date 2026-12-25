@@ -4,6 +4,10 @@
 
 ### Changed
 
+- The answer of a client to a question is never an approval. `guard_destructive`, `dispatch_async` and
+  `ctx_confirm_destructive` refuse a call without a redeemed approval with `approval_required`; they returned a
+  cancelled payload or asked (SCION-CONNECTOR-CONTROL-R994.2).
+- Each payment function refuses outside an approved call of a tool that declares `money` (SCION-CONNECTOR-CONTROL-R994.3).
 - The check of a connector names a tool that writes to the graph beside its job, a wait without a maximum and a log tool that does not say so (SCION-CONNECTOR-CONTROL-R978.1, R984.2, R995.4).
 - A read ends with `SCION_TOOL_DEADLINE_SECONDS` and refuses with `deadline_exceeded`; a change is never cut.
 - `SENSITIVE` in `connector_contracts` states what the answer of a tool can hold, and becomes a label.

@@ -8,9 +8,11 @@ from typing import Any
 
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.shared.exceptions import MCPError
 
 from scion_sdk.mcp.method_tools import register_method_tools
 from scion_sdk.mcp.tool_surface import GRANULAR_TAG, registered_tools
+from scion_sdk.testing.approval import approved_call
 from tests.demo_api_fixture import DemoApiUsers, get_client, get_client_async
 
 
@@ -64,16 +66,15 @@ async def test_non_destructive_tool_dispatches_to_the_client() -> None:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026")
-async def test_destructive_tool_requires_confirmation() -> None:
+async def test_a_destructive_tool_requires_an_approval() -> None:
     mcp: FastMCP[Any] = FastMCP("demo")
     register_method_tools(mcp, DemoApiUsers, get_client, prefix="demo")
     tool = registered_tools(mcp)["demo_delete_item"]
-    accepted = await tool.fn(item_id="x", ctx=_ElicitationContext("accept"))
-    assert accepted == "x"
-    declined = await tool.fn(item_id="x", ctx=_ElicitationContext("decline"))
-    assert declined == {"cancelled": True, "operation": "delete_item"}
-    unattended = await tool.fn(item_id="x", ctx=None)
-    assert unattended == {"cancelled": True, "operation": "delete_item"}
+    for context in (_ElicitationContext("accept"), None):
+        with pytest.raises(MCPError, match="approval_required"):
+            await tool.fn(item_id="x", ctx=context)
+    with approved_call():
+        assert await tool.fn(item_id="x", ctx=None) == "x"
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026")
