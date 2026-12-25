@@ -4,9 +4,8 @@
 
 ### Changed
 
-- **Breaking:** the labels of a tool move, with no alias:
-  `scion_sdk.artifacts.tool_labels` → `scion_sdk.tool_labels`. The module, the `tools` artifact kind and the
-  `scion-connector` command line load without the `mcp` extra (SCION-CONNECTOR-CONTROL-R014.17).
+- `scion_sdk.tool_labels`, the `tools` artifact kind and the `scion-connector` command line load without the `mcp`
+  extra (SCION-CONNECTOR-CONTROL-R014.17).
 - The refusal of a tool that states no effect says `because` `unstated` (SCION-CONNECTOR-CONTROL-R994).
 - The builder writes the consequences that an API description (`x-consequences`), a recorded operation or a brief
   (`consequences`) states, and derives none (SCION-CONNECTOR-CONTROL-R994.1).

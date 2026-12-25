@@ -256,8 +256,3 @@ kind = "module"
 old = "scion_sdk.certify.pack_cli"
 new = "scion_sdk.testing.pack_cli"
 kind = "module"
-
-[[removed]]
-old = "scion_sdk.artifacts.tool_labels"
-new = "scion_sdk.tool_labels"
-kind = "module"

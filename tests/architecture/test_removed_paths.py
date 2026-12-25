@@ -245,6 +245,8 @@ def test_table_covers_every_renamed_file_since_the_last_tag() -> None:
         old_dotted, new_dotted = _dotted(old), _dotted(new)
         if old_dotted == new_dotted:
             continue  # the same import path; nothing was removed
+        if not _git("ls-tree", "--name-only", last_tag, "--", old).strip():
+            continue  # no release holds the old path, so nobody can import it
         assert (old_dotted, new_dotted) in table_pairs, (
             f"{old_dotted} -> {new_dotted} since {last_tag} is not in the table"
         )
