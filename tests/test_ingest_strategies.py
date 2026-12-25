@@ -297,7 +297,7 @@ def test_ingest_tools_register_with_standard_annotations_and_run() -> None:
                 assert rows.annotations.title == "Ingest rows"
                 assert "limit" in rows.input_schema["properties"]
                 assert "client" not in rows.input_schema["properties"]
-                assert rows.description == "Ingest the first rows."
+                assert rows.description.startswith("Ingest the first rows.")
                 first = await client.call_tool("demo_ingest_rows", {"limit": 2})
                 assert first.data == {"nodes": 2, "edges": 0}
                 chained = await client.call_tool("demo_ingest_chain", {"label": "x"})

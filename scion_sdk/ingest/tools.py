@@ -22,9 +22,11 @@ from scion_sdk.ingest.mapping import Mapped
 from scion_sdk.ingest.paging import CursorStrategy
 from scion_sdk.ingest.stream import SourceStream, open_client
 
-__all__ = ["INGEST_TOOL_TAGS", "IngestTool", "ingest_registration"]
+__all__ = ["INGEST_TOOL_TAGS", "REPLACES_NOTE", "IngestTool", "ingest_registration"]
 
 INGEST_TOOL_TAGS = frozenset({"ingest", "mutating"})
+#: The engine keeps one record under each id, and no caller would guess it.
+REPLACES_NOTE = "A record that was stored before is replaced by its present state."
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,8 @@ def _tool_function(
             return counts or {"nodes": 0, "edges": 0}
 
     tool.__name__ = spec.name
-    tool.__doc__ = spec.description or inspect.getdoc(spec.source) or spec.title
+    said = spec.description or inspect.getdoc(spec.source) or spec.title
+    tool.__doc__ = f"{said}\n\n{REPLACES_NOTE}"
     tool.__signature__ = inspect.Signature(  # type: ignore[attr-defined]
         own, return_annotation=dict[str, int]
     )

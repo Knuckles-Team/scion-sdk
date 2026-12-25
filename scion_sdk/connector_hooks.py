@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "MAX_ANSWER_BYTES",
+    "MAX_WAIT_SECONDS",
     "READINESS_PATH",
     "RESERVED_PATHS",
     "InlineTool",
@@ -58,6 +59,9 @@ __all__ = [
 #: The longest answer of one tool call. It is sent twice, as text and as
 #: structure, and a hosting client reads at most 8 MiB in one event.
 MAX_ANSWER_BYTES = 3 << 20
+#: The longest a read may wait for something to happen. It ends before the call does
+#: (``SCION_TOOL_DEADLINE_SECONDS``, 300 by default), so the tool can say what it saw.
+MAX_WAIT_SECONDS = 240
 
 _logger = logging.getLogger(__name__)
 

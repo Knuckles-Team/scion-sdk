@@ -146,7 +146,11 @@ def _source(fn: Callable[..., Any]) -> str:
 
 
 def tool_actions(tool: Any) -> list[str]:
-    """Every action an action-routed tool implements, in declaration order."""
+    """Every action an action-routed tool implements, in declaration order.
+
+    A closed type is the whole list. A name that a description quotes is an action only
+    when no type says which ones there are: it can also be the name of an argument.
+    """
     fn = getattr(tool, "fn", None)
     hints: dict[str, Any] = {}
     if fn is not None:
@@ -166,9 +170,10 @@ def tool_actions(tool: Any) -> list[str]:
         .get("action", {})
     )
     found += [str(item) for item in prop.get("enum") or []]
-    if fn is not None:
-        found += _COMPARE.findall(_source(fn))
-    found += _described_actions(str(prop.get("description", "")))
+    if not found:
+        if fn is not None:
+            found += _COMPARE.findall(_source(fn))
+        found += _described_actions(str(prop.get("description", "")))
     seen: list[str] = []
     for name in found:
         if name not in seen and name not in _DISCOVERY:

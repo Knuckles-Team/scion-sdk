@@ -22,6 +22,7 @@ owner approval) is refused before it runs.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -305,6 +306,8 @@ class ToolContextMiddleware(Middleware):
             # Once an inner call above read is entered, the outer call may no
             # longer say that nothing happened.
             outer.effect_started = True
+        # A read can stop at any moment; what a change did by then nobody could say.
+        limit = _deadline_seconds() if judged.read_only and outer is None else None
         with (
             gate_scope(approver) if approver else nullcontext(),
             covered_by_client_call() if covered else nullcontext(),
@@ -313,7 +316,7 @@ class ToolContextMiddleware(Middleware):
         ):
             try:
                 result = await self._serve(
-                    fast_ctx, tool, state, meta, context, call_next
+                    fast_ctx, tool, state, meta, context, call_next, limit
                 )
             except MCPError as raised:
                 entered = _refusal_after_entry(raised)
@@ -372,12 +375,14 @@ class ToolContextMiddleware(Middleware):
         meta: dict[str, Any],
         context: MiddlewareContext[Any],
         call_next: Any,
+        limit: float | None = None,
     ) -> Any:
         outer = self._outer(state.context)
         token = _state.set(state)
         reason, outcome = "succeeded", "succeeded"
         try:
-            answer = await call_next(context)
+            async with asyncio.timeout(limit):
+                answer = await call_next(context)
             result = marked(answer, REFUSAL_CODES)
             if result is not answer:
                 reason = str(result.meta["reason"])

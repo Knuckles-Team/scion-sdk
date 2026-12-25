@@ -51,6 +51,7 @@ DESTRUCTIVE_NAME_WORDS = frozenset(
     }
 )
 _CONSEQUENCES = "scion/consequences"
+_SENSITIVE = "scion/sensitive"
 #: A proxied tool gets the hints of a destructive one until its connector says more.
 _UPSTREAM = "scion/upstream"
 _LABEL_OF = {"read": "reads", "write": "writes", "destructive": "destructive"}
@@ -106,9 +107,12 @@ def needs_approval(tool: Any) -> bool:
 
 
 def tool_labels(tool: Any) -> frozenset[str]:
-    """The label of the effect and one for each declared consequence."""
+    """The label of the effect, and one for each consequence and each sensitive content."""
     effect = stated_effect(tool)
     named = _meta(tool).get(_CONSEQUENCES)
     labels = {str(each) for each in named} if isinstance(named, list | tuple) else set()
+    holds = _meta(tool).get(_SENSITIVE)
+    if isinstance(holds, list | tuple):
+        labels |= {f"sensitive-{each}" for each in holds}
     labels.add(NOT_DECLARED if effect is None else _LABEL_OF[effect])
     return frozenset(labels)

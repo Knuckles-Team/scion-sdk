@@ -25,11 +25,13 @@ from scion_sdk.mcp.listing_memo import ListingMemo
 __all__ = [
     "CONSEQUENCE_VALUES",
     "EFFECT_VALUES",
+    "SENSITIVE_VALUES",
     "DeclareToolEffects",
     "calling_package",
     "check_money_tools",
     "declared_consequences",
     "declared_effects",
+    "declared_sensitive",
     "declared_verb_arguments",
     "without_a_false_read",
 ]
@@ -57,6 +59,15 @@ CONSEQUENCE_VALUES = frozenset(
 )
 #: Tool meta that lists a tool's consequences; absent means unknown.
 CONSEQUENCES_META_KEY = "scion/consequences"
+#: What the answer of a tool can hold that not everybody may see; the closed set of
+#: ``SENSITIVE``. ``logs`` is free text that other programs wrote.
+SENSITIVE_VALUES = frozenset({"contact", "finance", "health", "location", "logs"})
+#: Tool meta that lists them (SCION-CONNECTOR-CONTROL-R995.4).
+SENSITIVE_META_KEY = "scion/sensitive"
+#: No filter knows a password that stands alone in a line, so the caller is told.
+_LOGS_NOTE = (
+    "The text was written by other programs and can hold a secret that no filter finds."
+)
 #: The effects a connector may declare for a tool.
 EFFECT_VALUES = frozenset({"read", "write", "destructive"})
 
@@ -105,6 +116,17 @@ def declared_consequences(package: str) -> dict[str, list[str]]:
             f"CONSEQUENCES takes lists of {sorted(CONSEQUENCE_VALUES)}: {unknown}"
         )
     return {name: sorted(set(values)) for name, values in table.items()}
+
+
+def declared_sensitive(package: str) -> dict[str, list[str]]:
+    """The ``SENSITIVE`` table of the package: tool name to what its answer can hold."""
+    table = _declared_table(package, "SENSITIVE")
+    for name, values in table.items():
+        if not isinstance(values, list | tuple) or not set(values) <= SENSITIVE_VALUES:
+            raise ValueError(
+                f"SENSITIVE takes lists of {sorted(SENSITIVE_VALUES)}: {name!r}"
+            )
+    return {name: sorted(set(values)) for name, values in table.items() if values}
 
 
 class _MoneyWithoutApproval(ValueError):
@@ -191,6 +213,7 @@ class DeclareToolEffects(Transform):
         self._table = None if effects is None else dict(effects)
         self._package = package
         self._consequence_table: dict[str, list[str]] | None = None
+        self._sensitive_table: dict[str, list[str]] | None = None
         #: Tools found unfit and not served, until a list or a call finds them fit.
         self.withheld: frozenset[str] = frozenset()
         self._marked = ListingMemo(self._mark)
@@ -201,6 +224,13 @@ class DeclareToolEffects(Transform):
             package = self._package
             self._consequence_table = declared_consequences(package) if package else {}
         return self._consequence_table
+
+    @property
+    def _sensitive(self) -> dict[str, list[str]]:
+        if self._sensitive_table is None:
+            package = self._package
+            self._sensitive_table = declared_sensitive(package) if package else {}
+        return self._sensitive_table
 
     @property
     def _effects(self) -> dict[str, str]:
@@ -229,6 +259,12 @@ class DeclareToolEffects(Transform):
         return tool
 
     def _declared(self, tool: Any) -> Any:
+        if held := self._sensitive.get(tool.name):
+            text = tool.description or ""
+            if "logs" in held and _LOGS_NOTE not in text:
+                text = f"{text}\n\n{_LOGS_NOTE}".strip()
+            meta = {**(tool.meta or {}), SENSITIVE_META_KEY: held}
+            tool = tool.model_copy(update={"meta": meta, "description": text})
         if (named := self._consequences.get(tool.name)) is not None:
             # The table of the package adds to what the operation states (R974.2).
             held = (tool.meta or {}).get(CONSEQUENCES_META_KEY)

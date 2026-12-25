@@ -238,6 +238,43 @@ def check_money_declared(resolved: ResolvedConnector) -> None:
     )
 
 
+def check_log_tools(resolved: ResolvedConnector) -> None:
+    """Every tool that returns the log of a program says so."""
+    from scion_sdk.mcp.declared_effects import _declared_table
+    from scion_sdk.testing.log_tools import unmarked_logs
+
+    mcp = _server(resolved, "--transport", "stdio")
+    found = unmarked_logs(
+        asyncio.run(mcp.list_tools(run_middleware=False)),
+        _declared_table(resolved.package, "SENSITIVE"),
+    )
+    _require(
+        not found,
+        "a log can hold a secret; state it in SENSITIVE: " + ", ".join(found),
+    )
+
+
+def check_open_waits(resolved: ResolvedConnector) -> None:
+    """No tool waits for as long as its caller likes."""
+    from scion_sdk.testing.open_waits import open_waits
+
+    mcp = _server(resolved, "--transport", "stdio")
+    found = open_waits(asyncio.run(mcp.list_tools(run_middleware=False)))
+    _require(not found, "give each wait a maximum: " + ", ".join(found))
+
+
+def check_passing_writes(resolved: ResolvedConnector) -> None:
+    """No tool writes to the graph beside the job that it states."""
+    from scion_sdk.testing.passing_writes import passing_writes
+
+    found = passing_writes(resolved)
+    _require(
+        not found,
+        "return the result, and store it with an ingest tool of its own: "
+        + ", ".join(found),
+    )
+
+
 def check_returned_errors(resolved: ResolvedConnector) -> None:
     """No tool returns an error as if the call had succeeded."""
     from scion_sdk.testing.returned_errors import returned_errors
@@ -301,6 +338,9 @@ CHECKS: tuple[Check, ...] = (
     Check("self_approval", "SCION-CONNECTOR-CONTROL-R994", check_self_approval),
     Check("money_declared", "SCION-CONNECTOR-CONTROL-R994.1", check_money_declared),
     Check("returned_errors", "SCION-CONNECTOR-CONTROL-R967.1", check_returned_errors),
+    Check("open_waits", "SCION-CONNECTOR-CONTROL-R984.2", check_open_waits),
+    Check("log_tools", "SCION-CONNECTOR-CONTROL-R995.4", check_log_tools),
+    Check("passing_writes", "SCION-CONNECTOR-CONTROL-R978.1", check_passing_writes),
     Check(
         "repository_hydration",
         "SCION-REPOSITORY-TRANSPORT-R002",

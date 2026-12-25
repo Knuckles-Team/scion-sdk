@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import pytest
 from fastmcp import Client, FastMCP
+from pydantic import Field
 
 from scion_sdk.mcp.action_split import (
     SPLIT_ACTION_TAG,
@@ -90,6 +91,32 @@ def _tools(mcp: FastMCP[Any]) -> dict[str, Any]:
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R020")
 def test_tool_actions_reads_literal_and_branches() -> None:
     assert tool_actions(_tools(_server())["demo"]) == ["status", "purge"]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R020.12")
+def test_a_quoted_argument_name_is_no_action_beside_a_closed_type() -> None:
+    mcp: FastMCP[Any] = FastMCP("closed")
+
+    @mcp.tool()
+    def closed(
+        action: Annotated[
+            Literal["list_nodes", "drain"],
+            Field(description="'drain' needs a manager; set 'host' to name it."),
+        ],
+        host: str = "",
+    ) -> str:
+        """Operate the nodes."""
+        return action + host
+
+    @mcp.tool()
+    def described(
+        action: Annotated[str, Field(description="Use 'start' or 'stop'.")],
+    ) -> str:
+        """Operate the service."""
+        return action
+
+    assert tool_actions(_tools(mcp)["closed"]) == ["list_nodes", "drain"]
+    assert tool_actions(_tools(mcp)["described"]) == ["start", "stop"]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R020")

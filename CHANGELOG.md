@@ -4,6 +4,11 @@
 
 ### Changed
 
+- The check of a connector names a tool that writes to the graph beside its job, a wait without a maximum and a log tool that does not say so (SCION-CONNECTOR-CONTROL-R978.1, R984.2, R995.4).
+- A read ends with `SCION_TOOL_DEADLINE_SECONDS` and refuses with `deadline_exceeded`; a change is never cut.
+- `SENSITIVE` in `connector_contracts` states what the answer of a tool can hold, and becomes a label.
+- An action-routed tool with a closed type is split into exactly the actions of the type (SCION-CONNECTOR-CONTROL-R020.12).
+- An ingest tool says that a record it sends again replaces the stored one.
 - A generated argument keeps the type, the closed values, the limits and the first sentence of its description. A description that is split over files is read as one document; nothing is fetched (SCION-CONNECTOR-BUILDER-R015.7, R015.8).
 - A read of a generated connector that is answered with a web page or a markup document refuses with `UNREADABLE_ANSWER` and names the content type. It was returned as data.
 - The answer of a tool holds at most 3 MiB. A read over the bound names the arguments that ask for less. `Connector(max_answer_bytes=...)` lowers the bound.

@@ -889,3 +889,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T517 [US1] SCION-CONNECTOR-CONTROL-R939.1 Refuse a retired ontology address when the release builds the pack.
 - [ ] T560 [US1] SCION-CONNECTOR-CONTROL-R984.1 Every answer has a bound, and a read says how to ask for less.
 - [ ] T561 [US1] SCION-CONNECTOR-CONTROL-R940.1 A public service answers without a setting.
+- [ ] T562 [US1] SCION-CONNECTOR-CONTROL-R978.1 A tool writes to the graph only when that is its stated job.
+- [ ] T563 [US1] SCION-CONNECTOR-CONTROL-R978.2 An ingest tool says that it replaces.
+- [ ] T564 [US1] SCION-CONNECTOR-CONTROL-R984.2 Every wait has an end.
+- [ ] T565 [US1] SCION-CONNECTOR-CONTROL-R995.4 A tool states what its answer can hold that not everybody may see.
+- [ ] T566 [US1] SCION-CONNECTOR-CONTROL-R020.12 A closed type is the whole list of actions.
