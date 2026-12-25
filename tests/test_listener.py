@@ -177,6 +177,7 @@ def test_an_exposed_listener_without_a_list_of_origins_warns(start: Start) -> No
 def test_a_proxy_outside_its_networks_is_refused(start: Start) -> None:
     behind = ("--tls-terminated", "--trusted-proxy-cidrs")
     assert start(*behind, "127.0.0.0/8").post().status_code == 200
+    assert start(*behind[1:], "10.0.0.0/8").post().status_code == 403
     refused = start(*behind, "10.0.0.0/8")
     assert refused.post().status_code == 403
     assert refused.health().status_code == 200
@@ -255,7 +256,6 @@ OTHER: dict[str, Any] = {
     "port": 8001,
     "allowed_hosts": ("other.example",),
     "allowed_origins": ("https://console.example",),
-    "tls_terminated": True,
     "trusted_proxy_cidrs": ("10.0.0.0/8",),
     "max_request_bytes": 2_048,
     "request_body_timeout_seconds": 2.0,
@@ -265,8 +265,8 @@ OTHER: dict[str, Any] = {
     "timeout_graceful_shutdown": 8,
     "listener_key": b"digest",
 }
-#: They decide whether the server is built at all; the sign-in reads the first one.
-AT_THE_BUILD = {"auth_type", "auth_explicit"}
+#: They decide whether the server is built at all.
+AT_THE_BUILD = {"auth_type", "auth_explicit", "tls_terminated"}
 FILES = {"tls_certfile", "tls_keyfile"}
 
 
@@ -322,16 +322,15 @@ async def test_no_field_of_the_boundary_is_without_effect(
     if name in AT_THE_BUILD:
         with pytest.raises(NetworkExposureError):
             NetworkServingConfig(**BASE | {"host": "0.0.0.0", "auth_explicit": False})
+        with pytest.raises(NetworkExposureError):
+            NetworkServingConfig(**BASE | {"tls_terminated": True})
         return
     if name in FILES:
         options = _written(tmp_path, issue_test_certificates())
         base = NetworkServingConfig(**BASE)
         other = replace(base, tls_certfile=options[1], tls_keyfile=options[3])
     else:
-        proxied: dict[str, Any] = {"trusted_proxy_cidrs": ("127.0.0.0/8",)}
-        if name == "trusted_proxy_cidrs":
-            proxied["tls_terminated"] = True
-        base = NetworkServingConfig(**BASE | proxied)
+        base = NetworkServingConfig(**BASE)
         other = replace(base, **{name: OTHER[name]})
     before = await _listening(base, monkeypatch)
     assert before != await _listening(other, monkeypatch)

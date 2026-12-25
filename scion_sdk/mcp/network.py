@@ -208,7 +208,7 @@ class NetworkServingConfig:
                 read_timeout_seconds=self.request_body_timeout_seconds,
             ),
         ]
-        if self.tls_terminated:
+        if self.trusted_proxy_cidrs:
             middleware.insert(
                 0,
                 Middleware(
