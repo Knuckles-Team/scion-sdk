@@ -13,7 +13,6 @@ from upstream_fixtures import clean_upstream_env, fixture_decl, process_gone
 
 from scion_sdk.credentials.resolver import EnvironmentCredentialResolver
 from scion_sdk.mcp.upstreams import attach_upstreams
-from scion_sdk.mcp.upstreams.elicitation import make_elicitation_forwarder
 from scion_sdk.mcp.upstreams.model import UpstreamError
 from scion_sdk.mcp.upstreams.pool import PoolSettings, UpstreamPool, current_principal
 
@@ -24,7 +23,6 @@ def _pool(tmp_path: Path, **overrides: object) -> UpstreamPool:
         run_root=tmp_path / "run",
         resolver=EnvironmentCredentialResolver(),
         inherited_env=("PATH", "HOME", "LANG"),
-        elicitation_forwarder=make_elicitation_forwarder(),
     )
 
 

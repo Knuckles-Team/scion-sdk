@@ -26,7 +26,7 @@ from scion_sdk.credentials.resolver import EnvironmentCredentialResolver
 from scion_sdk.mcp.tool_surface import registered_tools
 from scion_sdk.mcp.upstreams.activation import attach_registry_tools
 from scion_sdk.mcp.upstreams.declared import DeclaredProvider, state_tools
-from scion_sdk.mcp.upstreams.elicitation import make_elicitation_forwarder
+from scion_sdk.mcp.upstreams.elicitation import _elicitation_forwarder
 from scion_sdk.mcp.upstreams.gate import ActivationGate
 from scion_sdk.mcp.upstreams.health import (
     UPSTREAMS_RESOURCE_URI,
@@ -117,7 +117,6 @@ def _client_factory(
     pool: UpstreamPool | None,
     settings: RegistrySettings,
     resolver: EnvironmentCredentialResolver,
-    forwarder: Any,
 ) -> Callable[[], Any]:
     if decl.kind == "http":
         from fastmcp import Client
@@ -128,7 +127,7 @@ def _client_factory(
             transport = build_http_transport(decl, resolver=resolver)
             return Client(
                 transport,
-                elicitation_handler=forwarder,
+                elicitation_handler=_elicitation_forwarder(decl.effective_namespace),
                 timeout=settings.call_timeout_s,
                 init_timeout=settings.connect_timeout_s,
             )
@@ -219,7 +218,6 @@ def attach_upstreams(
         registry.exchange_state = "configured" if exchange else "not_configured"
 
     resolver = EnvironmentCredentialResolver()
-    forwarder = make_elicitation_forwarder()
     pool: UpstreamPool | None = None
     enabled = [decl for decl in merged if decl.enabled]
     local = [decl for decl in enabled if decl.kind in ("stdio", "bridge")]
@@ -242,7 +240,6 @@ def attach_upstreams(
             run_root=run_root,
             resolver=resolver,
             inherited_env=knobs.inherit_env,
-            elicitation_forwarder=forwarder,
         )
 
     aggregate = AggregateProvider(provider_error_strategy=knobs.error_strategy)
@@ -255,9 +252,7 @@ def attach_upstreams(
         if not decl.enabled:
             continue
         activation = registry.activation_for(decl)
-        factory = _client_factory(
-            decl, pool=pool, settings=knobs, resolver=resolver, forwarder=forwarder
-        )
+        factory = _client_factory(decl, pool=pool, settings=knobs, resolver=resolver)
         cache_ttl = knobs.list_cache_ttl_s
         declared = None
         if decl.declared_tools is not None:

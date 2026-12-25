@@ -4,6 +4,7 @@
 
 ### Changed
 
+- A question that an upstream server asks begins with the namespace of that server. The gate decides the call before it is sent, so the answer is only an input to that server (SCION-CONNECTOR-CONTROL-R914.10).
 - The answer of a client to a question is never an approval. `guard_destructive`, `dispatch_async` and
   `ctx_confirm_destructive` refuse a call without a redeemed approval with `approval_required`; they returned a
   cancelled payload or asked (SCION-CONNECTOR-CONTROL-R994.2).

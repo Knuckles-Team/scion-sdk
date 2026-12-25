@@ -29,9 +29,9 @@ from typing import TYPE_CHECKING, Any
 
 import anyio
 from fastmcp import Client
-from fastmcp.client.elicitation import ElicitationHandler
 from fastmcp.client.transports import StdioTransport
 
+from scion_sdk.mcp.upstreams.elicitation import _elicitation_forwarder
 from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_CIRCUIT_OPEN,
     UPSTREAM_POOL_FULL,
@@ -149,13 +149,11 @@ class UpstreamPool:
         run_root: Path,
         resolver: CredentialResolver,
         inherited_env: tuple[str, ...],
-        elicitation_forwarder: ElicitationHandler,
     ) -> None:
         self._settings = settings
         self._run_root = run_root
         self._resolver = resolver
         self._inherited_env = inherited_env
-        self._forwarder = elicitation_forwarder
         self._entries: dict[str, _PoolEntry] = {}
         self._lock = anyio.Lock()
         self._reaper: Any = None
@@ -194,7 +192,7 @@ class UpstreamPool:
         entry.token_path = token_path
         entry.client = Client(
             entry.transport,
-            elicitation_handler=self._forwarder,
+            elicitation_handler=_elicitation_forwarder(decl.effective_namespace),
             mode="legacy",
             timeout=self._settings.call_timeout_s,
         )

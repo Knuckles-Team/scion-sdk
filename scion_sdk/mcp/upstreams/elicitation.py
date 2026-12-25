@@ -42,7 +42,7 @@ from scion_sdk.mcp.upstreams.model import (
     UpstreamError,
 )
 
-__all__ = ["ELICITATION_META_KEY", "ForwardingProxyTool", "make_elicitation_forwarder"]
+__all__ = ["ELICITATION_META_KEY", "ForwardingProxyTool"]
 
 ELICITATION_META_KEY = "scion/elicitation"
 
@@ -69,8 +69,12 @@ def _answered(error: MCPError) -> bool:
     return stated or error.error.code not in _NO_ANSWER
 
 
-def make_elicitation_forwarder() -> ElicitationHandler[Any]:
-    """The pooled client's elicitation handler: forward once, decline when unable."""
+def _elicitation_forwarder(namespace: str) -> ElicitationHandler[Any]:
+    """The pooled client's elicitation handler: forward once, decline when unable.
+
+    The person sees that ``namespace`` asks and not this server. The answer is an input to
+    that server and never an approval here: the gate judged the call before it was sent.
+    """
 
     async def forwarder(
         message: str,
@@ -89,17 +93,16 @@ def make_elicitation_forwarder() -> ElicitationHandler[Any]:
             return ElicitResult(action="decline")
         try:
             session = context.session
+            asked = f"{namespace} asks: {params.message}"
             if isinstance(params, ElicitRequestFormParams):
-                result = await session.elicit_form(
-                    params.message, params.requested_schema
-                )
+                result = await session.elicit_form(asked, params.requested_schema)
             elif isinstance(params, ElicitRequestURLParams):
                 if params.elicitation_id is None:
                     # The session API needs the id to route the answer; without
                     # it the forward is impossible, so decline like any other.
                     return ElicitResult(action="decline")
                 result = await session.elicit_url(
-                    params.message, params.url, params.elicitation_id
+                    asked, params.url, params.elicitation_id
                 )
             else:
                 return ElicitResult(action="decline")
