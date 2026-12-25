@@ -18,6 +18,8 @@ from scion_sdk.manifest.tool_schema import read_field
 __all__ = [
     "CALLER_ANSWERS",
     "NOT_DECLARED",
+    "NOT_STATED",
+    "UNSTATED_SENTENCE",
     "declares_destructive",
     "needs_approval",
     "stated_effect",
@@ -25,6 +27,10 @@ __all__ = [
 ]
 
 NOT_DECLARED = "not declared"
+#: The entry of ``EFFECTS`` for a tool that somebody still has to judge. It is no effect.
+NOT_STATED = "not stated"
+#: What a person reads in the question about such a tool.
+UNSTATED_SENTENCE = "The connector does not say what this does."
 #: The arguments by which a caller would confirm its own call (SCION-CONNECTOR-CONTROL-R994).
 CALLER_ANSWERS = frozenset({"confirm", "confirmed", "explicit_confirm", "confirmation"})
 #: The mark of ``destructive_operation`` on a function.

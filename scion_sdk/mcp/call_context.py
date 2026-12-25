@@ -108,8 +108,10 @@ from scion_sdk.mcp.returned_refusals import marked
 from scion_sdk.privacy import sanitize_tool_response
 from scion_sdk.tool_labels import (
     NOT_DECLARED,
+    UNSTATED_SENTENCE,
     declares_destructive,
     needs_approval,
+    stated_effect,
     tool_labels,
 )
 
@@ -743,11 +745,7 @@ def _unstated(tool: Any, routed: frozenset[str]) -> bool:
     """Whether an asking tool has no statement of its effect: that is why it asks."""
     if tool is None or routed:
         return False
-    hint = getattr(getattr(tool, "annotations", None), "destructive_hint", None)
-    effect = (getattr(tool, "meta", None) or {}).get("effect")
-    return (
-        hint is not True and not declares_destructive(tool) and effect != "destructive"
-    )
+    return not declares_destructive(tool) and stated_effect(tool) is None
 
 
 def _standing_refusal(judged: _Judgement) -> str | None:
@@ -927,6 +925,8 @@ def _gate_refusal(code: str, judged: _Judgement, running: object) -> MCPError:
     if code == "approval_required":
         reason = "unstated" if judged.unstated else "declared"
         data |= {"effect": "destructive", "because": judged.because or reason}
+        if data["because"] == "unstated":
+            data["detail"] = UNSTATED_SENTENCE
     if code == "approval_verifier_unconfigured":
         data["configure"] = CONFIGURE_HINT
     if getattr(running, "running", False):

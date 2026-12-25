@@ -5,6 +5,9 @@
 annotations and as the explicit ``effect`` in its metadata, so the caller's
 approval rules read what the connector declared and certification can fail a
 served tool that states nothing (SCION-CONNECTOR-CONTROL-R943).
+
+``not stated`` is the entry for a tool that nobody has judged yet. It states no effect:
+the tool asks before each call, whatever its hints say (SCION-CONNECTOR-CONTROL-R960.20).
 """
 
 from __future__ import annotations
@@ -21,7 +24,12 @@ from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp._method_introspect import OPERATION_TAG
 from scion_sdk.mcp.listing_memo import ListingMemo
-from scion_sdk.tool_labels import declares_destructive, needs_approval
+from scion_sdk.tool_labels import (
+    NOT_STATED,
+    declares_destructive,
+    needs_approval,
+    stated_effect,
+)
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
@@ -147,16 +155,38 @@ def _may_move_money(meta: Mapping[str, Any]) -> bool:
 
 
 def declared_effects(package: str) -> dict[str, str]:
-    """The ``EFFECTS`` table of ``<package>.connector_contracts``; empty when absent."""
+    """The effects that ``EFFECTS`` of the package states; empty when absent.
+
+    A tool whose entry is ``not stated`` has none, so it is left out here.
+    """
+    return _stated(_effect_table(package))
+
+
+def _effect_table(package: str) -> dict[str, str]:
+    """``EFFECTS`` of ``<package>.connector_contracts`` as written."""
     table = _declared_table(package, "EFFECTS")
-    unknown = {
-        name: value for name, value in table.items() if value not in EFFECT_VALUES
-    }
-    if unknown:
-        raise ValueError(
-            f"EFFECTS holds values outside {sorted(EFFECT_VALUES)}: {unknown}"
-        )
+    known = EFFECT_VALUES | {NOT_STATED}
+    if unknown := {name: value for name, value in table.items() if value not in known}:
+        raise ValueError(f"EFFECTS holds values outside {sorted(known)}: {unknown}")
     return table
+
+
+def _stated(table: Mapping[str, str]) -> dict[str, str]:
+    return {name: effect for name, effect in table.items() if effect != NOT_STATED}
+
+
+def _left_open(tool: Any) -> Any:
+    """``tool`` as one that nobody has judged; a stricter statement in it stands."""
+    if stated_effect(tool) == "destructive" or declares_destructive(tool):
+        return tool
+    meta = {
+        # An open effect that already has a reason keeps it.
+        "effect_unresolved_reason": "EFFECT_NOT_STATED",
+        **(tool.meta or {}),
+        "effect": None,
+        "effect_unresolved": True,
+    }
+    return tool.model_copy(update={"meta": meta})
 
 
 def declared_verb_arguments(package: str) -> dict[str, frozenset[str]]:
@@ -267,7 +297,7 @@ class DeclareToolEffects(Transform):
     def _effects(self) -> dict[str, str]:
         """The table, read from the package's declaration at first use."""
         if self._table is None:
-            self._table = declared_effects(self._package) if self._package else {}
+            self._table = _effect_table(self._package) if self._package else {}
         return self._table
 
     def _mark(self, tool: Any) -> Any:
@@ -308,6 +338,8 @@ class DeclareToolEffects(Transform):
         effect = self._effects.get(tool.name)
         if effect is None:
             return tool
+        if effect == NOT_STATED:
+            return _left_open(tool)
         if effect != "destructive" and OPERATION_TAG in (tool.tags or ()):
             # Registration weighed this declaration against the stated verb.
             return tool

@@ -903,3 +903,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T572 [US1] SCION-CONNECTOR-CONTROL-R960.17 A check outside the server judges a tool by the rule of the server.
 - [ ] T573 [US1] SCION-CONNECTOR-CONTROL-R960.18 The document of a GraphQL call decides whether it asks.
 - [ ] T574 [US1] SCION-CONNECTOR-CONTROL-R960.19 A fixed GraphQL document in the source is its own statement.
+- [x] T576 [US1] SCION-CONNECTOR-CONTROL-R960.20 A tool that nobody has judged can be named as such, and it asks.

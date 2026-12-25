@@ -9,8 +9,9 @@ working tree, and names the rest:
    caller confirms its own call goes where nothing but a refusal uses it;
 2. the HTTP method of an operation is stated where the source proves it
    (``scion-connector verbs``);
-3. a tool that is marked as a read and not proven to read is declared ``destructive``,
-   so it asks. A tool that asks already, because nobody states its effect, stands in the
+3. a tool that is marked as a read and not proven to read, and a write without a
+   statement, get the entry ``not stated``, so they ask and nothing is claimed. A tool
+   that asks already, because nobody states its effect, stands in the
    report with its method, the reason and the place in the source;
 4. each prompt lists the destructive tools it names under ``approval_required``;
 5. the files that are rendered from the connector are rendered again.
@@ -37,7 +38,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-from scion_sdk.tool_labels import needs_approval, stated_effect
+from scion_sdk.tool_labels import NOT_STATED, needs_approval, stated_effect
 
 from . import move_edits, verb_statements, verb_tables
 from ._verb_sources import WRITE_VERBS
@@ -360,7 +361,7 @@ def _state_verbs(
             and each.stated is None
             and each.verb in ("GET", "HEAD")
         ]
-        asks = {each.tool: "destructive" for each in doubtful}
+        asks = {each.tool: NOT_STATED for each in doubtful}
         if asks and _declare(repo, package, asks, move):
             move.doubtful |= {each.tool: _reason(each) for each in doubtful}
             held = [replace(each, effect=READS) for each in doubtful]
@@ -469,9 +470,7 @@ def _state_effects(
         move.doubtful = {
             name: why for name, why in sorted(doubtful.items()) if name not in kept
         }
-        new = {
-            name: "destructive" for name in sorted(asks.keys() - kept) if name in tools
-        }
+        new = {name: NOT_STATED for name in sorted(asks.keys() - kept) if name in tools}
         _declare(repo, package, new, move)
         # A stated ``destructive`` is lowered by a person only.
         for name in settled:

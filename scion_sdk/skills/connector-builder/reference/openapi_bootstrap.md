@@ -39,7 +39,9 @@ Such a write runs without a question. When a word or an argument speaks against 
 check prints it, and the entry names what the person has weighed:
 `{"why": "the old state is in the history", "considered": ["status"]}`. What deletes,
 sends, pays, gives access or carries another method always asks; state it as
-`destructive`. An answer of the client is no approval. Test one
+`destructive`. The entry `not stated` in `EFFECTS` names a tool that a person still has
+to judge: it asks before each call, and the question says that the connector does not
+say what the tool does. An answer of the client is no approval. Test one
 refused, one approved and, where one is stated, one plain write.
 
 HTTP to a non-loopback provider, and credential-bearing HTTP even on loopback,
