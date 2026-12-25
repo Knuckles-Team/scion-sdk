@@ -199,7 +199,7 @@ The modules are `tests/test_source_sync.py` and `tests/test_source_sync_served.p
 |---|---|---|
 | `SCION-SOURCE-INGEST-R004.19` | Model | `tests/test_source_sync.py::test_declaration_validates_sources` refuses a duplicate ID, an empty tool list and an incremental source without a cursor field. |
 | `SCION-SOURCE-INGEST-R004.20` | Behavior | `tests/test_source_sync.py::test_runner_submits_typed_batches_once` runs twice over one fixture page set and submits each record once. |
-| `SCION-SOURCE-INGEST-R004.21` | Wiring | `tests/test_source_sync.py::test_tool_surface_serves_declarations` lists the tool with a read-only annotation and returns the declarations. |
+| `SCION-SOURCE-INGEST-R004.21` | Wiring | `tests/test_source_sync.py::test_tool_surface_serves_declarations` lists the tool with a read-only annotation and returns the declarations. `tests/test_source_sync.py::test_a_host_keeps_checkpoints_in_its_own_scope` keeps the two scopes apart for load and store. |
 | `SCION-SOURCE-INGEST-R004.22` | Refusal | `tests/test_source_sync.py::test_runner_refusals_and_budgets` covers each refusal, the retry limit and a partial run. `tests/test_source_sync.py::test_malformed_pages_do_not_advance` checks malformed list paths, entries and IDs before any sink or cursor update. |
 | `SCION-SOURCE-INGEST-R004.23` | Evidence | `tests/test_source_sync.py::test_report_binds_receipts` compares report batch digests with the engine receipts. |
 | `SCION-SOURCE-INGEST-R004.24` | Hot-path proof | The test observes the engine refusal, the failed KV checkpoint and zero written nodes. |

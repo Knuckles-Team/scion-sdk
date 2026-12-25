@@ -178,7 +178,7 @@ class SyncBudget:
 
 
 def checkpoint_key(connector: str, source_id: str) -> str:
-    """The shared KV key of one source checkpoint."""
+    """The KV key of one source checkpoint."""
     return f"ingest-source/{connector}/{source_id}"
 
 
@@ -189,11 +189,22 @@ def record_digest(record: Mapping[str, Any]) -> str:
 
 
 class KvSourceCheckpoints:
-    """Source checkpoints in engine KV, shared scope, compare-and-swap writes."""
+    """Source checkpoints in engine KV, compare-and-swap writes.
 
-    def __init__(self, client: Any, *, namespace: str = CHECKPOINT_NAMESPACE) -> None:
+    ``shared`` chooses the scope of the rows. A host that keeps its checkpoints for its
+    own identity passes ``False``; load and store always use the same scope.
+    """
+
+    def __init__(
+        self,
+        client: Any,
+        *,
+        namespace: str = CHECKPOINT_NAMESPACE,
+        shared: bool = True,
+    ) -> None:
         self._client = client
         self._namespace = namespace
+        self._shared = shared
 
     async def load(
         self, connector: str, source_id: str
@@ -207,7 +218,7 @@ class KvSourceCheckpoints:
                 {
                     "namespace": self._namespace,
                     "key": checkpoint_key(connector, source_id),
-                    "shared": True,
+                    "shared": self._shared,
                 },
             )
         )
@@ -237,7 +248,7 @@ class KvSourceCheckpoints:
                     "key": checkpoint_key(state.connector, state.source_id),
                     "expected_version": version,
                     "new": state.model_dump_json().encode("utf-8"),
-                    "shared": True,
+                    "shared": self._shared,
                 },
             )
         )

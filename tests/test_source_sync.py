@@ -323,6 +323,29 @@ async def test_kv_checkpoints_use_the_shared_scope() -> None:
     )
 
 
+@pytest.mark.spec("SCION-SOURCE-INGEST-R004.21")
+async def test_a_host_keeps_checkpoints_in_its_own_scope() -> None:
+    client = _KvClient()
+    shared, own = (
+        KvSourceCheckpoints(client),
+        KvSourceCheckpoints(client, shared=False),
+    )
+    state, version = await shared.load("fixture-mcp", "items")
+    await shared.store(state.model_copy(update={"cursor": "from-shared"}), version)
+
+    state, version = await own.load("fixture-mcp", "items")
+    assert (state.cursor, version) == (None, 0)
+    await own.store(state.model_copy(update={"cursor": "from-own"}), version)
+
+    assert (await own.load("fixture-mcp", "items"))[0].cursor == "from-own"
+    assert (await shared.load("fixture-mcp", "items"))[0].cursor == "from-shared"
+    key = checkpoint_key("fixture-mcp", "items")
+    assert set(client.rows) == {
+        (CHECKPOINT_NAMESPACE, key, True),
+        (CHECKPOINT_NAMESPACE, key, False),
+    }
+
+
 @pytest.mark.spec("SCION-SOURCE-INGEST-R004.25")
 async def test_tool_surface_serves_one_declaration_resource(tmp_path: Path) -> None:
     mcp = FastMCP("fixture")
