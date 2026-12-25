@@ -20,6 +20,7 @@ from scion_sdk.mcp.network import (
 )
 from scion_sdk.mcp.parser import create_mcp_parser
 from scion_sdk.mcp.server import create_mcp_server
+from scion_sdk.testing.certificates import issue_test_certificates
 
 
 def _args(*argv: str) -> argparse.Namespace:
@@ -102,8 +103,9 @@ def test_invalid_listener_policy_fails_closed(
 def test_direct_tls_is_validated_and_rendered(tmp_path: Path) -> None:
     certfile = tmp_path / "server.crt"
     keyfile = tmp_path / "server.key"
-    certfile.write_text("certificate", encoding="utf-8")
-    keyfile.write_text("key", encoding="utf-8")
+    issued = issue_test_certificates()
+    certfile.write_text(issued.server_cert_pem, encoding="utf-8")
+    keyfile.write_text(issued.server_key_pem, encoding="utf-8")
     config = _terminated_config(
         tls_terminated=False,
         trusted_proxy_cidrs=(),
@@ -120,6 +122,17 @@ def test_direct_tls_is_validated_and_rendered(tmp_path: Path) -> None:
             trusted_proxy_cidrs=(),
             tls_certfile=str(certfile),
         )
+
+    other = issue_test_certificates().server_key_pem
+    for unusable in (other, "no key"):
+        keyfile.write_text(unusable, encoding="utf-8")
+        with pytest.raises(NetworkExposureError, match="TLS_CERTIFICATE_UNUSABLE"):
+            _terminated_config(
+                tls_terminated=False,
+                trusted_proxy_cidrs=(),
+                tls_certfile=str(certfile),
+                tls_keyfile=str(keyfile),
+            )
 
 
 def test_environment_resource_bounds_are_strict(

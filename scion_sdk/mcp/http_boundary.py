@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -39,12 +40,22 @@ def _normalized_header(
         return None
 
 
+def _name_of(authority: str | None) -> str | None:
+    """A normalised authority without its port; an IPv6 address keeps its brackets."""
+    return authority and re.sub(r":[0-9]+$", "", authority)
+
+
 def _peer_admitted(networks: tuple[Any, ...], scope: Any) -> bool:
     try:
         peer = ipaddress.ip_address(str(scope.get("client")[0]))
     except (IndexError, TypeError, ValueError):
         return False
     return any(peer in network for network in networks)
+
+
+def _is_health(scope: Any) -> bool:
+    """A probe of ``/health``: it comes by address, and learns only that we are alive."""
+    return bool(scope.get("type") == "http" and scope.get("path") == "/health")
 
 
 class _BoundaryMiddleware:
@@ -68,17 +79,15 @@ class _BoundaryMiddleware:
 class _ExactHostAuthorityMiddleware(_BoundaryMiddleware):
     def __init__(self, app: Any, allowed_hosts: Iterable[str]) -> None:
         hosts = frozenset(normalize_host_authorities(allowed_hosts))
-        super().__init__(
-            app,
-            lambda scope: (
-                _normalized_header(
-                    _header_values(scope, b"host"), normalize_host_authority
-                )
-                in hosts
-            ),
-            status=400,
-            reason="host rejected",
-        )
+
+        def admits(scope: Any) -> bool:
+            host = _normalized_header(
+                _header_values(scope, b"host"), normalize_host_authority
+            )
+            # An entry without a port names the host at each port.
+            return bool({host, _name_of(host)} & hosts) or _is_health(scope)
+
+        super().__init__(app, admits, status=400, reason="host rejected")
 
 
 class _OriginPolicyMiddleware(_BoundaryMiddleware):
@@ -99,7 +108,7 @@ class _TrustedProxyPeerMiddleware(_BoundaryMiddleware):
         )
         super().__init__(
             app,
-            lambda scope: _peer_admitted(networks, scope),
+            lambda scope: _peer_admitted(networks, scope) or _is_health(scope),
             status=403,
             reason="peer rejected",
         )

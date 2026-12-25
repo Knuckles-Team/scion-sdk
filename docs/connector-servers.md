@@ -67,22 +67,14 @@ all three of: an authentication mode other than `none`, a TLS boundary (a
 certificate and key, or `--tls-terminated` with `--trusted-proxy-cidrs`), and an
 exact `--allowed-hosts` list.
 
-Build the serving boundary once and pass it intact to FastMCP:
+Every server of `create_mcp_server` and `build_server` listens only with this
+boundary, also when the connector calls `mcp.run(...)` itself. Another FastMCP server
+gets it from `build_network_serving_config(args).fastmcp_run_kwargs()`.
 
-```python
-from scion_sdk.mcp.network import build_network_serving_config
-
-serving = build_network_serving_config(args)
-if serving is None:
-    mcp.run(transport="stdio")
-else:
-    mcp.run(
-        transport=args.transport,
-        host=args.host,
-        port=args.port,
-        **serving.fastmcp_run_kwargs(),
-    )
-```
+An entry of `--allowed-hosts` without a port names that host at every port; an entry
+with a port names only that port. There is no wildcard. A request with another Host is
+answered with 400. `/health` answers every Host and every peer, because a probe comes by
+address; it tells only that the server is alive.
 
 The typed configuration enforces exact Host and browser/WebSocket Origin
 allowlists, a bounded request body with a read timeout, and the immediate-peer

@@ -145,6 +145,12 @@
 
 ### Security
 
+- TLS, host, origin, proxy and size settings of a connector now apply to its listener, also when the connector calls
+  `mcp.run(...)` itself. Check your own list before the update. An entry of `MCP_ALLOWED_HOSTS` without a port names the
+  host at every port, an entry with a port only that port; another Host gets 400. With `MCP_ALLOWED_ORIGINS` or on a
+  loopback address, a browser origin that is not listed gets 403; an exposed listener without that list warns, and
+  release 0.19.0 will refuse there too. A proxy has to be in `MCP_TRUSTED_PROXY_CIDRS`. `/health`
+  answers every Host. A certificate that does not fit its key refuses the start (SCION-CONNECTOR-CONTROL-R025.3.1).
 - A confirmation answer counts once. The question carries a random one-use value, and the digest of
   the action and its arguments stays in the serving process. A connector that restarts, or a replica
   that did not ask, asks again (SCION-CONNECTOR-CONTROL-R026.1).

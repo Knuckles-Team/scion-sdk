@@ -35,6 +35,7 @@ from scion_sdk.mcp.approval_redeem import install_configured_verifier
 from scion_sdk.mcp.argument_errors import SafeArgumentErrors
 from scion_sdk.mcp.auth.factory import configure_auth
 from scion_sdk.mcp.auth.policy import AuthConfigurationError
+from scion_sdk.mcp.bounded_server import BoundedServer
 from scion_sdk.mcp.change_events import serve_change_subscriptions
 from scion_sdk.mcp.content import (
     ConnectorContent,
@@ -44,7 +45,7 @@ from scion_sdk.mcp.content import (
 )
 from scion_sdk.mcp.exposure import NetworkExposureError
 from scion_sdk.mcp.middleware import build_middleware
-from scion_sdk.mcp.network import build_network_serving_config
+from scion_sdk.mcp.network import NetworkServingConfig, build_network_serving_config
 from scion_sdk.mcp.parser import TRANSPORTS, create_mcp_parser
 from scion_sdk.mcp.registry import (
     ServerRegistry,
@@ -83,12 +84,13 @@ def _parse_arguments(
 
 def _authentication(
     args: argparse.Namespace, resolver: CredentialResolver | None
-) -> tuple[Any, bool]:
-    """The auth provider, and whether the operator explicitly chose auth type none."""
+) -> tuple[Any, bool, NetworkServingConfig | None]:
+    """The auth provider, whether the operator explicitly chose auth type none, and
+    the boundary of the listener."""
     try:
-        build_network_serving_config(args)
+        boundary = build_network_serving_config(args)
         no_auth = args.auth_type == "none"
-        return configure_auth(args, resolver=resolver), no_auth
+        return configure_auth(args, resolver=resolver), no_auth, boundary
     except (NetworkExposureError, AuthConfigurationError) as exc:
         _logger.error("Refusing to build MCP server: %s", exc)
         raise SystemExit(1) from exc
@@ -194,9 +196,10 @@ def create_mcp_server(
     args = _parse_arguments(
         create_mcp_parser(transport_choices=transport_choices), command_args
     )
-    auth, no_auth = _authentication(args, credential_resolver)
-    mcp: FastMCP[Any] = FastMCP(
+    auth, no_auth, boundary = _authentication(args, credential_resolver)
+    mcp: FastMCP[Any] = BoundedServer(
         name,
+        boundary=boundary,
         instructions=instructions,
         version=version,
         auth=auth,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import ssl
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -46,9 +47,10 @@ _logger = logging.getLogger(__name__)
 class NetworkServingConfig:
     """Validated Starlette and Uvicorn policy for one MCP listener.
 
-    Constructing this value validates the complete serving boundary. Consumers
-    pass :meth:`fastmcp_run_kwargs` to ``FastMCP.run``; there is no permissive
-    dictionary-only path that can silently omit a boundary.
+    Constructing this value validates the complete serving boundary. A server of
+    ``create_mcp_server`` serves with it whoever calls ``run``
+    (:class:`~scion_sdk.mcp.bounded_server.BoundedServer`). Another server gets
+    :meth:`fastmcp_run_kwargs`.
     """
 
     transport: Literal["streamable-http", "sse"]
@@ -102,6 +104,8 @@ class NetworkServingConfig:
             raise NetworkExposureError("TLS needs both certificate and key")
         if certfile and not (Path(certfile).is_file() and Path(keyfile).is_file()):
             raise NetworkExposureError("TLS certificate or key is unavailable")
+        if certfile:
+            _require_usable(certfile, keyfile)
         return certfile or None, keyfile or None
 
     def _validate_ingress_boundary(self) -> None:
@@ -133,10 +137,12 @@ class NetworkServingConfig:
     def _normalize_boundaries(self) -> None:
         hosts = self.allowed_hosts
         if not hosts and is_loopback_host(self.host):
+            # Port 0 lets the system choose one, so only the names are known.
+            port = f":{self.port}" if self.port else ""
             hosts = (
-                f"localhost:{self.port}",
-                f"127.0.0.1:{self.port}",
-                f"[::1]:{self.port}",
+                f"localhost{port}",
+                f"127.0.0.1{port}",
+                f"[::1]{port}",
                 "testserver",
             )
         if not hosts:
@@ -220,7 +226,28 @@ class NetworkServingConfig:
                 ssl_certfile=self.tls_certfile,
                 ssl_keyfile=self.tls_keyfile,
             )
-        return {"middleware": middleware, "uvicorn_config": uvicorn_config}
+        return {
+            "middleware": middleware,
+            "uvicorn_config": uvicorn_config,
+            # The exact Host and Origin checks above take the place of FastMCP's own,
+            # which knows nothing of the allowed hosts and refuses them.
+            "host_origin_protection": False,
+        }
+
+
+def _require_usable(certfile: str, keyfile: str) -> None:
+    """Refuse a certificate that the listener could not serve with."""
+    try:
+        # A key with a passphrase would ask for it on the terminal.
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(
+            certfile, keyfile, password=lambda: ""
+        )
+    except (ssl.SSLError, OSError, ValueError) as error:
+        reason = getattr(error, "reason", None) or type(error).__name__
+        raise NetworkExposureError(
+            f"TLS_CERTIFICATE_UNUSABLE: the certificate and the key do not work "
+            f"together ({reason})"
+        ) from None
 
 
 def build_network_serving_config(
