@@ -702,6 +702,9 @@ SDK_READ_BINDINGS: tuple[EnvironmentReadBinding, ...] = (
     EnvironmentReadBinding(
         "scion_sdk/source_connectors/http_safety.py", "name", "scion-sdk", ()
     ),
+    EnvironmentReadBinding(
+        "scion_sdk/testing/release_pack.py", "name", "connector", ("{DECLARED_INPUT}",)
+    ),
     EnvironmentReadBinding("scion_sdk/tls/selection.py", "key", "scion-sdk", ()),
     EnvironmentReadBinding(
         "scion_sdk/writeback_sinks/_env.py", "name", "scion-sdk", ()

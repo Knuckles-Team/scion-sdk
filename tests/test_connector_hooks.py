@@ -177,7 +177,12 @@ def test_a_connector_with_a_money_tool_that_asks_nobody_does_not_start(
     from scion_sdk.connector import resolve_connector
     from scion_sdk.testing.conformance import check_startup
 
-    pay = tool(name="demo_pay", meta={"scion/consequences": ["money"]})(inline_plain)
+    # A function of its own: the declaration stays on the function it decorates.
+    @tool(name="demo_pay", meta={"scion/consequences": ["money"]})
+    def pay() -> str:
+        """Pay."""
+        return "paid"
+
     connector = Connector(inline_tools=(pay,))
     with pytest.raises(ValueError, match="MONEY_WITHOUT_APPROVAL: demo_pay"):
         _server(monkeypatch, connector)

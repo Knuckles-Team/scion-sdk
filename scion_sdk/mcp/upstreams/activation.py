@@ -20,15 +20,9 @@ from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_NAMESPACE_UNKNOWN,
     UpstreamError,
 )
+from scion_sdk.surface_contracts import REGISTRY_TOOL_NAMES
 
-__all__ = ["REGISTRY_TOOL_NAMES", "attach_registry_tools"]
-
-REGISTRY_TOOL_NAMES: tuple[str, ...] = (
-    "registry_list_namespaces",
-    "registry_activate",
-    "registry_deactivate",
-    "registry_status",
-)
+__all__ = ["attach_registry_tools"]
 
 
 def attach_registry_tools(

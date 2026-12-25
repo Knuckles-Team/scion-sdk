@@ -30,9 +30,8 @@ from scion_sdk.artifacts.delivered_pack import (
     wheel_pack_document,
 )
 from scion_sdk.connector_identity import ConnectorIdentityError
-from scion_sdk.mcp.upstreams.activation import REGISTRY_TOOL_NAMES
 from scion_sdk.ports.sink import CapturedConnectorPack
-from scion_sdk.surface_contracts import PLATFORM_PROMPTS
+from scion_sdk.surface_contracts import PLATFORM_PROMPTS, REGISTRY_TOOL_NAMES
 from scion_sdk.surface_contracts.coverage import (
     AgentCoverage,
     ConnectorSurface,

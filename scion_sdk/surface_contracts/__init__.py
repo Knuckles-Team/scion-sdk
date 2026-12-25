@@ -50,6 +50,7 @@ __all__ = [
     "CONTRIBUTOR_SKILL_SUFFIX",
     "CORE_NS",
     "PLATFORM_PROMPTS",
+    "REGISTRY_TOOL_NAMES",
     "BusinessRole",
     "DataLocation",
     "Refusal",
@@ -71,6 +72,13 @@ CORE_NS = CORE_NAMESPACE
 _CONTENT_SCHEMES = ("skill://", "ontology://", "shapes://")
 #: Prompts every SDK server registers itself; a connector links none of them.
 PLATFORM_PROMPTS = frozenset({"connector-status"})
+#: The tools that a server with registered upstream servers adds for one session's view.
+REGISTRY_TOOL_NAMES: tuple[str, ...] = (
+    "registry_list_namespaces",
+    "registry_activate",
+    "registry_deactivate",
+    "registry_status",
+)
 #: A skill named ``<name>-development`` guides contributors; it serves no task, so it needs no link.
 CONTRIBUTOR_SKILL_SUFFIX = "-development"
 

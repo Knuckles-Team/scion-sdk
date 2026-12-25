@@ -93,11 +93,9 @@ async def test_namespace_transform_stamps_tag_and_metadata(tmp_path: Path) -> No
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R914.5")
 async def test_registry_tools_are_attached_under_reserved_names(tmp_path: Path) -> None:
-    from scion_sdk.mcp.upstreams.activation import (
-        REGISTRY_TOOL_NAMES,
-        attach_registry_tools,
-    )
+    from scion_sdk.mcp.upstreams.activation import attach_registry_tools
     from scion_sdk.mcp.upstreams.health import UpstreamRegistry
+    from scion_sdk.surface_contracts import REGISTRY_TOOL_NAMES
 
     decl = fixture_decl("alpha", data=tmp_path / "d", out=tmp_path / "o")
     registry = UpstreamRegistry(

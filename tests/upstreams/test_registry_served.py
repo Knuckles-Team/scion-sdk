@@ -12,7 +12,7 @@ from fastmcp import Client
 from upstream_fixtures import FIXTURE_SCRIPT, startup_marker
 
 from scion_sdk.connector import build_server
-from scion_sdk.mcp.upstreams.activation import REGISTRY_TOOL_NAMES
+from scion_sdk.surface_contracts import REGISTRY_TOOL_NAMES
 from scion_sdk.upstream_wire import UPSTREAMS_RESOURCE_URI
 
 INIT_TEMPLATE = """\

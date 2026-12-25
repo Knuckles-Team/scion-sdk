@@ -24,10 +24,7 @@ from fastmcp.server.transforms import Visibility
 from scion_sdk.config import csv_values, setting
 from scion_sdk.credentials.resolver import EnvironmentCredentialResolver
 from scion_sdk.mcp.tool_surface import registered_tools
-from scion_sdk.mcp.upstreams.activation import (
-    REGISTRY_TOOL_NAMES,
-    attach_registry_tools,
-)
+from scion_sdk.mcp.upstreams.activation import attach_registry_tools
 from scion_sdk.mcp.upstreams.elicitation import make_elicitation_forwarder
 from scion_sdk.mcp.upstreams.gate import ActivationGate
 from scion_sdk.mcp.upstreams.health import (
@@ -46,6 +43,7 @@ from scion_sdk.mcp.upstreams.model import (
 from scion_sdk.mcp.upstreams.overlay import merge_overlay
 from scion_sdk.mcp.upstreams.pool import PoolSettings, UpstreamPool
 from scion_sdk.mcp.upstreams.tagging import NamespaceTag
+from scion_sdk.surface_contracts import REGISTRY_TOOL_NAMES
 
 if TYPE_CHECKING:
     from fastmcp import FastMCP
