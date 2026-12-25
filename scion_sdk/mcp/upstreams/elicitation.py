@@ -16,6 +16,7 @@ advertised elicitation, the registry answers the upstream with
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any, Self
 
 from fastmcp.client.elicitation import ElicitationHandler, ElicitResult
@@ -26,6 +27,9 @@ from fastmcp.tools.base import ToolResult
 from mcp.shared.exceptions import MCPError
 from mcp_types import (
     CONNECTION_CLOSED,
+    INTERNAL_ERROR,
+    INVALID_REQUEST,
+    PARSE_ERROR,
     REQUEST_TIMEOUT,
     ElicitRequestFormParams,
     ElicitRequestURLParams,
@@ -42,7 +46,27 @@ __all__ = ["ELICITATION_META_KEY", "ForwardingProxyTool", "make_elicitation_forw
 
 ELICITATION_META_KEY = "scion/elicitation"
 
+#: The transport gives these codes itself when the answer is lost, broken or an HTTP
+#: error; a server that fails while it works gives the last two.
+_NO_ANSWER = frozenset(
+    {
+        CONNECTION_CLOSED,
+        INVALID_REQUEST,
+        PARSE_ERROR,
+        REQUEST_TIMEOUT,
+        INTERNAL_ERROR,
+        0,
+    }
+)
+
 _logger = logging.getLogger(__name__)
+
+
+def _answered(error: MCPError) -> bool:
+    """Whether the upstream itself refused the call, and says so."""
+    data = error.error.data
+    stated = isinstance(data, Mapping) and bool(data.get("reason"))
+    return stated or error.error.code not in _NO_ANSWER
 
 
 def make_elicitation_forwarder() -> ElicitationHandler[Any]:
@@ -126,16 +150,25 @@ class ForwardingProxyTool(ProxyTool):
                 context = get_context()
             except RuntimeError:
                 context = None
+        sent = False
         try:
-            result = await super().run(arguments, context)
-        except MCPError as exc:
-            # Only a request that was sent ends so; a failed start is another error.
-            if exc.error.code not in (REQUEST_TIMEOUT, CONNECTION_CLOSED):
+            client = await self._get_client()
+            async with client:
+                connected = self.model_copy()
+                connected._client_factory = lambda: client
+                # A failure before this line is a call that nobody received; one
+                # after it, also of the closing connection, says nothing about it.
+                sent = True
+                result = await ProxyTool.run(connected, arguments, context)
+        except UpstreamError:
+            raise
+        except Exception as exc:
+            if not sent or (isinstance(exc, MCPError) and _answered(exc)):
                 raise
             raise UpstreamError(
                 INDETERMINATE,
-                f"{self.name} was sent and gave no answer, so it may have run; look "
-                "at the result first, and repeat it only if it changes nothing",
+                f"{self.name} was sent and gave no usable answer, so it may have run; "
+                "look at the result first, and repeat it only if it changes nothing",
             ) from exc
         if isinstance(context, Context) and elicitation_unavailable(context):
             result.meta = {**(result.meta or {}), ELICITATION_META_KEY: "unavailable"}

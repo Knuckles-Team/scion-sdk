@@ -4,6 +4,8 @@
 
 ### Changed
 
+- A lost, broken or half answer of an upstream, and an HTTP error, refuse with `INDETERMINATE` too, once the call
+  was sent (SCION-CONNECTOR-CONTROL-R914.15).
 - `scion-connector move` lowers no effect that a connector states, and names such a tool to a person. The proof of
   an ingest tool accepts a call, an item write, a deletion or an attribute only on an object that the source proves
   to be data (SCION-CONNECTOR-CONTROL-R960.13). The command runs the code of the connector with an empty
