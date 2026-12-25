@@ -30,8 +30,12 @@ def attach_registry_tools(
     registry: Any,
     *,
     max_active_namespaces: int,
+    reveals: bool = True,
 ) -> None:
-    """Add the four registry tools to ``server`` under their reserved names."""
+    """Add the registry tools to ``server`` under their reserved names.
+
+    Without ``reveals`` only ``registry_status`` is served.
+    """
 
     async def list_namespaces() -> list[dict[str, Any]]:
         """List every upstream namespace with its state and tool count."""
@@ -81,6 +85,11 @@ def attach_registry_tools(
     read = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True}
     session = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True}
     # These change one session's tool view only: reads and session-scoped writes.
+    server.tool(name=REGISTRY_TOOL_NAMES[3], annotations=read, meta={"effect": "read"})(
+        status
+    )
+    if not reveals:
+        return
     server.tool(name=REGISTRY_TOOL_NAMES[0], annotations=read, meta={"effect": "read"})(
         list_namespaces
     )
@@ -90,6 +99,3 @@ def attach_registry_tools(
     server.tool(
         name=REGISTRY_TOOL_NAMES[2], annotations=session, meta={"effect": "write"}
     )(deactivate)
-    server.tool(name=REGISTRY_TOOL_NAMES[3], annotations=read, meta={"effect": "read"})(
-        status
-    )

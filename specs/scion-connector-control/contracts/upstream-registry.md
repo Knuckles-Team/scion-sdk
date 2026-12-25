@@ -9,7 +9,7 @@ Counterpart: craft-suite-api `specs/craft-suite-apps/contracts/upstream-registry
 
 The consumer declares upstreams in code. It sets `Connector.upstreams` to a tuple of `UpstreamDecl` values (`SCION-CONNECTOR-CONTROL-R914.1`). Each value holds `name`, `namespace`, `kind`, `command`, `args`, `sandbox`, `activation` and the optional `expected_fingerprint`. An operator overlay file named by `SCION_UPSTREAMS_FILE` merges by `name` (`SCION-CONNECTOR-CONTROL-R914.6`).
 
-The SDK serves the result on the consumer's own server. A proxied tool is `<namespace>_<tool>`. Every proxied component carries the tag `ns:<namespace>` and the metadata key `scion/upstream`. The server adds the tools `registry_list_namespaces`, `registry_activate`, `registry_deactivate` and `registry_status`.
+The SDK serves the result on the consumer's own server. A proxied tool is `<namespace>_<tool>`. Every proxied component carries the tag `ns:<namespace>` and the metadata key `scion/upstream`. The server adds the tools `registry_list_namespaces`, `registry_activate`, `registry_deactivate` and `registry_status`; with `declared_tools` on every enabled upstream, only `registry_status` (SCION-CONNECTOR-CONTROL-R914.14).
 
 ## Refusal codes
 

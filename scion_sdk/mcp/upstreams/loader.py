@@ -25,6 +25,7 @@ from scion_sdk.config import csv_values, setting
 from scion_sdk.credentials.resolver import EnvironmentCredentialResolver
 from scion_sdk.mcp.tool_surface import registered_tools
 from scion_sdk.mcp.upstreams.activation import attach_registry_tools
+from scion_sdk.mcp.upstreams.declared import DeclaredProvider, state_tools
 from scion_sdk.mcp.upstreams.elicitation import make_elicitation_forwarder
 from scion_sdk.mcp.upstreams.gate import ActivationGate
 from scion_sdk.mcp.upstreams.health import (
@@ -82,6 +83,7 @@ class RegistrySettings:
     restart_window_s: float = 60.0
     circuit_cooldown_s: float = 30.0
     probe_interval_s: float = 60.0
+    warmup_wait_s: float = 20.0
 
 
 def read_registry_settings() -> RegistrySettings:
@@ -105,6 +107,7 @@ def read_registry_settings() -> RegistrySettings:
         restart_window_s=setting("SCION_UPSTREAMS_RESTART_WINDOW_S", 60.0),
         circuit_cooldown_s=setting("SCION_UPSTREAMS_CIRCUIT_COOLDOWN_S", 30.0),
         probe_interval_s=setting("SCION_UPSTREAMS_PROBE_INTERVAL_S", 60.0),
+        warmup_wait_s=setting("SCION_UPSTREAMS_WARMUP_WAIT_S", 20.0),
     )
 
 
@@ -218,12 +221,18 @@ def attach_upstreams(
     resolver = EnvironmentCredentialResolver()
     forwarder = make_elicitation_forwarder()
     pool: UpstreamPool | None = None
-    if any(decl.kind in ("stdio", "bridge") for decl in merged if decl.enabled):
+    enabled = [decl for decl in merged if decl.enabled]
+    local = [decl for decl in enabled if decl.kind in ("stdio", "bridge")]
+    if local:
         run_root = Path(tempfile.mkdtemp(prefix="scion-upstreams-"))
         pool = UpstreamPool(
             settings=PoolSettings(
                 idle_ttl_s=knobs.idle_ttl_s,
-                max_processes=knobs.max_processes,
+                # Each upstream with declared tools runs from the start on.
+                max_processes=max(
+                    knobs.max_processes,
+                    sum(decl.declared_tools is not None for decl in local),
+                ),
                 stop_grace_s=knobs.stop_grace_s,
                 restart_limit=knobs.restart_limit,
                 restart_window_s=knobs.restart_window_s,
@@ -250,7 +259,17 @@ def attach_upstreams(
             decl, pool=pool, settings=knobs, resolver=resolver, forwarder=forwarder
         )
         cache_ttl = knobs.list_cache_ttl_s
-        provider: Provider = ProxyProvider(factory, cache_ttl=cache_ttl)
+        declared = None
+        if decl.declared_tools is not None:
+            declared = DeclaredProvider(
+                factory,
+                decl,
+                registry=registry,
+                wait_s=knobs.warmup_wait_s,
+                cache_ttl=cache_ttl,
+            )
+            state_tools(server, decl, declared.tools)
+        provider: Provider = declared or ProxyProvider(factory, cache_ttl=cache_ttl)
         provider = provider.wrap_transform(NamespaceTag(decl))
         gate = ActivationGate(
             provider,
@@ -259,6 +278,7 @@ def attach_upstreams(
             activation=activation,
             pool=pool if decl.kind in ("stdio", "bridge") else None,
             exchange=exchange,
+            declared=declared,
         )
         aggregate.add_provider(gate, namespace=decl.effective_namespace)
         gates.append((decl, gate))
@@ -270,7 +290,11 @@ def attach_upstreams(
         server.add_transform(Visibility(False, tags=lazy_tags))
 
     attach_registry_tools(
-        server, registry, max_active_namespaces=knobs.max_active_namespaces
+        server,
+        registry,
+        max_active_namespaces=knobs.max_active_namespaces,
+        # With every list declared there is nothing to reveal.
+        reveals=any(decl.declared_tools is None for decl in enabled),
     )
 
     @server.resource(UPSTREAMS_RESOURCE_URI, mime_type="application/json")

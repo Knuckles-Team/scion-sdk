@@ -347,6 +347,7 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("SCION_UPSTREAMS_RESTART_LIMIT", "int", ("scion_sdk.mcp.upstreams.loader",)),
     ("SCION_UPSTREAMS_RESTART_WINDOW_S", "int", ("scion_sdk.mcp.upstreams.loader",)),
     ("SCION_UPSTREAMS_STOP_GRACE_S", "int", ("scion_sdk.mcp.upstreams.loader",)),
+    ("SCION_UPSTREAMS_WARMUP_WAIT_S", "int", ("scion_sdk.mcp.upstreams.loader",)),
     ("SCM_WEBHOOK_SECRET_REF", "str", ("scion_sdk.scm.events",)),
     (
         "SERVICENOW_ENABLE_WRITE",

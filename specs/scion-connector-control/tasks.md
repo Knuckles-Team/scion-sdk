@@ -309,6 +309,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T296 [US1] SCION-CONNECTOR-CONTROL-R914.12 Behavior: certification treats upstream tools as declared and unpinned.
 - [ ] T297 [US1] SCION-CONNECTOR-CONTROL-R914.13 Behavior: a declared upstream runs its calls through the artifact exchange.
 - [x] T298 [US1] SCION-CONNECTOR-CONTROL-R915 Behavior: a connector serves each of its lists in byte- and count-bounded pages.
+- [x] T532 [US1] SCION-CONNECTOR-CONTROL-R914.14 Behavior: a connector declares the tools of an upstream, and the server lists them from its first moment.
 - [x] T299 [US1] SCION-CONNECTOR-CONTROL-R916 Connector surface contracts and self-check (rollup).
 - [x] T300 [US1] SCION-CONNECTOR-CONTROL-R916.1 Vocabulary: surface-contract classes extend core classes.
 - [x] T301 [US1] SCION-CONNECTOR-CONTROL-R916.2 Builders: declarations load and render as Turtle individuals.

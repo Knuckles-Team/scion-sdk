@@ -123,7 +123,8 @@ class NamespaceTag(Transform):
         self._tag = f"ns:{decl.effective_namespace}"
         self._meta = upstream_metadata(decl)
 
-    def _stamp(self, component: Any) -> Any:
+    def stamp(self, component: Any) -> Any:
+        """A copy of ``component`` as the server serves it, without its namespace."""
         tags = set(component.tags or ()) | {self._tag}
         meta = {**_theirs(component.meta or {}), **self._meta}
         update: dict[str, Any] = {"tags": tags, "meta": meta}
@@ -135,35 +136,35 @@ class NamespaceTag(Transform):
         return stamped
 
     async def list_tools(self, tools: Sequence[Any]) -> Sequence[Any]:
-        return [self._stamp(tool) for tool in tools]
+        return [self.stamp(tool) for tool in tools]
 
     async def get_tool(self, name: str, call_next: Any, *, version: Any = None) -> Any:
         tool = await call_next(name, version=version)
-        return self._stamp(tool) if tool is not None else None
+        return self.stamp(tool) if tool is not None else None
 
     async def list_resources(self, resources: Sequence[Any]) -> Sequence[Any]:
-        return [self._stamp(resource) for resource in resources]
+        return [self.stamp(resource) for resource in resources]
 
     async def get_resource(
         self, uri: str, call_next: Any, *, version: Any = None
     ) -> Any:
         resource = await call_next(uri, version=version)
-        return self._stamp(resource) if resource is not None else None
+        return self.stamp(resource) if resource is not None else None
 
     async def list_resource_templates(self, templates: Sequence[Any]) -> Sequence[Any]:
-        return [self._stamp(template) for template in templates]
+        return [self.stamp(template) for template in templates]
 
     async def get_resource_template(
         self, uri: str, call_next: Any, *, version: Any = None
     ) -> Any:
         template = await call_next(uri, version=version)
-        return self._stamp(template) if template is not None else None
+        return self.stamp(template) if template is not None else None
 
     async def list_prompts(self, prompts: Sequence[Any]) -> Sequence[Any]:
-        return [self._stamp(prompt) for prompt in prompts]
+        return [self.stamp(prompt) for prompt in prompts]
 
     async def get_prompt(
         self, name: str, call_next: Any, *, version: Any = None
     ) -> Any:
         prompt = await call_next(name, version=version)
-        return self._stamp(prompt) if prompt is not None else None
+        return self.stamp(prompt) if prompt is not None else None

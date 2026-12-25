@@ -10,6 +10,11 @@
   (SCION-CONNECTOR-CONTROL-R961.2, R961.10).
 - An agent definition may name a group, such as `items_*`. The server and the pack hold the exact names, and
   the destructive tools of the group ask a person (SCION-CONNECTOR-BUILDER-R048.1).
+- An `UpstreamDecl` may state its tools in `declared_tools`. The server then lists them from its first moment,
+  also while the upstream starts or is absent, and the release pack holds them. The upstream starts by itself; a
+  call waits for it at most `SCION_UPSTREAMS_WARMUP_WAIT_S` seconds (20). A tool that the running upstream no
+  longer serves as declared is refused before it is sent. When every enabled upstream has a list, only
+  `registry_status` is served of the registry tools (SCION-CONNECTOR-CONTROL-R914.14).
 - The seed of a server is an explicit state machine (`none`, `deferred`, `served`, `failed`); an event that
   a state does not know is refused with `SEED_TRANSITION_ILLEGAL` (SCION-CONNECTOR-CONTROL-R999.11). A
   `Readiness` holds one lifecycle state, and `ready` follows from it: read `state` in place of
