@@ -38,17 +38,26 @@ def is_own(environment: Mapping[str, str]) -> bool:
     return set(environment) <= _ALLOWED and home.startswith(_PREFIX)
 
 
+def _search_path() -> str:
+    """Where this package was loaded from."""
+    return str(Path(scion_sdk.__file__).parent.parent)
+
+
 def run_again(module: str, arguments: Sequence[str]) -> int:
-    """Run ``python -m module`` with ``arguments`` in the new environment."""
+    """Run ``python -m module`` with ``arguments`` in the new environment.
+
+    ``-P`` keeps the current folder out of the search path: it is the repository of a
+    connector, and a file in it must not take the place of a module of this package.
+    """
     with tempfile.TemporaryDirectory(prefix=_PREFIX) as home:
         done = subprocess.run(  # nosec B603
-            [sys.executable, "-m", module, *arguments],
+            [sys.executable, "-P", "-m", module, *arguments],
             env={
                 "HOME": home,
                 "LANG": "C.UTF-8",
                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONPATH": str(Path(scion_sdk.__file__).parent.parent),
+                "PYTHONPATH": _search_path(),
                 "TMPDIR": home,
             },
             check=False,

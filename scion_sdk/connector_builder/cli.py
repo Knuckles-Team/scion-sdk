@@ -22,6 +22,7 @@ import argparse
 import importlib.util
 import os
 import sys
+import sysconfig
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
@@ -208,8 +209,14 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def _importable(repo: Path) -> None:
-    """Make the repository's package importable, or refuse with the cure."""
-    sys.path.insert(0, str(repo))
+    """Make the repository's package importable, after the modules of Python itself."""
+    own = {sysconfig.get_path(name) for name in ("stdlib", "platstdlib")}
+    first = [
+        each
+        for each in sys.path
+        if each in own or Path(each).name == "lib-dynload" or each.endswith(".zip")
+    ]
+    sys.path[:] = [*first, str(repo), *(p for p in sys.path if p not in first)]
 
 
 def _readme(args: argparse.Namespace) -> int:
