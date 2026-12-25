@@ -17,7 +17,12 @@ import msgpack
 
 from scion_sdk.ports.release_pins import ReleasePins
 
-__all__ = ["MedullaReleasePins", "node_properties", "release_node_id"]
+__all__ = [
+    "MedullaReleasePins",
+    "node_properties",
+    "release_digests",
+    "release_node_id",
+]
 
 
 def release_node_id(distribution: str, version: str) -> str:
@@ -36,8 +41,11 @@ def node_properties(result: Any) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
-def _digests(record: Any) -> frozenset[str]:
-    """The ``artifact_digests`` of the engine's stored ``release_record`` text."""
+def release_digests(record: Any) -> frozenset[str]:
+    """The ``artifact_digests`` of the engine's stored ``release_record``.
+
+    A record that is missing, empty or broken pins nothing, so the set is empty.
+    """
     if isinstance(record, str):
         try:
             record = json.loads(record)
@@ -69,4 +77,4 @@ class MedullaReleasePins(ReleasePins):
         properties = node_properties(result)
         if properties.get("type") != "Release":
             return frozenset()
-        return _digests(properties.get("release_record"))
+        return release_digests(properties.get("release_record"))

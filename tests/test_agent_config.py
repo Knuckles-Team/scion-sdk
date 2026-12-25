@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from scion_sdk.config import (
@@ -11,6 +13,7 @@ from scion_sdk.config import (
     LimitsConfigSection,
     TransportConfigSection,
     agent_config,
+    read_document,
 )
 
 
@@ -58,3 +61,25 @@ def test_singleton_accessor_returns_the_same_instance(
     assert first is second is third
     assert isinstance(first, AgentConfig)
     assert isinstance(first.auth, AuthConfigSection)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R780.5")
+def test_a_host_reads_a_document_as_load_config_sets_it(tmp_path: Path) -> None:
+    target = tmp_path / "config.json"
+    with pytest.raises(ConfigurationError, match="unreadable"):
+        read_document(target)
+    target.write_text('{"A": true, "B": 3, "C_TOKEN": "env://C"}', "utf-8")
+    assert read_document(target) == {"A": "true", "B": "3", "C_TOKEN": "env://C"}
+    target.write_text("{}", "utf-8")
+    assert read_document(target) == {}
+    refused = {
+        "": "not valid JSON",
+        "{": "not valid JSON",
+        "[]": "JSON object",
+        '{"A": {}}': "scalar",
+        '{"C_TOKEN": "plain"}': "reference",
+    }
+    for text, reason in refused.items():
+        target.write_text(text, "utf-8")
+        with pytest.raises(ConfigurationError, match=reason):
+            read_document(target)

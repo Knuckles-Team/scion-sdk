@@ -16,7 +16,11 @@ from scion_sdk.runner.composition import _release_pins
 from scion_sdk.runner.descriptors import RunnerSettings
 from scion_sdk.runner.errors import ReleaseVerificationError, RunnerConfigurationError
 from scion_sdk.runner.provisioning import provision_content, verify_release
-from scion_sdk.runner.release_pins import MedullaReleasePins, release_node_id
+from scion_sdk.runner.release_pins import (
+    MedullaReleasePins,
+    release_digests,
+    release_node_id,
+)
 from scion_sdk.testing.sinks import InMemorySink
 
 
@@ -102,3 +106,22 @@ async def test_pins_come_from_the_caller_or_the_engine_record(
     assert await pins.pinned_digests(DISTRIBUTION, "9.9.9") == frozenset()  # unrecorded
     with pytest.raises(ValueError):
         RunnerSettings(release_lock=tmp_path / "release.lock")  # type: ignore[call-arg]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R650.1.4")
+def test_a_missing_or_broken_record_pins_nothing() -> None:
+    pin = CONTENT_PREFIX + "a" * 64
+    record = {"artifact_digests": [pin, 7, None]}
+    assert release_digests(record) == release_digests(json.dumps(record)) == {pin}
+    broken: tuple[object, ...] = (
+        None,
+        "",
+        "{",
+        "[]",
+        {},
+        7,
+        b"{}",
+        {"artifact_digests": pin},
+    )
+    for nothing in broken:
+        assert release_digests(nothing) == frozenset()

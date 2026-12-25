@@ -42,6 +42,7 @@ __all__ = [
     "config_file_path",
     "csv_values",
     "load_config",
+    "read_document",
     "setting",
 ]
 
@@ -144,13 +145,19 @@ def load_config(path: Path | None = None, *, reload: bool = False) -> Path | Non
             return target
         if not target.is_file():
             return None
-        for key, value in _read_document(target).items():
+        for key, value in read_document(target).items():
             os.environ.setdefault(key, value)
         _loaded_from = target
         return target
 
 
-def _read_document(target: Path) -> dict[str, str]:
+def read_document(target: Path) -> dict[str, str]:
+    """The settings of one JSON file as text, exactly as :func:`load_config` sets them.
+
+    Raises:
+        ConfigurationError: the file is missing, too large, no flat JSON object, or
+            holds a credential in place of a reference.
+    """
     try:
         payload = target.read_bytes()
     except OSError as exc:

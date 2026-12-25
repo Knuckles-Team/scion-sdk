@@ -44,6 +44,8 @@ There is no fallback to the pre-rename `graph-os` or `meristem` locations.
 `CONNECTOR_CONFIG_FILE`) into the environment without overriding variables that
 are already set. A credential-shaped key (`*_SECRET`, `*_PASSWORD`, `*_TOKEN`,
 `*_API_KEY`, `*_PRIVATE_KEY`) must hold a reference; a plain value is an error.
+`read_document(path)` gives a host the same values without setting them, and raises
+`ConfigurationError` for a missing, empty or broken file.
 
 For explicit non-secret interpolation, `scion_sdk.utilities.expand_env_vars`
 expands `${NAME}` and `${NAME:-default}` from an explicit mapping. It does
