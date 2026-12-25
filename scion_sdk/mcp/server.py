@@ -67,7 +67,7 @@ from scion_sdk.mcp.served_security import (
     ServedSecurityOverride,
     apply_served_security_profile,
 )
-from scion_sdk.mcp.tool_paging import install_tool_paging
+from scion_sdk.mcp.tool_paging import install_list_paging
 from scion_sdk.mcp.visibility import VisibilityTransform
 from scion_sdk.mcp.visibility_policy import VisibilityPolicy
 from scion_sdk.tls.unverified import unverified_settings
@@ -234,7 +234,7 @@ def create_mcp_server(
             VisibilityPolicy.from_settings(args.tools, args.disabled_tools)
         )
     )
-    install_tool_paging(mcp)
+    install_list_paging(mcp)
     mcp.add_transform(SafeArgumentErrors())
     mcp.add_transform(SafeReadErrors())
     install_configured_verifier()

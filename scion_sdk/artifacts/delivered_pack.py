@@ -51,8 +51,9 @@ __all__ = [
 #: connector declares, to compare it with the ``content_digest`` of the engine's head.
 PACK_PIN = "pack-sha256:"
 CONTENT_PIN = "pack-content-sha256:"
-#: The largest document a reader unpacks.
-MAX_DOCUMENT_BYTES = 64 << 20
+#: The largest document a reader unpacks. A connector with 10,000 tools has 63.5 MiB; the
+#: bound leaves four times that and still stops a file that unpacks without end.
+MAX_DOCUMENT_BYTES = 256 << 20
 #: The format of a document. Nothing else decides whether a reader takes it.
 _SCHEMA = 1
 

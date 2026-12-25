@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import shutil
+import tracemalloc
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -163,11 +164,23 @@ async def test_what_is_not_a_pack_is_refused_by_name(
             call(value)
 
 
-def test_a_small_file_is_not_unpacked_beyond_the_bound() -> None:
-    bomb = gzip.compress(bytes(delivered_pack.MAX_DOCUMENT_BYTES + (8 << 20)))
+def test_a_small_file_is_not_unpacked_beyond_the_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ten_thousand_tools = 63_500_000
+    assert 2 * ten_thousand_tools <= delivered_pack.MAX_DOCUMENT_BYTES
+    bound = 1 << 20
+    monkeypatch.setattr(delivered_pack, "MAX_DOCUMENT_BYTES", bound)
+    bomb = gzip.compress(bytes(32 * bound))
     assert len(bomb) < delivered_pack.MAX_FILE_BYTES
-    with pytest.raises(DeliveredPackError, match="PACK_TOO_LARGE"):
-        read_pack_file(bomb)
+    tracemalloc.start()
+    try:
+        with pytest.raises(DeliveredPackError, match="PACK_TOO_LARGE"):
+            read_pack_file(bomb)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 4 * bound
 
 
 async def test_the_pack_of_a_wheel_gives_the_entries_of_its_release_record(
