@@ -1,0 +1,84 @@
+"""The key between a host and the connector that it starts on a local port.
+
+The host makes a key for each start and hands it over in the environment. Every HTTP
+request then has to carry it, except ``/health``, which tells nothing but that the
+connector is alive. The key is no identity: sign-in, scopes, confirmation and approval
+stay as they are without it.
+
+It stops other users and closed sandboxes on the machine. It does not stop a process of
+the same user, which can read the environment or the memory of the connector.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import re
+import threading
+from typing import Any, Final
+
+from scion_sdk.exposure import NetworkExposureError
+from scion_sdk.mcp.http_boundary import _BoundaryMiddleware, _header_values, _is_health
+
+__all__ = [
+    "LISTENER_KEY_HEADER",
+    "LISTENER_KEY_INVALID",
+    "LISTENER_KEY_REFUSED",
+    "LISTENER_KEY_SETTING",
+    "take_listener_key",
+]
+
+#: The environment variable with the key. There is no command line option, because every
+#: user of the machine can read a command line.
+LISTENER_KEY_SETTING: Final = "MCP_LISTENER_KEY"
+#: The header of each request that carries it.
+LISTENER_KEY_HEADER: Final = "X-Scion-Listener-Key"
+#: The body of the 401 for a missing and for a wrong key.
+LISTENER_KEY_REFUSED: Final = "LISTENER_KEY_REFUSED"
+#: The start is refused, because the variable holds no usable key.
+LISTENER_KEY_INVALID: Final = "LISTENER_KEY_INVALID"
+
+_FORM = re.compile(r"[A-Za-z0-9_-]{32,256}")
+_lock = threading.Lock()
+_taken: list[bytes] = []
+
+
+def _digest(key: bytes) -> bytes:
+    return hashlib.sha256(key).digest()
+
+
+def take_listener_key() -> bytes | None:
+    """The digest of the key of this process; ``None`` when the host gave none.
+
+    The variable is read once and leaves the environment, so no tool and no process that
+    the connector starts gets it.
+
+    Raises:
+        NetworkExposureError: ``LISTENER_KEY_INVALID``; the text never holds the value.
+    """
+    with _lock:
+        key = os.environ.get("MCP_LISTENER_KEY")
+        if key is not None:
+            if not _FORM.fullmatch(key):
+                raise NetworkExposureError(
+                    f"{LISTENER_KEY_INVALID}: {LISTENER_KEY_SETTING} needs 32 to 256 "
+                    "characters of A-Z, a-z, 0-9, _ and -"
+                )
+            _taken[:] = [_digest(key.encode("ascii"))]
+            del os.environ[LISTENER_KEY_SETTING]
+        return _taken[0] if _taken else None
+
+
+class _ListenerKeyMiddleware(_BoundaryMiddleware):
+    """Holds the digest only: a printed middleware or a traceback shows no key."""
+
+    def __init__(self, app: Any, digest: bytes) -> None:
+        name = LISTENER_KEY_HEADER.lower().encode("ascii")
+
+        def admits(scope: Any) -> bool:
+            values = _header_values(scope, name)
+            sent = values[0] if len(values) == 1 else b""
+            return hmac.compare_digest(_digest(sent), digest) or _is_health(scope)
+
+        super().__init__(app, admits, status=401, reason=LISTENER_KEY_REFUSED)

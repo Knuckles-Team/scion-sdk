@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
 import uvicorn
@@ -10,6 +11,7 @@ from fastmcp import FastMCP
 
 from scion_sdk.mcp.exposure import NetworkExposureError, is_loopback_host
 from scion_sdk.mcp.http_boundary import _OriginPolicyMiddleware
+from scion_sdk.mcp.listener_key import LISTENER_KEY_SETTING
 from scion_sdk.mcp.network import NetworkServingConfig
 
 __all__ = ["BoundedServer"]
@@ -49,6 +51,10 @@ class BoundedServer(FastMCP[Any]):
         """
         boundary = self._boundary
         if boundary is None:
+            if LISTENER_KEY_SETTING in os.environ:
+                raise NetworkExposureError(
+                    f"{LISTENER_KEY_SETTING} needs a server that was built for a port"
+                )
             _logger.warning(
                 "This server was built for stdio and now listens on a port without "
                 "the checked network settings. Pass --transport when it is built."
@@ -95,7 +101,11 @@ def _takes_each_origin(boundary: NetworkServingConfig) -> bool:
 
     Release 0.19.0 ends this (SCION-CONNECTOR-CONTROL-R025.3.3).
     """
-    if boundary.allowed_origins or is_loopback_host(boundary.host):
+    if (
+        boundary.allowed_origins
+        or boundary.listener_key is not None
+        or is_loopback_host(boundary.host)
+    ):
         return False
     _logger.warning(
         "MCP_ALLOWED_ORIGINS is not set, so a page of any origin can send requests to "

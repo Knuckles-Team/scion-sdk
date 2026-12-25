@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import ssl
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -19,6 +19,7 @@ from scion_sdk.mcp.http_boundary import (
     _OriginPolicyMiddleware,
     _TrustedProxyPeerMiddleware,
 )
+from scion_sdk.mcp.listener_key import _ListenerKeyMiddleware, take_listener_key
 from scion_sdk.mcp.network_inputs import (
     DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS,
     DEFAULT_KEEPALIVE_TIMEOUT_SECONDS,
@@ -70,6 +71,8 @@ class NetworkServingConfig:
     backlog: int = DEFAULT_LISTEN_BACKLOG
     timeout_keep_alive: int = DEFAULT_KEEPALIVE_TIMEOUT_SECONDS
     timeout_graceful_shutdown: int = DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS
+    #: The digest of the key that each request has to carry, if the host gave one.
+    listener_key: bytes | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._validate_listener()
@@ -198,6 +201,7 @@ class NetworkServingConfig:
         middleware = [
             Middleware(_ExactHostAuthorityMiddleware, allowed_hosts=self.allowed_hosts),
             Middleware(_OriginPolicyMiddleware, allowed_origins=self.allowed_origins),
+            *self._key_check(),
             Middleware(
                 _BoundedRequestBodyMiddleware,
                 max_bytes=self.max_request_bytes,
@@ -234,6 +238,11 @@ class NetworkServingConfig:
             "host_origin_protection": False,
         }
 
+    def _key_check(self) -> list[Middleware]:
+        if self.listener_key is None:
+            return []
+        return [Middleware(_ListenerKeyMiddleware, digest=self.listener_key)]
+
 
 def _require_usable(certfile: str, keyfile: str) -> None:
     """Refuse a certificate that the listener could not serve with."""
@@ -262,4 +271,4 @@ def build_network_serving_config(
     inputs = resolve_network_inputs(args)
     if inputs is None:
         return None
-    return NetworkServingConfig(**inputs)
+    return NetworkServingConfig(**inputs, listener_key=take_listener_key())

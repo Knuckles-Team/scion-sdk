@@ -717,6 +717,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_condensed_surface.py::test_the_grouping_is_fixed_by_the_input -q`.
 - [x] T519 [US1] SCION-CONNECTOR-CONTROL-R025.3.1 Each network setting of a connector applies to its listener.
   - Accept: `pytest tests/test_listener.py tests/test_network_serving.py -q`.
+- [x] T520 [US1] SCION-CONNECTOR-CONTROL-R025.3.2 A host can demand a key of everybody who calls the connector that it started.
+  - Accept: `pytest tests/test_listener.py -q`.
 - [ ] T521 [US1] SCION-CONNECTOR-CONTROL-R025.3.3 An exposed listener refuses a browser origin that nobody listed.
   - Files: `scion_sdk/mcp/bounded_server.py`, `tests/test_listener.py`.
   - Outcome: The listener must answer 403.

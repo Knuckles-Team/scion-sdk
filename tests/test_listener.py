@@ -18,19 +18,34 @@ import httpx
 import pytest
 import uvicorn
 
+from scion_sdk.fixtures.fleet import profile_roles
 from scion_sdk.mcp.bounded_server import BoundedServer
 from scion_sdk.mcp.exposure import NetworkExposureError
+from scion_sdk.mcp.listener_key import (
+    LISTENER_KEY_HEADER,
+    LISTENER_KEY_INVALID,
+    LISTENER_KEY_REFUSED,
+    LISTENER_KEY_SETTING,
+    take_listener_key,
+)
 from scion_sdk.mcp.network import NetworkServingConfig
 from scion_sdk.mcp.server import create_mcp_server
 from scion_sdk.testing.certificates import CertificateSet, issue_test_certificates
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.3.1")
 
+KEY = "k" * 31 + "-"
 #: A connector that calls ``run`` itself, as many do.
 SERVER = """
-import sys
+import os, subprocess, sys
 from scion_sdk.mcp.server import create_mcp_server
 args, mcp, _ = create_mcp_server("demo", version="1", command_args=sys.argv[1:])
+@mcp.tool
+def seen() -> str:
+    "What a tool and a process that it starts find of the key."
+    code = "import os; print('MCP_LISTENER_KEY' in os.environ)"
+    child = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    return f"{'MCP_LISTENER_KEY' in os.environ} {child.stdout.strip()}"
 mcp.run(transport=args.transport, host=args.host, port=args.port)
 """
 HELLO = {
@@ -74,17 +89,17 @@ def _free_port() -> int:
 def start(tmp_path: Path) -> Iterator[Start]:
     running: list[subprocess.Popen[bytes]] = []
 
-    def started(*options: str, port: int | None = None, **env: str) -> Listener:
-        port = port or _free_port()
+    def started(*options: str, fleet: str = "", **env: str) -> Listener:
+        port = _free_port()
         listener = Listener(port, tmp_path / f"{port}.log")
         network = ["--transport", "streamable-http", "--host", "127.0.0.1"]
+        command = ["-c", SERVER, *network, "--auth-type", "none"]
+        if fleet:
+            command = ["-m", "scion_sdk.fixtures.fleet", "serve", fleet]
         base = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
         with listener.log.open("wb") as log:
             process = subprocess.Popen(
-                [
-                    *(sys.executable, "-c", SERVER, *network, "--port", str(port)),
-                    *("--auth-type", "none", *options),
-                ],
+                [sys.executable, *command, "--port", str(port), *options],
                 env=base | {"MCP_FLEET_REGISTRATION": "false"} | env,
                 stdout=log,
                 stderr=log,
@@ -248,6 +263,7 @@ OTHER: dict[str, Any] = {
     "backlog": 6,
     "timeout_keep_alive": 7,
     "timeout_graceful_shutdown": 8,
+    "listener_key": b"digest",
 }
 #: They decide whether the server is built at all; the sign-in reads the first one.
 AT_THE_BUILD = {"auth_type", "auth_explicit"}
@@ -348,3 +364,100 @@ async def test_a_server_built_for_stdio_warns_when_it_listens(
     _, mcp, _ = create_mcp_server("demo", version="1", command_args=[])
     await mcp.run_http_async(host="127.0.0.1", port=0)
     assert "without the checked network settings" in capsys.readouterr().err
+    monkeypatch.setenv(LISTENER_KEY_SETTING, KEY)
+    with pytest.raises(NetworkExposureError, match=LISTENER_KEY_SETTING):
+        await mcp.run_http_async(host="127.0.0.1", port=0)
+
+
+# -- the key of the host --------------------------------------------------------------
+
+key = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.3.2")
+
+
+@key
+def test_each_request_needs_the_key_of_the_host(start: Start) -> None:
+    listener = start(**{LISTENER_KEY_SETTING: KEY})
+    named = {LISTENER_KEY_HEADER.replace("-", "_"): KEY}
+    wrong = {name: KEY[:-1] + "x" for name in named}
+    for sent in ({}, wrong):
+        for path in ("/mcp", "/ready", "/health/ready", "/nothing"):
+            refused = listener.post(path=path, **sent)
+            assert refused.status_code == 401, path
+            assert refused.json() == {"error": LISTENER_KEY_REFUSED}
+    assert listener.post(**named).status_code == 200
+    assert listener.post(**named, host="other.example").status_code == 400
+    assert listener.post(**named, origin="https://other.example").status_code == 403
+    assert listener.health().json() == {"status": "ok"}
+    assert KEY not in listener.log.read_text("utf-8")
+
+
+@key
+def test_the_fixture_fleet_takes_the_key_as_well(start: Start) -> None:
+    listener = start(fleet=profile_roles()[0], **{LISTENER_KEY_SETTING: KEY})
+    assert listener.post().json() == {"error": LISTENER_KEY_REFUSED}
+    named = {LISTENER_KEY_HEADER.replace("-", "_"): KEY}
+    assert listener.post(**named).status_code == 200
+    assert listener.health().json() == {"status": "ok", "fixture_mode": True}
+
+
+@key
+def test_a_tool_and_its_processes_do_not_get_the_key(start: Start) -> None:
+    listener = start(**{LISTENER_KEY_SETTING: KEY})
+    named = {LISTENER_KEY_HEADER.replace("-", "_"): KEY}
+    session = listener.post(**named).headers["mcp-session-id"]
+    call = {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {"name": "seen", "arguments": {}},
+    }
+    answer = listener.post(call, **named, mcp_session_id=session)
+    assert "False False" in answer.text
+
+
+@key
+def test_the_key_leaves_the_sign_in_as_it_is(start: Start, tmp_path: Path) -> None:
+    tokens = tmp_path / "tokens.json"
+    token = "t" * 40
+    tokens.write_text(f'{{"{token}": {{"client_id": "somebody", "scopes": []}}}}')
+    listener = start(
+        *("--auth-type", "static", "--static-tokens-ref", "env://TOKENS"),
+        *("--token-audience", "demo"),
+        **{LISTENER_KEY_SETTING: KEY, "TOKENS": tokens.read_text()},
+    )
+    named = {LISTENER_KEY_HEADER.replace("-", "_"): KEY}
+    signed = {"authorization": f"Bearer {token}"}
+    assert listener.post(**named, **signed).status_code == 200
+    assert listener.post(**signed).json() == {"error": LISTENER_KEY_REFUSED}
+    without = listener.post(**named)
+    assert without.status_code == 401 and LISTENER_KEY_REFUSED not in without.text
+
+
+@key
+@pytest.mark.parametrize("value", ["", "short", "k" * 257, "k" * 40 + " ", "ü" * 40])
+def test_an_unusable_key_refuses_the_start_without_showing_it(
+    start: Start, value: str
+) -> None:
+    with pytest.raises(RuntimeError, match=LISTENER_KEY_INVALID) as refused:
+        start(**{LISTENER_KEY_SETTING: value})
+    assert not value or value not in str(refused.value)
+
+
+@key
+def test_the_key_is_read_once_and_counts_for_the_whole_process(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("scion_sdk.mcp.listener_key._taken", [])
+    assert take_listener_key() is None
+    monkeypatch.setenv(LISTENER_KEY_SETTING, KEY)
+    taken = take_listener_key()
+    assert taken is not None and KEY.encode() not in taken
+    assert LISTENER_KEY_SETTING not in os.environ
+    assert take_listener_key() == taken
+
+
+@key
+def test_a_server_on_stdio_ignores_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(LISTENER_KEY_SETTING, "short")
+    args, _, _ = create_mcp_server("demo", version="1", command_args=[])
+    assert args.transport == "stdio"

@@ -151,6 +151,8 @@
   loopback address, a browser origin that is not listed gets 403; an exposed listener without that list warns, and
   release 0.19.0 will refuse there too. A proxy has to be in `MCP_TRUSTED_PROXY_CIDRS`. `/health`
   answers every Host. A certificate that does not fit its key refuses the start (SCION-CONNECTOR-CONTROL-R025.3.1).
+- A host can demand a key of everybody who calls the connector that it started: `MCP_LISTENER_KEY` in the environment,
+  `X-Scion-Listener-Key` in each request (SCION-CONNECTOR-CONTROL-R025.3.2).
 - A confirmation answer counts once. The question carries a random one-use value, and the digest of
   the action and its arguments stays in the serving process. A connector that restarts, or a replica
   that did not ask, asks again (SCION-CONNECTOR-CONTROL-R026.1).

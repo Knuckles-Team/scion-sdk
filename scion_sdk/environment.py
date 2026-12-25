@@ -252,6 +252,7 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("MCP_FLEET_REGISTRATION_TTL_SECS", "int", ("scion_sdk.mcp.registry",)),
     ("MCP_GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS", "int", ("scion_sdk.mcp.parser",)),
     ("MCP_KEEPALIVE_TIMEOUT_SECONDS", "int", ("scion_sdk.mcp.parser",)),
+    ("MCP_LISTENER_KEY", "str", ("scion_sdk.mcp.listener_key",)),
     ("MCP_LISTEN_BACKLOG", "int", ("scion_sdk.mcp.parser",)),
     ("MCP_MAX_CONNECTIONS", "int", ("scion_sdk.mcp.parser",)),
     ("MCP_MAX_REQUEST_BYTES", "int", ("scion_sdk.mcp.parser",)),
@@ -409,7 +410,7 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
 )
 
-_SENSITIVE = frozenset({"ARD_SIGNING_PRIVATE_KEY"})
+_SENSITIVE = frozenset({"ARD_SIGNING_PRIVATE_KEY", "MCP_LISTENER_KEY"})
 _PACKAGE_ROOT = Path(__file__).resolve().parent
 _KIND = {"str": "string", "int": "int", "bool": "bool"}
 

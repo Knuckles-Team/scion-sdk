@@ -94,6 +94,27 @@ validated before the listener starts.
 
 Invalid values refuse startup; they never fall back to an unbounded listener.
 
+### The key of the host
+
+A host that starts a connector on a local port can demand that nobody else on the
+machine calls it. It makes a key for each start and hands it over in the environment
+variable `MCP_LISTENER_KEY` (32 to 256 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`).
+Each request then needs the key in the header `X-Scion-Listener-Key`; without it, or
+with another one, the answer is 401 `LISTENER_KEY_REFUSED`. A value in another form
+refuses the start with `LISTENER_KEY_INVALID`. There is no command line option.
+
+- `/health` needs no key. It tells only `status` and, for recorded answers,
+  `fixture_mode`. Every other path needs it, `/ready` too.
+- The connector reads the key once and removes it from its environment, so its tools
+  and the processes that it starts do not get it. It is never logged.
+- It changes no identity: `Authorization`, scopes, confirmation and approval work as
+  without it. Host and Origin are checked first.
+- Without the variable nothing changes. `stdio` has no listener and needs none.
+- It stops other users and closed sandboxes on the machine. It does not stop a process
+  of the same user, which can read the environment or the memory of the connector.
+
+The names are public in `scion_sdk.mcp.listener_key`.
+
 ## Authentication
 
 | `--auth-type` | Needs |
