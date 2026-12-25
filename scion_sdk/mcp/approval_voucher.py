@@ -109,8 +109,11 @@ class _Held(NamedTuple):
 
 _lock = threading.Lock()
 _held: list[_Held] = []
-#: Nonce to the time from which its voucher is refused as expired anyway.
+#: Nonce to the time of issue of its voucher.
 _nonces: dict[str, datetime] = {}
+#: The latest issue among the forgotten nonces. Nothing from before it is accepted, so a
+#: clock that is set back does not revive a used voucher.
+_forgotten: list[datetime] = []
 
 
 def _take_voucher_key() -> bool:
@@ -216,16 +219,24 @@ def _require_in_time(voucher: ApprovalVoucher, since: datetime, now: datetime) -
 
 
 def _spend(voucher: ApprovalVoucher, now: datetime) -> None:
-    """Remember the nonce until its voucher is expired; a full memory refuses."""
+    """Remember the nonce until no voucher of that age counts; a full memory refuses.
+
+    The longest lifetime decides, not the one of this voucher: whatever was issued
+    before a forgotten one is over as well.
+    """
+    over = now - timedelta(seconds=MAX_VOUCHER_SECONDS) - _TOLERANCE
     with _lock:
-        for nonce, end in list(_nonces.items()):
-            if end <= now:
+        for nonce, issued in list(_nonces.items()):
+            if issued <= over:
                 del _nonces[nonce]
+                _forgotten[:] = [max([issued, *_forgotten])]
         if voucher.nonce in _nonces:
             raise _refused("used")
+        if _forgotten and voucher.issued_at <= _forgotten[0]:
+            raise _refused("expired")
         if len(_nonces) >= _MAX_NONCES:
             raise _refused("memory_full")
-        _nonces[voucher.nonce] = voucher.expires_at + _TOLERANCE
+        _nonces[voucher.nonce] = voucher.issued_at
 
 
 def check_voucher(

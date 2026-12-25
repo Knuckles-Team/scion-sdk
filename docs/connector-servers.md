@@ -154,12 +154,16 @@ meta = {VOUCHER_META_KEY: issue_voucher(key, connector="demo-mcp", tool=tool, ..
 - A tool that asks the person again still asks. A voucher answers that question as little
   as an issuer's approval does; `confirm=true` in the approved arguments does. The answer
   continues the accepted call once, also after the lifetime of the voucher.
-- No tool and no upstream gets the voucher, and it is never logged.
+- A tool gets the voucher neither as an argument nor in its request `_meta`. No upstream
+  gets it, and it is never logged. The raw body of the HTTP request and private fields of
+  the server library still hold it; it is used up before the tool runs.
 
-Who has the key can approve every call of this connector. Each copy of a connector behind
-one address remembers only its own vouchers, so somebody who copies a voucher could use
-it once with each copy while it lives. A connector on another host needs a correct clock; 5 seconds of
-difference are allowed.
+Who has the key can approve every call of this connector. The tenant and the actor are
+signed, but not compared with the caller: whoever holds an unused voucher can spend it
+within its time, on that one call and without any further right. Each copy of a
+connector behind one address remembers only its own vouchers, so somebody who copies a
+voucher could use it once with each copy while it lives. A connector on another host
+needs a correct clock; 5 seconds of difference are allowed.
 
 ## Authentication
 

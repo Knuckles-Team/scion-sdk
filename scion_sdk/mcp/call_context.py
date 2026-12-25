@@ -858,6 +858,14 @@ async def _refuse_unknown(context: MiddlewareContext[Any]) -> Any:
     raise unknown_tool(context.message.name)
 
 
+def _accepted_approval(meta: dict[str, Any]) -> str | None:
+    """The id of the approval that admitted the call; nobody checks one on a read."""
+    voucher = meta.get(VOUCHER_META_KEY)
+    if voucher is not None:
+        return _voucher_approval_id(voucher)
+    return approval_id_of(meta.get(APPROVAL_META_KEY))
+
+
 def _receipt_body(
     state: _CallState,
     tool: str,
@@ -886,8 +894,7 @@ def _receipt_body(
         "last_sequence": result.last_sequence,
         "terminal_reason": reason,
         "state": result.state,
-        "approval_ref": _voucher_approval_id(meta.get(VOUCHER_META_KEY))
-        or approval_id_of(meta.get(APPROVAL_META_KEY)),
+        "approval_ref": _accepted_approval(meta) if state.approver else None,
         "effect_receipt_ref": result.effect_receipt_ref,
         "counters": dict(state.counters),
     }

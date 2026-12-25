@@ -19,7 +19,7 @@ from fastmcp.client.transports import StdioTransport
 from mcp.shared.exceptions import MCPError
 
 from scion_sdk.mcp import approval_voucher
-from scion_sdk.mcp.approval import ApprovalRefused, ApprovalVerdict
+from scion_sdk.mcp.approval import ApprovalProof, ApprovalRefused, ApprovalVerdict
 from scion_sdk.mcp.approval_voucher import (
     MAX_VOUCHER_SECONDS,
     VOUCHER_KEY_INVALID,
@@ -55,6 +55,10 @@ def drop(name: str, ctx: Context, force: bool = False) -> str:
     "Drop one."
     note(f"drop {name}")
     return repr((ctx.request_context.meta, "CONNECTOR_APPROVAL_VOUCHER_KEY" in os.environ))
+@mcp.tool(annotations={"readOnlyHint": True})
+def look() -> str:
+    "Look."
+    return "seen"
 @mcp.tool(annotations={"destructiveHint": True})
 def wipe(name: str) -> str:
     "Wipe one."
@@ -238,6 +242,28 @@ async def test_without_a_key_no_voucher_counts_and_an_issuer_is_not_asked_instea
     assert served.done() == []
 
 
+async def test_a_receipt_names_only_an_approval_that_was_accepted(serve: Start) -> None:
+    served = serve()
+    unproven = ApprovalProof(
+        approval_id="mine",
+        tenant="home",
+        connector="demo",
+        tool="look",
+        digest="0" * 64,
+        caller="mallory",
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+        evidence="none",
+    )
+    async with _connected(served) as client:
+        for forged in (
+            {VOUCHER_META_KEY: _voucher("w" * 40, tool="look")},
+            {APPROVAL_META_KEY: unproven.model_dump_json()},
+        ):
+            answer = await client.call_tool("look", {}, meta=forged)
+            assert answer.meta is not None
+            assert answer.meta["scion/receipt"]["approval_ref"] is None
+
+
 async def test_the_host_may_know_the_connector_under_another_name(serve: Start) -> None:
     served = serve(CONNECTOR_APPROVAL_CONNECTOR="demo-two")
     async with _connected(served) as client:
@@ -322,6 +348,7 @@ def held(monkeypatch: pytest.MonkeyPatch) -> datetime:
     own = approval_voucher._Held(KEY.encode(), "", since)
     monkeypatch.setattr(approval_voucher, "_held", [own])
     monkeypatch.setattr(approval_voucher, "_nonces", {})
+    monkeypatch.setattr(approval_voucher, "_forgotten", [])
     return now
 
 
@@ -363,8 +390,26 @@ def test_a_full_memory_refuses_until_an_entry_is_over(
     assert _check(first, held) == _check(_voucher(now=held), held) == "ann"
     assert _check(_voucher(now=held), held) == "approval_voucher_memory_full"
     assert _check(first, held) == "approval_voucher_used"
-    later = held + timedelta(seconds=36)
+    # A shorter lifetime does not end the memory: an older voucher may still arrive.
+    soon = held + timedelta(seconds=64)
+    assert _check(_voucher(now=soon), soon) == "approval_voucher_memory_full"
+    later = held + timedelta(seconds=65)
     assert _check(_voucher(now=later), later) == "ann"
+
+
+def test_a_clock_that_is_set_back_does_not_revive_a_used_voucher(
+    held: datetime,
+) -> None:
+    used = _voucher(now=held)
+    assert _check(used, held) == "ann"
+    later = held + timedelta(minutes=10)
+    assert _check(_voucher(now=later), later) == "ann"
+    assert used not in approval_voucher._nonces
+    assert len(approval_voucher._nonces) == 1
+    assert _check(used, held) == "approval_voucher_expired"
+    # A new one counts, also while the clock is still behind the last use.
+    fresh = held + timedelta(seconds=1)
+    assert _check(_voucher(now=fresh), fresh) == "ann"
 
 
 def test_a_held_call_continues_once_after_the_time_of_its_voucher(

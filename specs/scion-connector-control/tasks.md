@@ -723,6 +723,10 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_approval_voucher.py -q`.
 - [x] T523 [US1] SCION-CONNECTOR-CONTROL-R932.2 Each tool of the fixture fleet states its effect.
   - Accept: `pytest tests/test_fixture_fleet.py -q`.
+- [ ] T524 [US1] SCION-CONNECTOR-CONTROL-R986.2 A call that is no valid text says so.
+  - Accept: `pytest tests/test_approval_voucher.py -q`.
+- [ ] T525 [US1] SCION-CONNECTOR-CONTROL-R986.3 An approved call counts once as a background task and with several copies of a connector.
+  - Accept: `pytest tests/test_approval_voucher.py -q`.
 - [ ] T521 [US1] SCION-CONNECTOR-CONTROL-R025.3.3 An exposed listener refuses a browser origin that nobody listed.
   - Files: `scion_sdk/mcp/bounded_server.py`, `tests/test_listener.py`.
   - Outcome: The listener must answer 403.
