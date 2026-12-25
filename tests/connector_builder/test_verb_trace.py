@@ -1027,3 +1027,34 @@ class Renaming:
 def test_the_class_of_a_caught_error_sends_nothing() -> None:
     trace = followed_verbs(Renaming.show, Renaming)
     assert proposed_verb(trace) == "GET" and not trace.unresolved
+
+
+class Open:
+    """Operations whose caller can name headers or options of the request."""
+
+    def __init__(self) -> None:
+        self._http = httpx.Client()
+
+    def given_headers(self, headers: dict[str, str]) -> Any:
+        return self._http.get("/a", headers=headers)
+
+    def merged_headers(self, extra: dict[str, str]) -> Any:
+        sent = {"Accept": "text/plain", **extra}
+        return self._http.get("/a", headers=sent)
+
+    def open_options(self, **options: Any) -> Any:
+        return self._http.get("/a", **options)
+
+    def fixed_header(self, space: str, **query: Any) -> Any:
+        return self._http.get("/a", headers={"X-Space": space}, params=query)
+
+
+@pytest.mark.parametrize("name", ["given_headers", "merged_headers", "open_options"])
+def test_a_request_that_its_caller_can_change_is_no_read(name: str) -> None:
+    answer = traced(Open, name)
+    assert proposed_verb(answer) is None
+    assert [each.code for each in answer.unresolved] == ["CALLER_OPTIONS"]
+
+
+def test_a_value_in_a_named_header_or_query_changes_no_verb() -> None:
+    assert verb_of(Open, "fixed_header") == "GET"

@@ -21,7 +21,7 @@ import sys
 import textwrap
 import typing
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from functools import cache, cached_property, lru_cache
@@ -346,6 +346,66 @@ def _definition(function: Any) -> tuple[_Function, int] | None:
     return None
 
 
+def _names_given(node: ast.expr, given: Collection[str]) -> bool:
+    """Whether the keys of this mapping can come from one of ``given``."""
+    if isinstance(node, ast.Name):
+        return node.id in given
+    if isinstance(node, ast.Dict):
+        return any(
+            _names_given(value if key is None else key, given)
+            for key, value in zip(node.keys, node.values, strict=True)
+        )
+    if isinstance(node, ast.BinOp):
+        parts: list[ast.expr] = [node.left, node.right]
+    elif isinstance(node, ast.BoolOp):
+        parts = node.values
+    elif isinstance(node, ast.IfExp):
+        parts = [node.body, node.orelse]
+    elif isinstance(node, ast.Call):
+        spread = [each.value for each in node.keywords if each.arg is None]
+        parts = [*node.args, *spread]
+    else:
+        return False
+    return any(_names_given(each, given) for each in parts)
+
+
+def _open_requests(function: Any) -> list[tuple[int, str]]:
+    """Calls that hand on headers or options which the caller of the operation names.
+
+    A header can name another HTTP method, and an open keyword argument can be such
+    headers or the method itself, so the stated verb does not hold for every call.
+    """
+    found = _definition(function)
+    if found is None:
+        return []
+    node, start = found
+    arguments = node.args
+    named = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+    given = {each.arg for each in named}
+    options = {arguments.kwarg.arg} if arguments.kwarg else set()
+    for _ in range(_MAX_ROUNDS):
+        for each in ast.walk(node):
+            if isinstance(each, ast.Assign):
+                kept = [t.id for t in each.targets if isinstance(t, ast.Name)]
+                if _names_given(each.value, given):
+                    given.update(kept)
+                if _names_given(each.value, options):
+                    options.update(kept)
+    open_calls = []
+    for each in ast.walk(node):
+        if not isinstance(each, ast.Call) or not isinstance(each.func, ast.Attribute):
+            continue
+        for keyword in each.keywords:
+            spread = keyword.arg is None and _names_given(keyword.value, options)
+            headers = keyword.arg == "headers" and _names_given(
+                keyword.value, given | options
+            )
+            if spread or headers:
+                shown = f"{ast.unparse(each.func)}({ast.unparse(keyword)})"
+                open_calls.append((start + each.lineno - 1, shown[:80]))
+    return open_calls
+
+
 def _base(node: ast.expr) -> ast.expr:
     """The object an item is taken from: ``self.pool`` in ``self.pool["a"]``."""
     while isinstance(node, ast.Subscript):
@@ -448,6 +508,10 @@ class _Tracer:
             if code == "TRACE_FAILED":
                 where = (*where[:2], f"{where[2]}: {type(error).__name__}")
             answer = _Result(unresolved=[Unresolved(code, *where)])
+        for line, call in _open_requests(function):
+            answer.unresolved.append(
+                Unresolved("CALLER_OPTIONS", _file(function), line, call)
+            )
         self._answers[function] = answer
         return answer
 
