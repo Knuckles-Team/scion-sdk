@@ -245,3 +245,29 @@ def test_a_tool_declares_secret_fields_by_name_or_schema() -> None:
     )
     assert declared_secret_fields(tool) == ("token", "key")
     assert set(schema_properties(schema)) == {"key"} and schema_properties(None) == {}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7")
+def test_the_value_of_a_secret_option_is_removed_from_a_command() -> None:
+    """A process or a job answers with its command, as a list or as one text."""
+    shown = sanitize_tool_response(
+        {
+            "args": ["--password", "hunter2x", "--db-token", "ab", "--user", "me"],
+            "command": ["sh", "-c", "run --api-key k3y-value --port 80"],
+            "flag": ["--token", "--verbose"],
+            "help": "use --token to sign in, or --password <value>",
+        }
+    )
+    assert shown == {
+        "args": [
+            "--password",
+            "[REDACTED_SECRET]",
+            "--db-token",
+            "[REDACTED_SECRET]",
+            "--user",
+            "me",
+        ],
+        "command": ["sh", "-c", "run --api-key [REDACTED_SECRET] --port 80"],
+        "flag": ["--token", "--verbose"],
+        "help": "use --token to sign in, or --password <value>",
+    }

@@ -887,3 +887,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T516 [US1] SCION-CONNECTOR-CONTROL-R780.16 Read the trusted authorities once for all MCP sessions of a process.
 - [x] T531 [US1] SCION-CONNECTOR-CONTROL-R780.17 Take the HTTP client of the caller for an MCP session.
 - [x] T517 [US1] SCION-CONNECTOR-CONTROL-R939.1 Refuse a retired ontology address when the release builds the pack.
+- [ ] T560 [US1] SCION-CONNECTOR-CONTROL-R984.1 Every answer has a bound, and a read says how to ask for less.
+- [ ] T561 [US1] SCION-CONNECTOR-CONTROL-R940.1 A public service answers without a setting.

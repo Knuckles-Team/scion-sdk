@@ -19,6 +19,7 @@ from scion_sdk.auth.declare import (
     Bearer,
     ClientCredentials,
     ManagedClient,
+    NoAuth,
     RefreshToken,
     SessionLogin,
     client_factory,
@@ -422,6 +423,35 @@ def test_client_factory_builds_once_and_closes(monkeypatch: pytest.MonkeyPatch) 
         )
         assert get_client() is get_client()
         get_client.close()  # type: ignore[attr-defined]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R940.1")
+def test_a_public_address_is_used_until_the_setting_overrides_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def base() -> str:
+        get_client = client_factory(
+            url_env="DEMO_URL",
+            auth=NoAuth(),
+            tls="demo",
+            default_url="https://api.example.org/v1/",
+        )
+        try:
+            return str(get_client().base_url)
+        finally:
+            get_client.close()  # type: ignore[attr-defined]
+
+    monkeypatch.delenv("DEMO_URL", raising=False)
+    assert base() == "https://api.example.org/v1/"
+    monkeypatch.setenv("DEMO_URL", "https://mirror.example.org")
+    assert base() == "https://mirror.example.org"
+    with pytest.raises(AuthConfigurationError, match="not https"):
+        client_factory(
+            url_env="DEMO_URL",
+            auth=NoAuth(),
+            tls="demo",
+            default_url="http://api.example.org",
+        )
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R028.4")

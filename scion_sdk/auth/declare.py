@@ -411,6 +411,7 @@ def client_factory(
     delegation: bool = False,
     allow_plaintext_env: str = "",
     headers: Mapping[str, str] | None = None,
+    default_url: str = "",
 ) -> Callable[[], httpx.Client]:
     """A ``get_client()`` that builds the declared client once and reuses it.
 
@@ -420,17 +421,22 @@ def client_factory(
     timeout is ``TIMEOUT``). A connector never reads a failed reply as data
     (SCION-CONNECTOR-CONTROL-R940).
 
-    Raises (when called):
-        AuthConfigurationError: ``url_env`` is not set or the declaration is
-            incomplete.
+    ``default_url`` is the address of a public service. It is used while
+    ``url_env`` is not set, so the connector answers without a setting.
+
+    Raises:
+        AuthConfigurationError: ``default_url`` is not an https address; when
+            called, no address is set or the declaration is incomplete.
     """
+    if default_url and not default_url.startswith("https://"):
+        raise AuthConfigurationError(f"the default address of {url_env} is not https")
     lock = threading.Lock()
     holder: list[ManagedClient] = []
 
     def get_client() -> httpx.Client:
         with lock:
             if not holder:
-                url = setting(url_env, "")
+                url = setting(url_env, "") or default_url
                 if not isinstance(url, str) or not url:
                     raise AuthConfigurationError(f"{url_env} is not set")
                 plaintext = (

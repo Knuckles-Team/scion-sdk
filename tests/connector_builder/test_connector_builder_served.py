@@ -132,6 +132,48 @@ def test_every_answer_of_a_sent_write_is_a_result(generated, reply, expected):
     assert len(calls) == 1
 
 
+# spec: SCION-CONNECTOR-BUILDER-R052.1
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R052.1")
+@pytest.mark.parametrize(
+    "body,kind",
+    [
+        ("<html>sign in</html>", "text/html; charset=utf-8"),
+        ("<eSearchResult/>", "text/xml"),
+        ("<page/>", None),
+        ("{cut off", "application/json"),
+    ],
+)
+def test_a_read_that_is_no_json_names_the_type_it_received(generated, body, kind):
+    """A page or a markup document is never served as the data that was asked for."""
+    client, calls, replies = generated
+    headers = {"content-type": kind} if kind else {}
+    replies.append(httpx.Response(200, content=body.encode(), headers=headers))
+    with pytest.raises(RefusalError) as refused:
+        client.list_items()
+    assert refused.value.reason == "UNREADABLE_ANSWER"
+    named = kind.partition(";")[0] if kind else "no content type"
+    assert named in str(refused.value)
+    assert body not in str(refused.value)
+    assert calls[-1].headers["accept"].startswith("application/json")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R052.1")
+def test_a_sent_write_and_a_plain_text_are_no_unreadable_answer(generated):
+    client, _, replies = generated
+    page = {"content": b"<html>ok</html>", "headers": {"content-type": "text/html"}}
+    replies += [httpx.Response(200, **page), httpx.Response(200, text="4.2.0")]
+    assert client.add_item(name="x") == {"result": "<html>ok</html>"}
+    assert client.list_items() == {"result": "4.2.0"}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R052.1")
+def test_an_address_that_is_gone_is_named_with_its_status(generated):
+    client, _, replies = generated
+    replies.append(httpx.Response(410))
+    with pytest.raises(RefusalError, match="answered 410"):
+        client.list_items()
+
+
 # spec: SCION-CONNECTOR-BUILDER-R053
 @pytest.mark.spec("SCION-CONNECTOR-BUILDER-R053")
 @pytest.mark.parametrize(

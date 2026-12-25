@@ -4,6 +4,10 @@
 
 ### Changed
 
+- A read of a generated connector that is answered with a web page or a markup document refuses with `UNREADABLE_ANSWER` and names the content type. It was returned as data.
+- The answer of a tool holds at most 3 MiB. A read over the bound names the arguments that ask for less. `Connector(max_answer_bytes=...)` lowers the bound.
+- `client_factory(default_url=...)` gives a public service its address, so its connector answers without a setting.
+- The secret filter removes the value of a command-line option with a secret name.
 - `scion_sdk.tool_labels`, the `tools` artifact kind and the `scion-connector` command line load without the `mcp`
   extra (SCION-CONNECTOR-CONTROL-R014.17).
 - The refusal of a tool that states no effect says `because` `unstated` (SCION-CONNECTOR-CONTROL-R994).

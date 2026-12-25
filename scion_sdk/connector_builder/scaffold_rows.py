@@ -328,6 +328,7 @@ def brief_rows(
             "UPSTREAM_UNAVAILABLE",
             "RATE_LIMITED",
             "TIMEOUT",
+            "UNREADABLE_ANSWER",
         )
         if cli_section:
             codes += ("CLI_NOT_FOUND",) + (("REPORT_INVALID",) if reported else ())

@@ -738,6 +738,7 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
         "UPSTREAM_UNAVAILABLE",
         "RATE_LIMITED",
         "TIMEOUT",
+        "UNREADABLE_ANSWER",
     ]
     assert rest["ndbc_list_stations"] == [
         "INVALID_ARGUMENT",
@@ -745,6 +746,7 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
         "UPSTREAM_UNAVAILABLE",
         "RATE_LIMITED",
         "TIMEOUT",
+        "UNREADABLE_ANSWER",
     ]
     authed = [
         "AUTH_FAILED",
@@ -754,6 +756,7 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
         "UPSTREAM_UNAVAILABLE",
         "RATE_LIMITED",
         "TIMEOUT",
+        "UNREADABLE_ANSWER",
     ]
     assert rest["ncei_get_event"] == authed
     assert rest["ncei_delete_event"] == authed
@@ -781,6 +784,7 @@ def test_every_contract_step_declares_the_refusals_its_call_can_produce(tmp_path
         "CONFLICT",
     ):
         assert f'"{code}"' in client
+    assert "return answer_object(response, read=read)" in client
     # The CLI client produces its codes: the argument guard, the executable check and the bound.
     cli_client = cli_tree["ngspice_batch_connector/api/api_client_operations.py"]
     assert "def _require_argument(" in cli_client
@@ -1312,7 +1316,7 @@ def _answered(client_source, verb, status, headers):
     module: dict = {}
     exec(compile(client_source, "api_client_operations", "exec"), module)
 
-    def call():
+    def call(**_):
         return httpx.Response(status, headers=headers, text="<html>")
 
     call.__name__ = verb

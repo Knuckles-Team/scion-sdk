@@ -12,6 +12,7 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 from scion_sdk.connector_hooks import (
+    MAX_ANSWER_BYTES,
     InlineTool,
     ReadinessProbe,
     Registration,
@@ -75,6 +76,8 @@ class Connector:
         ingest_contract: The accepted ingest contract the connector's
             artifact lineage records under; exchange lineage refuses at
             startup without it.
+        max_answer_bytes: The longest answer of one tool call. A read over it
+            is refused and names the arguments that ask for less.
     """
 
     instructions: str = ""
@@ -97,6 +100,7 @@ class Connector:
     content_root: str | None = None
     upstreams: tuple[UpstreamDecl, ...] = ()
     ingest_contract: ContractSource | None = None
+    max_answer_bytes: int = MAX_ANSWER_BYTES
 
     def __post_init__(self) -> None:
         if (self.api is None) != (self.get_client is None):
@@ -107,6 +111,8 @@ class Connector:
             raise ValueError("action_prefixes name tools of action_tools")
         if self.content_root is not None:
             content_subdir(self.content_root)
+        if not 1024 <= self.max_answer_bytes <= MAX_ANSWER_BYTES:
+            raise ValueError(f"max_answer_bytes is 1024 to {MAX_ANSWER_BYTES}")
         if self.upstreams:
             from scion_sdk.mcp.upstreams.model import UpstreamDecl
 

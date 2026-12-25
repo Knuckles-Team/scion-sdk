@@ -95,7 +95,6 @@ from .scaffold_standard import (
 from .scaffold_surface import (
     HOSTILE_VALUES,
     LINE_LIMIT,
-    RESULT_HELPER,
     _clean,
     _field,
     _method,
@@ -168,11 +167,12 @@ _TEST_BASE = "https://provider.invalid"
 _REST_REFUSAL_WHEN = {
     "AUTH_FAILED": "the upstream refused the credential",
     "INVALID_ARGUMENT": "the upstream refused the arguments",
-    "NOT_FOUND": "no record has the id",
+    "NOT_FOUND": "the upstream has no such record or address",
     "CONFLICT": "the request conflicts with the current state",
     "RATE_LIMITED": "the upstream rate limited the call",
     "TIMEOUT": "the call exceeded its bound",
     "UPSTREAM_UNAVAILABLE": "the upstream is unreachable",
+    "UNREADABLE_ANSWER": "the answer is not JSON",
 }
 #: The refusal "when" texts the CLI vector contracts and the generated client share.
 _CLI_REFUSAL_WHEN = {
@@ -1407,7 +1407,6 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
             for module, used in (
                 ("csv", csv_used),
                 ("io", csv_used),
-                ("json", True),
                 ("re", csv_used and header_used),
             )
             if used
@@ -1417,6 +1416,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         "",
         "import httpx",
         "from scion_sdk.exceptions import RefusalError",
+        "from scion_sdk.http.answers import ACCEPT_JSON, answer_object",
         "from scion_sdk.http.errors import HttpProblemError",
         *(["from scion_sdk.http.paths import build_path"] if guarded else []),
     ]
@@ -1430,17 +1430,18 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         "    return {key: value for key, value in values.items() if value is not None}",
         "",
         "",
-        *RESULT_HELPER,
-        "",
-        "",
         *_decoders(csv_used, text_used, header_used),
         *_REDIRECT_PLACE,
         "def _send(call: Any, *args: Any, decode: Any = None, **kwargs: Any) -> dict[str, Any]:"
         if decoded
         else "def _send(call: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:",
         '    """One request: transport failures and error replies become the typed refusals."""',
+        '    read = call.__name__ in ("get", "head")',
+        *(['    accept = ACCEPT_JSON if decode is None else "*/*"'] if decoded else []),
         "    try:",
-        "        response = call(*args, **kwargs)",
+        '        response = call(*args, headers={"Accept": accept}, **kwargs)'
+        if decoded
+        else '        response = call(*args, headers={"Accept": ACCEPT_JSON}, **kwargs)',
         "        status = response.status_code",
         "    except httpx.TimeoutException:",
     ]
@@ -1485,7 +1486,7 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
     parts += [
         "    if response is not None and 300 <= status < 400 and status != 304:",
         "        place = _redirect_place(response)",
-        '        if call.__name__ not in ("get", "head") and status < 307:',
+        "        if not read and status < 307:",
         "            return {",
         '                "status": status,',
         '                "redirected_to": place,',
@@ -1496,26 +1497,29 @@ def _rest_api_client(n: dict[str, str], upstreams: list[_Upstream]) -> str:
         '            f"the upstream redirected ({status}) to {place}; not followed",',
         "        )",
     ]
-    parts += ["    if response is None or status >= 400:"]
-    parts += _raise_refusal(
-        "        ",
-        "UPSTREAM_UNAVAILABLE",
-        _REST_REFUSAL_WHEN["UPSTREAM_UNAVAILABLE"],
-    )
+    parts += [
+        "    if response is None or status >= 400:",
+        "        raise RefusalError(",
+        '            "UPSTREAM_UNAVAILABLE",',
+        '            f"the upstream answered {status}"',
+        "            if status",
+        '            else "the upstream is unreachable",',
+        "        )",
+    ]
     parts += (
         [
             "    if decode is None:",
-            "        return _result(response)",
+            "        return answer_object(response, read=read)",
             "    try:",
             "        return decode(response)",
             "    except Exception:",
             "        # A sent write never fails on the shape of its answer.",
-            '        if call.__name__ in ("get", "head"):',
+            "        if read:",
             "            raise",
-            "        return _result(response)",
+            "        return answer_object(response, read=False)",
         ]
         if decoded
-        else ["    return _result(response)"]
+        else ["    return answer_object(response, read=read)"]
     )
     parts += _guard_helpers(ranged, "enum" in guards, "bbox_max_area" in guards)
     if guarded:
@@ -2100,6 +2104,7 @@ def _rest_refusals(upstream: _Upstream, operation: Operation) -> list[tuple[str,
         ("UPSTREAM_UNAVAILABLE", _REST_REFUSAL_WHEN["UPSTREAM_UNAVAILABLE"]),
         ("RATE_LIMITED", _REST_REFUSAL_WHEN["RATE_LIMITED"]),
         ("TIMEOUT", _REST_REFUSAL_WHEN["TIMEOUT"]),
+        ("UNREADABLE_ANSWER", _REST_REFUSAL_WHEN["UNREADABLE_ANSWER"]),
     ]
     return pairs
 

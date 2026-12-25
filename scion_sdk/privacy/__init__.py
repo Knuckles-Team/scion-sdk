@@ -30,6 +30,7 @@ from scion_sdk.privacy_rules import (
     field_redaction,
     holds_secret,
     infrastructure_value_field,
+    is_secret_field,
     runtime_deny_terms,
     usable_terms,
 )
@@ -46,6 +47,13 @@ __all__ = [
 
 #: Patterns for addresses; an infrastructure URL keeps its host address.
 _ADDRESS_PATTERNS = frozenset({"ipv4"})
+#: A command-line option that stands alone, so its value is the next entry.
+_OPTION = re.compile(r"--?([A-Za-z][\w-]*)")
+#: The same in one text. A value of letters only is a word of a sentence or a
+#: placeholder, as in "use --token to sign in".
+_OPTION_IN_TEXT = re.compile(
+    r"((?<!\S)--?([A-Za-z][\w-]*)[ \t]+)(?![-<$\[{*])(?![A-Za-z]+(?:\s|$))\S+"
+)
 
 
 @dataclass(frozen=True)
@@ -195,10 +203,11 @@ def sanitize_tool_response(value: Any) -> Any:
     they are usually the cause the caller needs (SCION-CONNECTOR-CONTROL-R025.7).
     Removed: values under secret-named fields (``password``, ``token``,
     ``api_key``, ...), scheme credentials (``Bearer ...``), credentials embedded
-    in URLs, well-known token shapes and ``key=value`` secret assignments.
+    in URLs, well-known token shapes, ``key=value`` secret assignments and the
+    value of a command-line option with a secret name.
     """
     if isinstance(value, str):
-        return redact_text(value)
+        return _OPTION_IN_TEXT.sub(_masked_option, redact_text(value))
     if isinstance(value, dict):
         return {
             key: "[REDACTED_SECRET]"
@@ -207,5 +216,25 @@ def sanitize_tool_response(value: Any) -> Any:
             for key, item in value.items()
         }
     if isinstance(value, list | tuple):
-        return [sanitize_tool_response(item) for item in value]
+        # An argument list names the secret in the entry before the value.
+        named = [False, *(_names_secret(item) for item in value)]
+        return [
+            "[REDACTED_SECRET]"
+            if after and isinstance(item, str) and not item.startswith("-")
+            else sanitize_tool_response(item)
+            for after, item in zip(named, value, strict=False)
+        ]
     return value
+
+
+def _names_secret(item: Any) -> bool:
+    """Whether a command-line entry is an option whose value is a secret."""
+    option = _OPTION.fullmatch(item) if isinstance(item, str) else None
+    return option is not None and is_secret_field(field_name(option[1]))
+
+
+def _masked_option(found: re.Match[str]) -> str:
+    """One ``--option value`` of a command line without the value of a secret."""
+    if not is_secret_field(field_name(found[2])):
+        return found[0]
+    return f"{found[1]}[REDACTED_SECRET]"

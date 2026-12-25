@@ -109,7 +109,7 @@ def build_server(
         mcp.add_middleware(middleware)
     from scion_sdk.mcp.secret_redaction import install as install_secret_redaction
 
-    install_secret_redaction(mcp)
+    install_secret_redaction(mcp, max_answer_bytes=connector.max_answer_bytes)
     from scion_sdk.mcp.content import finish_seed
     from scion_sdk.mcp.declared_effects import check_money_tools
 

@@ -22,6 +22,7 @@ from fastmcp.tools import InputRequiredToolResult, ToolResult
 from mcp import types as mt
 from pydantic import Field, PlainSerializer
 
+from scion_sdk.connector_hooks import MAX_ANSWER_BYTES
 from scion_sdk.mcp.call_context import _refusal_of
 from scion_sdk.mcp.dispatch_lookup import dispatched_tool
 from scion_sdk.mcp.secret_arguments import (
@@ -55,6 +56,37 @@ REDACTED = "[REDACTED_SECRET]"
 VENDOR_OUTPUT_META_KEY = "scion/output"
 #: Longest answer of such a tool, in bytes, measured after secret filtering.
 _VENDOR_LIMIT = 1024 * 1024
+#: Words of an argument that makes an answer shorter.
+_ASKS_FOR_LESS = frozenset(
+    [
+        "columns",
+        "count",
+        "cursor",
+        "end",
+        "fields",
+        "filter",
+        "first",
+        "from",
+        "last",
+        "limit",
+        "max",
+        "maximum",
+        "offset",
+        "page",
+        "query",
+        "rows",
+        "select",
+        "since",
+        "size",
+        "skip",
+        "start",
+        "take",
+        "to",
+        "top",
+        "until",
+        "where",
+    ]
+)
 _logger = logging.getLogger("scion_sdk.mcp.tool_call")
 
 type SecretBearing[T] = Annotated[
@@ -112,7 +144,13 @@ def _keep(value: Any, fields: tuple[str, ...]) -> Any:
 
 
 class SecretRedactionMiddleware(Middleware):
-    """Redacts every served tool result and error; a connector cannot opt out."""
+    """Redacts every served tool result and error; a connector cannot opt out.
+
+    It also bounds each answer, because it holds the form that is sent.
+    """
+
+    def __init__(self, max_answer_bytes: int = MAX_ANSWER_BYTES) -> None:
+        self._limit = max_answer_bytes
 
     async def on_call_tool(
         self,
@@ -171,8 +209,10 @@ class SecretRedactionMiddleware(Middleware):
             else block
             for block in result.content
         ]
-        if meta.get(VENDOR_OUTPUT_META_KEY) == "vendor" and not result.is_error:
-            clean = _bounded(content, structured, fields)
+        if not result.is_error:
+            vendor = meta.get(VENDOR_OUTPUT_META_KEY) == "vendor"
+            limit = min(self._limit, _VENDOR_LIMIT) if vendor else self._limit
+            clean = _bounded(content, structured, fields, limit, tool)
             if clean is not None:
                 _logger.info(
                     "tool_call",
@@ -205,8 +245,25 @@ class SecretRedactionMiddleware(Middleware):
         )
 
 
+def _smaller(tool: Any) -> str:
+    """How the caller of a read asks for less, from the arguments of the tool."""
+    schema = getattr(tool, "parameters", None) or {}
+    names = [
+        name
+        for name in schema.get("properties") or {}
+        if _ASKS_FOR_LESS & set(name.lower().split("_"))
+    ]
+    if not names:
+        return "the tool has no argument that asks for less"
+    return "ask for less with " + ", ".join(names[:8])
+
+
 def _bounded(
-    content: list[Any], structured: Any, fields: tuple[str, ...]
+    content: list[Any],
+    structured: Any,
+    fields: tuple[str, ...],
+    limit: int,
+    tool: Any,
 ) -> str | None:
     """The error text of an answer over the limit; ``None`` within it."""
     text = sum(
@@ -218,12 +275,12 @@ def _bounded(
     if structured is not None:
         shaped = len(json.dumps(_keep(structured, fields)).encode("utf-8"))
     size = max(text, shaped)
-    if size <= _VENDOR_LIMIT:
+    if size <= limit:
         return None
-    return (
-        f"the call ran; its answer of {size} bytes is over the limit of "
-        f"{_VENDOR_LIMIT}; do not repeat it"
-    )
+    said = f"the call ran; its answer of {size} bytes is over the limit of {limit}; "
+    if getattr(getattr(tool, "annotations", None), "read_only_hint", False):
+        return said + _smaller(tool)
+    return said + "do not repeat it"
 
 
 def _mask_questions(result: Any, secrets: frozenset[str]) -> None:
@@ -247,12 +304,12 @@ def _text(text: str, fields: tuple[str, ...]) -> str:
     return str(sanitize_tool_response(text))
 
 
-def install(mcp: Any) -> None:
+def install(mcp: Any, *, max_answer_bytes: int = MAX_ANSWER_BYTES) -> None:
     """Install the middleware and validate declarations at server build."""
     with ThreadPoolExecutor(max_workers=1) as pool:
         tools = pool.submit(asyncio.run, _list_tools(mcp)).result()
     stamp_secret_bearing(tools)
-    mcp.add_middleware(SecretRedactionMiddleware())
+    mcp.add_middleware(SecretRedactionMiddleware(max_answer_bytes))
 
 
 async def _list_tools(mcp: Any) -> list[Any]:

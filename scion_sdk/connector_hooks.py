@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from starlette.responses import Response
 
 __all__ = [
+    "MAX_ANSWER_BYTES",
     "READINESS_PATH",
     "RESERVED_PATHS",
     "InlineTool",
@@ -53,6 +54,10 @@ __all__ = [
     "serve_readiness",
     "serve_routes",
 ]
+
+#: The longest answer of one tool call. It is sent twice, as text and as
+#: structure, and a hosting client reads at most 8 MiB in one event.
+MAX_ANSWER_BYTES = 3 << 20
 
 _logger = logging.getLogger(__name__)
 
