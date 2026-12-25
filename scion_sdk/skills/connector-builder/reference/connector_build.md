@@ -106,7 +106,10 @@ them, and everything the connector offers is served over MCP.
    rotation: `client_factory` with one declaration (`Bearer`, `ApiKey`,
    `Basic`, `ClientCredentials`, `RefreshToken`, `SessionLogin`, `NoAuth`).
    Paging: `PaginationIterator`. Limits: `RateLimiter`. GraphQL:
-   `GraphQLClient` (`scion-sdk[graphql]`). Vector search: the SDK `vector`
+   `GraphQLClient` (`scion-sdk[graphql]`). A fixed query in the client states itself
+   (`scion-connector verbs --write` writes `QUERY /graphql`). A tool that takes a
+   document from its caller carries `@graphql_effect(document="query")`: a query
+   runs, every other document asks. Vector search: the SDK `vector`
    extra. Optional dependencies are SDK extras only. Do not pin `requests`,
    `httpx` or `gql` as connector dependencies (the generated tests import
    `httpx` and `rdflib` directly; their floors mirror the SDK's own pins).

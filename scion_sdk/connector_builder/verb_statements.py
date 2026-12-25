@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from ._verb_sources import WRITE_VERBS
+from ._verb_sources import GRAPHQL_QUERY, WRITE_VERBS
 from .verb_trace import Trace, followed_verbs, proposed_verb
 
 __all__ = [
@@ -770,7 +770,8 @@ def unreviewed_reads(
 
     ``reviews`` holds for a tool one word of why it reads and the digest of what was
     read. The rule is not enough where the tool's own description names an action. A
-    stated GET whose call cannot be followed stays a read: nothing speaks against it.
+    stated GET whose call cannot be followed stays a read: nothing speaks against it. A
+    stated GraphQL query does not: only its document says that it reads.
     No review makes a read of what gives away a secret (``SECRET_READ``).
     """
     reads = set(served_reads)
@@ -779,7 +780,8 @@ def unreviewed_reads(
         if each.tool in reads and gives_a_secret(each):
             named.append((each, "SECRET_READ"))
             continue
-        clear = each.effect == READS or (each.effect == ASKS and _states_a_read(each))
+        followed = each.effect == ASKS and each.stated != GRAPHQL_QUERY
+        clear = each.effect == READS or (followed and _states_a_read(each))
         if each.tool not in reads or (clear and not each.described):
             continue
         why, digest = reviews.get(each.tool, ("", ""))

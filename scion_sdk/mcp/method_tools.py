@@ -17,8 +17,8 @@ For each operation the tool carries:
   form a schema, takes one ``params_json`` object and is recorded on the server
   under :data:`UNTYPED_TOOLS_ATTRIBUTE` so the debt stays visible.
 * **Description** from the manifest summary or the method docstring.
-* **Annotations** from the stated HTTP verb: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads,
-  every other verb is destructive. The verb is stated by the manifest, an
+* **Annotations** from the stated HTTP verb: GET, HEAD, OPTIONS, PROPFIND, REPORT
+  and QUERY are reads, every other verb is destructive. The verb is stated by the manifest, an
   ``__http_method__`` attribute or a ``VERB /path`` docstring line. The name and
   the source of a method never classify it; an operation that states nothing
   is served with the question and carries :data:`UNRESOLVED_META_KEY`.
@@ -146,7 +146,7 @@ def operation_annotations(
 ) -> ToolAnnotations:
     """MCP tool annotations for one operation, from its HTTP verb and never its name.
 
-    GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; every other verb, and a verb nobody knows,
+    GET, HEAD, OPTIONS, PROPFIND, REPORT and QUERY are reads; every other verb, and a verb nobody knows,
     changes the other system (SCION-CONNECTOR-CONTROL-R960.1). An explicit
     declaration beats the verb: a GET declared destructive is not read-only and
     not idempotent, and a POST declared ``read`` is a read. An effect that nobody

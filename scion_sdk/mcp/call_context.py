@@ -45,6 +45,7 @@ from mcp.types import TextContent, ToolAnnotations
 from scion_sdk.approved_call import payment_scope
 from scion_sdk.config import setting
 from scion_sdk.error_text import client_text
+from scion_sdk.graphql_call import graphql_scope
 from scion_sdk.identity import ANONYMOUS_ACTOR, ActorType, current_actor
 from scion_sdk.mcp.approval import (
     APPROVAL_CODES,
@@ -315,6 +316,7 @@ class ToolContextMiddleware(Middleware):
             covered_by_client_call() if covered else nullcontext(),
             _judged_below() if lowered and not covered else nullcontext(),
             _judged_as(judged.state),
+            graphql_scope(reads=judged.read_only or preview, judged=judged.state),
         ):
             try:
                 result = await self._serve(

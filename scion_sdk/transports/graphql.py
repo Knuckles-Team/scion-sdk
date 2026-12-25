@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 import anyio
 
 from scion_sdk.exceptions import ParameterError
+from scion_sdk.graphql_call import require_judged_operation
 from scion_sdk.tls.profile import ResolvedTLSProfile
 from scion_sdk.tls.resolve import resolve_tls_profile
 from scion_sdk.transports._graphql_client import _build_profiled_client
@@ -261,7 +262,10 @@ class GraphQLClient:
 
         Raises:
             GraphQLExecutionError: the request failed after bounded retries.
+            RefusalError: the served call was not judged by this operation
+                (SCION-CONNECTOR-CONTROL-R960.18).
         """
+        require_judged_operation(document, operation_name)
         if self.read_only:
             _refuse_non_query(document)
         write = _is_write_document(document)

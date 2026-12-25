@@ -14,6 +14,12 @@ from pydantic import BaseModel
 READ_VERBS = ("GET", "HEAD", "OPTIONS")
 WRITE_VERBS = ("DELETE", "POST", "PATCH", "PUT")
 VERBS = (*READ_VERBS, *WRITE_VERBS)
+#: The statement of a fixed GraphQL document that holds queries only.
+GRAPHQL_QUERY = "QUERY"
+#: The methods of the SDK's GraphQL client that send the document they are given.
+GRAPHQL_SENDERS = frozenset(
+    f"GraphQLClient.{name}" for name in ("execute", "execute_async", "paginate")
+)
 #: Libraries whose module functions and sessions send one request per call.
 HTTP_LIBRARIES = frozenset({"requests", "httpx", "aiohttp"})
 #: Generated clients that build an address attribute by attribute; the last call,

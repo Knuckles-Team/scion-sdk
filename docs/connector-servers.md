@@ -185,6 +185,13 @@ named as always.
   Then only the rule of the host protects it, so state the consequences of every tool that
   pays, transfers or orders. When the class of a tool depends on the call
   (`effect_by_call`), `money` counts there too, and so does a class that is unknown.
+- GraphQL sends a query and a mutation by the same HTTP method, so the document decides. A
+  tool that takes a document carries `@graphql_effect(document="query")`, is declared
+  destructive and declares its consequences. A document of queries then runs as a read, and
+  every other one asks. Send it with the `GraphQLClient` of the SDK: it refuses an operation
+  that the call was not judged by (`graphql_not_judged`), and a mutation in a call that only
+  reads (`graphql_not_a_read`). A fixed query in the code of the connector needs no reason:
+  `scion-connector verbs --write` reads it and states `QUERY /graphql`.
 - A tool that declares `money` must also be declared destructive. Otherwise nobody would be
   asked, so the server refuses to start with `MONEY_WITHOUT_APPROVAL` and the name of the
   tool. A tool of another server, or one that is registered later, is left out of the list

@@ -12,10 +12,13 @@ from typing import Any
 #: Tag stamped on every per-operation tool.
 OPERATION_TAG = "operation"
 #: The safe methods of HTTP and of WebDAV: the standard says that they only read.
-READ_VERBS = ("GET", "HEAD", "OPTIONS", "PROPFIND", "REPORT")
+#: ``QUERY`` states a fixed GraphQL document that holds queries only (R960.19).
+READ_VERBS = ("GET", "HEAD", "OPTIONS", "PROPFIND", "REPORT", "QUERY")
 #: The strictest first. POST is last: it alone can be declared a read.
 WRITE_VERBS = ("DELETE", "PATCH", "PUT", "POST")
 _STRICTEST_FIRST = (*WRITE_VERBS, *READ_VERBS)
+#: A default ``"query"`` names a kind of question and no method of a request.
+_HTTP_METHODS = frozenset(_STRICTEST_FIRST) - {"QUERY"}
 #: A ``VERB /path`` line; before a path, a word that is no known verb counts too.
 _DOC_VERB = re.compile(
     rf"^\s*((?:{'|'.join(_STRICTEST_FIRST)})(?=\s+/)|[A-Z]{{2,}}(?=\s+/\S))",
@@ -173,7 +176,7 @@ def _caller_chooses_verb(
         return False
     return any(
         parameter.name.casefold() in naming
-        or str(parameter.default).upper() in _STRICTEST_FIRST
+        or str(parameter.default).upper() in _HTTP_METHODS
         or _QUOTED_WRITE.search(str(parameter.annotation)) is not None
         for parameter in parameters
     )

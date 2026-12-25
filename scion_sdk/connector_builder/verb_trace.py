@@ -38,6 +38,8 @@ from typing import Any, get_args, get_type_hints
 from urllib.parse import quote, urljoin
 
 from scion_sdk.connector_builder._verb_sources import (
+    GRAPHQL_QUERY,
+    GRAPHQL_SENDERS,
     HTTP_LIBRARIES,
     READ_VERBS,
     SDK_LOCAL,
@@ -165,6 +167,8 @@ class _Value:
     parts: tuple[_Value, ...] | None = None
     #: The value is this one literal text and nothing else, not even ``None``.
     literal: bool = False
+    #: Every text is known to its last letter: no part is only a name in braces.
+    fixed: bool = False
 
 
 _DATA = _Value()
@@ -180,6 +184,8 @@ _REQUEST = _Value(name="request")
 #: What the class of a request builder declares: names and records of parameters.
 _DECLARED = _Value(name="declared")
 _ENTERS = frozenset({"__enter__", "__aenter__"})
+#: The address in the statement; the real one is a setting of the client.
+_GRAPHQL_ADDRESS = frozenset({"/graphql"})
 #: Methods of a session that send no request of their own.
 _SENDS_NOTHING = frozenset(
     {"__aexit__", "__exit__", "aclose", "close", "get_adapter", "mount"}
@@ -292,7 +298,10 @@ def _join(values: Iterable[_Value]) -> _Value:
         texts = [value.texts for value in known]
         if any(text is None for text in texts):
             return _DATA
-        return _Value(texts=_texts(each for text in texts for each in text or ()))
+        return _Value(
+            texts=_texts(each for text in texts for each in text or ()),
+            fixed=all(value.fixed for value in known),
+        )
     if all(_is_error(value) for value in strong):
         return _Value(_Kind.CLASS, of=Exception)
     first = strong[0]
@@ -313,6 +322,22 @@ def _widened(value: _Value) -> _Value:
     if all(text.upper() in VERBS for text in value.texts or ()):
         return value
     return replace(value, texts=None)
+
+
+def _is_graphql_sender(function: Any) -> bool:
+    """Whether the function is the one of the SDK that sends a GraphQL document."""
+    return (
+        getattr(function, "__module__", "") == "scion_sdk.transports.graphql"
+        and getattr(function, "__qualname__", "") in GRAPHQL_SENDERS
+    )
+
+
+def _operations_read(document: str) -> bool:
+    """Whether the text of a GraphQL document names one operation, a query."""
+    from scion_sdk.graphql_call import graphql_operation
+
+    judged = graphql_operation(document)
+    return judged is not None and judged.reads
 
 
 class _TraceLimitError(Exception):
@@ -782,7 +807,7 @@ def _constant(value: Any) -> _Value:
     if value is None:
         return _NONE
     if isinstance(value, str):
-        return _Value(texts=frozenset({value}))
+        return _Value(texts=frozenset({value}), fixed=True)
     if isinstance(value, ModuleType):
         return _Value(_Kind.MODULE, of=value)
     if isinstance(value, type):
@@ -1316,22 +1341,31 @@ class _Frame:
 
     def _written(self, node: ast.expr) -> frozenset[str]:
         """The texts of ``node``, or its own source in braces where it is unknown."""
+        return self._spelled(node)[0]
+
+    def _spelled(self, node: ast.expr) -> tuple[frozenset[str], bool]:
+        """What :meth:`_written` gives, and whether each text is the whole truth."""
         value = self.value(node)
         # Python would call ``__str__`` here.
         self._special(node, value, "__str__")
-        return value.texts or frozenset({"{" + ast.unparse(node)[:60] + "}"})
+        if value.texts:
+            return value.texts, value.fixed
+        return frozenset({"{" + ast.unparse(node)[:60] + "}"}), False
 
     def _value_JoinedStr(self, node: ast.JoinedStr) -> _Value:
         texts: frozenset[str] | None = frozenset({""})
+        fixed = True
         for part in node.values:
             if isinstance(part, ast.Constant):
                 found: frozenset[str] = frozenset({str(part.value)})
             elif isinstance(part, ast.FormattedValue):
-                found = self._written(part.value)
+                found, known = self._spelled(part.value)
+                plain = part.conversion == -1 and part.format_spec is None
+                fixed = fixed and known and plain
             else:
                 return _UNKNOWN
             texts = texts and _texts(a + b for a in texts for b in found)
-        return _Value(texts=texts)
+        return _Value(texts=texts, fixed=fixed)
 
     def _value_BinOp(self, node: ast.BinOp) -> _Value:
         left, right = self.value(node.left), self.value(node.right)
@@ -1340,8 +1374,10 @@ class _Frame:
             return _UNKNOWN
         if not isinstance(node.op, ast.Add) or left.texts is right.texts is None:
             return _DATA
-        before, after = self._written(node.left), self._written(node.right)
-        return _Value(texts=_texts(a + b for a in before for b in after))
+        before, whole = self._spelled(node.left)
+        after, too = self._spelled(node.right)
+        texts = _texts(a + b for a in before for b in after)
+        return _Value(texts=texts, fixed=whole and too)
 
     def _value_Yield(self, node: ast.Yield) -> _Value:
         if node.value is not None:
@@ -1543,7 +1579,7 @@ class _Frame:
     def _call(self, node: ast.Call) -> _Value:
         if isinstance(node.func, ast.Name) and node.func.id == "super":
             return _Value(_Kind.SUPER)
-        if changes_a_file(node):
+        if changes_a_file(node) and not self._sends_graphql(node.func):
             # The request only reads, and the operation still changes this machine.
             self._unknown(node, "LOCAL_CHANGE")
         if isinstance(node.func, ast.Attribute):
@@ -1767,10 +1803,31 @@ class _Frame:
         bound = self._bound(
             function, callee if method else None, positional, named, lost
         )
+        if _is_graphql_sender(function):
+            return self._graphql(node, bound.get("document", _DATA))
         answer = self._tracer.follow(function, callee.owner, bound, self._depth + 1)
         self.result.reached.extend(replace(r, direct=False) for r in answer.reached)
         self.result.unresolved.extend(answer.unresolved)
         return answer.returns
+
+    def _sends_graphql(self, func: ast.expr) -> bool:
+        """Whether ``.execute`` is the one of the SDK's GraphQL client and no database's."""
+        if not isinstance(func, ast.Attribute) or func.attr != "execute":
+            return False
+        return _is_graphql_sender(self.value(func).of)
+
+    def _graphql(self, node: ast.AST, document: _Value) -> _Value:
+        """A GraphQL request: the document says what it does and not the method.
+
+        Only a text that the source gives to its last letter counts. A document of
+        queries is a read; every other one is the POST that it is.
+        """
+        if not document.fixed or not document.texts:
+            return self._unknown(node, "GRAPHQL_DOCUMENT_OPEN")
+        judged = [_operations_read(text) for text in document.texts]
+        verb = GRAPHQL_QUERY if all(judged) else "POST"
+        self.result.reached.append(Reached(verb, _GRAPHQL_ADDRESS, direct=True))
+        return _DATA
 
     @staticmethod
     def _bound(
@@ -2039,7 +2096,7 @@ def strictest(reached: Iterable[Reached]) -> str | None:
     for verb in ("DELETE", "POST", "PATCH", "PUT"):
         if verb in verbs:
             return verb
-    return next((verb for verb in READ_VERBS if verb in verbs), None)
+    return next((verb for verb in (*READ_VERBS, GRAPHQL_QUERY) if verb in verbs), None)
 
 
 def proposed_verb(trace: Trace) -> str | None:

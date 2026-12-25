@@ -900,3 +900,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T570 [US1] SCION-CONNECTOR-CONTROL-R960.15 A plain write runs without a question, and a person states it with the reason.
 - [x] T571 [US1] SCION-CONNECTOR-CONTROL-R960.16 The report of a connector says why its tools ask.
 - [x] T572 [US1] SCION-CONNECTOR-CONTROL-R960.17 A check outside the server judges a tool by the rule of the server.
+- [ ] T573 [US1] SCION-CONNECTOR-CONTROL-R960.18 The document of a GraphQL call decides whether it asks.
+- [ ] T574 [US1] SCION-CONNECTOR-CONTROL-R960.19 A fixed GraphQL document in the source is its own statement.

@@ -400,6 +400,8 @@ public_modules = [
     "scion_sdk.surface_contracts.reading",
     "scion_sdk.testing.approval_launch",
     "scion_sdk.mcp.dispatch_effect",
+    "scion_sdk.graphql_call",
+    "scion_sdk.mcp.graphql_effect",
     "scion_sdk.mcp.declared_effects",
     "scion_sdk.fixtures.coverage",
     "scion_sdk.skills",
