@@ -63,6 +63,8 @@ UPSTREAM_ELICITATION_UNAVAILABLE = "UPSTREAM_ELICITATION_UNAVAILABLE"
 UPSTREAM_WARMING = "UPSTREAM_WARMING"
 #: A declared tool that the running upstream does not serve.
 UPSTREAM_TOOL_REMOVED = "UPSTREAM_TOOL_REMOVED"
+#: A call that was sent and has no answer: it may have run (R914.15).
+INDETERMINATE = "INDETERMINATE"
 
 #: Every refusal code the registry can emit, one taxonomy.
 REFUSAL_CODES: frozenset[str] = frozenset(
@@ -90,6 +92,7 @@ REFUSAL_CODES: frozenset[str] = frozenset(
         UPSTREAM_ELICITATION_UNAVAILABLE,
         UPSTREAM_WARMING,
         UPSTREAM_TOOL_REMOVED,
+        INDETERMINATE,
     }
 )
 
