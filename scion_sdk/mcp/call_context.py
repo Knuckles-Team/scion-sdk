@@ -43,7 +43,7 @@ from mcp.types import TextContent
 
 from scion_sdk.config import setting
 from scion_sdk.error_text import client_text
-from scion_sdk.identity import ActorType, current_actor
+from scion_sdk.identity import ANONYMOUS_ACTOR, ActorType, current_actor
 from scion_sdk.mcp.approval import (
     APPROVAL_CODES,
     CONFIGURE_HINT,
@@ -53,6 +53,13 @@ from scion_sdk.mcp.approval import (
     hold_continuation,
     redeem,
     take_continuation,
+)
+from scion_sdk.mcp.approval_voucher import (
+    VOUCHER_META_KEY,
+    _continue_voucher,
+    _hold_voucher,
+    _voucher_approval_id,
+    check_voucher,
 )
 from scion_sdk.mcp.confirmation import (
     _asked_question,
@@ -327,8 +334,10 @@ class ToolContextMiddleware(Middleware):
                     EFFECT_META_KEY: _effect(judged),
                 }
                 return answer
-            hold_continuation(
-                str(meta[APPROVAL_META_KEY]),
+            voucher = meta.get(VOUCHER_META_KEY)
+            hold = hold_continuation if voucher is None else _hold_voucher
+            hold(
+                str(meta[APPROVAL_META_KEY] if voucher is None else voucher),
                 approver,
                 asker=resumed[0],
                 question=question,
@@ -443,6 +452,10 @@ class ToolContextMiddleware(Middleware):
         if meta.get(APPROVAL_STATE_META_KEY) == "absent":
             # The caller says it has not asked anyone: nothing else is consent.
             raise ToolRefusal("approval_required")
+        voucher = meta.get(VOUCHER_META_KEY)
+        if voucher is not None:
+            # It decides alone: a refused one is never followed by a redemption.
+            return self._vouched(voucher, tool, execution, judged, arguments, resumed)
         reference = meta.get(APPROVAL_META_KEY)
         continued = take_continuation(
             reference,
@@ -468,6 +481,42 @@ class ToolContextMiddleware(Middleware):
         except ApprovalRefused as refused:
             raise ToolRefusal(refused.code) from None
         return redemption.approver
+
+    def _vouched(
+        self,
+        voucher: Any,
+        tool: str,
+        execution: ToolExecutionContext,
+        judged: _Judgement,
+        arguments: dict[str, Any] | None,
+        resumed: tuple[tuple[str, ...], object],
+    ) -> str:
+        """The approver that the voucher of the host names for this call."""
+        if execution.actor_id == ANONYMOUS_ACTOR.actor_id:
+            raise ToolRefusal("approval_caller_anonymous")
+        now, previews = self._clock(), judged.default_false_previews
+        try:
+            return (
+                _continue_voucher(
+                    voucher,
+                    tool=tool,
+                    arguments=arguments,
+                    asker=resumed[0],
+                    question=resumed[1],
+                    now=now,
+                    default_false_previews=previews,
+                )
+                or check_voucher(
+                    voucher,
+                    connector=self._connector,
+                    tool=tool,
+                    arguments=arguments,
+                    now=now,
+                    default_false_previews=previews,
+                ).approver
+            )
+        except ApprovalRefused as refused:
+            raise ToolRefusal(refused.code) from None
 
     def _state_for(
         self,
@@ -837,7 +886,8 @@ def _receipt_body(
         "last_sequence": result.last_sequence,
         "terminal_reason": reason,
         "state": result.state,
-        "approval_ref": approval_id_of(meta.get(APPROVAL_META_KEY)),
+        "approval_ref": _voucher_approval_id(meta.get(VOUCHER_META_KEY))
+        or approval_id_of(meta.get(APPROVAL_META_KEY)),
         "effect_receipt_ref": result.effect_receipt_ref,
         "counters": dict(state.counters),
     }

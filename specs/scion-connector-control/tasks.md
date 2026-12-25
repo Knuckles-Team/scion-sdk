@@ -719,6 +719,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_listener.py tests/test_network_serving.py -q`.
 - [x] T520 [US1] SCION-CONNECTOR-CONTROL-R025.3.2 A host can demand a key of everybody who calls the connector that it started.
   - Accept: `pytest tests/test_listener.py -q`.
+- [x] T522 [US1] SCION-CONNECTOR-CONTROL-R986.1 A host that shares a secret with a connector vouches for an approved call.
+  - Accept: `pytest tests/test_approval_voucher.py -q`.
 - [ ] T521 [US1] SCION-CONNECTOR-CONTROL-R025.3.3 An exposed listener refuses a browser origin that nobody listed.
   - Files: `scion_sdk/mcp/bounded_server.py`, `tests/test_listener.py`.
   - Outcome: The listener must answer 403.

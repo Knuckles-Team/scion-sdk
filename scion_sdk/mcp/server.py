@@ -32,6 +32,7 @@ from scion_sdk.config import setting
 from scion_sdk.connector_identity import ConnectorIdentityError, connector_point
 from scion_sdk.credentials.resolver import CredentialResolver
 from scion_sdk.mcp.approval_redeem import install_configured_verifier
+from scion_sdk.mcp.approval_voucher import _take_voucher_key
 from scion_sdk.mcp.argument_errors import SafeArgumentErrors
 from scion_sdk.mcp.auth.factory import configure_auth
 from scion_sdk.mcp.auth.policy import AuthConfigurationError
@@ -89,6 +90,7 @@ def _authentication(
     the boundary of the listener."""
     try:
         boundary = build_network_serving_config(args)
+        _take_voucher_key()
         no_auth = args.auth_type == "none"
         return configure_auth(args, resolver=resolver), no_auth, boundary
     except (NetworkExposureError, AuthConfigurationError) as exc:

@@ -121,6 +121,46 @@ refuses the start with `LISTENER_KEY_INVALID`. There is no command line option.
 
 The names are public in `scion_sdk.mcp.listener_key`.
 
+### The voucher of the host for an approved call
+
+A destructive tool runs only with an approval. A connector redeems it at the issuer that
+`CONNECTOR_APPROVAL_URL` names. A host that starts the connector itself can vouch for the
+approval instead, on `stdio` too and without an identity provider. Both share a secret in
+`CONNECTOR_APPROVAL_VOUCHER_KEY`: the form of the listener key, but another value. The
+connector takes it out of its environment at the start.
+
+The host signs one voucher for each approved call and sends it in `_meta` of the
+`tools/call`:
+
+```python
+from scion_sdk.mcp.approval_voucher import VOUCHER_META_KEY, issue_voucher
+
+meta = {VOUCHER_META_KEY: issue_voucher(key, connector="demo-mcp", tool=tool, ...)}
+```
+
+- `arguments` are the arguments of the call exactly as they are sent. A default that the
+  tool adds is not part of them.
+- `connector` is the name of the connector, or `CONNECTOR_APPROVAL_CONNECTOR` when the
+  host knows it under another one.
+- `verdict` holds the four facts that an issuer answers, and the same rules apply to them.
+  For the person at the machine, `own_approval` and `sole_approver_in_person` are true.
+- A voucher counts once. It has to arrive within its lifetime, at most 60 seconds; the
+  call itself may take longer. Sign it when the connector is connected: one from before
+  the start of the process is refused, because a restart forgets which ones were used.
+- A refusal has a code for its reason (`approval_voucher_...`) and `stage:
+  before_effect`: the call has not begun, and the host may send it with a new voucher.
+- A present voucher decides alone. When it is refused, no issuer is asked. Without a
+  voucher nothing changes.
+- A tool that asks the person again still asks. A voucher answers that question as little
+  as an issuer's approval does; `confirm=true` in the approved arguments does. The answer
+  continues the accepted call once, also after the lifetime of the voucher.
+- No tool and no upstream gets the voucher, and it is never logged.
+
+Who has the key can approve every call of this connector. Each copy of a connector behind
+one address remembers only its own vouchers, so somebody who copies a voucher could use
+it once with each copy while it lives. A connector on another host needs a correct clock; 5 seconds of
+difference are allowed.
+
 ## Authentication
 
 | `--auth-type` | Needs |

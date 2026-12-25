@@ -80,6 +80,18 @@ APPROVAL_CODES = frozenset(
         "approval_self_approved",
         "approval_caller_anonymous",
         "approval_gate_required",
+        # Why the voucher of a host was refused (:mod:`scion_sdk.mcp.approval_voucher`).
+        "approval_voucher_before_start",
+        "approval_voucher_expired",
+        "approval_voucher_forged",
+        "approval_voucher_malformed",
+        "approval_voucher_memory_full",
+        "approval_voucher_not_yet_valid",
+        "approval_voucher_other_arguments",
+        "approval_voucher_other_connector",
+        "approval_voucher_other_tool",
+        "approval_voucher_unconfigured",
+        "approval_voucher_used",
     }
 )
 
@@ -306,8 +318,18 @@ def _speaks_for(proof: ApprovalProof, caller: str, tenant: str) -> bool:
     )
 
 
+class _Bound(Protocol):
+    """What binds an approval to its call: a proof, or the voucher of a host."""
+
+    @property
+    def tool(self) -> str: ...
+
+    @property
+    def digest(self) -> str: ...
+
+
 def _digest_matches(
-    proof: ApprovalProof,
+    proof: _Bound,
     tool: str,
     arguments: Mapping[str, Any] | None,
     default_false_previews: Collection[str],
@@ -333,16 +355,52 @@ def _parse(reference: str) -> ApprovalProof:
 class _Held(NamedTuple):
     """One admitted call that stopped at the SDK's own question, before its tool ran."""
 
-    proof: ApprovalProof
+    bound: _Bound
     approver: str
     asker: tuple[str, ...]
     #: The one-use value of the question: the identity of the call to continue.
     question: str
+    until: datetime
 
 
-#: Calls waiting for the client's answer (approval id -> held). The answer is the
-#: same execution, so it runs without a second redemption, once.
+#: Calls waiting for the client's answer (approval id or voucher -> held). The answer
+#: is the same execution, so it runs without a second redemption, once.
 _continuations: dict[str, _Held] = {}
+
+
+def _hold(
+    key: str,
+    bound: _Bound,
+    approver: str,
+    asker: tuple[str, ...],
+    question: str,
+    until: datetime,
+    now: datetime,
+) -> None:
+    for old, held in list(_continuations.items()):
+        if held.until <= now:
+            del _continuations[old]
+    _continuations[key] = _Held(bound, approver, asker, question, until)
+
+
+def _take(
+    key: str,
+    tool: str,
+    arguments: Mapping[str, Any] | None,
+    asker: tuple[str, ...],
+    question: object,
+    now: datetime,
+    default_false_previews: Collection[str],
+) -> str | None:
+    held = _continuations.get(key)
+    if (
+        held is None
+        or (held.asker, held.question) != (asker, question)
+        or not _digest_matches(held.bound, tool, arguments, default_false_previews)
+    ):
+        return None
+    del _continuations[key]
+    return held.approver if now < held.until else None
 
 
 def hold_continuation(
@@ -354,11 +412,8 @@ def hold_continuation(
     now: datetime,
 ) -> None:
     """Remember that the call this reference admitted awaits its answer."""
-    for key, held in list(_continuations.items()):
-        if held.proof.expires_at <= now:
-            del _continuations[key]
     proof = _parse(reference)
-    _continuations[proof.approval_id] = _Held(proof, approver, asker, question)
+    _hold(proof.approval_id, proof, approver, asker, question, proof.expires_at, now)
 
 
 def take_continuation(
@@ -383,14 +438,17 @@ def take_continuation(
     except ApprovalRefused:
         return None
     held = _continuations.get(proof.approval_id)
-    if (
-        held is None
-        or (held.proof, held.asker, held.question) != (proof, asker, question)
-        or not _digest_matches(proof, tool, arguments, default_false_previews)
-    ):
+    if held is None or held.bound != proof:
         return None
-    del _continuations[proof.approval_id]
-    return held.approver if now < proof.expires_at else None
+    return _take(
+        proof.approval_id,
+        tool,
+        arguments,
+        asker,
+        question,
+        now,
+        default_false_previews,
+    )
 
 
 class Redemption(NamedTuple):
@@ -437,10 +495,16 @@ async def redeem(
         raise ApprovalRefused("approval_unbound", transition(state, "reject"))
     if now >= proof.expires_at:
         raise ApprovalRefused("approval_expired", transition(state, "lapse"))
-    verdict = await _ask(verifier, proof, state)
+    return _approved(proof.caller, await _ask(verifier, proof, state), state)
+
+
+def _approved(
+    caller: str, verdict: ApprovalVerdict, state: ApprovalState
+) -> Redemption:
+    """The rules on who approved, for the answer of an issuer and for a voucher alike."""
     if not verdict.person:
         raise ApprovalRefused("approval_not_a_person", transition(state, "reject"))
-    own = verdict.own_approval or proof.caller in (verdict.approver, verdict.person)
+    own = verdict.own_approval or caller in (verdict.approver, verdict.person)
     if own and not verdict.sole_approver_in_person:
         raise ApprovalRefused("approval_self_approved", transition(state, "reject"))
     state = transition(state, "verify")

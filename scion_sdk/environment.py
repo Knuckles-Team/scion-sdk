@@ -180,7 +180,11 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("CONNECTOR_APPROVAL_AUDIENCE", "str", ("scion_sdk.mcp.approval_redeem",)),
     ("CONNECTOR_APPROVAL_CLIENT_ID", "str", ("scion_sdk.mcp.approval_redeem",)),
     ("CONNECTOR_APPROVAL_CLIENT_SECRET_REF", "str", ("scion_sdk.mcp.approval_redeem",)),
-    ("CONNECTOR_APPROVAL_CONNECTOR", "str", ("scion_sdk.mcp.approval_redeem",)),
+    (
+        "CONNECTOR_APPROVAL_CONNECTOR",
+        "str",
+        ("scion_sdk.mcp.approval_redeem", "scion_sdk.mcp.approval_voucher"),
+    ),
     ("CONNECTOR_APPROVAL_DISPATCHER", "str", ("scion_sdk.mcp.approval_redeem",)),
     (
         "CONNECTOR_APPROVAL_DISPATCHER_ISSUER",
@@ -195,6 +199,11 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("CONNECTOR_APPROVAL_TOKEN_FILE", "str", ("scion_sdk.mcp.approval_redeem",)),
     ("CONNECTOR_APPROVAL_TOKEN_URL", "str", ("scion_sdk.mcp.approval_redeem",)),
     ("CONNECTOR_APPROVAL_URL", "str", ("scion_sdk.mcp.approval_redeem",)),
+    (
+        "CONNECTOR_APPROVAL_VOUCHER_KEY",
+        "str",
+        ("scion_sdk.mcp.approval_voucher",),
+    ),
     ("CONNECTOR_AUTH_CLIENT_ID", "str", ("scion_sdk.config",)),
     ("CONNECTOR_AUTH_TOKEN_URL", "str", ("scion_sdk.config",)),
     ("CONNECTOR_CONFIG_FILE", "str", ("scion_sdk.config",)),
@@ -410,7 +419,9 @@ _TABLE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
 )
 
-_SENSITIVE = frozenset({"ARD_SIGNING_PRIVATE_KEY", "MCP_LISTENER_KEY"})
+_SENSITIVE = frozenset(
+    {"ARD_SIGNING_PRIVATE_KEY", "CONNECTOR_APPROVAL_VOUCHER_KEY", "MCP_LISTENER_KEY"}
+)
 _PACKAGE_ROOT = Path(__file__).resolve().parent
 _KIND = {"str": "string", "int": "int", "bool": "bool"}
 

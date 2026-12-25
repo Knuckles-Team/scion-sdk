@@ -60,6 +60,12 @@ def _out_of_environment() -> None:
             _taken[:] = [_digest(key.encode("ascii")) if usable else _UNUSABLE]
 
 
+def _equals_listener_key(key: str) -> bool:
+    """Whether another secret of the host is this one, too."""
+    _out_of_environment()
+    return bool(_taken) and hmac.compare_digest(_taken[0], _digest(key.encode("utf-8")))
+
+
 def take_listener_key() -> bytes | None:
     """The digest of the key of this process; ``None`` when the host gave none.
 

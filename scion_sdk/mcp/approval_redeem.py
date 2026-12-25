@@ -33,6 +33,7 @@ from scion_sdk.mcp.approval import (
     approval_verifier,
     set_approval_verifier,
 )
+from scion_sdk.mcp.approval_voucher import _take_voucher_key
 
 __all__ = ["RedeemingVerifier", "install_configured_verifier"]
 
@@ -178,7 +179,15 @@ def _dispatcher() -> Dispatcher | None:
 
 
 def _configured() -> RedeemingVerifier | None:
-    named = (*_REQUIRED, *_GRANT, *_DISPATCHER, "CONNECTOR_APPROVAL_TOKEN_FILE")
+    named: tuple[str, ...] = (
+        *_REQUIRED,
+        *_GRANT,
+        *_DISPATCHER,
+        "CONNECTOR_APPROVAL_TOKEN_FILE",
+    )
+    if _take_voucher_key():
+        # A voucher needs the name of the registration, but no issuer.
+        named = tuple(name for name in named if name != "CONNECTOR_APPROVAL_CONNECTOR")
     if not any(_values(named)):
         return None
     url, connector = _require(_REQUIRED)
