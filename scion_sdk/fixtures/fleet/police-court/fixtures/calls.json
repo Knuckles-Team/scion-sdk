@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-police-court serves the police-court role from recorded data.",
@@ -17,6 +18,7 @@
   },
   {
     "tool": "read_security_police",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded security_police records",
@@ -34,6 +36,7 @@
   },
   {
     "tool": "read_intrusion_pirates",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded intrusion_pirates records",
@@ -51,6 +54,7 @@
   },
   {
     "tool": "read_decisions_courthouse",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded decisions_courthouse records",
@@ -63,6 +67,19 @@
             "state": "ok"
           }
         ]
+      }
+    }
+  },
+  {
+    "tool": "block_intruder",
+    "effect": "destructive",
+    "arguments": {},
+    "result": {
+      "text": "the access of police-court-1 is blocked",
+      "structured": {
+        "id": "police-court-1",
+        "host": "node1.example.test",
+        "changed": true
       }
     }
   }

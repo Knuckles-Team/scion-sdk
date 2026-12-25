@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-sandbox-yard serves the sandbox-yard role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_sandbox_test_track",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded sandbox_test_track records",

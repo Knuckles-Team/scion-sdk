@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-suburbs serves the suburbs role from recorded data.",

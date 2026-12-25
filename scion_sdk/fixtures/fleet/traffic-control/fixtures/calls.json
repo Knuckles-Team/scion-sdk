@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-traffic-control serves the traffic-control role from recorded data.",
@@ -16,6 +17,7 @@
   },
   {
     "tool": "read_admission_toll_plaza",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded admission_toll_plaza records",
@@ -33,6 +35,7 @@
   },
   {
     "tool": "read_rate_limit_congestion",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded rate_limit_congestion records",

@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-storage-depot serves the storage-depot role from recorded data.",
@@ -16,6 +17,7 @@
   },
   {
     "tool": "read_ingest_cargo_rail",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded ingest_cargo_rail records",
@@ -33,6 +35,7 @@
   },
   {
     "tool": "read_disk_landfill",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded disk_landfill records",
@@ -45,6 +48,19 @@
             "state": "ok"
           }
         ]
+      }
+    }
+  },
+  {
+    "tool": "delete_landfill_files",
+    "effect": "destructive",
+    "arguments": {},
+    "result": {
+      "text": "the files of storage-depot-1 are deleted",
+      "structured": {
+        "id": "storage-depot-1",
+        "host": "node1.example.test",
+        "changed": true
       }
     }
   }

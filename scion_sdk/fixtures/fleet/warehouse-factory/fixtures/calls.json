@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-warehouse-factory serves the warehouse-factory role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_tool_call_vans",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded tool_call_vans records",

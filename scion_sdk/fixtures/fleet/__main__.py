@@ -14,6 +14,17 @@ from scion_sdk.fixtures.fleet import FLEET_ROOT, load_descriptor, profile_roles
 _DISTRIBUTION = "scion-sdk"
 
 
+def _annotations(effect: str | None) -> Any:
+    """What the recording states of a tool; without a statement a host has to ask."""
+    from mcp.types import ToolAnnotations
+
+    if effect is None:
+        return None
+    return ToolAnnotations(
+        read_only_hint=effect == "read", destructive_hint=effect == "destructive"
+    )
+
+
 def build_server(role: str, port: int) -> tuple[Any, Any]:
     """The fixture-mode server of one profile, bound to loopback."""
     from fastmcp.tools import Tool, ToolResult
@@ -62,6 +73,7 @@ def build_server(role: str, port: int) -> tuple[Any, Any]:
                 name=name,
                 description=f"Recorded answer of {name} for the {role} profile.",
                 parameters={"type": "object", "additionalProperties": True},
+                annotations=_annotations(store.effects.get(name)),
             )
         )
     for middleware in middlewares:

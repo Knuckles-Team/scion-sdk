@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from fastmcp import Client
+from mcp.shared.exceptions import MCPError
 
 from scion_sdk.fixtures.coverage import FleetCoverageError, check_fleet_coverage
 from scion_sdk.fixtures.fleet import (
@@ -25,7 +26,7 @@ from scion_sdk.manifest.release_digest import (
     read_release_evidence,
 )
 from scion_sdk.mcp.content import RELEASE_URI
-from scion_sdk.mcp.fixture_mode import EVENTS_TOOL
+from scion_sdk.mcp.fixture_mode import EVENTS_TOOL, FixtureStore
 from scion_sdk.runner.errors import ReleaseVerificationError
 from scion_sdk.runner.provisioning import verify_release
 
@@ -102,6 +103,45 @@ def test_fleet_covers_every_role_capability_and_stream_of_the_manifest() -> None
     with pytest.raises(FleetCoverageError) as version:
         check_fleet_coverage({**manifest, "version": 2}, descriptors)
     assert version.value.code == "COVERAGE_VERSION"
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932.2")
+async def test_each_recorded_tool_states_its_effect_and_a_destructive_one_asks() -> (
+    None
+):
+    kinds: dict[str, set[str]] = {}
+    for role in profile_roles():
+        _args, mcp = build_server(role, 8000)
+        async with Client(mcp) as client:
+            for tool in await client.list_tools():
+                hints = tool.annotations
+                assert hints is not None, (role, tool.name)
+                kind = "read" if hints.read_only_hint else "write"
+                kind = "destructive" if hints.destructive_hint else kind
+                kinds.setdefault(kind, set()).add(role)
+                if tool.name.startswith(("read_", "describe_")):
+                    assert kind == "read", (role, tool.name)
+                if kind == "destructive":
+                    with pytest.raises(MCPError, match="approval_required"):
+                        await client.call_tool(tool.name, {})
+                else:
+                    assert not (await client.call_tool(tool.name, {})).is_error
+    assert kinds["read"] == set(profile_roles())
+    assert len(kinds["write"]) == 5 and len(kinds["destructive"]) == 3
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R932.2")
+@pytest.mark.parametrize("second", ["write", "harmless"])
+def test_two_effects_or_an_unknown_one_refuse_to_load(
+    tmp_path: Path, second: str
+) -> None:
+    entries = [
+        {"tool": "look", "effect": effect, "arguments": {"n": n}, "result": {}}
+        for n, effect in enumerate(("read", second))
+    ]
+    (tmp_path / "calls.json").write_text(json.dumps(entries), "utf-8")
+    with pytest.raises(ValueError, match="look needs one effect"):
+        FixtureStore.load(tmp_path)
 
 
 def _ontology_classes() -> set[str]:

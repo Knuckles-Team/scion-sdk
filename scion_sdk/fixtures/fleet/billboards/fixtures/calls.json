@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-billboards serves the billboards role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_news_ticker_event_stream",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded news_ticker_event_stream records",

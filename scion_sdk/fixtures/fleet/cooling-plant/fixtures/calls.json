@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-cooling-plant serves the cooling-plant role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_fan_cooling_towers",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded fan_cooling_towers records",

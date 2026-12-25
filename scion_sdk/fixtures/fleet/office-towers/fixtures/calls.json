@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-office-towers serves the office-towers role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_agents_citizens",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded agents_citizens records",

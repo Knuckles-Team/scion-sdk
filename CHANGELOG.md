@@ -110,6 +110,8 @@
 
 ### Added
 
+- Each tool of the fixture fleet states its effect, and eight roles have a tool that changes something, so a host can
+  show a call that runs and one that waits for an approval (SCION-CONNECTOR-CONTROL-R932.2).
 - A host that starts a connector itself can vouch for an approved call, on `stdio` too and without an identity provider:
   both share `CONNECTOR_APPROVAL_VOUCHER_KEY`, and the host sends a signed voucher with the call
   (`scion_sdk.mcp.approval_voucher`, SCION-CONNECTOR-CONTROL-R986.1).

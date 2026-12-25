@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-treasury serves the treasury role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_vault_treasury",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded vault_treasury records",
@@ -27,6 +29,19 @@
             "state": "ok"
           }
         ]
+      }
+    }
+  },
+  {
+    "tool": "rotate_vault_key",
+    "effect": "destructive",
+    "arguments": {},
+    "result": {
+      "text": "the old key of treasury-1 is void",
+      "structured": {
+        "id": "treasury-1",
+        "host": "node1.example.test",
+        "changed": true
       }
     }
   }

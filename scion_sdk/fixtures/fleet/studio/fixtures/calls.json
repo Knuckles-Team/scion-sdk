@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-studio serves the studio role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_forced_analogies_are_scenery",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded forced_analogies_are_scenery records",

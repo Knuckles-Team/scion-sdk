@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-port serves the port role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_connector_buildings",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded connector_buildings records",

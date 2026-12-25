@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-workshop serves the workshop role from recorded data.",
@@ -17,6 +18,7 @@
   },
   {
     "tool": "read_release_gate_drawbridge",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded release_gate_drawbridge records",
@@ -34,6 +36,7 @@
   },
   {
     "tool": "read_ci_gate_booths",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded ci_gate_booths records",
@@ -51,6 +54,7 @@
   },
   {
     "tool": "read_release_festival",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded release_festival records",
@@ -63,6 +67,19 @@
             "state": "ok"
           }
         ]
+      }
+    }
+  },
+  {
+    "tool": "publish_release",
+    "effect": "write",
+    "arguments": {},
+    "result": {
+      "text": "the release of workshop-1 is published",
+      "structured": {
+        "id": "workshop-1",
+        "host": "node1.example.test",
+        "changed": true
       }
     }
   }

@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-maintenance-depot serves the maintenance-depot role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_remediation_ambulance",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded remediation_ambulance records",
@@ -27,6 +29,19 @@
             "state": "ok"
           }
         ]
+      }
+    }
+  },
+  {
+    "tool": "start_remediation",
+    "effect": "write",
+    "arguments": {},
+    "result": {
+      "text": "the remediation of maintenance-depot-1 has started",
+      "structured": {
+        "id": "maintenance-depot-1",
+        "host": "node1.example.test",
+        "changed": true
       }
     }
   }

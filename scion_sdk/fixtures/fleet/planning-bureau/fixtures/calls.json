@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-planning-bureau serves the planning-bureau role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_evolution_planning_office",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded evolution_planning_office records",

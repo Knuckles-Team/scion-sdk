@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-transit-tunnels serves the transit-tunnels role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_tunnels_subway",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded tunnels_subway records",

@@ -10,7 +10,8 @@ failed backend call or a test environment.
 
 A fixture file is JSON: a list of ``{"tool", "arguments", "result"}`` entries.
 ``result`` carries ``text`` and/or ``structured``. Entries are keyed by tool name
-and the digest of the canonical JSON of the arguments.
+and the digest of the canonical JSON of the arguments. ``effect`` may say what the
+recorded tool does: ``read``, ``write`` or ``destructive``.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ FIXTURE_DIRECTORY = "fixtures"
 EVENTS_FILE = "events.json"
 EVENTS_TOOL = "fixture_events"
 _REFUSAL_CODE = -32000
+_EFFECTS = ("read", "write", "destructive")
 
 
 class FixtureNotFound(Exception):
@@ -139,7 +141,10 @@ class FixtureStore:
         self,
         answers: Mapping[tuple[str, str], Mapping[str, Any]],
         events: list[dict[str, Any]] | None = None,
+        effects: Mapping[str, str] | None = None,
     ) -> None:
+        #: What the recording states of a tool; a tool without a statement is missing.
+        self.effects: dict[str, str] = dict(effects or {})
         self._answers = dict(answers)
         self.events: list[dict[str, Any]] = list(events or [])
 
@@ -147,6 +152,7 @@ class FixtureStore:
     def load(cls, directory: Path) -> FixtureStore:
         """Read every ``*.json`` fixture file; a malformed file refuses to load."""
         answers: dict[tuple[str, str], Mapping[str, Any]] = {}
+        effects: dict[str, str] = {}
         for path in sorted(directory.glob("*.json")):
             if path.name == EVENTS_FILE:
                 continue
@@ -158,9 +164,14 @@ class FixtureStore:
                 if not isinstance(tool, str) or not isinstance(result, dict):
                     raise ValueError(f"{path.name}: an entry needs a tool and a result")
                 answers[(tool, argument_digest(entry.get("arguments")))] = result
+                effect = entry.get("effect")
+                if effect is None:
+                    continue
+                if effect not in _EFFECTS or effects.setdefault(tool, effect) != effect:
+                    raise ValueError(f"{path.name}: {tool} needs one effect")
         events_path = directory / EVENTS_FILE
         events = load_events(events_path) if events_path.is_file() else []
-        return cls(answers, events)
+        return cls(answers, events, effects)
 
     def __len__(self) -> int:
         return len(self._answers)

@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-utility-works serves the utility-works role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_machines_power_plants",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded machines_power_plants records",

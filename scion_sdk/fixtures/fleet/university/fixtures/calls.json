@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-university serves the university role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_skills_school",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded skills_school records",

@@ -1,6 +1,7 @@
 [
   {
     "tool": "describe_role",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "fixture-library serves the library role from recorded data.",
@@ -15,6 +16,7 @@
   },
   {
     "tool": "read_queries_library",
+    "effect": "read",
     "arguments": {},
     "result": {
       "text": "recorded queries_library records",
