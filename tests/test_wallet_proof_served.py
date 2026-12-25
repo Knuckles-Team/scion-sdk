@@ -138,7 +138,6 @@ def _prepared(
     intent = intent or _intent()
     plan = wallet_plan_digest(intent)
     confirmation = WalletConfirmation(
-        confirmed_by="actor",
         confirmed_at_ms=world.now_ms,
         plan_digest=confirm_plan or plan,
     )

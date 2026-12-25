@@ -181,9 +181,7 @@ def test_intent_and_envelope_models_are_closed() -> None:
         params={"amount": 100, "memo": "rent"},
     )
     plan = wallet_plan_digest(intent)
-    confirmation = WalletConfirmation(
-        confirmed_by="actor", confirmed_at_ms=1000, plan_digest=plan
-    )
+    confirmation = WalletConfirmation(confirmed_at_ms=1000, plan_digest=plan)
     envelope = WalletExecutionEnvelope(intent=intent, confirmation=confirmation)
 
     # Round-trip the closed models.
@@ -214,9 +212,7 @@ def test_intent_and_envelope_models_are_closed() -> None:
     # A digest that is not 64 lowercase hex characters is refused.
     for bad in ("A" * 64, "a" * 63, "g" * 64):
         with pytest.raises(ValidationError):
-            WalletConfirmation(
-                confirmed_by="actor", confirmed_at_ms=1000, plan_digest=bad
-            )
+            WalletConfirmation(confirmed_at_ms=1000, plan_digest=bad)
 
     # Params must be a canonical JSON object of at most 16384 bytes.
     boundary = "x" * (16384 - len('{"blob":""}'))

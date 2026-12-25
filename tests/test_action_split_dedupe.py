@@ -19,6 +19,7 @@ from fastmcp import Client, FastMCP
 from pydantic import Field
 
 from scion_sdk.mcp.action_split import SplitDecision, action_split_report
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.method_tools import operation_tool_names
 from scion_sdk.mcp.tool_surface import register_tool_surface
 
@@ -217,9 +218,10 @@ async def test_router_name_reused_by_an_operation_is_not_a_collision() -> None:
     assert report["sample_execute_execute"]["served_by"] == "sample_execute"
     assert report["sample_execute_script"]["outcome"] == "covered"
     async with Client(mcp) as client:
-        result = await client.call_tool(
-            "sample_execute_script", {"statements": ["a", "b"], "confirm": True}
-        )
+        with gate_scope("person:test"):
+            result = await client.call_tool(
+                "sample_execute_script", {"statements": ["a", "b"]}
+            )
     assert result.structured_content == {"rows": 2}
 
 

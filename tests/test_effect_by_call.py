@@ -71,12 +71,10 @@ def _server(ran: list[str]) -> FastMCP[Any]:
 
     @mcp.tool(annotations=_DESTRUCTIVE, meta=_DECLARED)
     @effect_by_call(_classify)
-    async def run(ctx: Context, command: str, confirm: bool = False) -> str:
+    async def run(ctx: Context, command: str) -> str:
         arguments = {"command": command}
         step = "delete" if command in ("drop", "sneaky") else "read"
-        refused = await guard_dispatch(
-            ctx, "run", [step], _STEPS, arguments, confirm=confirm
-        )
+        refused = await guard_dispatch(ctx, "run", [step], _STEPS, arguments)
         if refused is not None:
             return "not confirmed"
         if command == "changed":
@@ -100,7 +98,7 @@ def _server(ran: list[str]) -> FastMCP[Any]:
         await ctx.fastmcp.call_tool("run", {"command": command})
         return "done"
 
-    @mcp.tool
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
     async def wrapper(ctx: Context, command: str) -> str:
         await ctx.fastmcp.call_tool("run", {"command": command})
         return "wrapped"
@@ -145,7 +143,7 @@ async def test_every_other_answer_needs_an_approval_before_any_effect(command, b
                 "wrapper", {"command": command}, raise_on_error=False
             )
             assert inner.is_error and ran == []
-            approved = {"command": command, "confirm": True}
+            approved = {"command": command}
             meta = {APPROVAL_META_KEY: issue("run", approved, "alice")}
             result = await client.call_tool("run", approved, meta=meta)
             assert result.meta[EFFECT_META_KEY] == "destructive"
@@ -288,7 +286,7 @@ async def test_a_refusal_from_inside_the_tool_keeps_its_reason(command, redactin
     if redacting:
         install_redaction(mcp)
     async with Client(mcp) as client:
-        arguments = {"command": command, "confirm": True}
+        arguments = {"command": command}
         result = await client.call_tool("run", arguments, raise_on_error=False)
     assert result.is_error and result.meta["reason"] == "approval_required"
     assert result.meta[EFFECT_META_KEY] == "write" and "stage" not in result.meta
@@ -328,7 +326,7 @@ async def test_the_error_after_a_write_is_redacted_and_bounded(redacting):
 async def test_only_a_typed_refusal_passes_redaction_and_is_redacted():
     mcp: FastMCP[Any] = FastMCP("refusing")
 
-    @mcp.tool
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
     async def refuse(reason: str) -> str:
         raise MCPError(
             -32000,

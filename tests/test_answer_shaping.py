@@ -7,6 +7,7 @@ import pytest
 from fastmcp import Client, FastMCP
 
 from scion_sdk.exceptions import ApiError
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.method_tools import register_method_tools
 
 
@@ -39,7 +40,8 @@ def _serve(api: _Api, **options: Any) -> FastMCP:
 def _call(mcp: FastMCP, name: str, arguments: dict[str, Any]) -> Any:
     async def call() -> Any:
         async with Client(mcp) as client:
-            return await client.call_tool(name, arguments)
+            with gate_scope("person:test"):
+                return await client.call_tool(name, arguments)
 
     return asyncio.run(call()).structured_content
 
@@ -58,7 +60,7 @@ def _call(mcp: FastMCP, name: str, arguments: dict[str, Any]) -> Any:
 def test_every_answer_is_a_valid_tool_result(shape, expected):
     api = _Api()
     assert _call(_serve(api), "t_answer", {"shape": shape}) == expected
-    assert _call(_serve(api), "t_add", {"shape": shape, "confirm": True}) == expected
+    assert _call(_serve(api), "t_add", {"shape": shape}) == expected
     assert api.sent == 1
 
 
@@ -70,7 +72,7 @@ def test_a_shaping_fault_after_a_sent_write_is_not_an_error():
 
     api = _Api()
     mcp = _serve(api, result_coercer=broken)
-    answered = _call(mcp, "t_add", {"shape": "object", "confirm": True})
+    answered = _call(mcp, "t_add", {"shape": "object"})
     assert answered["status"] == "sent"
     assert api.sent == 1
     with pytest.raises(Exception, match="t_answer"):
@@ -87,6 +89,6 @@ def test_a_declared_error_of_the_coercer_stands():
         _call(
             _serve(_Api(), result_coercer=refused),
             "t_add",
-            {"shape": "object", "confirm": True},
+            {"shape": "object"},
         )
     assert _call(_serve(_Api()), "t_names", {}) == {"result": ["one"]}

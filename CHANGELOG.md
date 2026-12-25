@@ -4,6 +4,13 @@
 
 ### Changed
 
+- **Breaking:** nothing that the caller writes into a call is an approval. No tool of the SDK has a `confirm`
+  argument any more, and `ctx_confirm_destructive`, `guard_destructive`, `guard_dispatch` and `dispatch_async` take
+  none. An approval that the gate redeemed for the call answers the question of the SDK. `confirm_this_call` asks it
+  for a tool of a connector. A tool that states no effect needs an approval until its effect is stated, and so does
+  a function with `destructive_operation` that was registered by hand. `enterprise_operation` is destructive and
+  names `money`. `WalletConfirmation` has no `confirmed_by`. The conformance checks refuse a tool with such an
+  argument, and a paying tool that does not name `money` (SCION-CONNECTOR-CONTROL-R994, R994.1).
 - An answer that says it was refused or has failed carries the error mark and a reason. A connector whose tool
   returns only an `error` key fails its conformance tests (SCION-CONNECTOR-CONTROL-R967.1).
 - An invoice that was handed over and then failed is `effect_unknown`, never `unauthorized`
@@ -75,8 +82,8 @@
 - **Breaking:** a connector that takes 0.18 needs an approval verifier: its process gets one from
   the `CONNECTOR_APPROVAL_*` settings, and a host can install its own with `set_approval_verifier`.
   Without one, every call of a tool marked destructive refuses (`approval_required`, or
-  `approval_verifier_unconfigured` when the call carries a reference). `confirm=true` does not
-  replace an approval, and neither does `SCION_ALLOW_DESTRUCTIVE`. A `dry_run` argument waives
+  `approval_verifier_unconfigured` when the call carries a reference). No argument of the
+  call replaces an approval, and neither does `SCION_ALLOW_DESTRUCTIVE`. A `dry_run` argument waives
   nothing by itself. Only an operation that declares it honours a dry run previews without approval
   or confirmation: `destructive_operation(honours_dry_run=True)` on a client method, or
   `destructive_actions(..., honours_dry_run=(...))` for named actions of a routed tool. The tool

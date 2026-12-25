@@ -606,8 +606,6 @@ def _register_split(mcp: Any, ctx: _Context, tool: Any, action: str) -> str:
     params = set(inspect.signature(tool.fn).parameters)
     keep = (_names(branch) & params) if branch is not None else None
     destructive = declared_destructive_actions(tool.fn)
-    if keep is not None and action in destructive:
-        keep |= {"confirm"} & params
     fn, served = _per_action(tool, action, keep)
     if honoured_previews(tool.fn, served, action):
         _carry_honours(fn)

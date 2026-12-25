@@ -5,6 +5,7 @@ import json
 import pytest
 
 from scion_sdk.identity import ActorContext, ActorType
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.enterprise_tools import register_enterprise_tools
 from scion_sdk.vendor_extractors.enterprise_contract import (
     EnterpriseCapability,
@@ -282,9 +283,8 @@ async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_p
             unasked = await served.call_tool("enterprise_operation", {"request": sent})
             assert unasked.data["cancelled"] is True
             assert (await transport.read_current(change)).source_version == "v1"
-            done = await served.call_tool(
-                "enterprise_operation", {"request": sent, "confirm": True}
-            )
+            with gate_scope("person:test"):
+                done = await served.call_tool("enterprise_operation", {"request": sent})
     result = EnterpriseResult.model_validate_json(json.dumps(done.data))
     assert result.outcome == "ok" and result.effect_receipt is not None
     assert result.effect_receipt.change_set_digest == change.change_set_digest

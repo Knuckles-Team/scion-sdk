@@ -20,8 +20,11 @@ from scion_sdk.mcp._method_params import _ParamShape
 from scion_sdk.mcp.action_dispatch import parse_json_object
 from scion_sdk.mcp.approval import gate_admitted
 from scion_sdk.mcp.concurrency import invoke_client_method
-from scion_sdk.mcp.confirmation import _is_judged_below
-from scion_sdk.mcp.context import confirmation_refusal, ctx_confirm_destructive
+from scion_sdk.mcp.confirmation import (
+    _is_judged_below,
+    confirm_this_call,
+    confirmation_refusal,
+)
 from scion_sdk.mcp.destructive import (
     _carry_honours,
     honoured_previews,
@@ -29,14 +32,6 @@ from scion_sdk.mcp.destructive import (
 )
 from scion_sdk.mcp.dispatch_effect import _declared_by_call, effect_by_call
 from scion_sdk.mcp.dispatch_lookup import _carry_typed_names
-
-#: Explicit-confirmation argument of every destructive operation tool, for
-#: clients that cannot elicit (SCION-CONNECTOR-CONTROL-R026.1).
-_CONFIRM_PARAMETER = "confirm"
-_CONFIRM_DESCRIPTION = (
-    "Explicitly confirm this destructive operation. Needed only when the client "
-    "cannot answer a confirmation prompt."
-)
 
 #: Named-instance argument advertised on every operation tool of a
 #: connector that opts in (SCION-CENTRALIZED-CAPABILITIES-R050).
@@ -175,7 +170,6 @@ async def _invoke(
     destructive: bool,
     writes: bool,
     coercer: Callable[[Any], Any],
-    confirm: bool = False,
     instance: str | None = None,
     instances: Any = None,
     approval_required: bool = False,
@@ -198,12 +192,7 @@ async def _invoke(
         return _approval_refusal(method_name, "approval_gate_required")
     # A tool whose class function judged this very call lower asks nothing.
     if destructive and not preview and not (judged_by_class and _is_judged_below()):
-        confirmation = await ctx_confirm_destructive(
-            ctx,
-            method_name,
-            confirmation_arguments=kwargs,
-            explicit_confirm=confirm,
-        )
+        confirmation = await confirm_this_call(ctx, method_name, kwargs)
         if isinstance(confirmation, InputRequiredResult):
             return confirmation
         if confirmation is not True:
@@ -238,7 +227,6 @@ def _typed_tool(
     ctx_name = _context_name(params)
     inst_name = _instance_name(params) if instances is not None else None
     declared = {p.name for p in params}
-    with_confirm = destructive and _CONFIRM_PARAMETER not in declared
     # Only the method's own declaration makes a dry run a preview; a method that
     # takes further arguments is never believed.
     previews = (
@@ -249,9 +237,6 @@ def _typed_tool(
 
     async def _tool(**arguments: Any) -> Any:
         ctx = arguments.pop(ctx_name, None)
-        confirm = (
-            bool(arguments.pop(_CONFIRM_PARAMETER, False)) if with_confirm else False
-        )
         instance = arguments.pop(inst_name, None) if inst_name else None
         extra = parse_json_object(arguments.pop("params_json", None))
         repeated = sorted(typed_names & extra.keys())
@@ -275,7 +260,6 @@ def _typed_tool(
             destructive=destructive,
             writes=writes,
             coercer=coercer,
-            confirm=confirm,
             instance=instance,
             instances=instances,
             approval_required=approval_required,
@@ -287,8 +271,6 @@ def _typed_tool(
         )
 
     typed_names = declared | {"params_json"}
-    if with_confirm:
-        typed_names.add(_CONFIRM_PARAMETER)
     if inst_name:
         typed_names.add(inst_name)
 
@@ -302,15 +284,6 @@ def _typed_tool(
                 inspect.Parameter.KEYWORD_ONLY,
                 default="{}",
                 annotation=str,
-            )
-        )
-    if with_confirm:
-        ordered.append(
-            inspect.Parameter(
-                _CONFIRM_PARAMETER,
-                inspect.Parameter.KEYWORD_ONLY,
-                default=False,
-                annotation=Annotated[bool, Field(description=_CONFIRM_DESCRIPTION)],
             )
         )
     if inst_name:
@@ -368,7 +341,6 @@ def _untyped_tool(
         params_json: str = Field(
             default="{}", description="JSON object of arguments for this operation."
         ),
-        confirm: bool = Field(default=False, description=_CONFIRM_DESCRIPTION),
         ctx: Context | None = None,
         instance: Annotated[
             str | None, Field(description=_INSTANCE_DESCRIPTION)
@@ -384,18 +356,12 @@ def _untyped_tool(
             destructive=destructive,
             writes=writes,
             coercer=coercer,
-            confirm=destructive and confirm is True,
             instance=instance if instances is not None else None,
             instances=instances,
             approval_required=approval_required,
         )
 
     signature = inspect.signature(_tool)
-    if not destructive:
-        signature = signature.replace(
-            parameters=[p for p in signature.parameters.values() if p.name != "confirm"]
-        )
-        _tool.__annotations__.pop("confirm", None)
     if instances is None:
         signature = signature.replace(
             parameters=[

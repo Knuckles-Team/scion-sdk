@@ -58,7 +58,7 @@ def _server(backend: Backend, actor: ActorContext = ALICE) -> FastMCP[Any]:
     mcp.add_middleware(_As(actor))
     mcp.add_middleware(ToolContextMiddleware("ctxsrv"))
 
-    @mcp.tool
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
     async def work(note: str = "") -> str:
         context = current_tool_context()
         backend.seen.append(context)
@@ -75,7 +75,7 @@ def _server(backend: Backend, actor: ActorContext = ALICE) -> FastMCP[Any]:
         backend.effects += 1
         return "wiped"
 
-    @mcp.tool
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
     async def explode() -> str:
         record_effect("effect:partial")
         raise RuntimeError(SECRET_ARG)
@@ -136,7 +136,7 @@ async def test_both_registrars_share_context_identity() -> None:
             return {"ok": True}
 
     def register_extra_tools(server: FastMCP[Any]) -> None:
-        @server.tool
+        @server.tool(annotations=ToolAnnotations(destructiveHint=False))
         def extra_item() -> str:
             seen.append(current_tool_context())
             return "extra"
@@ -298,13 +298,11 @@ async def test_an_approval_flagged_operation_previews_without_approval() -> None
                 "opdry_merge_pull_request",
                 {
                     "number": 3,
-                    # A declared operation is destructive, so it also confirms.
-                    "confirm": True,
                 },
                 meta={
                     APPROVAL_META_KEY: issue(
                         "opdry_merge_pull_request",
-                        {"number": 3, "confirm": True},
+                        {"number": 3},
                         "alice",
                     )
                 },

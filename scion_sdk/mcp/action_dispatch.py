@@ -28,7 +28,7 @@ from scion_sdk.mcp.concurrency import (
     fold_body_arguments,
     invoke_client_method,
 )
-from scion_sdk.mcp.context import confirmation_refusal, ctx_confirm_destructive
+from scion_sdk.mcp.confirmation import confirm_this_call, confirmation_refusal
 from scion_sdk.mcp.tool_context import (
     ObservationRefused,
     ObservedResult,
@@ -236,7 +236,6 @@ async def dispatch_async(
     aliases: Mapping[str, str] | None = None,
     service: str = "",
     result_coercer: Callable[[Any], Any] | None = None,
-    confirm: bool = False,
     execution: Any = None,
 ) -> Any:
     """Resolve and execute ``action`` without blocking the MCP event loop.
@@ -247,8 +246,6 @@ async def dispatch_async(
     A destructive action requires an affirmative live-context confirmation.
     Modern connections may return an InputRequiredResult for the client round
     trip; a missing or negative response returns a cancellation payload.
-    ``confirm=True`` is the caller's explicit confirmation of this call, for
-    clients that cannot elicit.
     """
     if execution is None:
         execution = current_tool_context()
@@ -261,9 +258,7 @@ async def dispatch_async(
     if isinstance(canonical, dict):
         return canonical
     if is_destructive_action(canonical, operation):
-        confirmation = await ctx_confirm_destructive(
-            ctx, canonical, confirmation_arguments=kwargs, explicit_confirm=confirm
-        )
+        confirmation = await confirm_this_call(ctx, canonical, kwargs)
         if isinstance(confirmation, InputRequiredResult):
             return confirmation
         if confirmation is not True:

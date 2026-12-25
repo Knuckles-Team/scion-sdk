@@ -8,9 +8,8 @@ destructive call without an approval is refused as structured data before it
 runs, with a redeemed approval it runs once, and the same approval is refused
 again.
 
-The destructive call is one of the connector's own method tools. It passes
-``confirm=true`` with the approval: an approval does not answer the tool's own
-confirmation question.
+The destructive call is one of the connector's own method tools. The approval is
+the only answer it needs: no argument of the call confirms anything.
 """
 
 from __future__ import annotations
@@ -90,14 +89,12 @@ def _callable(tool: Any) -> bool:
 
 
 def _arguments(tool: Any) -> dict[str, Any]:
-    """A value for every required argument, and the confirmation when there is one."""
+    """A value for every required argument."""
     schema = tool.parameters
     properties = schema.get("properties", {})
     values = {}
     for name in schema.get("required", []):
         values[name] = _value(properties.get(name, {}), schema.get("$defs", {}))
-    if "confirm" in properties:
-        values["confirm"] = True
     return values
 
 

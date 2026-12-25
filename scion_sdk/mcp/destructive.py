@@ -6,10 +6,11 @@ destructive, once, and the SDK does the rest:
 * the declaration becomes the MCP ``destructiveHint`` annotation, so the door
   that serves the connector (the gateway) classifies the call and asks a human
   to approve it;
-* the SDK refuses the call unless the live caller confirmed it. That is an MCP
-  confirmation answered by the gateway from an approved plan, the standard
-  per-call ``confirm`` argument for clients that cannot be asked, or the one
-  operator setting :data:`ALLOW_DESTRUCTIVE_SETTING` for unattended use.
+* the SDK refuses the call unless a person approved it. That is an approval the
+  serving gate redeemed for this call, an MCP confirmation the client answered,
+  or the one operator setting :data:`ALLOW_DESTRUCTIVE_SETTING` for unattended
+  use. No argument of the call is an approval, and no tool has one that looks
+  like it.
 
 A client method served as one tool declares itself with
 :func:`destructive_operation`. A hand-written action-routed tool declares its destructive actions with
@@ -34,11 +35,11 @@ from typing import Any
 from mcp.types import InputRequiredResult
 
 from scion_sdk.config import setting
-from scion_sdk.mcp.confirmation import confirmation_refusal, ctx_confirm_destructive
+from scion_sdk.mcp.confirmation import confirm_this_call, confirmation_refusal
+from scion_sdk.mcp.tool_labels import DECLARED_DESTRUCTIVE
 
 __all__ = [
     "ALLOW_DESTRUCTIVE_SETTING",
-    "CONFIRM_PARAMETER",
     "declared_destructive_actions",
     "destructive_actions",
     "destructive_operation",
@@ -55,10 +56,8 @@ PREVIEW_PARAMETERS = ("dry_run", "dryRun")
 #: The one operator setting. Unset or false means a destructive call needs a
 #: live confirmation; true lets unattended operation proceed.
 ALLOW_DESTRUCTIVE_SETTING = "SCION_ALLOW_DESTRUCTIVE"
-#: The one per-call argument, for clients that cannot be asked to confirm.
-CONFIRM_PARAMETER = "confirm"
 _DECLARATION = "__scion_destructive_actions__"
-_OPERATION_DECLARATION = "__scion_destructive__"
+_OPERATION_DECLARATION = DECLARED_DESTRUCTIVE
 #: ``True`` on a function that honours a dry run, or the honouring actions of a
 #: routed one.
 _HONOURS = "__scion_honours_dry_run__"
@@ -125,19 +124,15 @@ async def guard_destructive(
     ctx: Any,
     operation: str,
     arguments: Mapping[str, Any] | None = None,
-    *,
-    confirm: bool = False,
 ) -> Any | None:
     """``None`` when the call may proceed, else the result to return instead."""
     if operator_allows_destructive():
         return None
-    confirmation = await ctx_confirm_destructive(
-        ctx, operation, confirmation_arguments=arguments, explicit_confirm=confirm
-    )
+    confirmation = await confirm_this_call(ctx, operation, arguments)
     if isinstance(confirmation, InputRequiredResult):
         return confirmation
     if confirmation is not True:
-        return confirmation_refusal(ctx, operation, parameter=CONFIRM_PARAMETER)
+        return confirmation_refusal(ctx, operation)
     return None
 
 
@@ -207,8 +202,8 @@ def destructive_actions(
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Declare the destructive actions of an action-routed tool function.
 
-    The tool function takes ``action``, optional ``ctx`` (the MCP context) and
-    optional ``confirm`` arguments. A call naming a declared action runs
+    The tool function takes ``action`` and optional ``ctx`` (the MCP context). A
+    call naming a declared action runs
     :func:`guard_destructive` first; every other call passes through.
     ``honours_dry_run`` names the declared actions for which ``dry_run=True``
     changes nothing; such a call passes through too.
@@ -234,8 +229,7 @@ def destructive_actions(
                 refused = await guard_destructive(
                     bound.get("ctx"),
                     str(action),
-                    {k: v for k, v in bound.items() if k not in {"ctx", "confirm"}},
-                    confirm=bound.get(CONFIRM_PARAMETER) is True,
+                    {k: v for k, v in bound.items() if k != "ctx"},
                 )
                 if refused is not None:
                     return refused

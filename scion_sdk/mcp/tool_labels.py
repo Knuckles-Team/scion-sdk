@@ -15,9 +15,11 @@ from typing import Any
 
 from scion_sdk.manifest.tool_schema import read_field
 
-__all__ = ["NOT_DECLARED", "stated_effect", "tool_labels"]
+__all__ = ["NOT_DECLARED", "needs_approval", "stated_effect", "tool_labels"]
 
 NOT_DECLARED = "not declared"
+#: The mark of ``destructive_operation`` on a function.
+DECLARED_DESTRUCTIVE = "__scion_destructive__"
 _CONSEQUENCES = "scion/consequences"
 #: A proxied tool gets the hints of a destructive one until its connector says more.
 _UPSTREAM = "scion/upstream"
@@ -39,12 +41,12 @@ def stated_effect(tool: Any) -> str | None:
     meta = _meta(tool)
     if meta.get("effect_unresolved") is True:
         return None
-    if meta.get("effect") in _LABEL_OF:
-        return str(meta["effect"])
-    if _UPSTREAM in meta or ("effect" in meta and meta["effect"] is None):
-        return None
     hints = read_field(tool, "annotations")
     destroys = read_field(hints, "destructiveHint", attr_names=("destructive_hint",))
+    if meta.get("effect") in _LABEL_OF:
+        return "destructive" if destroys is True else str(meta["effect"])
+    if _UPSTREAM in meta or ("effect" in meta and meta["effect"] is None):
+        return None
     reads = read_field(hints, "readOnlyHint", attr_names=("read_only_hint",))
     if destroys is True:
         return "destructive"
@@ -55,6 +57,23 @@ def stated_effect(tool: Any) -> str | None:
         name = str(read_field(tool, "name") or "")
         return None if is_destructive_action(name, None) else "read"
     return "write" if destroys is False else None
+
+
+def needs_approval(tool: Any) -> bool:
+    """Whether a call of ``tool`` waits for an approval.
+
+    A destructive one does, and one about which nothing is stated at all: a missing hint
+    means destructive in MCP, and silence is never a permission.
+    """
+    if getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False) is True:
+        # The function was registered by hand, without the hint it declares.
+        return True
+    hints = read_field(tool, "annotations")
+    destroys = read_field(hints, "destructiveHint", attr_names=("destructive_hint",))
+    reads = read_field(hints, "readOnlyHint", attr_names=("read_only_hint",))
+    if destroys is not None or reads is True:
+        return destroys is True
+    return _meta(tool).get("effect") not in ("read", "write")
 
 
 def tool_labels(tool: Any) -> frozenset[str]:

@@ -59,11 +59,14 @@ class WalletBusinessIntent(BaseModel):
 
 
 class WalletConfirmation(BaseModel):
-    """One confirmation of one exact plan, bound by the plan digest."""
+    """The exact plan that a call means, bound by its digest.
+
+    The caller writes it, so it says nothing about a person: who agreed is what the
+    approval of the call and the wallet proof show.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
-    confirmed_by: str = Field(min_length=1)
     confirmed_at_ms: StrictInt = Field(ge=0, le=_MAX_JSON_INTEGER)
     plan_digest: str
 

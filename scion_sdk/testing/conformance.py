@@ -213,6 +213,31 @@ def check_dispatch_reach(resolved: ResolvedConnector) -> None:
     _require(not findings, "dead tool calls: " + "; ".join(map(str, findings)))
 
 
+def check_self_approval(resolved: ResolvedConnector) -> None:
+    """No tool lets its caller answer the question that belongs to a person."""
+    from scion_sdk.testing.self_approval import self_approvals
+
+    mcp = _server(resolved, "--transport", "stdio")
+    found = self_approvals(asyncio.run(mcp.list_tools(run_middleware=False)))
+    _require(
+        not found,
+        "an argument of the call is never an approval; remove it: " + ", ".join(found),
+    )
+
+
+def check_money_declared(resolved: ResolvedConnector) -> None:
+    """No tool that pays leaves out that it moves money."""
+    from scion_sdk.testing.money_tools import undeclared_payments
+
+    mcp = _server(resolved, "--transport", "stdio")
+    found = undeclared_payments(asyncio.run(mcp.list_tools(run_middleware=False)))
+    _require(
+        not found,
+        "a standing approval would cover a payment; state the consequences: "
+        + ", ".join(found),
+    )
+
+
 def check_returned_errors(resolved: ResolvedConnector) -> None:
     """No tool returns an error as if the call had succeeded."""
     from scion_sdk.testing.returned_errors import returned_errors
@@ -273,6 +298,8 @@ CHECKS: tuple[Check, ...] = (
     Check("agent_coverage", "SCION-CONNECTOR-CONTROL-R961.2", check_agent_coverage),
     Check("approval_path", "SCION-CONNECTOR-CONTROL-R980", check_approval_path),
     Check("dispatch_reach", "SCION-CONNECTOR-CONTROL-R916.10", check_dispatch_reach),
+    Check("self_approval", "SCION-CONNECTOR-CONTROL-R994", check_self_approval),
+    Check("money_declared", "SCION-CONNECTOR-CONTROL-R994.1", check_money_declared),
     Check("returned_errors", "SCION-CONNECTOR-CONTROL-R967.1", check_returned_errors),
     Check(
         "repository_hydration",

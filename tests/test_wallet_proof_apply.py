@@ -188,9 +188,7 @@ async def test_gate_binds_envelope_and_replay_returns_prior_effect_without_fresh
     proof, trust = _signed(change_set, plan)
     envelope = WalletExecutionEnvelope(
         intent=intent,
-        confirmation=WalletConfirmation(
-            confirmed_by="actor", confirmed_at_ms=1_050_000, plan_digest=plan
-        ),
+        confirmation=WalletConfirmation(confirmed_at_ms=1_050_000, plan_digest=plan),
         proof=proof,
     )
     gate = EnvelopeProofGate(
@@ -245,7 +243,7 @@ async def test_gate_binds_envelope_and_replay_returns_prior_effect_without_fresh
     wrong_plan = envelope.model_copy(
         update={
             "confirmation": WalletConfirmation(
-                confirmed_by="actor", confirmed_at_ms=1_050_000, plan_digest="b" * 64
+                confirmed_at_ms=1_050_000, plan_digest="b" * 64
             )
         }
     )
@@ -435,9 +433,7 @@ def _wallet_ops(with_proof):
     proof = _signed(fixture.change_set, plan)[0] if with_proof else None
     envelope = WalletExecutionEnvelope(
         intent=intent,
-        confirmation=WalletConfirmation(
-            confirmed_by="actor", confirmed_at_ms=1_050_000, plan_digest=plan
-        ),
+        confirmation=WalletConfirmation(confirmed_at_ms=1_050_000, plan_digest=plan),
         proof=proof,
     )
     return {"creations": [{"name": "a"}], "wallet_envelope": envelope}

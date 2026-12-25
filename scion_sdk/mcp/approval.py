@@ -38,6 +38,7 @@ from typing import Any, NamedTuple, Protocol, runtime_checkable
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from scion_sdk.identity import ANONYMOUS_ACTOR, current_actor
+from scion_sdk.mcp.tool_labels import needs_approval
 
 __all__ = [
     "APPROVAL_CODES",
@@ -301,8 +302,7 @@ async def approval_gated_tools(server: Any) -> list[str]:
     """
     gated = []
     for tool in await server.list_tools():
-        annotations = getattr(tool, "annotations", None)
-        if getattr(annotations, "destructive_hint", False):
+        if needs_approval(tool):
             gated.append(tool.name)
     return sorted(gated)
 

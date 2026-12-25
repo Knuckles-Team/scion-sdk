@@ -7,9 +7,9 @@ from typing import Any, Literal
 import pytest
 from fastmcp import Client, Context, FastMCP
 
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.destructive import (
     ALLOW_DESTRUCTIVE_SETTING,
-    CONFIRM_PARAMETER,
     declared_destructive_actions,
     destructive_actions,
     destructive_operation,
@@ -32,7 +32,6 @@ def _registrar(mcp: FastMCP[Any]) -> None:
     async def accounts(
         action: Literal["list", "suspend"],
         ctx: Context | None = None,
-        confirm: bool = False,
     ) -> Any:
         """Manage accounts."""
         EFFECTS.append(action)
@@ -58,12 +57,14 @@ def _reset(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R930")
-async def test_declaration_becomes_destructive_hint_and_confirm_argument() -> None:
+async def test_declaration_becomes_destructive_hint_without_a_confirm_argument() -> (
+    None
+):
     async with Client(_served()) as client:
         tools = {t.name: t for t in await client.list_tools()}
     assert tools["accounts_suspend"].annotations.destructive_hint is True
     assert tools["accounts_list"].annotations.destructive_hint is False
-    assert CONFIRM_PARAMETER in tools["accounts_suspend"].input_schema["properties"]
+    assert "confirm" not in tools["accounts_suspend"].input_schema["properties"]
     assert declared_destructive_actions(_registrar) == frozenset()
 
 
@@ -74,7 +75,11 @@ async def test_undeclared_action_runs_and_declared_action_needs_confirmation() -
         refused = await client.call_tool("accounts_suspend", {})
         assert EFFECTS == ["list"]
         assert refused.structured_content["cancelled"] is True
-        await client.call_tool("accounts_suspend", {"confirm": True})
+        # The caller's own word is no approval.
+        alone = await client.call_tool("accounts_suspend", {})
+        assert alone.structured_content["cancelled"] is True and EFFECTS == ["list"]
+        with gate_scope("person:test"):
+            await client.call_tool("accounts_suspend", {})
     assert EFFECTS == ["list", "suspend"]
 
 
@@ -110,7 +115,11 @@ async def test_declared_client_method_is_destructive_and_asks_first() -> None:
         assert tools["acme_get_user"].annotations.destructive_hint is False
         refused = await client.call_tool("acme_suspend_user", {"user_id": "u1"})
         assert EFFECTS == [] and refused.structured_content["cancelled"] is True
-        await client.call_tool("acme_suspend_user", {"user_id": "u1", "confirm": True})
+        confirmed = {"user_id": "u1"}
+        await client.call_tool("acme_suspend_user", confirmed)
+        assert EFFECTS == []
+        with gate_scope("person:test"):
+            await client.call_tool("acme_suspend_user", confirmed)
     assert EFFECTS == ["suspend:u1"]
 
 

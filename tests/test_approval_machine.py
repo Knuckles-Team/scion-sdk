@@ -366,7 +366,7 @@ async def test_a_host_can_ask_which_served_tools_need_an_approval() -> None:
 
     mcp, _ = _served()
 
-    @mcp.tool
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
     async def peek() -> str:
         return "ok"
 
@@ -523,15 +523,13 @@ async def test_a_proof_for_one_served_tool_never_redeems_on_another_that_shares_
         )
     with verifier_installed():
         async with Client(mcp) as client:
-            proof = issue("first_wipe", {"confirm": True}, "alice")
+            proof = issue("first_wipe", {}, "alice")
             with pytest.raises(MCPError, match="approval_unbound"):
                 await client.call_tool(
                     "second_wipe", {}, meta={APPROVAL_META_KEY: proof}
                 )
             assert calls == []
-            await client.call_tool(
-                "first_wipe", {"confirm": True}, meta={APPROVAL_META_KEY: proof}
-            )
+            await client.call_tool("first_wipe", {}, meta={APPROVAL_META_KEY: proof})
             assert calls == ["wipe"]
 
 

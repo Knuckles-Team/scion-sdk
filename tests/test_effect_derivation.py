@@ -27,13 +27,14 @@ from scion_sdk.mcp._method_introspect import (
     verb_word,
 )
 from scion_sdk.mcp.action_dispatch import is_destructive_action
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.call_context import ToolContextMiddleware
 from scion_sdk.mcp.declared_effects import (
     DeclareToolEffects,
     declared_verb_arguments,
     without_a_false_read,
 )
-from scion_sdk.mcp.destructive import CONFIRM_PARAMETER, destructive_operation
+from scion_sdk.mcp.destructive import destructive_operation
 from scion_sdk.mcp.method_tools import (
     DECLARED_BELOW_VERB,
     UNRESOLVED_META_KEY,
@@ -99,7 +100,7 @@ async def test_every_write_verb_is_served_destructive_and_every_read_verb_read_o
         served = (hints.read_only_hint, hints.destructive_hint, hints.idempotent_hint)
         assert served == ((True, False, True) if read else (False, True, None)), verb
         assert tool.meta["effect"] == ("read" if read else "destructive")
-        assert (CONFIRM_PARAMETER in tool.input_schema["properties"]) is not read
+        assert "confirm" not in tool.input_schema["properties"]
 
 
 async def test_name_tokens_never_classify_an_operation_tool() -> None:
@@ -254,7 +255,7 @@ async def test_a_doubtful_statement_is_never_a_read_and_the_call_asks(
     assert tool.meta.get("effect") == effect
     assert tool.meta.get(UNRESOLVED_REASON_META_KEY) == reason
     assert tool.meta.get(UNRESOLVED_META_KEY, False) is (reason is not None)
-    assert CONFIRM_PARAMETER in tool.input_schema["properties"]
+    assert "confirm" not in tool.input_schema["properties"]
     assert await _asks(Doubtful, name, _GIVEN.get(name, {}), _MANIFEST)
 
 
@@ -462,7 +463,8 @@ async def test_a_refusal_fits_the_answer_the_tool_declares(name: str) -> None:
     register_method_tools(server, Shapes, Shapes, prefix="t")
     async with Client(server) as client:
         refused = await client.call_tool(f"t_{name}", {})
-        answer = await client.call_tool(f"t_{name}", {"confirm": True})
+        with gate_scope("person:test"):
+            answer = await client.call_tool(f"t_{name}", {})
     assert (refused.data)["cancelled"] is True
     assert answer.data == getattr(Shapes(), name)()
 
@@ -522,7 +524,7 @@ async def test_a_later_read_only_mark_opens_neither_the_list_nor_the_gate(
     async with Client(mcp) as client:
         hints = {tool.name: tool.annotations for tool in await client.list_tools()}
         with pytest.raises(MCPError, match="approval_required"):
-            await client.call_tool(f"t_{name}", {"confirm": True})
+            await client.call_tool(f"t_{name}", {})
     assert hints["t_look"].read_only_hint is True
     assert hints[f"t_{name}"].read_only_hint is False
     assert hints[f"t_{name}"].destructive_hint is True

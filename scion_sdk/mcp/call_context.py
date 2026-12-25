@@ -39,7 +39,7 @@ from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools.base import ToolResult
 from fastmcp.tools.function_tool import FunctionTool
 from mcp.shared.exceptions import MCPError
-from mcp.types import TextContent
+from mcp.types import TextContent, ToolAnnotations
 
 from scion_sdk.config import setting
 from scion_sdk.error_text import client_text
@@ -82,6 +82,7 @@ from scion_sdk.mcp.declared_effects import (
     _may_move_money,
 )
 from scion_sdk.mcp.destructive import (
+    declared_destructive_actions,
     honoured_previews,
     is_declared_preview,
 )
@@ -101,7 +102,12 @@ from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
 from scion_sdk.mcp.returned_refusals import marked
-from scion_sdk.mcp.tool_labels import NOT_DECLARED, tool_labels
+from scion_sdk.mcp.tool_labels import (
+    DECLARED_DESTRUCTIVE,
+    NOT_DECLARED,
+    needs_approval,
+    tool_labels,
+)
 from scion_sdk.privacy import sanitize_tool_response
 
 __all__ = [
@@ -688,7 +694,10 @@ async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
         )
         return _Judgement(True, True, moves_money=True)
     annotations = getattr(tool, "annotations", None)
-    destructive = bool(getattr(annotations, "destructive_hint", False))
+    routed = declared_destructive_actions(getattr(tool, "fn", _judge))
+    destructive = tool is not None and (
+        needs_approval(tool) or (message.arguments or {}).get("action") in routed
+    )
     read_only = bool(getattr(annotations, "read_only_hint", False))
     because, state, moves_money = "", None, False
     classify = _declared_by_call(getattr(tool, "fn", None))
@@ -774,6 +783,22 @@ def _mark_by_call(tool: Any) -> Any:
     return tool.model_copy(update={"meta": meta})
 
 
+def _mark_unstated(tool: Any) -> Any:
+    """``tool`` as listed: one that states no effect says that it asks, and why."""
+    hints = getattr(tool, "annotations", None)
+    if getattr(hints, "destructive_hint", None) is True or not needs_approval(tool):
+        return tool
+    asking = (hints or ToolAnnotations()).model_copy(
+        update={"destructive_hint": True, "read_only_hint": False}
+    )
+    meta = dict(tool.meta or {})
+    if getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False) is True:
+        meta["effect"] = "destructive"
+    else:
+        meta["effect_unresolved"] = True
+    return tool.model_copy(update={"annotations": asking, "meta": meta})
+
+
 #: Tag names that only a declaration gives; a tag typed by hand never takes one.
 _LABELS = CONSEQUENCE_VALUES | {"reads", "writes", "destructive", NOT_DECLARED}
 
@@ -783,7 +808,7 @@ def _as_listed(tool: Any) -> Any:
 
     The labels are written last, so nothing in this server decides by them.
     """
-    tool = _mark_by_call(tool)
+    tool = _mark_unstated(_mark_by_call(tool))
     tags = {str(tag) for tag in tool.tags} - _LABELS | tool_labels(tool)
     return tool if tags == tool.tags else tool.model_copy(update={"tags": tags})
 

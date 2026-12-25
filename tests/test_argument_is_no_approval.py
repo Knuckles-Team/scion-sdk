@@ -1,0 +1,240 @@
+"""Nothing the caller writes into a call is a person's approval (SCION-CONNECTOR-CONTROL-R994).
+
+Every test calls a server with the serving gate through a real MCP client. The tests of the
+guard behind the gate leave the gate out, because each guard has to hold alone.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from fastmcp import Client, Context, FastMCP
+from fastmcp.exceptions import ToolError
+from mcp.shared.exceptions import MCPError
+from mcp.types import ToolAnnotations
+
+from scion_sdk.mcp.approval import approval_gated_tools, gate_scope
+from scion_sdk.mcp.call_context import APPROVAL_META_KEY, ToolContextMiddleware
+from scion_sdk.mcp.confirmation import confirm_this_call
+from scion_sdk.mcp.destructive import (
+    destructive_actions,
+    destructive_operation,
+    guard_destructive,
+)
+from scion_sdk.mcp.method_tools import register_method_tools
+from scion_sdk.mcp.tool_labels import needs_approval, stated_effect
+from scion_sdk.testing.approval import installed_approval_verifier, issue_approval
+from scion_sdk.testing.money_tools import MONEY_NOT_DECLARED, undeclared_payments
+from scion_sdk.testing.self_approval import (
+    APPROVER_NAMED_BY_CALLER,
+    SELF_CONFIRMED,
+    self_approvals,
+)
+from tests.test_effect_by_call import ALICE
+from tests.test_tool_context_served import _As
+
+pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R994")
+_RAN: list[str] = []
+
+
+class _Api:
+    def remove_item(self, item: str) -> str:
+        """DELETE /items/{item}"""
+        _RAN.append(item)
+        return "gone"
+
+
+def _server(gate: bool = True) -> FastMCP[Any]:
+    _RAN.clear()
+    mcp: FastMCP[Any] = FastMCP("fixture")
+    if gate:
+        mcp.add_middleware(_As(ALICE))
+        mcp.add_middleware(ToolContextMiddleware("fixture"))
+    register_method_tools(mcp, _Api, _Api, prefix="t")
+
+    @mcp.tool
+    def run_statement(sql: str) -> str:
+        _RAN.append(sql)
+        return "ran"
+
+    @mcp.tool
+    @destructive_operation
+    def drop_all() -> str:
+        _RAN.append("all")
+        return "dropped"
+
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @destructive_actions("purge")
+    async def route(action: str, ctx: Context) -> str:
+        _RAN.append(action)
+        return "routed"
+
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    async def guarded(ctx: Context) -> Any:
+        if refused := await guard_destructive(ctx, "guarded", {}):
+            return refused
+        _RAN.append("guarded")
+        return "done"
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    def look() -> str:
+        return "seen"
+
+    return mcp
+
+
+async def _refusal(client: Client[Any], tool: str, arguments: dict, **more: Any) -> str:
+    try:
+        answer = await client.call_tool(tool, arguments, **more)
+    except (MCPError, ToolError, RuntimeError) as error:
+        return str(error)
+    return "cancelled" if "cancelled" in str(answer.content) else "ran"
+
+
+@pytest.mark.parametrize(
+    "extra", [{"confirm": True}, {"dry_run": True}, {"confirmed_by": "Alice"}]
+)
+async def test_no_argument_lets_a_destructive_call_run(extra: dict[str, Any]) -> None:
+    async with Client(_server()) as client:
+        said = await _refusal(client, "t_remove_item", {"item": "x", **extra})
+    assert "approval_required" in said and _RAN == []
+
+
+async def test_only_a_redeemed_reference_admits_the_call() -> None:
+    call = {"item": "x"}
+    with installed_approval_verifier():
+        old = issue_approval(
+            "t_remove_item",
+            call,
+            caller="alice",
+            tenant="t1",
+            lifetime=timedelta(seconds=-1),
+        )
+        foreign = issue_approval("t_remove_item", call, caller="bob", tenant="t1")
+        other = issue_approval(
+            "t_remove_item", {"item": "y"}, caller="alice", tenant="t1"
+        )
+        good = issue_approval("t_remove_item", call, caller="alice", tenant="t1")
+        async with Client(_server()) as client:
+            for reference, code in (
+                ("any text", "approval_unbound"),
+                (foreign, "approval_unbound"),
+                (other, "approval_unbound"),
+                (old, "approval_expired"),
+            ):
+                meta = {APPROVAL_META_KEY: reference}
+                assert code in await _refusal(client, "t_remove_item", call, meta=meta)
+            assert _RAN == []
+            meta = {APPROVAL_META_KEY: good}
+            # The approval of the call answers the question of the SDK as well.
+            assert await _refusal(client, "t_remove_item", call, meta=meta) == "ran"
+            again = await _refusal(client, "t_remove_item", call, meta=meta)
+    assert "approval_spent" in again and _RAN == ["x"]
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("run_statement", {"sql": "DROP TABLE t"}),
+        ("drop_all", {}),
+        ("route", {"action": "purge"}),
+    ],
+)
+async def test_a_hand_registered_tool_asks_when_it_destroys_or_says_nothing(
+    tool: str, arguments: dict[str, Any]
+) -> None:
+    async with Client(_server()) as client:
+        said = await _refusal(client, tool, arguments)
+        assert await _refusal(client, "look", {}) == "ran"
+        assert await _refusal(client, "route", {"action": "list"}) == "ran"
+    assert "approval_required" in said and _RAN == ["list"]
+
+
+async def test_the_list_says_which_tools_ask() -> None:
+    server = _server()
+    async with Client(server) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+    for name, effect in (("run_statement", None), ("drop_all", "destructive")):
+        assert tools[name].annotations.destructive_hint is True
+        assert (tools[name].meta or {}).get("effect") == effect
+    assert tools["run_statement"].meta["effect_unresolved"] is True
+    assert tools["look"].annotations.destructive_hint is None
+    asked = await approval_gated_tools(server)
+    assert {"run_statement", "drop_all", "t_remove_item"} <= set(asked)
+    assert "look" not in asked
+
+
+async def test_the_guard_holds_without_the_gate() -> None:
+    async with Client(_server(gate=False)) as client:
+        assert await _refusal(client, "guarded", {}) == "cancelled"
+        assert await _refusal(client, "t_remove_item", {"item": "x"}) == "cancelled"
+        # Its declared answer is text, so the refusal arrives as an error.
+        assert "cancelled" in await _refusal(client, "route", {"action": "purge"})
+    assert _RAN == []
+
+
+def _tool(name: str, properties: dict[str, Any], read: bool | None) -> SimpleNamespace:
+    return SimpleNamespace(
+        name=name,
+        parameters={"properties": properties},
+        annotations=ToolAnnotations(readOnlyHint=read),
+        meta=None,
+    )
+
+
+def test_the_release_check_names_an_argument_that_stands_for_a_person() -> None:
+    nested = {"evidence": {"type": "object", "properties": {"confirmed_by": {}}}}
+    found = self_approvals(
+        [
+            _tool("wipe", {"confirm": {"type": "boolean"}}, None),
+            _tool("retire", nested, None),
+            _tool("list_reviews", {"approved_by": {}, "only_confirmed": {}}, True),
+        ]
+    )
+    assert found == [
+        f"{APPROVER_NAMED_BY_CALLER} retire.confirmed_by",
+        f"{SELF_CONFIRMED} wipe.confirm",
+    ]
+
+
+def test_the_release_check_names_a_payment_that_does_not_say_so() -> None:
+    declared = _tool("shop_pay_invoice", {}, None)
+    declared.meta = {"scion/consequences": ["money"]}
+    harmless = _tool("shop_sort_orders", {}, None)
+    harmless.meta = {"scion/consequences": []}
+    assert undeclared_payments(
+        [
+            _tool("shop_send_payment", {}, None),
+            _tool("shop_list_payments", {}, True),
+            _tool("shop_payable_note", {}, None),
+            declared,
+            harmless,
+        ]
+    ) == [f"{MONEY_NOT_DECLARED} shop_send_payment"]
+
+
+async def test_an_approval_of_the_call_is_its_answer_and_nothing_else_is() -> None:
+    assert await confirm_this_call(None, "wipe", {"confirm": True}) is False
+    with gate_scope("person:kim"):
+        assert await confirm_this_call(None, "wipe") is True
+
+
+@pytest.mark.parametrize(
+    ("hints", "meta", "asks", "label"),
+    [
+        ({"destructiveHint": True}, {"effect": "read"}, True, "destructive"),
+        ({"destructiveHint": False}, {"effect": "write"}, False, "write"),
+        ({"readOnlyHint": True}, None, False, "read"),
+        ({}, None, True, None),
+        ({}, {"effect_unresolved": True}, True, None),
+    ],
+)
+def test_a_destructive_hint_wins_and_silence_asks(
+    hints: dict[str, bool], meta: dict[str, Any] | None, asks: bool, label: str | None
+) -> None:
+    tool = SimpleNamespace(name="t", annotations=ToolAnnotations(**hints), meta=meta)
+    assert needs_approval(tool) is asks
+    assert stated_effect(tool) == label

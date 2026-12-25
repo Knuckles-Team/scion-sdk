@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import Any
 
@@ -14,6 +15,7 @@ from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 
 from scion_sdk.mcp.action_dispatch import dispatch_async
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.confirmation import (
     confirmation_refusal as confirmation_refusal_direct,
 )
@@ -257,11 +259,11 @@ async def test_legacy_boolean_guard_fails_closed_on_pending_modern_confirmation(
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
 @pytest.mark.parametrize("path", ["generated_method", "action_dispatch"])
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
-@pytest.mark.parametrize("confirm", [False, True])
-async def test_client_without_elicitation_refuses_cleanly_or_confirms_explicitly(
-    path: str, mode: str, confirm: bool
+@pytest.mark.parametrize("approved", [False, True])
+async def test_without_a_question_only_a_redeemed_approval_runs_the_call(
+    path: str, mode: str, approved: bool
 ) -> None:
-    """No elicitation capability: never a protocol failure, never a silent skip."""
+    """A client that cannot show a question never answers it with an argument."""
     observed: list[str] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -276,36 +278,34 @@ async def test_client_without_elicitation_refuses_cleanly_or_confirms_explicitly
         else:
 
             @server.tool(name="provider_delete_item")
-            async def delete_item(
-                item_id: str, ctx: Context, confirm: bool = False
-            ) -> Any:
+            async def delete_item(item_id: str, ctx: Context) -> Any:
                 return await dispatch_async(
-                    api, "delete_item", {"item_id": item_id}, ctx=ctx, confirm=confirm
+                    api, "delete_item", {"item_id": item_id}, ctx=ctx
                 )
 
         async with Client(server, mode=mode) as mcp_client:
             arguments: dict[str, Any] = {"item_id": "x"}
-            if confirm:
-                arguments["confirm"] = True
-            result = await mcp_client.call_tool("provider_delete_item", arguments)
+            with gate_scope("person:test") if approved else nullcontext():
+                result = await mcp_client.call_tool("provider_delete_item", arguments)
 
-    if confirm:
+    if approved:
         assert observed == ["/items/x"]
     else:
         assert observed == []
         assert result.data["cancelled"] is True
-        assert "confirm=true" in result.data["reason"]
+        assert "a person must approve" in result.data["reason"]
+        assert "confirm=" not in result.data["reason"]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R026.1")
-async def test_only_destructive_method_tools_carry_the_confirm_parameter() -> None:
+async def test_no_method_tool_has_an_argument_that_confirms_it() -> None:
     server = FastMCP("confirm-parameter-surface")
     register_method_tools(
         server, _Api, lambda: _Api(httpx.AsyncClient()), prefix="provider"
     )
     async with Client(server) as mcp_client:
         tools = {tool.name: tool for tool in await mcp_client.list_tools()}
-    assert "confirm" in tools["provider_delete_item"].input_schema["properties"]
+    assert "confirm" not in tools["provider_delete_item"].input_schema["properties"]
     assert "confirm" not in tools["provider_get_item"].input_schema["properties"]
 
 

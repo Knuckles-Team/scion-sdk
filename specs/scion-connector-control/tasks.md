@@ -523,6 +523,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T461 [US1] SCION-CONNECTOR-CONTROL-R978 Ingest reaches the engine and says what it did not store.
 - [ ] T462 [US1] SCION-CONNECTOR-CONTROL-R979 A derived resource with no ontology class does not stop the pack.
 - [ ] T463 [US1] SCION-CONNECTOR-CONTROL-R980 A served connector asks for approval in a form a caller can act on.
+- [x] T558 [US1] SCION-CONNECTOR-CONTROL-R994 Nothing that the caller writes into a call is an approval.
+- [x] T559 [US1] SCION-CONNECTOR-CONTROL-R994.1 A tool that pays says that it moves money.
 - [ ] T464 [US1] SCION-CONNECTOR-CONTROL-R983 An argument error names the argument and the kind of fault, never a given value.
 - [ ] T465 [US1] SCION-CONNECTOR-CONTROL-R984 A vendor's answer is declared as such and bounded.
 - [ ] T466 [US1] SCION-CONNECTOR-CONTROL-R985 What an upstream says about itself does not lower a gate.

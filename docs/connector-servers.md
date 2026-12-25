@@ -152,9 +152,11 @@ meta = {VOUCHER_META_KEY: issue_voucher(key, connector="demo-mcp", tool=tool, ..
   before_effect`: the call has not begun, and the host may send it with a new voucher.
 - A present voucher decides alone. When it is refused, no issuer is asked. Without a
   voucher nothing changes.
-- A tool that asks the person again still asks. A voucher answers that question as little
-  as an issuer's approval does; `confirm=true` in the approved arguments does. The answer
-  continues the accepted call once, also after the lifetime of the voucher.
+- The voucher answers the question of the SDK whether the call may run. No argument of the
+  call does: a tool has no `confirm`. A tool that asks the person about something it found
+  still asks. The answer continues the accepted call once, also after the lifetime of the
+  voucher.
+- A tool that states no effect needs an approval like a destructive one.
 - A tool gets the voucher neither as an argument nor in its request `_meta`. No upstream
   gets it, and it is never logged. The raw body of the HTTP request and private fields of
   the server library still hold it; it is used up before the tool runs.

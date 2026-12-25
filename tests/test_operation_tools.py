@@ -12,6 +12,7 @@ from fastmcp import Client, FastMCP
 from mcp.shared.exceptions import MCPError
 from pydantic import BaseModel
 
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.call_context import ToolContextMiddleware
 from scion_sdk.mcp.method_tools import (
     GATED_TAG,
@@ -427,12 +428,13 @@ async def test_keyword_field_is_exposed_under_its_wire_name() -> None:
     mcp: FastMCP[Any] = FastMCP("logs")
     register_method_tools(mcp, LogsApi, LogsApi, prefix="logs", manifest=manifest)
     tool = (await _listed(mcp))["logs_search_logs"]
-    assert set(tool.input_schema["properties"]) == {"from", "in", "confirm"}
+    assert set(tool.input_schema["properties"]) == {"from", "in"}
     assert tool.input_schema["required"] == ["in"]
     async with Client(mcp) as client:
-        result = await client.call_tool(
-            "logs_search_logs", {"from": 3, "in": "team", "confirm": True}
-        )
+        with gate_scope("person:test"):
+            result = await client.call_tool(
+                "logs_search_logs", {"from": 3, "in": "team"}
+            )
     # The client receives the Python-safe names declared as python_name.
     assert result.data == {"from_": 3, "in_": "team"}
 
@@ -490,9 +492,8 @@ async def test_a_repeated_key_is_refused_before_the_approval_and_the_confirmatio
     mcp.add_middleware(ToolContextMiddleware("sample"))
     register_method_tools(mcp, WritingApi, WritingApi, prefix="sample")
     async with Client(mcp) as client:
-        for key in ("project_id", "confirm"):
-            with pytest.raises(MCPError, match=rf"repeats a typed argument: {key}$"):
-                await client.call_tool(
-                    "sample_delete_file",
-                    {"project_id": "1", "params_json": json.dumps({key: "x"})},
-                )
+        with pytest.raises(MCPError, match=r"repeats a typed argument: project_id$"):
+            await client.call_tool(
+                "sample_delete_file",
+                {"project_id": "1", "params_json": json.dumps({"project_id": "x"})},
+            )

@@ -177,8 +177,6 @@ async def guard_dispatch(
     calls: Iterable[Any],
     classify: Classifier,
     arguments: Mapping[str, Any] | None = None,
-    *,
-    confirm: bool = False,
 ) -> Any | None:
     """``None`` when the dispatch may run, else the result to return instead.
 
@@ -187,4 +185,4 @@ async def guard_dispatch(
     """
     if dispatch_effect(calls, classify) is not DispatchEffect.DESTRUCTIVE:
         return None
-    return await guard_destructive(ctx, operation, arguments, confirm=confirm)
+    return await guard_destructive(ctx, operation, arguments)

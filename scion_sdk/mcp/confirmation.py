@@ -23,6 +23,7 @@ from mcp.types import (
 from pydantic import BaseModel, StrictBool
 
 from scion_sdk.identity import current_actor
+from scion_sdk.mcp.approval import gate_admitted
 
 _logger = logging.getLogger(__name__)
 
@@ -228,20 +229,18 @@ def elicitation_unavailable(ctx: Any) -> bool:
         return False
 
 
-def confirmation_refusal(
-    ctx: Any, operation: str, *, parameter: str = "confirm"
-) -> dict[str, Any]:
-    """Cancellation payload for a destructive call that was not confirmed.
+def confirmation_refusal(ctx: Any, operation: str) -> dict[str, Any]:
+    """Cancellation payload for a destructive call that no person confirmed.
 
-    When the client cannot elicit, the payload names the explicit-confirmation
-    parameter so the caller can retry deliberately instead of seeing a protocol
-    failure.
+    When the client cannot elicit, the payload says what the call needs. It never
+    names an argument that would let the caller confirm the call itself.
     """
     payload: dict[str, Any] = {"cancelled": True, "operation": operation}
     if elicitation_unavailable(ctx):
         payload["reason"] = (
-            "confirmation required: this client does not support elicitation; "
-            f"repeat the call with {parameter}=true to confirm explicitly"
+            "a person must approve this call: this client cannot show the question, "
+            "so make the call through a host that asks the person; an argument of "
+            "the call is never an approval"
         )
     return payload
 
@@ -251,7 +250,6 @@ async def ctx_confirm_destructive(
     action_description: str,
     *,
     confirmation_arguments: Mapping[str, Any] | None = None,
-    explicit_confirm: bool = False,
 ) -> bool | InputRequiredResult:
     """Require explicit confirmation in the live negotiated MCP era.
 
@@ -265,11 +263,9 @@ async def ctx_confirm_destructive(
     Earlier protocol versions use FastMCP's elicitation request. Any missing
     context, response, or protocol identity denies by default.
 
-    ``explicit_confirm`` is the caller's own deliberate ``confirm=true`` on this
-    very call; only an exact ``True`` counts. It works with or without auth and
-    on any transport, and is the path for clients that cannot elicit. A client
-    that cannot elicit and did not confirm explicitly is refused, never sent an
-    input request it cannot answer.
+    No argument of the call answers the question, because the caller may be an
+    agent. A client that cannot elicit is refused, never sent an input request it
+    cannot answer.
     """
     if _covered.get():
         return True
@@ -285,9 +281,23 @@ async def ctx_confirm_destructive(
                 "because": "step",
             },
         )
-    if explicit_confirm is True:
-        return True
     return await _ask_destructive(ctx, action_description, confirmation_arguments)
+
+
+async def confirm_this_call(
+    ctx: Any, operation: str, arguments: Mapping[str, Any] | None = None
+) -> bool | InputRequiredResult:
+    """The question whether the call itself may run, for the guards of the SDK.
+
+    An approval that the serving gate redeemed was given for exactly this tool and
+    these arguments, so it is the answer. A question of the tool's own about
+    something it found goes to :func:`ctx_confirm_destructive` and is still asked.
+    """
+    if gate_admitted():
+        return True
+    return await ctx_confirm_destructive(
+        ctx, operation, confirmation_arguments=arguments
+    )
 
 
 async def _ask_destructive(

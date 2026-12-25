@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from fastmcp import Client, FastMCP
 
+from scion_sdk.mcp.approval import gate_scope
 from scion_sdk.mcp.tool_surface import register_tool_surface
 from scion_sdk.source import (
     BlobRequest,
@@ -147,6 +148,11 @@ class DevTools:
 
 
 @pytest.mark.spec("SCION-SCM-R001.3")
+async def _approved(caller: Client[Any], commit: str) -> Any:
+    with gate_scope("person:test"):
+        return await caller.call_tool(commit, {"base_revision": "r1"})
+
+
 @pytest.mark.spec("SCION-SCM-R001.6")
 async def test_served_client_pages_and_conflict_refusal() -> None:
     backend, state = _backend()
@@ -169,15 +175,11 @@ async def test_served_client_pages_and_conflict_refusal() -> None:
             assert page["cold"] == ["miss", DIGEST, CONTENT.decode()]
             assert page["warm"] == ["hit", DIGEST, CONTENT.decode()]
             assert state["blob_reads"] == 1
-            good = (
-                await caller.call_tool(commit, {"base_revision": "r1", "confirm": True})
-            ).structured_content
+            good = (await _approved(caller, commit)).structured_content
             assert good["revision"] == "r2" and good["receipt"].startswith(
                 "receipt:commit-"
             )
             assert state["commits"] == 1
-            stale = (
-                await caller.call_tool(commit, {"base_revision": "r1", "confirm": True})
-            ).structured_content
+            stale = (await _approved(caller, commit)).structured_content
             assert stale["refused"] == "conflict"
             assert state["commits"] == 1 and state["revision"] == "r2"
