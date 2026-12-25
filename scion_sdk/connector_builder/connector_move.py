@@ -309,7 +309,13 @@ def _sent(function: Any) -> str | None:
         owner = getattr(owner, part, None)
     if not isinstance(owner, type):
         return None
-    return proposed_verb(followed_verbs(function, owner))
+    before = {each: set(vars(each)) for each in owner.__mro__}
+    verb = proposed_verb(followed_verbs(function, owner))
+    # Python keeps read annotations in the class, and the connector may walk it now.
+    for each, names in before.items():
+        for name in vars(each).keys() - names:
+            delattr(each, name)
+    return verb
 
 
 def _judged(
@@ -420,6 +426,7 @@ def _state_effects(
             for tool in _passed_on(package)
             if tool.name not in own and not tool.destructive
         }
+        raw = _registered(package)
         proofs = ingest_proofs(package, found, asks)
         spoken = _stated_to_ask(repo, package, tools)
         settled = _only_ingest(proofs, spoken, move)
@@ -452,7 +459,8 @@ def _state_effects(
             if stated_effect(tool) is None and needs_approval(tool)
         }
         move.unstated = {
-            name: _known(repo, tools[name], judged.get(name), asks.get(name))
+            name: _known(tools[name], asks.get(name), judged.get(name))
+            + _where(repo, _source(raw.get(name), judged.get(name)))
             for name in sorted(asking - set(settled))
         }
         kept = changing | asking
@@ -476,21 +484,22 @@ def _state_effects(
         move.settled = settled
 
 
-def _known(
-    repo: Path, tool: Any, found: verb_statements.Judgement | None, why: str | None
-) -> str:
-    """What is known of a tool without an effect, and where its source stands."""
+def _known(tool: Any, why: str | None, found: verb_statements.Judgement | None) -> str:
+    """What is known of a tool without an effect."""
     said = [why or "nobody states what it does"]
     if found is not None:
         method = found.verb or found.stated
         said.insert(0, f"sends {method}" if method else "method not found")
     said.append(str((tool.meta or {}).get("scion/effectDoubt") or ""))
-    place = (found.file, found.line) if found else _source(tool)
-    return "; ".join(dict.fromkeys(filter(None, said))) + _where(repo, place)
+    return "; ".join(dict.fromkeys(filter(None, said)))
 
 
-def _source(tool: Any) -> tuple[str, int] | None:
-    """The file and the line of the function behind a tool that was written by hand."""
+def _source(
+    tool: Any, found: verb_statements.Judgement | None = None
+) -> tuple[str, int] | None:
+    """The file and the line of the client method, or of a function written by hand."""
+    if found is not None:
+        return found.file, found.line
     function = getattr(tool, "fn", None)
     code = getattr(inspect.unwrap(function), "__code__", None) if function else None
     return (code.co_filename, code.co_firstlineno) if code else None
@@ -507,19 +516,14 @@ def _where(repo: Path, place: tuple[str, int] | None) -> str:
 
 def _name_confirmations(repo: Path, package: str, move: Move) -> None:
     """Every argument that still confirms its own call; the server does not start with it."""
-    from scion_sdk.connector import build_server
-    from scion_sdk.mcp.tool_surface import registered_tools
-
     with _attempt(move, "confirm arguments"):
         _forget(package)
-        _, server = build_server(package, command_args=[])
-        tools = registered_tools(server)
+        tools = _registered(package)
         for each in self_approval.self_approvals(tools.values()):
             name = each.partition(" ")[2].rpartition(".")[0]
-            tool = next(tool for tool in tools.values() if tool.name == name)
             move.decide.append(
                 f"{each}: its caller confirms its own call; take the argument out"
-                f"{_where(repo, _source(tool))}"
+                f"{_where(repo, _source(tools[name]))}"
             )
 
 
@@ -545,20 +549,16 @@ def _stated_to_ask(
     repo: Path, package: str, served: Mapping[str, Any]
 ) -> dict[str, list[str]]:
     """Each tool that the connector states as destructive, with every place that says so."""
-    from scion_sdk.connector import build_server
     from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY, declared_effects
     from scion_sdk.mcp.destructive import (
         declared_destructive_actions,
         is_declared_destructive,
     )
     from scion_sdk.mcp.dispatch_effect import _declared_by_call
-    from scion_sdk.mcp.tool_surface import registered_tools
 
     table = declared_effects(package)
     asked = _asked_by_text(repo, package)
-    _, server = build_server(package, command_args=[])
-    # The tool as it is registered: the marks of the table have not covered it yet.
-    raw = {each.name: each for each in registered_tools(server).values()}
+    raw = _registered(package)
     found = {}
     for name in {*raw, *served, *table, *asked}:
         forms = [each for each in (raw.get(name), served.get(name)) if each is not None]
@@ -650,6 +650,15 @@ def _served(package: str) -> list[Any]:
     from .readme_tools import served_tools
 
     return list(served_tools(package))
+
+
+def _registered(package: str) -> dict[str, Any]:
+    """Each tool as it is registered: the marks of the table have not covered it yet."""
+    from scion_sdk.connector import build_server
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    _, server = build_server(package, command_args=[])
+    return {each.name: each for each in registered_tools(server).values()}
 
 
 def _hint(tool: Any, name: str) -> bool:

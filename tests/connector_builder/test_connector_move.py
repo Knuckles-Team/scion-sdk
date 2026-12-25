@@ -7,6 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 from connector_dist import CLIENT, build
 
@@ -16,6 +17,7 @@ from scion_sdk.connector_builder.connector_move import Move, move_connector
 from scion_sdk.connector_builder.ingest_proof import IngestProof
 from scion_sdk.connector_builder.move_edits import list_approvals
 from scion_sdk.connector_builder.verb_statements import spoken_action
+from scion_sdk.mcp import method_tools
 from scion_sdk.surface_contracts import names_an_effect
 from scion_sdk.testing import conformance
 from scion_sdk.testing.conformance import Check, ConformanceFailure
@@ -203,6 +205,11 @@ def _own_tools(context):
         )
         return refused or name
 
+    @server.tool()
+    async def demo_silent(name: str) -> str:
+        \"\"\"Do something.\"\"\"
+        return name
+
     @server.tool(annotations={"destructiveHint": True})
     async def demo_odd(name: str, confirm: bool = False) -> str:
         \"\"\"Decide something else by it.\"\"\"
@@ -226,6 +233,8 @@ def test_a_move_takes_out_the_answer_of_the_caller(checkout: Path) -> None:
     assert text.count("confirm") == 2, "only the one that does more with it keeps it"
     (left,) = (each for each in move.decide if "SELF_CONFIRMED" in each)
     assert "demo_odd.confirm" in left and "(democonn/__init__.py:" in left
+    said = move.unstated["demo_silent"]
+    assert said.startswith("states no effect (democonn/__init__.py:"), said
     assert any("the caller confirms the call" in each for each in move.decide)
     # Its caller confirmed it before, and no hint made the gate ask.
     assert '"demo_note": "destructive"' in (
@@ -491,3 +500,23 @@ def test_an_approval_is_listed_in_the_form_the_agent_already_uses(
     text = json.dumps({"agent": agent})
     new = json.loads(list_approvals(text, {"crm_drop", "crm_send"}))
     assert new["agent"]["guardrails"]["approval_required"] == [listed, added]
+
+
+class _Annotated:
+    _http: httpx.Client
+
+    def drop(self) -> None:
+        self._http.delete("/items")
+
+    def look(self) -> None:
+        self._http.get("/items")
+
+
+def test_a_connector_may_walk_its_class_while_the_verbs_are_read() -> None:
+    with connector_move._unstated_verbs():
+        found = {
+            name: method_tools.operation_verb(function)
+            for name, function in vars(_Annotated).items()
+            if name in ("drop", "look")
+        }
+    assert found == {"drop": "DELETE", "look": "GET"}
