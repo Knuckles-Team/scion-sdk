@@ -5,10 +5,13 @@ working tree, and names the rest:
 
 1. the own version of the MCP library goes, ingest bindings name their contract and
    pass no digest, a test transport accepts the version of the connector, and an
-   edge carries the key relationship of its link contract;
+   edge carries the key relationship of its link contract; an argument by which the
+   caller confirms its own call goes where nothing but a refusal uses it;
 2. the HTTP method of an operation is stated where the source proves it
    (``scion-connector verbs``);
-3. every tool that is not proven to read is declared ``destructive``, so it asks;
+3. a tool that is marked as a read and not proven to read is declared ``destructive``,
+   so it asks. A tool that asks already, because nobody states its effect, stands in the
+   report with its method, the reason and the place in the source;
 4. each prompt lists the destructive tools it names under ``approval_required``;
 5. the files that are rendered from the connector are rendered again.
 
@@ -33,6 +36,9 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
+
+from scion_sdk.testing import self_approval
+from scion_sdk.tool_labels import needs_approval, stated_effect
 
 from . import move_edits, verb_statements, verb_tables
 from ._verb_sources import WRITE_VERBS
@@ -98,8 +104,10 @@ class Move:
     #: Reads that a person declared and the source does not prove.
     declared: dict[str, str] = field(default_factory=dict)
     decide: list[str] = field(default_factory=list)
-    #: Tools that change something and ask until a person states their effect.
-    unstated: list[str] = field(default_factory=list)
+    #: Tools that ask until a person states their effect, with the reason and the place.
+    unstated: dict[str, str] = field(default_factory=dict)
+    #: Tools whose caller confirmed the call before; each of them has to ask.
+    unconfirmed: list[str] = field(default_factory=list)
     #: Tools proven to push their own records only; they ask no question.
     settled: list[str] = field(default_factory=list)
 
@@ -111,7 +119,7 @@ class Move:
             "declared as a read, not proven": [
                 f"{k}: {v}" for k, v in self.declared.items()
             ],
-            "asks, effect not stated": self.unstated,
+            "asks, effect not stated": [f"{k}: {v}" for k, v in self.unstated.items()],
             "only ingest, proven": self.settled,
             "to decide": self.decide,
         }
@@ -140,6 +148,20 @@ def move_connector(
     sent and the pack does not declare are declared from it.
     """
     move = Move()
+    # The start refuses such a tool; here it is changed or named (R994.4).
+    with patch.object(self_approval, "check_self_approvals", lambda _: None):
+        _move(repo, package, sign_in, tested, move)
+        with _attempt(move, "render"):
+            move.changed += render()
+        _name_confirmations(repo, package, move)
+        _name_checks(package, move)
+    _name_tests(repo, package, move)
+    return move
+
+
+def _move(
+    repo: Path, package: str, sign_in: list[tuple[str, str]], tested: str, move: Move
+) -> None:
     _edit_files(repo, package, move)
     _state_verbs(repo, package, sign_in, move)
     _state_effects(repo, package, sign_in, move)
@@ -147,11 +169,6 @@ def move_connector(
     _correct_ontology(repo, package, move)
     _map_records(repo, package, move)
     _declare_fields(repo, package, tested, move)
-    with _attempt(move, "render"):
-        move.changed += render()
-    _name_checks(package, move)
-    _name_tests(repo, package, move)
-    return move
 
 
 @contextmanager
@@ -211,6 +228,14 @@ def _edit_files(repo: Path, package: str, move: Move) -> None:
     own = [path.read_text(encoding="utf-8") for path in _files(repo / package, "*.py")]
     whole = move_edits.scoped_link_key(own)
     distribution = str(tomllib.loads(text)["project"]["name"])
+    passed = move_edits.confirmed_by_caller(own)
+    for path in _files(repo / package, "*.py"):
+        text = path.read_text(encoding="utf-8")
+        with _attempt(move, path.relative_to(repo).as_posix()):
+            text, tools = move_edits.drop_confirmations(text, passed)
+            what = f"{len(tools)} tools no longer confirm themselves"
+            _write(repo, path, text, what, move)
+            move.unconfirmed += tools
     for path in _files(repo / "tests", "*.py"):
         text = path.read_text(encoding="utf-8")
         with _attempt(move, path.relative_to(repo).as_posix()):
@@ -368,6 +393,10 @@ def _state_effects(
                 move.declared[each.tool] = _reason(each)
             else:
                 asks[each.tool] = _reason(each)
+        # Its own guard is gone, so the gate has to ask.
+        for name in move.unconfirmed:
+            if name in tools and not needs_approval(tools[name]):
+                asks[name] = "its caller confirmed the call before"
         # What an earlier run declared stays in the report until a person settles it.
         judged = {each.tool: each for each in found}
         for name in sorted(set(own) & set(tools) - set(asks)):
@@ -415,16 +444,24 @@ def _state_effects(
             for each in found
             if each.stated in WRITE_VERBS and not each.declared
         }
-        deletes = {each.tool for each in found if each.stated == "DELETE"}
-        move.unstated = sorted(changing - deletes - set(own))
+        # The same holds for a tool that asks already: to call it destructive would say
+        # more than anybody knows.
+        asking = {
+            name
+            for name, tool in tools.items()
+            if stated_effect(tool) is None and needs_approval(tool)
+        }
+        move.unstated = {
+            name: _known(repo, tools[name], judged.get(name), asks.get(name))
+            for name in sorted(asking - set(settled))
+        }
+        kept = changing | asking
         doubtful = move.doubtful | passed_on | asks
         move.doubtful = {
-            name: why for name, why in sorted(doubtful.items()) if name not in changing
+            name: why for name, why in sorted(doubtful.items()) if name not in kept
         }
         new = {
-            name: "destructive"
-            for name in sorted(asks.keys() - changing)
-            if name in tools
+            name: "destructive" for name in sorted(asks.keys() - kept) if name in tools
         }
         _declare(repo, package, new, move)
         # A stated ``destructive`` is lowered by a person only.
@@ -437,6 +474,53 @@ def _state_effects(
         ingests = {name: "write" for name in settled if name not in own}
         _declare(repo, package, ingests, move, "tools only ingest")
         move.settled = settled
+
+
+def _known(
+    repo: Path, tool: Any, found: verb_statements.Judgement | None, why: str | None
+) -> str:
+    """What is known of a tool without an effect, and where its source stands."""
+    said = [why or "nobody states what it does"]
+    if found is not None:
+        method = found.verb or found.stated
+        said.insert(0, f"sends {method}" if method else "method not found")
+    said.append(str((tool.meta or {}).get("scion/effectDoubt") or ""))
+    place = (found.file, found.line) if found else _source(tool)
+    return "; ".join(dict.fromkeys(filter(None, said))) + _where(repo, place)
+
+
+def _source(tool: Any) -> tuple[str, int] | None:
+    """The file and the line of the function behind a tool that was written by hand."""
+    function = getattr(tool, "fn", None)
+    code = getattr(inspect.unwrap(function), "__code__", None) if function else None
+    return (code.co_filename, code.co_firstlineno) if code else None
+
+
+def _where(repo: Path, place: tuple[str, int] | None) -> str:
+    if place is None:
+        return ""
+    path = Path(place[0]).resolve()
+    root = repo.resolve()
+    inside = path.is_relative_to(root)
+    return f" ({path.relative_to(root).as_posix() if inside else path.name}:{place[1]})"
+
+
+def _name_confirmations(repo: Path, package: str, move: Move) -> None:
+    """Every argument that still confirms its own call; the server does not start with it."""
+    from scion_sdk.connector import build_server
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    with _attempt(move, "confirm arguments"):
+        _forget(package)
+        _, server = build_server(package, command_args=[])
+        tools = registered_tools(server)
+        for each in self_approval.self_approvals(tools.values()):
+            name = each.partition(" ")[2].rpartition(".")[0]
+            tool = next(tool for tool in tools.values() if tool.name == name)
+            move.decide.append(
+                f"{each}: its caller confirms its own call; take the argument out"
+                f"{_where(repo, _source(tool))}"
+            )
 
 
 def _only_ingest(
@@ -577,7 +661,7 @@ def _list_approvals(repo: Path, package: str, move: Move) -> None:
 
     with _attempt(move, "prompts"):
         _forget(package)
-        asking = {t.name for t in _served(package) if _hint(t, "destructive_hint")}
+        asking = {tool.name for tool in _served(package) if needs_approval(tool)}
         stated = declared_effects(package)
         asking |= {
             tool.name
@@ -711,6 +795,7 @@ def _name_tests(repo: Path, package: str, move: Move) -> None:
     own = any(
         "/contracts.ttl" in p.read_text("utf-8") for p in _files(repo / package, "*.py")
     )
+    confirms = re.compile(r"\bconfirm(?:ed|ation)?(?:[\"']\s*:|=)\s*True")
     for path in _files(repo / "tests", "*.py"):
         where = path.relative_to(repo).as_posix()
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -718,6 +803,10 @@ def _name_tests(repo: Path, package: str, move: Move) -> None:
                 move.decide.append(
                     f"{where}:{number}: replaces httpx.Client; use the test server of "
                     "scion_sdk.testing.http_server"
+                )
+            if confirms.search(line):
+                move.decide.append(
+                    f"{where}:{number}: the caller confirms the call; issue an approval"
                 )
             if not own and _MOVED_FILE.search(line):
                 move.decide.append(

@@ -238,6 +238,7 @@ Run it with the new SDK installed, look at the diff and settle each line of the 
 |---|---|
 | changed | nothing; a second run changes nothing |
 | asks, not proven to read | leave it, or read the code and state the read as below |
+| asks, effect not stated | read the code at the place the line names, and state `read`, `write` with its reason, or `destructive` |
 | declared as a read, not proven | look once whether the statement still holds |
 | to decide | a failed check, a record type without a schema mapping, or a test of the old behaviour |
 

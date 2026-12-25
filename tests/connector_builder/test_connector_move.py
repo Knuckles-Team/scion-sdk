@@ -105,10 +105,14 @@ def test_a_move_states_what_is_proven_and_asks_for_the_rest(checkout: Path) -> N
     table = (checkout / "democonn/connector_contracts.py").read_text(encoding="utf-8")
     assert "GET /items/{ident}" in client
     # A GET that names an action is never written down as a read.
-    assert "demo_restart_get" in move.doubtful
-    assert "demo_get_item" not in move.doubtful
+    said = move.unstated["demo_restart_get"]
+    assert (
+        said.startswith("sends GET; word: restart") and "(democonn/client.py:" in said
+    )
+    assert not {"demo_get_item", "demo_drop_item"} & {*move.unstated, *move.doubtful}
+    # It asks already, and nobody knows whether it destroys something.
     effects = table.partition("EFFECTS")[2]
-    assert "demo_restart_get" in effects
+    assert "demo_restart_get" not in effects
     # Its method, DELETE, is stated and settles the effect alone.
     assert "demo_drop_item" not in effects and "DELETE /items/{ident}" in client
     assert "demo_get_item" not in effects
@@ -136,9 +140,9 @@ def test_the_command_writes_the_report(
         ["move", str(checkout), "--package", "democonn", "--json", str(report)]
     )
     assert status == 1, "something is left to decide"
-    assert "asks, not proven to read:" in capfd.readouterr().out
+    assert "asks, effect not stated:" in capfd.readouterr().out
     assert (
-        "demo_restart_get" in json.loads(report.read_text(encoding="utf-8"))["doubtful"]
+        "demo_restart_get" in json.loads(report.read_text(encoding="utf-8"))["unstated"]
     )
 
 
@@ -160,6 +164,120 @@ def test_the_connector_runs_with_nothing_of_the_caller(
     assert "zz9" not in held.values()
     assert held["HOME"] != str(Path.home())
     assert not Path(held["HOME"]).exists(), "the home goes with the run"
+
+
+_TOOLS = """
+
+import dataclasses
+
+from fastmcp import Context
+from scion_sdk.mcp.destructive import destructive_operation, guard_destructive
+
+_CONFIRM = False
+
+
+def _own_tools(context):
+    server = context.server
+
+    @server.tool(annotations={"destructiveHint": True})
+    @destructive_operation
+    async def demo_close(name: str, confirm: bool = _CONFIRM, more: int = 0) -> str:
+        \"\"\"Close it.\"\"\"
+        if not confirm:
+            return "pass confirm=true"
+        return name
+
+    @server.tool(annotations={"destructiveHint": False})
+    async def demo_note(name: str, *, confirm: bool = False) -> str:
+        \"\"\"Write a note.\"\"\"
+        return name
+
+    @server.tool(annotations={"destructiveHint": True})
+    async def demo_wipe(ctx: Context, name: str, confirm: bool = False) -> str:
+        \"\"\"Wipe it.\"\"\"
+        refused = await guard_destructive(
+            ctx,
+            "wipe",
+            {"name": name},
+            confirm=confirm is True,
+        )
+        return refused or name
+
+    @server.tool(annotations={"destructiveHint": True})
+    async def demo_odd(name: str, confirm: bool = False) -> str:
+        \"\"\"Decide something else by it.\"\"\"
+        return name if confirm else "kept"
+
+
+connector = dataclasses.replace(connector, extra_registrations=(_own_tools,))
+"""
+
+
+def test_a_move_takes_out_the_answer_of_the_caller(checkout: Path) -> None:
+    init = checkout / "democonn" / "__init__.py"
+    init.write_text(init.read_text(encoding="utf-8") + _TOOLS, encoding="utf-8")
+    old = checkout / "tests" / "test_old.py"
+    old.write_text(old.read_text(encoding="utf-8") + 'CALL = {"confirm": True}\n')
+    move = _run(checkout)
+    text = init.read_text(encoding="utf-8")
+    assert "async def demo_close(name: str, more: int = 0) -> str:" in text
+    assert "async def demo_wipe(ctx: Context, name: str) -> str:" in text
+    assert "pass confirm=true" not in text and "_CONFIRM" not in text
+    assert text.count("confirm") == 2, "only the one that does more with it keeps it"
+    (left,) = (each for each in move.decide if "SELF_CONFIRMED" in each)
+    assert "demo_odd.confirm" in left and "(democonn/__init__.py:" in left
+    assert any("the caller confirms the call" in each for each in move.decide)
+    # Its caller confirmed it before, and no hint made the gate ask.
+    assert '"demo_note": "destructive"' in (
+        checkout / "democonn/connector_contracts.py"
+    ).read_text(encoding="utf-8").replace("'", '"')
+
+
+@pytest.mark.parametrize(
+    ("signature", "left"),
+    [
+        ("confirm: bool = False", ""),
+        ("confirm: bool = False, b: int = 1", "b: int = 1"),
+        ("a: int, confirm: bool = False", "a: int"),
+        (
+            "a: int, confirm: bool = Field(default=False), b: int = 1",
+            "a: int, b: int = 1",
+        ),
+        ("a: int, *, confirm: bool, b: int", "a: int, *, b: int"),
+        ("a: int, *, confirm: bool = False", "a: int"),
+        ("*, confirm: bool = False", ""),
+    ],
+)
+def test_one_parameter_leaves_a_signature_in_order(signature: str, left: str) -> None:
+    old = f"@mcp.tool\ndef wipe({signature}):\n    return 1\n"
+    new, tools = move_edits.drop_confirmations(old, [])
+    assert new == old.replace(signature, left)
+    assert tools == ["wipe"]
+    assert move_edits.drop_confirmations(new, []) == (new, [])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    if not confirm:\n        log()\n        return 1\n    return 2\n",
+        "    if not confirm:\n        return 1\n    else:\n        return 2\n",
+        "    if confirm:\n        return 1\n    return 2\n",
+        "    return send(confirm=confirm)\n",
+        "    def inner():\n        return confirm\n    return inner()\n",
+    ],
+)
+def test_an_argument_with_another_use_stays(body: str) -> None:
+    old = f"@mcp.tool\ndef wipe(confirm: bool = False):\n{body}"
+    assert move_edits.drop_confirmations(old, []) == (old, [])
+
+
+def test_an_argument_that_a_caller_in_the_package_gives_stays() -> None:
+    old = "def wipe(confirm=False):\n    return 1\n"
+    passed = move_edits.confirmed_by_caller(["api.wipe(confirm=True)\n", "other()\n"])
+    assert passed == {"wipe"}
+    assert move_edits.drop_confirmations(old, passed) == (old, [])
+    guarded = "def wipe(confirm=False):\n    if not confirm:\n        return 0\n    return 1\n"
+    assert move_edits.drop_confirmations(guarded, []) == (guarded, []), "no tool"
 
 
 def test_the_command_never_lowers_a_stated_effect(
@@ -246,14 +364,15 @@ connector = dataclasses.replace(connector, extra_registrations=(_states,))
 
 
 def test_a_report_counts_each_part() -> None:
-    move = Move(changed=["a"], doubtful={"t": "why"}, declared={}, decide=[])
+    move = Move(changed=["a"], doubtful={"t": "why"}, unstated={"u": "sends PUT"})
     assert move.lines() == [
         "changed: 1",
         "  a",
         "asks, not proven to read: 1",
         "  t: why",
         "declared as a read, not proven: 0",
-        "asks, effect not stated: 0",
+        "asks, effect not stated: 1",
+        "  u: sends PUT",
         "only ingest, proven: 0",
         "to decide: 0",
     ]

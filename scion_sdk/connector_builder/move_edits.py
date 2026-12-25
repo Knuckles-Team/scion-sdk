@@ -16,11 +16,14 @@ from typing import Any
 
 from scion_sdk.connector_builder.toml_entries import without_entries
 from scion_sdk.links import HAS_LINK_KEY, LINK_CONTRACTS
+from scion_sdk.testing.self_approval import _ANSWERS
 
 __all__ = [
     "accept_version",
     "bind_approvals",
     "bind_contracts",
+    "confirmed_by_caller",
+    "drop_confirmations",
     "drop_driver_override",
     "list_approvals",
     "refer_to_mappings",
@@ -37,6 +40,8 @@ _APPROVALS_FIXTURE = '''
 def _approvals(approval_verifier):
     """The verifier that redeems the approvals these tests issue."""
 '''
+#: The questions of the SDK; from this version on they take no answer of the caller.
+_GUARDS = frozenset({"ctx_confirm_destructive", "guard_destructive"})
 _LINK_KEY_NAME = "HAS_LINK_KEY"
 _APPROVAL_SENTENCE = (
     "Every destructive tool needs an approval before it runs; ask for it first."
@@ -193,6 +198,118 @@ def accept_version(text: str, distribution: str) -> str:
             "AcceptedContract": "from scion_sdk.ingest import AcceptedContract",
         },
     )
+
+
+def confirmed_by_caller(texts: Iterable[str]) -> frozenset[str]:
+    """The functions that some call gives a ``confirm`` argument."""
+    return frozenset(
+        _name(node.func)
+        for text in texts
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Call)
+        and any(each.arg in _ANSWERS for each in node.keywords)
+    )
+
+
+def drop_confirmations(text: str, passed: Collection[str]) -> tuple[str, list[str]]:
+    """``text`` without the arguments by which a caller confirms its own call.
+
+    An argument goes when the function does not use it, or uses it only to refuse the
+    call or as an answer to the SDK's own question: the gate asks before the function
+    runs. A function in ``passed`` keeps it, and so does one that does more with it.
+    Returns the names of the changed tools as well; each of them has to go on asking.
+    """
+    if not any(name in text for name in _ANSWERS):
+        return text, []
+    places, edits, changed = _Places(text), [], []
+    for node in ast.walk(places.tree):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        given = [*node.args.args, *node.args.kwonlyargs]
+        for argument in [each for each in given if each.arg in _ANSWERS]:
+            uses = _answers(places, node, argument.arg)
+            tool = _tool_name(node)
+            # A guard may go only where the gate asks, and that is a tool.
+            if uses is None or node.name in passed or (uses and tool is None):
+                continue
+            edits += [*uses, _without_parameter(places, node, argument)]
+            changed.append(tool or node.name)
+    return (_without_unused(text, _spliced(text, edits)) if edits else text), changed
+
+
+def _tool_name(node: Any) -> str | None:
+    """The name of the tool that the decorator of ``node`` registers."""
+    for each in node.decorator_list:
+        call = each if isinstance(each, ast.Call) else None
+        if _name(call.func if call else each) != "tool":
+            continue
+        for keyword in call.keywords if call else ():
+            if keyword.arg == "name" and isinstance(keyword.value, ast.Constant):
+                return str(keyword.value.value)
+        return str(node.name)
+    return None
+
+
+def _answers(places: _Places, function: Any, argument: str) -> list[_Edit] | None:
+    """The edits that take the uses of ``argument`` out; ``None`` when it does more."""
+
+    def names(node: ast.AST) -> list[str]:
+        return [each.id for each in ast.walk(node) if isinstance(each, ast.Name)]
+
+    found: list[_Edit] = []
+    settled = 0
+    for each in function.body:
+        if (
+            isinstance(each, ast.If)
+            and not each.orelse
+            and _not_confirmed(each.test, argument)
+            and len(each.body) == 1
+            and isinstance(each.body[0], ast.Return | ast.Raise)
+            and argument not in names(each.body[0])
+        ):
+            settled += 1
+            end = places.line((each.end_lineno or each.lineno) + 1)
+            found.append((places.line(each.lineno), end, ""))
+    for call in (n for n in ast.walk(function) if isinstance(n, ast.Call)):
+        for keyword in call.keywords if _name(call.func) in _GUARDS else ():
+            if keyword.arg in _ANSWERS and set(names(keyword.value)) == {argument}:
+                settled += names(keyword.value).count(argument)
+                found.append(places.without_argument(call, keyword))
+    total = sum(names(each).count(argument) for each in function.body)
+    return found if settled == total else None
+
+
+def _not_confirmed(test: ast.expr, argument: str) -> bool:
+    return ast.unparse(test) in {
+        f"not {argument}",
+        f"{argument} is not True",
+        f"{argument} is False",
+        f"{argument} != True",
+    }
+
+
+def _without_parameter(places: _Places, function: Any, argument: ast.arg) -> _Edit:
+    """The edit that takes one parameter with its default out of the signature."""
+    signature = function.args
+    plain = [*signature.posonlyargs, *signature.args]
+    defaults = dict(
+        zip(
+            plain[len(plain) - len(signature.defaults) :],
+            signature.defaults,
+            strict=True,
+        )
+    )
+    defaults |= dict(zip(signature.kwonlyargs, signature.kw_defaults, strict=True))
+    last = defaults.get(argument) or argument
+    start, end = places.start(argument), places.end(last)
+    after = re.match(rb"\s*,\s*", places.data[end:])
+    if after and places.data[end + after.end() :][:1] != b")":
+        return start, end + after.end(), ""
+    # A star with nothing behind it is no signature.
+    alone = signature.kwonlyargs == [argument] and signature.vararg is None
+    star = rb"(?:,\s*)?\*\s*,\s*$" if alone else rb",\s*$"
+    before = re.search(star, places.data[:start])
+    return (before.start() if before else start), end, ""
 
 
 def _first_line(node: Any) -> int:

@@ -8,6 +8,7 @@
 - An entry of `PLAIN_WRITES` can name the words and arguments that a person has weighed: `{"why": reason, "considered": ["status"]}`. What deletes, sends, pays, gives access or carries another method asks whatever the entry says (SCION-CONNECTOR-CONTROL-R960.15).
 - `scion_sdk.testing.judged_effect` gives the effect of a served tool to a check that has read its code (SCION-CONNECTOR-CONTROL-R960.17).
 - `scion-connector check` counts the asking tools by reason and names each unstated one (SCION-CONNECTOR-CONTROL-R960.16).
+- `scion-connector move` takes out an argument by which the caller confirms its own call, where only a refusal uses it, and names every other one with its place. It no longer declares a tool destructive that asks because nobody states its effect: the report names its method, the reason, the file and the line (SCION-CONNECTOR-BUILDER-R062.7).
 - The proof of an ingest tool knows a short list of harmless forms and doubts every other one. An answer that is declared as `Any` or as a container without its content is not proven (SCION-CONNECTOR-CONTROL-R960.13).
 - `scion-connector move` lowers no ingest tool that the connector states as destructive in any place: table, hint, metadata, consequence, decorator, prompt or contract (SCION-CONNECTOR-CONTROL-R960.13).
 - A function with `destructive_operation` asks also behind a mounted server, a namespace or another tool name. A bare hint does not settle a tool that is named for destroying something: state its effect in `EFFECTS` (SCION-CONNECTOR-CONTROL-R045.8.1).
