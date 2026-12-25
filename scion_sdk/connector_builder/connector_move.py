@@ -37,7 +37,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-from scion_sdk.mcp import self_approval
 from scion_sdk.tool_labels import needs_approval, stated_effect
 
 from . import move_edits, verb_statements, verb_tables
@@ -147,6 +146,8 @@ def move_connector(
     ``tested`` is the output of the connector's own tests. The fields that they
     sent and the pack does not declare are declared from it.
     """
+    from scion_sdk.mcp import self_approval
+
     move = Move()
     # The start refuses such a tool; here it is changed or named (R994.4).
     with patch.object(self_approval, "check_self_approvals", lambda _: None):
@@ -516,10 +517,12 @@ def _where(repo: Path, place: tuple[str, int] | None) -> str:
 
 def _name_confirmations(repo: Path, package: str, move: Move) -> None:
     """Every argument that still confirms its own call; the server does not start with it."""
+    from scion_sdk.mcp.self_approval import self_approvals
+
     with _attempt(move, "confirm arguments"):
         _forget(package)
         tools = _registered(package)
-        for each in self_approval.self_approvals(tools.values()):
+        for each in self_approvals(tools.values()):
             name = each.partition(" ")[2].rpartition(".")[0]
             move.decide.append(
                 f"{each}: its caller confirms its own call; take the argument out"

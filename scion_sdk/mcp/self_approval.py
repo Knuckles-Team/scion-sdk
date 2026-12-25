@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from scion_sdk.tool_labels import stated_effect
+from scion_sdk.tool_labels import CALLER_ANSWERS, stated_effect
 
 __all__ = [
     "APPROVER_NAMED_BY_CALLER",
@@ -22,7 +22,6 @@ __all__ = [
 
 SELF_CONFIRMED = "SELF_CONFIRMED"
 APPROVER_NAMED_BY_CALLER = "APPROVER_NAMED_BY_CALLER"
-_ANSWERS = frozenset({"confirm", "confirmed", "explicit_confirm", "confirmation"})
 _NAMES = frozenset({"confirmed_by", "approved_by", "approver"})
 
 
@@ -45,7 +44,7 @@ def self_approvals(tools: Iterable[Any]) -> list[str]:
     for tool in tools:
         top = (tool.parameters or {}).get("properties", {})
         found |= {
-            f"{SELF_CONFIRMED} {tool.name}.{name}" for name in _ANSWERS & set(top)
+            f"{SELF_CONFIRMED} {tool.name}.{name}" for name in CALLER_ANSWERS & set(top)
         }
         if stated_effect(tool) == "read":
             continue

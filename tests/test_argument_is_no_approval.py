@@ -34,7 +34,12 @@ from scion_sdk.mcp.self_approval import (
 )
 from scion_sdk.testing.approval import installed_approval_verifier, issue_approval
 from scion_sdk.testing.money_tools import MONEY_NOT_DECLARED, undeclared_payments
-from scion_sdk.tool_labels import declares_destructive, needs_approval, stated_effect
+from scion_sdk.tool_labels import (
+    CALLER_ANSWERS,
+    declares_destructive,
+    needs_approval,
+    stated_effect,
+)
 from tests.test_effect_by_call import ALICE
 from tests.test_tool_context_served import _As
 
@@ -192,6 +197,12 @@ def _tool(name: str, properties: dict[str, Any], read: bool | None) -> SimpleNam
         annotations=ToolAnnotations(readOnlyHint=read),
         meta=None,
     )
+
+
+@pytest.mark.parametrize("word", sorted(CALLER_ANSWERS))
+def test_each_word_that_confirms_its_own_call_is_named(word: str) -> None:
+    found = self_approvals([_tool("wipe", {word: {"type": "boolean"}}, None)])
+    assert found == [f"{SELF_CONFIRMED} wipe.{word}"]
 
 
 def test_the_release_check_names_an_argument_that_stands_for_a_person() -> None:

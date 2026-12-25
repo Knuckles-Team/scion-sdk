@@ -16,7 +16,7 @@ from typing import Any
 
 from scion_sdk.connector_builder.toml_entries import without_entries
 from scion_sdk.links import HAS_LINK_KEY, LINK_CONTRACTS
-from scion_sdk.mcp.self_approval import _ANSWERS
+from scion_sdk.tool_labels import CALLER_ANSWERS
 
 __all__ = [
     "accept_version",
@@ -207,7 +207,7 @@ def confirmed_by_caller(texts: Iterable[str]) -> frozenset[str]:
         for text in texts
         for node in ast.walk(ast.parse(text))
         if isinstance(node, ast.Call)
-        and any(each.arg in _ANSWERS for each in node.keywords)
+        and any(each.arg in CALLER_ANSWERS for each in node.keywords)
     )
 
 
@@ -219,14 +219,14 @@ def drop_confirmations(text: str, passed: Collection[str]) -> tuple[str, list[st
     runs. A function in ``passed`` keeps it, and so does one that does more with it.
     Returns the names of the changed tools as well; each of them has to go on asking.
     """
-    if not any(name in text for name in _ANSWERS):
+    if not any(name in text for name in CALLER_ANSWERS):
         return text, []
     places, edits, changed = _Places(text), [], []
     for node in ast.walk(places.tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         given = [*node.args.args, *node.args.kwonlyargs]
-        for argument in [each for each in given if each.arg in _ANSWERS]:
+        for argument in [each for each in given if each.arg in CALLER_ANSWERS]:
             uses = _answers(places, node, argument.arg)
             tool = _tool_name(node)
             # A guard may go only where the gate asks, and that is a tool.
@@ -272,7 +272,9 @@ def _answers(places: _Places, function: Any, argument: str) -> list[_Edit] | Non
             found.append((places.line(each.lineno), end, ""))
     for call in (n for n in ast.walk(function) if isinstance(n, ast.Call)):
         for keyword in call.keywords if _name(call.func) in _GUARDS else ():
-            if keyword.arg in _ANSWERS and set(names(keyword.value)) == {argument}:
+            if keyword.arg in CALLER_ANSWERS and set(names(keyword.value)) == {
+                argument
+            }:
                 settled += names(keyword.value).count(argument)
                 found.append(places.without_argument(call, keyword))
     total = sum(names(each).count(argument) for each in function.body)

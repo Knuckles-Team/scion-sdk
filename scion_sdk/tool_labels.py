@@ -16,6 +16,7 @@ from typing import Any
 from scion_sdk.manifest.tool_schema import read_field
 
 __all__ = [
+    "CALLER_ANSWERS",
     "NOT_DECLARED",
     "declares_destructive",
     "needs_approval",
@@ -24,6 +25,8 @@ __all__ = [
 ]
 
 NOT_DECLARED = "not declared"
+#: The arguments by which a caller would confirm its own call (SCION-CONNECTOR-CONTROL-R994).
+CALLER_ANSWERS = frozenset({"confirm", "confirmed", "explicit_confirm", "confirmation"})
 #: The mark of ``destructive_operation`` on a function.
 DECLARED_DESTRUCTIVE = "__scion_destructive__"
 #: Words of a tool name that say that it destroys something.
