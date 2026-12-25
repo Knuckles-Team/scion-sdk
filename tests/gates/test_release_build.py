@@ -19,6 +19,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_distribution_files as check  # noqa: E402
 import normalize_sdist  # noqa: E402
 
+#: The finished content pack and its digest (SCION-CONNECTOR-CONTROL-R650.1.8).
+PACK_ENDS = ("/content_pack.gz", "/content_pack.digest")
+
 
 def _git(repo: Path, *args: str) -> str:
     return subprocess.run(
@@ -108,8 +111,8 @@ def test_a_stray_bytecode_file_in_the_working_tree_never_reaches_the_wheel(
         (wheel,) = out.glob("*.whl")
         with zipfile.ZipFile(wheel) as built:
             assert not [n for n in built.namelist() if n.endswith(".pyc")]
-            held = {n for n in built.namelist() if "/content_pack." in n}
-        assert held == {"scion_sdk/content_pack.gz", "scion_sdk/content_pack.digest"}
+            held = {n for n in built.namelist() if n.endswith(PACK_ENDS)}
+        assert held == {f"scion_sdk{end}" for end in PACK_ENDS}
         (sdist,) = out.glob("*.tar.gz")
         with tarfile.open(sdist) as source:
             assert not [n for n in source.getnames() if n.endswith(".pyc")]

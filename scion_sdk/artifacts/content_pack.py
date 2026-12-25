@@ -13,6 +13,7 @@ import os
 from collections.abc import Iterator
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from scion_sdk.artifacts.delivered_pack import (
     MAX_FILE_BYTES,
@@ -22,8 +23,10 @@ from scion_sdk.artifacts.delivered_pack import (
     read_pack_document,
     read_pack_file,
 )
-from scion_sdk.mcp.content import ConnectorContent
 from scion_sdk.ports.sink import CapturedConnectorPack
+
+if TYPE_CHECKING:
+    from scion_sdk.mcp.content import ConnectorContent
 
 __all__ = [
     "CONTENT_PACK_DIGEST_FILE",
