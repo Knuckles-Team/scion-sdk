@@ -28,6 +28,8 @@ from scion_sdk.transports.mcp import McpTransport
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R650.1.7")
 
+#: Content of the connector itself, also under a scheme that describes a connector.
+_OWN = ("demo://rows", "data://demo-mcp/live", "ui://demo-mcp/view.html")
 _LISTS = [
     {"MCP_ENABLED_TOOLS": "demo_list_items"},
     {"MCP_ENABLED_TAGS": "chosen"},
@@ -44,7 +46,7 @@ def democonn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         sys.modules.pop(name)
 
 
-def _server() -> Any:
+def _server(own: tuple[str, ...] = _OWN[:1]) -> Any:
     """The demo connector with a release, a second tool and content of its system."""
     mcp = build_server("democonn", command_args=["--transport", "stdio"])[1]
     root = Path(sys.modules["democonn"].__file__ or "").parent
@@ -57,7 +59,8 @@ def _server() -> Any:
     def row(number: str) -> str:
         return number
 
-    mcp.resource("demo://rows")(rows)
+    for address in own:
+        mcp.resource(address)(rows)
     mcp.resource("demo://row/{number}")(row)
     mcp.tool(rows, name="demo_other", annotations={"readOnlyHint": True})
     return mcp
@@ -98,13 +101,13 @@ async def test_a_tool_list_hides_what_carries_data(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("MCP_ENABLED_TOOLS", "demo_list_items")
-    async with Client(_server()) as client:
+    async with Client(_server(_OWN)) as client:
         shown = {str(r.uri) for r in await client.list_resources()}
         assert shown == _described(shown)
-        assert "demo://rows" not in shown and "connector://release" in shown
+        assert "connector://release" in shown and not shown & set(_OWN)
         assert await client.list_resource_templates() == []
         assert await client.list_prompts() == []
-        for hidden in ("demo://rows", "demo://row/1"):
+        for hidden in (*_OWN, "demo://row/1"):
             with pytest.raises(Exception, match=r"(?i)not found|unknown"):
                 await client.read_resource(hidden)
 

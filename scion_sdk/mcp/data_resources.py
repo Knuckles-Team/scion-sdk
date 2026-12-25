@@ -10,10 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp.exceptions import ResourceError
-from fastmcp.resources import FunctionResource, Resource, ResourceResult
+from fastmcp.resources import Resource, ResourceResult
 from fastmcp.server.providers import Provider
 
 from scion_sdk.error_text import client_text
+from scion_sdk.mcp._described import _DescribedFunction
 
 
 async def _surface_summary(
@@ -91,11 +92,11 @@ def _summarize(items: list[tuple[str, bytes]]) -> dict[str, object]:
     return {"count": len(manifest), "sha256": hashlib.sha256(encoded).hexdigest()}
 
 
-def _descriptor_resource(descriptor: dict[str, Any]) -> FunctionResource:
+def _descriptor_resource(descriptor: dict[str, Any]) -> Resource:
     def read() -> str:
         return json.dumps(descriptor, sort_keys=True, separators=(",", ":"))
 
-    return FunctionResource(
+    return _DescribedFunction(
         uri=descriptor["uri"],
         name=descriptor["name"],
         mime_type="application/json",

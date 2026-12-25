@@ -11,8 +11,7 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-from fastmcp.resources import Resource, TextResource
-from fastmcp.resources.function_resource import FunctionResource
+from fastmcp.resources import Resource
 from fastmcp.server.providers import Provider
 from pydantic import AnyUrl
 
@@ -29,6 +28,7 @@ from scion_sdk.links.pack_vocabulary import (
     typed_relations,
 )
 from scion_sdk.mcp._content_descriptors import _ontology_texts
+from scion_sdk.mcp._described import _DescribedFunction, _DescribedText
 
 __all__ = ["derived_ontologies", "register_derived_ontology"]
 
@@ -49,7 +49,9 @@ class _DerivedOntologyProvider(Provider):
         except Exception as refusal:
             return [_refusing(f"ontology://{connector}/records.ttl", refusal)]
         return [
-            TextResource(uri=AnyUrl(uri), name=uri, text=text, mime_type="text/turtle")
+            _DescribedText(
+                uri=AnyUrl(uri), name=uri, text=text, mime_type="text/turtle"
+            )
             for name, text in texts.items()
             if (uri := f"ontology://{connector}/{name}.ttl")
         ]
@@ -125,8 +127,8 @@ def _refusing(uri: str, refusal: Exception) -> Resource:
     def read() -> str:
         raise refusal
 
-    return FunctionResource.from_function(
-        read, uri=uri, name=uri, mime_type="text/turtle"
+    return _DescribedFunction(
+        uri=AnyUrl(uri), name=uri, mime_type="text/turtle", fn=read
     )
 
 

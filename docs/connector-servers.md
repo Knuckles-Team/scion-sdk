@@ -212,10 +212,10 @@ The lists apply to tools, prompts, skills and resources alike. With
 `MCP_ENABLED_TOOLS=one_tool` a connector shows that tool and nothing else, unless the list
 names it too. What describes the connector itself is always served, because a host reads it
 before it knows a tool: `connector://release`, `connector://pack`, `connector://resources`,
-`connector://status`, and the parts of a pack (`ontology://`, `shapes://`, `seed://`,
-`data://`, `model-profile://`, `a2a-card://`, `ui://`). A `data://` address holds the
-declared contract of a source, never its rows. The description also names tools that the
-list hides; they still cannot be called.
+`connector://status`, and the ontology, shapes, seed and declared source contracts that the
+SDK registers for the connector. A resource that the connector registers itself is hidden
+like any other, also under `data://`, `ui://` or `ontology://`. The description may name
+tools that the list hides; they still cannot be called.
 
 ## Platform read and search fallback
 

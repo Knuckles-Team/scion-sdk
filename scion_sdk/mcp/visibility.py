@@ -7,14 +7,19 @@ from typing import Any
 
 from fastmcp.server.transforms import Transform
 
+from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
+from scion_sdk.mcp._described import _Described
 from scion_sdk.mcp.visibility_policy import VisibilityPolicy
-from scion_sdk.pack_place import describes_connector
+from scion_sdk.pack_place import SERVER_URIS
 
 __all__ = ["VisibilityTransform"]
 
 
 def _describes(resource: Any) -> bool:
-    return describes_connector(str(getattr(resource, "uri", "")))
+    """The connector's four own addresses, and what the SDK registered to describe it."""
+    uri = str(getattr(resource, "uri", ""))
+    own = uri in SERVER_URIS or uri == RESOURCES_URI
+    return own or isinstance(resource, _Described)
 
 
 class VisibilityTransform(Transform):

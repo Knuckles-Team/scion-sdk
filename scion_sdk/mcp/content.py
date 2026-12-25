@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from fastmcp.resources import FileResource, Resource, TextResource
+from fastmcp.resources import Resource, TextResource
 from fastmcp.skills.provider import SkillsDirectoryProvider
 from pydantic import AnyUrl, Field
 
@@ -55,6 +55,7 @@ from scion_sdk.mcp._content_prompts import (
     _register_prompt,
 )
 from scion_sdk.mcp._content_seed_files import check_seed_predicates, seed_file_triples
+from scion_sdk.mcp._described import _DescribedFile, _DescribedText
 from scion_sdk.mcp.prompt_pack_meta import ContentError
 from scion_sdk.mcp.seed_machine import SeedState, ServerSeed
 from scion_sdk.pack_place import MAX_FILE_BYTES, PACK_FILE, PACK_URI
@@ -155,8 +156,8 @@ def _register_skills(mcp: Any, skills_root: Path) -> int:
     return count
 
 
-def _file_resource(uri: str, path: Path, mime_type: str) -> FileResource:
-    return FileResource(
+def _file_resource(uri: str, path: Path, mime_type: str) -> Resource:
+    return _DescribedFile(
         uri=AnyUrl(uri), path=path.resolve(), name=uri, mime_type=mime_type
     )
 
@@ -183,7 +184,7 @@ def ontology_resources(connector: str, ontology_dir: Path) -> list[Resource]:
         found.append(
             _file_resource(uri, ontology_dir / name, "text/turtle")
             if served[name] == text
-            else TextResource(
+            else _DescribedText(
                 uri=AnyUrl(uri), name=uri, text=served[name], mime_type="text/turtle"
             )
         )
@@ -403,7 +404,7 @@ def seed_declaration(
 
 def _seed_resources(
     content: ConnectorContent, descriptors: list[dict[str, Any]]
-) -> tuple[list[TextResource], str]:
+) -> tuple[list[_DescribedText], str]:
     from scion_sdk.manifest.seed_graph import emit_seed_turtle
 
     emitted = emit_seed_turtle(seed_declaration(content, descriptors))
@@ -422,7 +423,7 @@ def _seed_resources(
                 )
             )
             resources.append(
-                TextResource(
+                _DescribedText(
                     uri=AnyUrl(uri),
                     name=uri,
                     text=body,
