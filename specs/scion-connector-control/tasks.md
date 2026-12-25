@@ -715,6 +715,12 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Refusal triggers: CONNECTOR_TOOL_NAME_COLLISION.
   - Release: scion-sdk 0.19.0, together with `PIPE-GATES-R014.2`.
   - Accept: `pytest tests/test_condensed_surface.py::test_the_grouping_is_fixed_by_the_input -q`.
+- [ ] T518 [US1] SCION-CONNECTOR-CONTROL-R025.7.7 One public list of secret shapes serves the SDK and its hosts.
+  - Files: `scion_sdk/httpsupport/redaction.py`, new: `tests/test_secret_shapes.py`.
+  - Outcome: The SDK and its host must hide the same tokens.
+  - Refusal triggers: none.
+  - Release: scion-sdk 0.19.0, before the release of arbora that reads the list.
+  - Accept: `pytest tests/test_secret_shapes.py -q`.
 - [ ] T445 [US1] SCION-CONNECTOR-CONTROL-R020.8 Each method has its own effect, parameters and approval.
   - Files: new: `scion_sdk/mcp/condensed_surface.py`, `scion_sdk/mcp/tool_surface.py`, new: `tests/test_condensed_surface.py`.
   - Outcome: Arbora and the SDK must judge the call by the named method alone.

@@ -20,6 +20,12 @@ NEEDS_EXTRA = 'install "scion-sdk[mcp]"'
 #: The entry points that are the MCP feature itself.
 MCP_ONLY = ["scion_sdk.transports:mcp"]
 
+COMMANDS = """
+from importlib.metadata import distribution
+for ep in distribution("scion-sdk").entry_points:
+    if ep.group == "console_scripts":
+        print(ep.name)
+"""
 LOADS = """
 from importlib.metadata import entry_points
 for ep in entry_points():
@@ -79,4 +85,7 @@ def test_a_base_wheel_install_starts_pytest_and_names_the_missing_extra(
     assert result.returncode == 1 and NEEDS_EXTRA in result.stdout, result.stdout
 
     assert _done(python, "-I", "-c", LOADS, cwd=project).split() == MCP_ONLY
-    _done(venv / "bin" / "scion-connector", "--help", cwd=project)
+    commands = _done(python, "-I", "-c", COMMANDS, cwd=project).split()
+    assert "connector-release-pack" in commands
+    for command in commands:
+        assert "usage:" in _done(venv / "bin" / command, "--help", cwd=project)

@@ -21,9 +21,9 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from medulla.connector_pack import pack_content_digest
 from pydantic import TypeAdapter, ValidationError
 
+from scion_sdk.pack_place import MAX_FILE_BYTES, PACK_FILE, PACK_URI
 from scion_sdk.ports.sink import CapturedConnectorPack
 
 __all__ = [
@@ -45,15 +45,11 @@ __all__ = [
     "wheel_pack_pins",
 ]
 
-#: The file in the package folder of a connector, and the resource that serves it.
-PACK_FILE = "connector_pack.gz"
-PACK_URI = "connector://pack"
 #: Prefixes in the digests of a release record: the bytes, to check them, and what the
 #: connector declares, to compare it with the ``content_digest`` of the engine's head.
 PACK_PIN = "pack-sha256:"
 CONTENT_PIN = "pack-content-sha256:"
-#: The largest file a server serves, and the largest document a reader unpacks.
-MAX_FILE_BYTES = 16 << 20
+#: The largest document a reader unpacks.
 MAX_DOCUMENT_BYTES = 64 << 20
 _SCHEMA = 1
 
@@ -128,6 +124,9 @@ def document_pin(document: bytes) -> str:
 
 def content_digest(pack: CapturedConnectorPack) -> str:
     """What the engine's head states as ``content_digest`` for this pack."""
+    # A connector serves its finished pack without the engine client (R990).
+    from medulla.connector_pack import pack_content_digest
+
     archive = pack.archive
     return pack_content_digest(pack.connector, archive.server, archive.entries)
 

@@ -57,6 +57,7 @@ from scion_sdk.mcp._content_prompts import (
 from scion_sdk.mcp._content_seed_files import check_seed_predicates, seed_file_triples
 from scion_sdk.mcp.prompt_pack_meta import ContentError
 from scion_sdk.mcp.seed_machine import SeedState, ServerSeed
+from scion_sdk.pack_place import MAX_FILE_BYTES, PACK_FILE, PACK_URI
 
 __all__ = [
     "DIGEST_META_KEY",
@@ -252,8 +253,6 @@ def register_pack_resource(mcp: Any, content: ConnectorContent) -> bool:
     it before the digest agrees with the release record (SCION-CONNECTOR-CONTROL-R650.1.6).
     A checkout holds no such file, and neither does a package whose wheel brings none.
     """
-    from scion_sdk.artifacts.delivered_pack import MAX_FILE_BYTES, PACK_FILE, PACK_URI
-
     file = content.package_root / PACK_FILE
     if not file.is_file() or file.stat().st_size > MAX_FILE_BYTES:
         return False

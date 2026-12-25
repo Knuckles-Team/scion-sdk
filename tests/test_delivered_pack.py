@@ -33,10 +33,10 @@ from scion_sdk.artifacts.delivered_pack import (
     wheel_pack_pins,
 )
 from scion_sdk.artifacts.served_pack import build_served_pack, pack_named
-from scion_sdk.certify import pack_cli
 from scion_sdk.mcp.content import ConnectorContent, register_pack_resource
 from scion_sdk.ports.errors import MalformedArtifactError, McpTransportError
 from scion_sdk.ports.session import TransportEndpoint
+from scion_sdk.testing import pack_cli
 from scion_sdk.testing.release_pack import PackBuildError, build_release_pack
 from scion_sdk.transports.mcp import McpTransport
 

@@ -251,3 +251,8 @@ argument = "complete"
 old = "scion_sdk.certify.rollout"
 new = "scion_sdk.testing.rollout"
 kind = "module"
+
+[[removed]]
+old = "scion_sdk.certify.pack_cli"
+new = "scion_sdk.testing.pack_cli"
+kind = "module"
