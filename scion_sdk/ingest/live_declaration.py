@@ -125,11 +125,11 @@ def declared_module(package_root: Path | str | None) -> Mapping[str, Any]:
     return {
         **(load_sources_module(package_root) or {}),
         "DECLARATION": load_connector_declaration(package_root),
-        "ONTOLOGY_CLASSES": _ontology_classes(package_root),
+        "ONTOLOGY_CLASSES": ontology_classes(package_root),
     }
 
 
-def _ontology_classes(package_root: Path | str | None) -> dict[str, str]:
+def ontology_classes(package_root: Path | str | None) -> dict[str, str]:
     """The classes the connector's own ontology declares, by local name."""
     if package_root is None:
         return {}
@@ -314,7 +314,7 @@ def load_declaration(package: str) -> IngestSourceDeclaration:
         sources,
         mappings,
         own,
-        own_classes=_ontology_classes(locations[0]),
+        own_classes=ontology_classes(locations[0]),
         tools={},
     )
     return IngestSourceDeclaration(

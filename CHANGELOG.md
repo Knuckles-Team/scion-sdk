@@ -4,6 +4,15 @@
 
 ### Changed
 
+- An effect that nobody stated is no fact any more: the pack holds `effect_unresolved` and no `side_effects`,
+  and the tool still asks (SCION-CONNECTOR-CONTROL-R045.8.1).
+- A data location names declared classes. A bare name means the connector's own class, or a core class that a
+  person reviewed for this location; any other name is not written and is a finding
+  (SCION-CONNECTOR-CONTROL-R916.11).
+- A page of a list is cut by its bytes only, at most 4 MiB. The form of each tool is made once, so a full
+  reading of 10,000 tools costs a server a fraction of the processor time (SCION-CONNECTOR-CONTROL-R915).
+- The patterns of an agent also match the tools that a connector declares for an upstream
+  (SCION-CONNECTOR-CONTROL-R914.14).
 - `connector-release-pack` and the conformance checks of a connector refuse a tool, a skill or a resource
   that no agent has, and a name in an agent that is not served. `connector-agent-coverage` lists each one
   with its repair, and `--use-cases` compares a published catalogue with the packs
@@ -128,6 +137,8 @@
 
 ### Added
 
+- Effects and consequences appear as MCP tags and as `labels` in the pack: `reads`, `money`, `not declared`.
+  They come from the declaration only and give no right (SCION-CONNECTOR-CONTROL-R974.1).
 - `KvSourceCheckpoints` takes `shared=False`: a host then keeps its source checkpoints in the scope of its
   own identity. The default stays the shared scope (SCION-SOURCE-INGEST-R004.21).
 - `McpTransport(http_client=...)` takes a function that builds the HTTP client of its sessions, for a host

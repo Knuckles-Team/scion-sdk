@@ -34,9 +34,10 @@ import importlib
 import importlib.util
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from importlib import resources
+from pathlib import Path
 from typing import Any
 
 from scion_sdk.manifest.seed_graph import SeedTriple
@@ -239,11 +240,37 @@ def load_surface(
         connector=connector,
         contracts=tuple(getattr(module, "CONTRACTS", ())),
         links=tuple(getattr(module, "LINKS", ())),
-        locations=tuple(getattr(module, "LOCATIONS", ())),
+        locations=_with_classes(package, connector, getattr(module, "LOCATIONS", ())),
         roles=tuple(getattr(module, "ROLES", ())),
         upstream_tools=tuple(getattr(module, "UPSTREAM_TOOLS", ())),
         capabilities=_declared_capabilities(package),
     )
+
+
+def _with_classes(
+    package: str, connector: str, locations: Iterable[DataLocation]
+) -> tuple[DataLocation, ...]:
+    """``locations`` with each class name as the address of the class it means.
+
+    The connector's own ontology comes first. Of the core only an entry counts that a
+    person has reviewed for this connector and location. Any other name stays a name; the
+    check reports it, and the declaration gives its address.
+    """
+    found = tuple(locations)
+    if all(":" in held for location in found for held in location.holds):
+        return found
+    from scion_sdk.ingest.live_declaration import ontology_classes
+    from scion_sdk.ontology.core_catalog import reviewed_core_classes
+
+    own = ontology_classes(Path(str(resources.files(package))))
+
+    def resolved(location: DataLocation) -> DataLocation:
+        known = {**reviewed_core_classes(connector, location.name), **own}
+        return replace(
+            location, holds=tuple(known.get(held, held) for held in location.holds)
+        )
+
+    return tuple(resolved(location) for location in found)
 
 
 def _declared_capabilities(package: str) -> tuple[str, ...]:
@@ -325,12 +352,6 @@ class _Graph:
         return "\n".join(lines) + "\n"
 
 
-def _holds_iri(connector: str, value: str) -> str:
-    if ":" in value:
-        return f"<{value}>"
-    return f"<urn:scion:{_segment(connector)}:class:{_segment(value)}>"
-
-
 def _render_contract(graph: _Graph, contract: ToolUseContract) -> None:
     task = graph.node("task", contract.task, "Task")
     subject = graph.iri("contract", contract.task)
@@ -386,7 +407,9 @@ def _render_location(graph: _Graph, location: DataLocation) -> None:
     graph.add(subject, "a", "sc:DataLocation")
     graph.add(subject, "rdfs:label", _literal(location.name))
     for held in location.holds:
-        graph.add(subject, "sc:holdsClass", _holds_iri(graph.connector, held))
+        # A bare name is no class of the connector or of the core: it leads nowhere.
+        if ":" in held:
+            graph.add(subject, "sc:holdsClass", f"<{held}>")
     graph.add(subject, "sc:instance", _literal(location.instance))
     graph.add(subject, "sc:readTool", graph.node("tool", location.read_tool, "Tool"))
     for predicate, value in (
@@ -690,6 +713,13 @@ def _location_gaps(declaration: SurfaceDeclaration, tools: set[str]) -> list[str
             )
         if not location.holds:
             found.append(f"location {location.name} holds no class")
+        found += [
+            f"location {location.name} holds {held}, which is no class of its "
+            "ontology and no reviewed name of the core: declare the class with its "
+            "parent, or give the full address of the class"
+            for held in location.holds
+            if ":" not in held
+        ]
         if not location.instance:
             found.append(f"location {location.name} names no instance")
     return found

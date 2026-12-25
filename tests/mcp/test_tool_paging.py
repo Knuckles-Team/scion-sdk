@@ -9,13 +9,14 @@ from typing import Any
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.server.middleware import Middleware
+from fastmcp.tools import FunctionTool
 from mcp.shared.exceptions import MCPError
 from mcp_types import Implementation, Prompt, Resource, Tool
 
+from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.mcp.server import create_mcp_server
 from scion_sdk.mcp.tool_paging import (
     MAX_PAGE_BYTES,
-    MAX_PAGE_ENTRIES,
     decode_cursor,
     encode_cursor,
     install_list_paging,
@@ -76,8 +77,7 @@ def test_ten_thousand_entries_arrive_once_and_in_order() -> None:
     assert _bytes(tools) > 27_000_000
     pages = _walk(tools)
     assert [t.name for page in pages for t in page] == [t.name for t in tools]
-    assert len(pages) >= 10
-    assert all(len(p) <= MAX_PAGE_ENTRIES for p in pages)
+    assert len(pages) == 7
     assert all(_bytes(p) <= MAX_PAGE_BYTES for p in pages)
 
 
@@ -95,7 +95,7 @@ def test_an_entry_over_the_bound_is_a_page_of_its_own() -> None:
 @pytest.mark.spec(ROW)
 async def test_a_large_catalog_is_served_in_bounded_pages() -> None:
     mcp = _connector()
-    _add_tools(mcp, 2_500)
+    _add_tools(mcp, 2_500, text=4_000)
     async with Client(mcp) as client:
         pages = await _pages(client.list_tools_mcp)
         # The library's client follows the pages by itself.
@@ -109,10 +109,11 @@ async def test_a_large_catalog_is_served_in_bounded_pages() -> None:
 @pytest.mark.spec(ROW)
 async def test_prompts_resources_and_templates_are_paged_too() -> None:
     mcp = _connector()
+    long = "d" * 4_000
     for n in range(1_050):
-        mcp.prompt(name=f"p_{n:05d}")(lambda: "text")
-        mcp.resource(f"data://r/{n:05d}")(lambda: "text")
-        mcp.resource(f"data://t{n:05d}/{{key}}")(_same)
+        mcp.prompt(name=f"p_{n:05d}", description=long)(lambda: "text")
+        mcp.resource(f"data://r/{n:05d}", description=long)(lambda: "text")
+        mcp.resource(f"data://t{n:05d}/{{key}}", description=long)(_same)
     async with Client(mcp) as client:
         prompts = await _pages(client.list_prompts_mcp)
         resources = await _pages(client.list_resources_mcp)
@@ -132,7 +133,7 @@ async def test_prompts_resources_and_templates_are_paged_too() -> None:
 @pytest.mark.spec(ROW)
 async def test_a_stale_cursor_restarts_the_listing() -> None:
     mcp = _connector()
-    _add_tools(mcp, 1_500, text=10)
+    _add_tools(mcp, 1_500, text=4_000)
     async with Client(mcp) as client:
         first = await client.list_tools_mcp()
         assert first.next_cursor
@@ -145,7 +146,10 @@ async def test_a_stale_cursor_restarts_the_listing() -> None:
 
 @pytest.mark.spec(ROW)
 def test_a_change_of_the_same_length_makes_a_cursor_stale() -> None:
-    entries = [Resource(name="a", uri=f"data://{n:05d}") for n in range(1_500)]
+    entries = [
+        Resource(name="a", uri=f"data://{n:05d}", description="d" * 4_000)
+        for n in range(1_500)
+    ]
     cursor = page_entries(entries, None)[1]
     entries[0] = Resource(name="b", uri="data://00000")
     with pytest.raises(MCPError):
@@ -165,7 +169,7 @@ async def test_no_page_shows_a_caller_the_tools_of_another() -> None:
     mcp = _connector()
     for me in ("ann", "bob"):
         for n in range(1_500):
-            mcp.tool(name=f"{me}_{n:05d}")(lambda: "x")
+            mcp.tool(name=f"{me}_{n:05d}", description="d" * 4_000)(lambda: "x")
     mcp.add_middleware(_OwnTools())
 
     def caller(name: str) -> Client[Any]:
@@ -208,3 +212,61 @@ def test_the_four_lists_get_a_pager() -> None:
         "resources/list",
         "resources/templates/list",
     ]
+
+
+class _OwnText(Middleware):
+    """Each caller reads its own name in the text of every tool."""
+
+    async def on_list_tools(self, context: Any, call_next: Any) -> Any:
+        me = context.fastmcp_context.session.client_params.client_info.name
+        return [
+            t.model_copy(update={"description": f"for {me}"})
+            for t in await call_next(context)
+        ]
+
+
+@pytest.mark.spec(ROW)
+async def test_a_kept_form_never_reaches_a_caller_who_sees_other_values() -> None:
+    mcp = _connector()
+    _add_tools(mcp, 3, text=10)
+    mcp.add_middleware(_OwnText())
+    for me in ("ann", "bob", "ann"):
+        identity = Implementation(name=me, version="1")
+        async with Client(mcp, client_info=identity) as client:
+            assert {t.description for t in await client.list_tools()} == {f"for {me}"}
+
+
+@pytest.mark.spec(ROW)
+async def test_a_full_reading_makes_the_form_of_each_tool_once() -> None:
+    mcp = _connector()
+    _add_tools(mcp, 2_500, text=4_000)
+    made: list[str] = []
+    convert = FunctionTool.to_mcp_tool
+
+    def counted(self: FunctionTool, **overrides: Any) -> Tool:
+        made.append(self.name)
+        return convert(self, **overrides)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(FunctionTool, "to_mcp_tool", counted)
+        async with Client(mcp) as client:
+            assert len(await _pages(client.list_tools_mcp)) == 3
+            await client.list_tools()
+    assert len(made) == len(set(made)) >= 2_500
+
+
+@pytest.mark.spec(ROW)
+def test_a_memo_makes_a_changed_component_again() -> None:
+    made: list[str | None] = []
+    memo = ListingMemo(lambda tool: made.append(tool.description) or tool.description)
+
+    def op(value: str = "") -> str:
+        return value
+
+    tool = FunctionTool.from_function(op, name="op", description="one")
+    assert [memo(tool), memo(tool.model_copy())] == ["one", "one"]
+    tool.description = "two"
+    assert memo(tool) == "two"
+    schema = tool.model_copy(update={"parameters": dict(tool.parameters)})
+    assert memo(schema) == "two"
+    assert made == ["one", "two", "two"]

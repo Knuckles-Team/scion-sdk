@@ -1,10 +1,12 @@
 """The public tool-body estimate follows the canonical capture."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
 
+from scion_sdk.artifacts.common import canonical_json
 from scion_sdk.artifacts.tool_facts import (
     DEFAULT_SCHEMA_BYTES_PER_TOKEN,
     SideEffect,
@@ -14,6 +16,9 @@ from scion_sdk.artifacts.tool_facts import (
 )
 from scion_sdk.artifacts.tools import _tool_entry
 from scion_sdk.contracts import ServerIdentity
+
+#: The part of the body that the estimate measures.
+_SCHEMA = {"name", "description", "input_schema", "output_schema"}
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.3")
@@ -92,7 +97,8 @@ def test_undeclared_tool_defaults_to_not_read_only() -> None:
     assert facts.side_effects == {SideEffect.EXTERNAL_WRITE}
     assert facts.declared_by == "default"
     entry = _tool_entry(tool, ServerIdentity(name="example", version="1"))
-    assert facts.schema_tokens == schema_tokens(entry.body)
+    body = {k: v for k, v in json.loads(entry.body).items() if k in _SCHEMA}
+    assert facts.schema_tokens == schema_tokens(canonical_json(body))
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.5")
@@ -146,7 +152,8 @@ def test_tool_entry_pack_carries_contract_facts() -> None:
     entry = _tool_entry(tool, ServerIdentity(name="example", version="1"))
     facts = facts_from_declaration(tool)
     assert entry.annotations.schema_tokens == facts.schema_tokens
-    assert entry.annotations.side_effects == "external_write"
+    # Nobody stated an effect: the pack holds none, and no default takes its place.
+    assert entry.annotations.side_effects is None
     read_only = SimpleNamespace(
         name="read_users",
         inputSchema={"type": "object"},

@@ -1,0 +1,380 @@
+{
+ "ansible-tower-mcp": {
+  "tower-automation": [
+   "Job"
+  ]
+ },
+ "archivebox-mcp": {
+  "archivebox-snapshots": [
+   "WebSnapshot"
+  ]
+ },
+ "aris-mcp": {
+  "canonical-workflow": [
+   "ProcessModel"
+  ],
+  "process-repository": [
+   "ProcessModel"
+  ]
+ },
+ "arr-mcp": {
+  "arr-indexers": [
+   "MediaIndexer"
+  ],
+  "arr-movies": [
+   "Film"
+  ]
+ },
+ "atlassian-mcp": {
+  "atlassian-organization": [
+   "Organization"
+  ]
+ },
+ "audio-transcriber-mcp": {
+  "audio-transcripts": [
+   "Document"
+  ]
+ },
+ "audiobookshelf-mcp": {
+  "audiobookshelf-authors": [
+   "Person"
+  ],
+  "audiobookshelf-collections": [
+   "Collection"
+  ]
+ },
+ "bellwether-mcp": {
+  "crypto-market-reference": [
+   "Listing"
+  ],
+  "fomc-decision-calendar": [
+   "MacroEvent"
+  ]
+ },
+ "camunda-mcp": {
+  "process-history": [
+   "ProcessInstance"
+  ],
+  "process-runtime": [
+   "ProcessInstance"
+  ]
+ },
+ "ciso-assistant-mcp": {
+  "ciso-incidents": [
+   "Incident"
+  ]
+ },
+ "data-science-mcp": {
+  "datasets": [
+   "Dataset",
+   "DatasetSplit"
+  ]
+ },
+ "dockerhub-mcp": {
+  "dockerhub-organization": [
+   "Organization",
+   "Team"
+  ],
+  "dockerhub-repositories": [
+   "Repository"
+  ]
+ },
+ "documentdb-mcp": {
+  "collection-documents": [
+   "Document"
+  ]
+ },
+ "egeria-mcp": {
+  "egeria-data-assets": [
+   "DataAsset"
+  ],
+  "egeria-glossary-terms": [
+   "GlossaryTerm"
+  ]
+ },
+ "emerald-exchange-mcp": {
+  "emerald-account": [
+   "Account",
+   "Position"
+  ]
+ },
+ "flight-sources-mcp": {
+  "flight_opensky_states": [
+   "Fix"
+  ]
+ },
+ "freshrss-mcp": {
+  "freshrss-subscriptions": [
+   "FeedSubscription"
+  ]
+ },
+ "genius-mcp": {
+  "web-evidence": [
+   "Document"
+  ]
+ },
+ "github-mcp": {
+  "github-issues": [
+   "Issue"
+  ],
+  "github-organizations": [
+   "Organization"
+  ],
+  "github-pull-requests": [
+   "PullRequest"
+  ],
+  "github-repositories": [
+   "Repository"
+  ]
+ },
+ "gitlab-mcp": {
+  "gitlab-groups": [
+   "IdentityGroup",
+   "IdentityUser"
+  ],
+  "gitlab-issues": [
+   "Issue"
+  ],
+  "gitlab-merge-requests": [
+   "MergeRequest"
+  ],
+  "gitlab-projects": [
+   "Repository",
+   "SoftwareProject"
+  ]
+ },
+ "gramps-mcp": {
+  "gramps-events": [
+   "Event"
+  ],
+  "gramps-people": [
+   "Person"
+  ],
+  "gramps-places": [
+   "Place"
+  ]
+ },
+ "hdhomerun-mcp": {
+  "cloud-dvr": [
+   "RecordingRule"
+  ]
+ },
+ "keycloak-mcp": {
+  "keycloak-groups": [
+   "IdentityGroup"
+  ],
+  "keycloak-roles": [
+   "IdentityRole"
+  ],
+  "keycloak-users": [
+   "IdentityUser"
+  ]
+ },
+ "launches-mcp": {
+  "launches_ll2_upcoming": [
+   "SpaceLaunchEvent"
+  ]
+ },
+ "leanix-mcp": {
+  "leanix-factsheets": [
+   "Application",
+   "BusinessCapability"
+  ]
+ },
+ "legal-peripherals-mcp": {
+  "compliance-ontology-suite": [
+   "Regulation"
+  ]
+ },
+ "lgtm-mcp": {
+  "alertmanager": [
+   "Alert"
+  ]
+ },
+ "maritime-ais-mcp": {
+  "maritime_ais_positions": [
+   "Fix"
+  ],
+  "maritime_ais_vessels": [
+   "Vessel"
+  ]
+ },
+ "mattermost-mcp": {
+  "mattermost-teams": [
+   "Team"
+  ]
+ },
+ "microsoft-mcp": {
+  "microsoft-teams": [
+   "Team"
+  ]
+ },
+ "nextcloud-mcp": {
+  "accounts": [
+   "IdentityUser"
+  ],
+  "calendars": [
+   "CalendarEvent"
+  ],
+  "files": [
+   "Folder"
+  ]
+ },
+ "objectstore-mcp": {
+  "objectstore-buckets": [
+   "Bucket"
+  ]
+ },
+ "okta-mcp": {
+  "okta-policies": [
+   "Policy"
+  ]
+ },
+ "openbao-mcp": {
+  "openbao-server": [
+   "Server"
+  ]
+ },
+ "orbital-catalog-mcp": {
+  "orbital_celestrak_gp_catalog": [
+   "SpaceObject"
+  ]
+ },
+ "plane-mcp": {
+  "plane-work-items": [
+   "Issue"
+  ]
+ },
+ "portainer-mcp": {
+  "portainer-access": [
+   "IdentityUser"
+  ]
+ },
+ "postiz-mcp": {
+  "postiz-media": [
+   "MediaItem"
+  ]
+ },
+ "public-cameras-mcp": {
+  "cameras_deldot_catalog": [
+   "Camera"
+  ],
+  "cameras_vegvesen_catalog": [
+   "Camera"
+  ],
+  "cameras_wsdot_catalog": [
+   "Camera"
+  ]
+ },
+ "rom-manager-mcp": {
+  "rom-platforms": [
+   "GameSystem"
+  ]
+ },
+ "seismic-events-mcp": {
+  "seismic_usgs_summary_feed": [
+   "EarthquakeEvent"
+  ]
+ },
+ "servicenow-mcp": {
+  "change-requests": [
+   "Change"
+  ],
+  "cmdb-ci-relationships": [
+   "JunctionLink"
+  ],
+  "cmdb-cis": [
+   "AssetInstance"
+  ],
+  "incidents": [
+   "Incident"
+  ],
+  "servicenow-knowledge": [
+   "Document"
+  ],
+  "trm-categories": [
+   "Concept"
+  ],
+  "trm-requests": [
+   "TRMRequest"
+  ],
+  "trm-standards": [
+   "TechnologyStandard"
+  ]
+ },
+ "stirlingpdf-mcp": {
+  "stirlingpdf-input-files": [
+   "Document"
+  ]
+ },
+ "twenty-mcp": {
+  "twenty-companies": [
+   "Company"
+  ],
+  "twenty-people": [
+   "Person"
+  ]
+ },
+ "vaultwarden-mcp": {
+  "organizations": [
+   "IdentityGroup",
+   "IdentityUser",
+   "Organization"
+  ],
+  "server-admin": [
+   "Server"
+  ],
+  "vault-folders": [
+   "Collection"
+  ]
+ },
+ "weather-observations-mcp": {
+  "weather_nhc_forecasts": [
+   "Prediction"
+  ]
+ },
+ "wger-mcp": {
+  "wger-exercises": [
+   "Exercise"
+  ],
+  "wger-routines": [
+   "WorkoutRoutine"
+  ],
+  "wger-workout-logs": [
+   "WorkoutSession"
+  ]
+ },
+ "wildfire-firms-mcp": {
+  "wildfire_nifc_incidents": [
+   "WildfireEvent"
+  ]
+ },
+ "world-reference-mcp": {
+  "food-composition": [
+   "Food",
+   "NutrientAmount"
+  ],
+  "gbif-backbone": [
+   "OrganismObservation",
+   "Taxon"
+  ],
+  "inaturalist-observations": [
+   "OrganismObservation"
+  ],
+  "ncbi-taxonomy": [
+   "Taxon"
+  ],
+  "noaa-ghcnd-stations": [
+   "WeatherObservation"
+  ],
+  "obo-reference-terms": [
+   "ReferenceTerm"
+  ],
+  "open-meteo-weather": [
+   "WeatherObservation"
+  ],
+  "place-reference-search": [
+   "Place"
+  ]
+ }
+}

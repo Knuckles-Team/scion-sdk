@@ -16,6 +16,8 @@ from typing import Any
 from fastmcp.server.middleware.middleware import Middleware
 from fastmcp.utilities.json_schema import dereference_refs, resolve_root_ref
 
+from scion_sdk.mcp.listing_memo import ListingMemo
+
 __all__ = ["MAX_INLINED_OUTPUT_BYTES", "BoundedSchemas", "listed_output_schema"]
 
 #: An output schema that is larger with its references written out keeps them.
@@ -38,9 +40,12 @@ def listed_output_schema(schema: dict[str, Any]) -> dict[str, Any]:
 class BoundedSchemas(Middleware):
     """What FastMCP's own middleware does, with a bound for output schemas."""
 
+    def __init__(self) -> None:
+        self._listed = ListingMemo(_listed)
+
     async def on_list_tools(self, context: Any, call_next: Any) -> Sequence[Any]:
         """The tools with their references written out, within the bound."""
-        return [_listed(tool) for tool in await call_next(context)]
+        return [self._listed(tool) for tool in await call_next(context)]
 
     async def on_list_resource_templates(
         self, context: Any, call_next: Any

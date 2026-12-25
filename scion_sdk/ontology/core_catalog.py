@@ -33,6 +33,7 @@ __all__ = [
     "disjoint_classes",
     "resolve_property",
     "retired_addresses",
+    "reviewed_core_classes",
 ]
 
 
@@ -249,4 +250,31 @@ def classes_by_namespace() -> dict[str, tuple[str, ...]]:
     return {
         namespace: tuple(sorted(members))
         for namespace, members in sorted(groups.items())
+    }
+
+
+@cache
+def _reviewed_names() -> dict[str, dict[str, list[str]]]:
+    file = resources.files("scion_sdk") / "ontology" / "reviewed_core_names.json"
+    names: dict[str, dict[str, list[str]]] = json.loads(
+        file.read_text(encoding="utf-8")
+    )
+    return names
+
+
+def reviewed_core_classes(connector: str, location: str) -> dict[str, str]:
+    """The core classes that this data location may name without their address, by name.
+
+    A person has read each entry against the meaning in the core. The same name is right
+    in one place and wrong in the next: a ``Person`` is an author in one connector and a
+    user account in another. So an entry counts for its connector and location only
+    (SCION-CONNECTOR-CONTROL-R916.11).
+    """
+    names = set(_reviewed_names().get(connector, {}).get(location, ()))
+    if not names:
+        return {}
+    return {
+        name: iri
+        for iri in declared_classes()
+        if (name := iri.rsplit("#", 1)[-1].rsplit("/", 1)[-1]) in names
     }

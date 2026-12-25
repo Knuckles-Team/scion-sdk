@@ -41,6 +41,7 @@ from fastmcp.tools.function_tool import FunctionTool
 from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent
 
+from scion_sdk.artifacts.tool_labels import NOT_DECLARED, tool_labels
 from scion_sdk.config import setting
 from scion_sdk.error_text import client_text
 from scion_sdk.identity import ANONYMOUS_ACTOR, ActorType, current_actor
@@ -97,6 +98,7 @@ from scion_sdk.mcp.dispatch_lookup import (
     repeated_typed_arguments,
     unknown_tool,
 )
+from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.mcp.progress import OrderedProgress
 from scion_sdk.mcp.request_cache import RequestCache
 from scion_sdk.privacy import sanitize_tool_response
@@ -243,11 +245,12 @@ class ToolContextMiddleware(Middleware):
         self._connector = connector_id
         self._clock = clock or (lambda: datetime.now(UTC))
         self._ledger: OrderedDict[str, str] = OrderedDict()
+        self._listed = ListingMemo(_as_listed)
 
     async def on_list_tools(
         self, context: MiddlewareContext[Any], call_next: Any
     ) -> Any:
-        return [_mark_by_call(tool) for tool in await call_next(context)]
+        return [self._listed(tool) for tool in await call_next(context)]
 
     async def on_call_tool(
         self, context: MiddlewareContext[Any], call_next: Any
@@ -764,6 +767,20 @@ def _mark_by_call(tool: Any) -> Any:
     _require_flaggable(tool)
     meta = {**(tool.meta or {}), EFFECT_BY_CALL_META_KEY: True}
     return tool.model_copy(update={"meta": meta})
+
+
+#: Tag names that only a declaration gives; a tag typed by hand never takes one.
+_LABELS = CONSEQUENCE_VALUES | {"reads", "writes", "destructive", NOT_DECLARED}
+
+
+def _as_listed(tool: Any) -> Any:
+    """``tool`` as a client sees it, with its labels as tags (R974.1).
+
+    The labels are written last, so nothing in this server decides by them.
+    """
+    tool = _mark_by_call(tool)
+    tags = {str(tag) for tag in tool.tags} - _LABELS | tool_labels(tool)
+    return tool if tags == tool.tags else tool.model_copy(update={"tags": tags})
 
 
 def _refusal_of(error: BaseException) -> MCPError | None:

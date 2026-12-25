@@ -14,10 +14,10 @@ from scion_sdk.artifacts.common import (
     server_uri,
 )
 from scion_sdk.artifacts.tool_facts import (
-    ToolContractFacts,
     _facts,
     _tool_body,
 )
+from scion_sdk.artifacts.tool_labels import stated_effect, tool_labels
 from scion_sdk.contracts import CapturedArtifact, ServerIdentity
 from scion_sdk.manifest.fingerprints import tool_fingerprint
 from scion_sdk.manifest.tool_schema import read_field
@@ -28,15 +28,18 @@ __all__ = ["ToolArtifactKind"]
 
 
 def _with_contract_facts(
-    annotations: PackAnnotations, facts: ToolContractFacts
+    annotations: PackAnnotations, tokens: int, effect: str | None
 ) -> PackAnnotations:
-    """Fill ``side_effects`` and ``schema_tokens`` unless the connector declared them."""
+    """Fill ``side_effects`` and ``schema_tokens`` unless the connector declared them.
+
+    A tool whose effect nobody stated gets no side effect: absent means unknown.
+    """
     update: dict[str, Any] = {}
-    if annotations.side_effects is None:
-        effects = sorted(facts.side_effects)
-        update["side_effects"] = ToolSideEffects(effects[0] if effects else "none")
+    if annotations.side_effects is None and effect is not None:
+        writes = effect != "read"
+        update["side_effects"] = ToolSideEffects("external_write" if writes else "none")
     if annotations.schema_tokens is None:
-        update["schema_tokens"] = facts.schema_tokens
+        update["schema_tokens"] = tokens
     return annotations.model_copy(update=update) if update else annotations
 
 
@@ -50,6 +53,12 @@ def _tool_entry(tool: Any, server: ServerIdentity) -> CapturedArtifact:
             "question_set_ref": facts.readable_form.question_set_ref,
         }
     meta = read_field(tool, "_meta", "meta", attr_names=("meta", "_meta")) or {}
+    effect = stated_effect(tool)
+    if effect is not None:
+        body["effect"] = effect
+    else:
+        body["effect_unresolved"] = True
+    body["labels"] = sorted(tool_labels(tool))
     # Absent means unknown, so an empty list is kept.
     if isinstance(meta.get("scion/consequences"), list):
         body["consequences"] = meta["scion/consequences"]
@@ -75,7 +84,8 @@ def _tool_entry(tool: Any, server: ServerIdentity) -> CapturedArtifact:
                 tool_annotations=getattr(tool, "annotations", None),
                 sdk_contract_pin=tool_fingerprint(tool),
             ),
-            facts,
+            facts.schema_tokens,
+            effect,
         ),
     )
 

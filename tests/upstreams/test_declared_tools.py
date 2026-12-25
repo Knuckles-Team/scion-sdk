@@ -16,6 +16,8 @@ from mcp_types import Tool
 from upstream_fixtures import clean_upstream_env, fixture_decl, startup_marker
 
 from scion_sdk.connector_lifecycle import LifecycleState
+from scion_sdk.mcp.agent_groups import _served_tools
+from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.upstreams import (
     StatesTools,
     UpstreamDecl,
@@ -290,3 +292,13 @@ async def test_an_upstream_of_a_principal_is_listed_and_waits_for_its_call(
             await client.call_tool("read", {})
     assert asked == ["client"]
     assert set(declared_tools(server)) == {"alpha_read"}
+
+
+async def test_a_group_of_an_agent_holds_the_declared_tools(tmp_path: Path) -> None:
+    server: FastMCP[Any] = FastMCP("groups")
+    decl = fixture_decl("alpha", **_dirs(tmp_path))
+    state_tools(server, decl, (Tool(name="save", input_schema={"type": "object"}),))
+    server.add_transform(DeclareToolEffects({"alpha_save": "read"}))
+    served = _served_tools(server)
+    assert set(served) == {"alpha_save"}
+    assert served["alpha_save"].annotations.read_only_hint is True

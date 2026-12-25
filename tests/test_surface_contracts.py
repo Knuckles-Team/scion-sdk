@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from connector_dist import CONTRACTS, build
 
+from scion_sdk.ontology import core_catalog
 from scion_sdk.surface_contracts import (
     CONTRACT_NS,
     CONTRIBUTOR_SKILL_SUFFIX,
@@ -87,7 +88,7 @@ def _declaration() -> SurfaceDeclaration:
         locations=[
             DataLocation(
                 "items",
-                ["DemoItem"],
+                [CORE_NS + "Item"],
                 "primary",
                 "demo_get",
                 store="db",
@@ -140,7 +141,7 @@ def test_vocabulary_rolls_up_to_core_and_never_imports_it(tmp_path) -> None:
 def test_builders_normalise_lists_and_render_deterministic_individuals() -> None:
     decl = _declaration()
     assert decl.contracts[0].steps[0].params == ("id",)
-    assert decl.locations[0].holds == ("DemoItem",)
+    assert decl.locations[0].holds == (CORE_NS + "Item",)
     text = render_surface_turtle(decl)
     assert text == render_surface_turtle(_declaration())
     assert "owl:imports" not in text
@@ -173,7 +174,7 @@ def test_builders_normalise_lists_and_render_deterministic_individuals() -> None
     assert (
         location,
         CONTRACT_NS + "holdsClass",
-        "urn:scion:demo-mcp:class:DemoItem",
+        CORE_NS + "Item",
     ) in triples
     assert (
         location,
@@ -197,6 +198,39 @@ def test_load_surface_reads_the_package_module(demo) -> None:
     _drop_demo()
     (root / "democonn/connector_contracts.py").unlink()
     assert load_surface("democonn") is None
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.11")
+def test_a_location_names_declared_classes_or_the_check_reports_it(
+    demo, monkeypatch
+) -> None:
+    reviewed = {
+        "demo-mcp": {"demo-items": ["Issue"]},
+        "other": {"demo-items": ["Task"]},
+    }
+    monkeypatch.setattr(core_catalog, "_reviewed_names", lambda: reviewed)
+    root = demo()
+    ontology = root / "democonn" / "ontology"
+    own = next(
+        s
+        for path in ontology.glob("*.ttl")
+        for s, p, o in parse_triples(path.read_text())
+        if p == _RDF_TYPE and o.endswith("#Class") and s.endswith("DemoItem")
+    )
+    contracts = root / "democonn" / "connector_contracts.py"
+    text = contracts.read_text()
+    held = 'holds=("DemoItem", "Issue", "Task"),'
+    contracts.write_text(text.replace('holds=("DemoItem",),', held))
+    _drop_demo()
+    decl = load_surface("democonn")
+    assert decl is not None
+    assert decl.locations[0].holds == (own, CORE_NS + "Issue", "Task")
+    triples = parse_triples(render_surface_turtle(decl))
+    written = {o for _s, p, o in triples if p == CONTRACT_NS + "holdsClass"}
+    assert written == {own, CORE_NS + "Issue"}
+    found = surface_findings(decl, **_SERVED)
+    named = [f for f in found if "is no class of its ontology" in f]
+    assert len(named) == 1 and "holds Task," in named[0]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.4")
@@ -510,7 +544,7 @@ def _proxy_declaration(tools: list[UpstreamTool]) -> SurfaceDeclaration:
         links=[
             SurfaceLink("inspect", tools=["up_list"], prompts=["op"], skills=["pub"])
         ],
-        locations=[DataLocation("items", ["Item"], "primary", "up_list")],
+        locations=[DataLocation("items", [CORE_NS + "Item"], "primary", "up_list")],
         upstream_tools=tools,
     )
 
@@ -671,3 +705,17 @@ def test_steps_that_refuse_alike_share_one_refusal_node():
     ns = "https://knuckles-team.github.io/ontology/surface-contract#"
     assert len(set(graph.subjects(RDF.type, URIRef(f"{ns}Refusal")))) == 2
     assert len(list(graph.triples((None, URIRef(f"{ns}refusal"), None)))) == 3
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R916.11")
+def test_a_reviewed_core_name_counts_for_its_connector_and_location_only() -> None:
+    person = core_catalog.reviewed_core_classes("gramps-mcp", "gramps-people")
+    assert person == {"Person": CORE_NS + "Person"}
+    # In another connector the same word means a user account.
+    assert core_catalog.reviewed_core_classes("jellyfin-mcp", "jellyfin-users") == {}
+    assert core_catalog.reviewed_core_classes("new-connector", "people") == {}
+    declared = core_catalog.declared_classes()
+    names = {iri.rsplit("#", 1)[-1] for iri in declared}
+    for locations in core_catalog._reviewed_names().values():
+        for held in locations.values():
+            assert set(held) <= names

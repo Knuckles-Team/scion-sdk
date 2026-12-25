@@ -12,7 +12,7 @@ from __future__ import annotations
 import importlib
 import logging
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from fastmcp.server.transforms import Transform
@@ -20,6 +20,7 @@ from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp._method_introspect import OPERATION_TAG
+from scion_sdk.mcp.listing_memo import ListingMemo
 
 __all__ = [
     "CONSEQUENCE_VALUES",
@@ -29,7 +30,6 @@ __all__ = [
     "check_money_tools",
     "declared_consequences",
     "declared_effects",
-    "settled_tools",
     "without_a_false_read",
 ]
 
@@ -172,6 +172,7 @@ class DeclareToolEffects(Transform):
         self._consequence_table: dict[str, list[str]] | None = None
         #: Tools found unfit and not served, until a list or a call finds them fit.
         self.withheld: frozenset[str] = frozenset()
+        self._marked = ListingMemo(self._mark)
 
     @property
     def _consequences(self) -> dict[str, list[str]]:
@@ -228,7 +229,11 @@ class DeclareToolEffects(Transform):
         return tool.model_copy(update={"annotations": annotations, "meta": meta})
 
     async def list_tools(self, tools: Sequence[Tool]) -> Sequence[Tool]:
-        """Every tool but those that may move money and ask nobody.
+        """The tools as :meth:`settle` leaves them."""
+        return self.settle(tools)
+
+    def settle(self, tools: Iterable[Tool]) -> list[Tool]:
+        """Every tool with its effect, but those that may move money and ask nobody.
 
         One such tool, mounted or registered late, must not take the list from the
         others: a client that cannot list also fails a call that has already run.
@@ -236,7 +241,7 @@ class DeclareToolEffects(Transform):
         kept = []
         for tool in tools:
             try:
-                kept.append(self._mark(tool))
+                kept.append(self._marked(tool))
             except _MoneyWithoutApproval as error:
                 self._withhold(tool.name, error)
         self.withheld -= {tool.name for tool in kept}
@@ -269,19 +274,9 @@ def check_money_tools(mcp: Any) -> None:
     Raises:
         ValueError: ``MONEY_WITHOUT_APPROVAL``, with the name of the tool.
     """
-    settled_tools(mcp)
-
-
-def settled_tools(mcp: Any) -> dict[str, Any]:
-    """The registered tools by name, each with the effect that a client is told.
-
-    Raises:
-        ValueError: ``MONEY_WITHOUT_APPROVAL``, with the name of the tool.
-    """
     from scion_sdk.mcp.tool_surface import registered_tools
 
-    tools = registered_tools(mcp)
     for marks in mcp.transforms:
         if isinstance(marks, DeclareToolEffects):
-            tools = {name: marks._mark(tool) for name, tool in tools.items()}
-    return tools
+            for tool in registered_tools(mcp).values():
+                marks._mark(tool)

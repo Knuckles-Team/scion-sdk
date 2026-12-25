@@ -50,7 +50,7 @@ integrity = [
     "rdflib>=7.6.0",
 ]
 mcp = [
-    "fastmcp>=4.2.9,<5",
+    "fastmcp>=4.2.10,<5",
     "mcp>=2.3.0,<3",
 ]
 # The ASGI server stack: the web framework, its server and form parsing.
@@ -297,6 +297,7 @@ scion_sdk = [
     "ontology/*.ttl",
     "ontology/shapes/*.ttl",
     "ontology/core_catalog.json",
+    "ontology/reviewed_core_names.json",
     "fixtures/fleet/**/*.json",
     "connector_builder/*.json",
     "connector_builder/*.tsv",

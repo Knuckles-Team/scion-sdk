@@ -84,7 +84,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T074 [US1] SCION-CONNECTOR-CONTROL-R045.6 Read side_effects from eg.annotations, and gate on the generated type.
 - [x] T075 [US1] SCION-CONNECTOR-CONTROL-R045.7 Reuse the destructive classification.
 - [ ] T076 [US1] SCION-CONNECTOR-CONTROL-R045.8 Attach the facts to the captured tool entry.
-- [ ] T541 [US1] SCION-CONNECTOR-CONTROL-R045.8.1 An effect that nobody stated is unknown and is no fact.
+- [x] T541 [US1] SCION-CONNECTOR-CONTROL-R045.8.1 An effect that nobody stated is unknown and is no fact.
 - [x] T077 [US1] SCION-CONNECTOR-CONTROL-R045.9 Certify that a read_only tool wrote nothing in its recorded fixture.
 - [x] T078 [US1] SCION-CONNECTOR-CONTROL-R045.10 Refuse an unproven self-declared read_only.
 - [x] T079 [US1] SCION-CONNECTOR-CONTROL-R045.11 Certify checks the live declared tools and writes no file.
@@ -317,7 +317,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T297 [US1] SCION-CONNECTOR-CONTROL-R914.13 Behavior: a declared upstream runs its calls through the artifact exchange.
 - [x] T532 [US1] SCION-CONNECTOR-CONTROL-R914.14 Behavior: a connector declares the tools of an upstream, and the server lists them from its first moment.
 - [x] T535 [US1] SCION-CONNECTOR-CONTROL-R914.15 Refusal: a call that was sent and has no answer says that it may have run.
-- [x] T298 [US1] SCION-CONNECTOR-CONTROL-R915 Behavior: a connector serves each of its lists in byte- and count-bounded pages.
+- [x] T298 [US1] SCION-CONNECTOR-CONTROL-R915 Behavior: a connector serves each of its lists in byte-bounded pages, and the form of each tool is made once.
 - [x] T299 [US1] SCION-CONNECTOR-CONTROL-R916 Connector surface contracts and self-check (rollup).
 - [x] T300 [US1] SCION-CONNECTOR-CONTROL-R916.1 Vocabulary: surface-contract classes extend core classes.
 - [x] T301 [US1] SCION-CONNECTOR-CONTROL-R916.2 Builders: declarations load and render as Turtle individuals.
@@ -352,7 +352,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T329 [US1] SCION-CONNECTOR-CONTROL-R930.3 A client method declares itself destructive once.
 - [x] T330 [US1] SCION-CONNECTOR-CONTROL-R916.9 Declared upstream tools: a proxy connector declares the tools its upstream serves.
 - [ ] T353 [US1] SCION-CONNECTOR-CONTROL-R916.10 Wiring: every served tool reaches a client operation that exists.
-- [ ] T545 [US1] SCION-CONNECTOR-CONTROL-R916.11 Every class that a location or a contract names is declared.
+- [x] T545 [US1] SCION-CONNECTOR-CONTROL-R916.11 Every class that a location or a contract names is declared.
 - [ ] T546 [US1] SCION-CONNECTOR-CONTROL-R916.12 Every tool states what it is for, what it needs and what it touches.
 - [ ] T547 [US1] SCION-CONNECTOR-CONTROL-R916.13 Service, skill, prompt, agent, resource and virtual graph state the same.
 - [ ] T548 [US1] SCION-CONNECTOR-CONTROL-R916.14 A connector with a missing statement is not released.
@@ -515,7 +515,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T444 [US1] SCION-CONNECTOR-CONTROL-R972 A path joined to a base URL stays below it.
 - [ ] T458 [US1] SCION-CONNECTOR-CONTROL-R973 The class of a call may follow from its arguments.
 - [ ] T459 [US1] SCION-CONNECTOR-CONTROL-R974 A tool declares what its calls can lead to.
-- [ ] T550 [US1] SCION-CONNECTOR-CONTROL-R974.1 Effects and consequences appear as MCP tags.
+- [x] T550 [US1] SCION-CONNECTOR-CONTROL-R974.1 Effects and consequences appear as MCP tags.
 - [ ] T551 [US1] SCION-CONNECTOR-CONTROL-R974.2 One table states the consequences of the operations of a system.
 - [ ] T460 [US1] SCION-CONNECTOR-CONTROL-R975 A served answer hides values that their name shows to be secret.
 - [ ] T461 [US1] SCION-CONNECTOR-CONTROL-R978 Ingest reaches the engine and says what it did not store.

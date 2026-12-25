@@ -21,7 +21,6 @@ from scion_sdk.artifacts.pack import build_connector_content_pack
 from scion_sdk.connector import build_server
 from scion_sdk.mcp.agent_groups import agent_groups, remember_groups, write_exact_names
 from scion_sdk.mcp.content import ConnectorContent
-from scion_sdk.mcp.declared_effects import settled_tools
 from scion_sdk.ports.errors import MalformedArtifactError
 from scion_sdk.testing.agent_coverage import main, pack_surface, use_case_findings
 from scion_sdk.testing.conformance_run import run_check
@@ -89,7 +88,6 @@ def test_the_server_writes_names_only_when_its_tools_change(
     _, server = build_server("democonn", command_args=[])
     groups = agent_groups(server)
     assert groups is not None and set(groups.paths) == {"demo", "demo-curator"}
-    assert set(settled_tools(server)) == set(TOOLS)
     assert write_exact_names(server) is False
 
     @server.tool(name="demo_late", annotations={"readOnlyHint": True})

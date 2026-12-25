@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import importlib
 import importlib.util
 import sys
@@ -185,6 +186,8 @@ def run(package: str | None = None, *, command_args: list[str] | None = None) ->
     print("\nStarting MCP Server", file=sys.stderr)
     print(f"  Transport: {args.transport.upper()}", file=sys.stderr)
     print(f"  Auth: {args.auth_type}", file=sys.stderr)
+    # What the start made lives as long as the process: no later collection reads it.
+    gc.freeze()
     if args.transport == "stdio":
         mcp.run(transport="stdio")
     elif args.transport in ("streamable-http", "sse"):

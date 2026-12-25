@@ -1,0 +1,66 @@
+"""What a tool is known to do, and the labels that say it (SCION-CONNECTOR-CONTROL-R045.8.1).
+
+A tool whose effect nobody stated is served with the question of a destructive one. That
+question is a precaution and no fact, so a reader must be able to tell the two apart: here
+such a tool has no effect, and its label is ``not declared``.
+
+A label is derived from the one declaration and never typed by hand. It is a help to find
+and to filter, and it never gives a right (SCION-CONNECTOR-CONTROL-R974.1).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from scion_sdk.manifest.tool_schema import read_field
+
+__all__ = ["NOT_DECLARED", "stated_effect", "tool_labels"]
+
+NOT_DECLARED = "not declared"
+_CONSEQUENCES = "scion/consequences"
+#: A proxied tool gets the hints of a destructive one until its connector says more.
+_UPSTREAM = "scion/upstream"
+_LABEL_OF = {"read": "reads", "write": "writes", "destructive": "destructive"}
+
+
+def _meta(tool: Any) -> Mapping[str, Any]:
+    meta = read_field(tool, "_meta", "meta", attr_names=("meta", "_meta"))
+    return meta if isinstance(meta, Mapping) else {}
+
+
+def stated_effect(tool: Any) -> str | None:
+    """``read``, ``write`` or ``destructive``; ``None`` when nobody stated the effect.
+
+    The stricter statement wins: a tool is no read when one of its hints says that it
+    destroys. A bare read hint on a tool that is named for destroying something settles
+    nothing.
+    """
+    meta = _meta(tool)
+    if meta.get("effect_unresolved") is True:
+        return None
+    if meta.get("effect") in _LABEL_OF:
+        return str(meta["effect"])
+    if _UPSTREAM in meta or ("effect" in meta and meta["effect"] is None):
+        return None
+    hints = read_field(tool, "annotations")
+    destroys = read_field(hints, "destructiveHint", attr_names=("destructive_hint",))
+    reads = read_field(hints, "readOnlyHint", attr_names=("read_only_hint",))
+    if destroys is True:
+        return "destructive"
+    if reads is True:
+        # Needs the mcp extra; the module itself loads with the base install.
+        from scion_sdk.mcp.action_dispatch import is_destructive_action
+
+        name = str(read_field(tool, "name") or "")
+        return None if is_destructive_action(name, None) else "read"
+    return "write" if destroys is False else None
+
+
+def tool_labels(tool: Any) -> frozenset[str]:
+    """The label of the effect and one for each declared consequence."""
+    effect = stated_effect(tool)
+    named = _meta(tool).get(_CONSEQUENCES)
+    labels = {str(each) for each in named} if isinstance(named, list | tuple) else set()
+    labels.add(NOT_DECLARED if effect is None else _LABEL_OF[effect])
+    return frozenset(labels)

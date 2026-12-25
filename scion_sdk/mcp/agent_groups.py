@@ -17,7 +17,7 @@ from weakref import WeakKeyDictionary
 
 from scion_sdk.manifest.prompt_source import prompt_document
 from scion_sdk.mcp._content_prompts import _register_prompt
-from scion_sdk.mcp.declared_effects import settled_tools
+from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.surface_contracts.coverage import (
     KINDS,
     ConnectorSurface,
@@ -81,8 +81,20 @@ def remember_groups(mcp: Any, connector: str, package_root: Path) -> None:
         _GROUPS[mcp] = AgentGroups(connector, frozenset(skills), paths)
 
 
+def _served_tools(mcp: Any) -> dict[str, Any]:
+    """Each tool of the server, also of a declared upstream, with its stated effect."""
+    from scion_sdk.mcp.tool_surface import registered_tools
+    from scion_sdk.mcp.upstreams.declared import declared_tools
+
+    tools = list({**declared_tools(mcp), **registered_tools(mcp)}.values())
+    for marks in mcp.transforms:
+        if isinstance(marks, DeclareToolEffects):
+            tools = marks.settle(tools)
+    return {tool.name: tool for tool in tools}
+
+
 def _surface(mcp: Any, groups: AgentGroups) -> ConnectorSurface:
-    tools = settled_tools(mcp)
+    tools = _served_tools(mcp)
     components = mcp.local_provider._components.values()
     uris = {str(getattr(component, "uri", "")) for component in components}
     return ConnectorSurface(
