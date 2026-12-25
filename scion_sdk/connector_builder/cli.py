@@ -182,10 +182,17 @@ def _check(args: argparse.Namespace) -> int:
     print(f"reviewed reads: {'passed' if not unreviewed else 'FAILED'}")
     for each, code in unreviewed:
         said = each.reason or f"described as: {each.described}"
+        if code == "SECRET_READ":
+            print(f"  {code}: {each.tool}: its answer is a secret; it has to ask")
+            continue
         print(
             f"  {code}: {each.tool}: {said} ({each.file}:{each.line}); "
             f'when it only reads: {verb_tables.REVIEWS} (why, "{each.digest}")'
         )
+    unproven = _unproven_ingests(package, judged)
+    print(f"ingest tools: {'passed' if not unproven else 'FAILED'}")
+    for tool, doubt in unproven.items():
+        print(f"  INGEST_NOT_PROVEN: {tool}: {doubt}; state it as destructive")
     wrong = verb_statements.contradictions(judged)
     print(f"stated methods: {'passed' if not wrong else 'FAILED'}")
     for each in wrong:
@@ -196,7 +203,7 @@ def _check(args: argparse.Namespace) -> int:
     for name in ("tests", "effects"):
         output = dict(failed).get(name)
         print(f"{name}: passed" if output is None else f"{name}: FAILED\n{output}")
-    return 1 if failed or misstated or unreviewed or wrong else 0
+    return 1 if failed or misstated or unreviewed or unproven or wrong else 0
 
 
 def _importable(repo: Path) -> None:
@@ -229,6 +236,25 @@ def _unreviewed(
     ]
     reviews = verb_tables.reviewed_reads(package)
     return verb_statements.unreviewed_reads(judged, reads, reviews)
+
+
+def _unproven_ingests(
+    package: str, judged: list[verb_statements.Judgement]
+) -> dict[str, str]:
+    """The tools that ingest without a question and may do more, with the first doubt."""
+    # Needs the mcp extra; the command line itself loads without it.
+    from .ingest_proof import ingest_proofs
+
+    asks = {
+        tool.name
+        for tool in served_tools(package)
+        if getattr(tool.annotations, "destructive_hint", None) is True
+    }
+    return {
+        name: proof.doubts[0]
+        for name, proof in ingest_proofs(package, judged).items()
+        if proof.doubts and name not in asks
+    }
 
 
 def _sign_in(repo: Path) -> list[tuple[str, str]]:
@@ -293,6 +319,7 @@ def _move(args: argparse.Namespace) -> int:
         package,
         sign_in=_sign_in(repo),
         render=lambda: _render(repo, package, args.catalog),
+        tested=args.tested.read_text(encoding="utf-8") if args.tested else "",
     )
     if args.json:
         args.json.write_text(found.json() + "\n", encoding="utf-8")
@@ -379,6 +406,12 @@ def _parser() -> argparse.ArgumentParser:
     move.add_argument("--package")
     move.add_argument("--catalog", type=Path)
     move.add_argument("--json", type=Path, help="also write the report to this file")
+    move.add_argument(
+        "--tested",
+        type=Path,
+        metavar="LOG",
+        help="output of the connector's tests; the fields they sent are declared",
+    )
     move.set_defaults(run=_move)
     brief = commands.add_parser(
         "brief", help="draft a brief from an OpenAPI 3 document"

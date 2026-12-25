@@ -61,10 +61,33 @@ async def test_a_result_counts_the_fields_the_pack_does_not_declare(
     assert isinstance(first, IngestReceipt)
     assert first.unmapped_fields == {"DemoItem.colour": 2}
     assert "unmapped_fields" not in first.model_dump()
-    assert found == {"DemoItem.colour": 4}
+    assert found.unmapped == {"DemoItem.colour": 4}
+    assert not found.mistyped
     (warning,) = [r for r in caplog.records if r.name == unmapped_fields.__name__]
     assert "colour" in warning.getMessage()
     assert "private-red" not in caplog.text
+
+
+@pytest.mark.spec("SCION-SOURCE-INGEST-R926.27")
+async def test_a_value_that_does_not_fit_its_datatype_is_named(connector: str) -> None:
+    changes = ChangeSet(
+        entities=(
+            Entity("1", "DemoItem", {"size": "1", "name": "a"}),
+            Entity("2", "DemoItem", {"size": True, "name": None}),
+            Entity("3", "DemoItem", {"size": 3, "name": 4}),
+        )
+    )
+    with unmapped_fields.recording_unmapped() as found:
+        await KnowledgeIngest(SinkBackedEngine()).submit(
+            bind(_fleet_name(connector), "items"), changes
+        )
+    assert isinstance(found, unmapped_fields.IngestFindings)
+    assert found.mistyped == {
+        "DemoItem.size: str for xsd:long": 1,
+        "DemoItem.size: bool for xsd:long": 1,
+        "DemoItem.name: int for xsd:string": 1,
+    }
+    unmapped_fields.note_mistyped("nobody-mcp", [("DemoItem", {"size": "1"})])
 
 
 async def test_a_connector_with_no_declaration_counts_nothing() -> None:

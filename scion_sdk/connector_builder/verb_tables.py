@@ -85,6 +85,41 @@ def set_entries(text: str, table: str, entries: Mapping[str, Any]) -> str:
     return b"".join(lines).decode()
 
 
+def add_fields(
+    text: str, table: str, new: Mapping[str, Mapping[str, str]]
+) -> tuple[str, set[str]]:
+    """``text`` with more fields in entries of ``table``, and the entries it holds.
+
+    Only the new lines are written: an entry can hold hundreds of fields.
+    """
+    found = _table(text, table)
+    entries: dict[str, ast.Dict] = {
+        str(key.value): value
+        for key, value in zip(
+            found.keys if found else (), found.values if found else (), strict=True
+        )
+        if isinstance(key, ast.Constant)
+        and key.value in new
+        and isinstance(value, ast.Dict)
+    }
+    lines = text.encode().splitlines(keepends=True)
+    for name, entry in sorted(entries.items(), key=lambda item: -item[1].lineno):
+        fields = next(
+            (
+                value
+                for key, value in zip(entry.keys, entry.values, strict=True)
+                if isinstance(key, ast.Constant) and key.value == "fields"
+            ),
+            None,
+        )
+        rows = "".join(f"\n{key!r}: {value!r}," for key, value in new[name].items())
+        added = rows if fields else f"\n'fields': {{{rows}\n}},"
+        node = fields or entry
+        row, column = node.lineno - 1, node.col_offset + 1
+        lines[row] = lines[row][:column] + added.encode() + lines[row][column:]
+    return b"".join(lines).decode(), set(entries)
+
+
 def _table(text: str, table: str) -> ast.Dict | None:
     for node in ast.parse(text).body:
         targets = node.targets if isinstance(node, ast.Assign) else []

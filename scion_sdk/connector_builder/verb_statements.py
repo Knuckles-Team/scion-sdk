@@ -771,10 +771,14 @@ def unreviewed_reads(
     ``reviews`` holds for a tool one word of why it reads and the digest of what was
     read. The rule is not enough where the tool's own description names an action. A
     stated GET whose call cannot be followed stays a read: nothing speaks against it.
+    No review makes a read of what gives away a secret (``SECRET_READ``).
     """
     reads = set(served_reads)
     named = []
     for each in found:
+        if each.tool in reads and gives_a_secret(each):
+            named.append((each, "SECRET_READ"))
+            continue
         clear = each.effect == READS or (each.effect == ASKS and _states_a_read(each))
         if each.tool not in reads or (clear and not each.described):
             continue
@@ -786,6 +790,31 @@ def unreviewed_reads(
     return named
 
 
+#: Names of a credential that a caller can use elsewhere. A bare ``token`` is also a
+#: coin or a word of a text, and a bare ``key`` a name, so those stay with the review.
+_SECRET = re.compile(
+    r"(?:^|[^a-z])(?:passwords?|passwd|passcodes?|passphrases?|secrets?|credentials?|otp"
+    r"|recovery[^a-z]?codes?|(?:api|access|auth|bearer|refresh)[^a-z]?tokens?"
+    r"|(?:api|access|auth|deploy|encryption|license|private|recovery|secret|signing|ssh)"
+    r"[^a-z]?keys?)(?![a-z])"
+)
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+
+
+def gives_a_secret(each: Judgement) -> bool:
+    """Whether the name or the end of an address says that the answer is a credential.
+
+    Such an operation changes nothing, and still whoever reads the answer can act with
+    it. So it asks, whatever the method, the documentation or a review says.
+    """
+    ends = [
+        _BRACES.sub("", a).partition("?")[0].rstrip("/").rpartition("/")[2]
+        for a in each.addresses
+    ]
+    said = " ".join((each.method, *ends))
+    return _SECRET.search(_CAMEL.sub("_", said).casefold()) is not None
+
+
 def _states_a_read(each: Judgement) -> bool:
     return each.stated is not None and each.stated not in WRITE_VERBS
 
@@ -795,12 +824,28 @@ def contradictions(found: Iterable[Judgement]) -> list[Judgement]:
     return [each for each in found if each.verb in WRITE_VERBS and _states_a_read(each)]
 
 
+#: One place of an address, with the source of its value.
+_PLACE = re.compile(r"\{([^{}]*)\}")
+
+
+def _place_name(found: re.Match[str]) -> str:
+    """``{quote(name)}`` as ``{name}``; other code stays and spoils the address."""
+    inner = found[1]
+    if re.fullmatch(r"[\w.]+", inner):
+        return found[0]
+    called = re.fullmatch(r"[\w.]+\((\w+)(?:,[^()]*)?\)", inner)
+    return f"{{{called[1]}}}" if called else "'"
+
+
 def _statement(found: Judgement) -> str:
     """The line the server reads: ``GET /path``, or the method alone."""
     for address in found.addresses:
-        path = _START.sub("", address)
+        path = _PLACE.sub(_place_name, _START.sub("", address))
+        if "'" in path:
+            continue
         if path.startswith("/") and not re.search(r"\s|\\|\"", path):
-            return f"{found.verb} {path}"
+            # A base address with a slash at its end gives two of them.
+            return f"{found.verb} /{path.lstrip('/')}"
     return f"Method: {found.verb}"
 
 

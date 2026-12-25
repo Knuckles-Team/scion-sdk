@@ -65,11 +65,13 @@ def _every_sent_field_is_declared(request: pytest.FixtureRequest) -> Iterator[No
         return
     with recording_unmapped() as found:
         yield
-    if found:
-        pytest.fail(
-            "the pack does not declare these ingested fields: "
-            + ", ".join(sorted(found))
-        )
+    faults = {
+        "the pack does not declare these ingested fields: ": found.unmapped,
+        "the engine refuses the batch for these values: ": found.mistyped,
+    }
+    said = [text + ", ".join(sorted(names)) for text, names in faults.items() if names]
+    if said:
+        pytest.fail("; ".join(said))
 
 
 def declared_package(root: Path) -> str | None:

@@ -111,7 +111,12 @@ _LOCAL = frozenset(
         "posix.urandom",
     }
 )
-_LOCAL_MODULES = ("urllib.parse", "http.cookies", "importlib.metadata")
+_LOCAL_MODULES = (
+    "http.cookies",
+    "importlib.metadata",
+    "importlib.resources",
+    "urllib.parse",
+)
 _ASYNC_CAPABLE = (
     "create_subprocess",
     "open_connection",
@@ -125,6 +130,7 @@ VALUE_LIBRARIES = frozenset(
         "bs4",
         "cryptography",
         "dateutil",
+        "defusedxml",
         "orjson",
         "pydantic",
         "pydantic_core",

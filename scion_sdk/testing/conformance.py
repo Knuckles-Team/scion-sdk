@@ -215,6 +215,14 @@ def check_kg_ingest(resolved: ResolvedConnector) -> None:
             _require(value.connector == resolved.name, value.connector)
 
 
+def check_record_mappings(resolved: ResolvedConnector) -> None:
+    """The engine takes every record type that the source of the connector sends."""
+    from scion_sdk.testing.record_mappings import record_faults
+
+    faults = record_faults(resolved.package, resolved.dirs.root)
+    _require(not faults, "the engine refuses these records: " + "; ".join(faults))
+
+
 CHECKS: tuple[Check, ...] = (
     Check("fleet_name", _ROW, _check_fleet_name),
     Check("version_from_metadata", _ROW, _check_version_from_metadata),
@@ -231,6 +239,7 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check("pack_ontology", "SCION-CONNECTOR-CONTROL-R999.16", check_pack_ontology),
     Check("kg_ingest", _ROW, check_kg_ingest),
+    Check("record_mappings", "SCION-SOURCE-INGEST-R926.27", check_record_mappings),
     Check("one_entry_point", _ROW, _check_one_entry_point),
     Check("config_mounts", "SCION-CONNECTOR-CONTROL-R019.3", _check_config_mounts),
     Check(

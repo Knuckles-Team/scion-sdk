@@ -437,3 +437,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Accept: `pytest tests/test_person_key_passthrough.py::test_a_key_and_its_address_give_the_same_link -q`.
 - [ ] T430 [US1] SCION-SOURCE-INGEST-R926.26 Name the edges with no property in the build result.
 - [ ] T431 [US1] SCION-SOURCE-INGEST-R017.8 Compare a named digest with the accepted pack.
+- [ ] T432 [US1] SCION-SOURCE-INGEST-R926.27 Name the record types and values that the engine would refuse.

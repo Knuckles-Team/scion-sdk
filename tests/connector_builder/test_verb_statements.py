@@ -22,6 +22,7 @@ from scion_sdk.connector_builder.verb_statements import (
     Judgement,
     contradictions,
     described_action,
+    gives_a_secret,
     judge,
     judged_operations,
     review_digest,
@@ -311,6 +312,30 @@ def test_a_served_read_the_rule_does_not_call_one_needs_a_valid_review() -> None
     assert unreviewed_reads([unknown], reads, {}) == []
     unstated = replace(unknown, stated=None)
     assert unreviewed_reads([unstated], reads, {}) == [(unstated, "REVIEW_MISSING")]
+
+
+@pytest.mark.parametrize(
+    ("method", "address", "secret"),
+    [
+        ("get_api_keys", "/api/api-keys", True),
+        ("getUserPassword", "/users/{id}", True),
+        ("get_settings", "/settings/apikey", True),
+        ("show_credentials", "/c", True),
+        ("rotate", "/recovery_codes", True),
+        ("get_token_price", "/tokens/{address}", False),
+        ("list_keys", "/keys", False),
+        ("get_item", "/secrets/{name}/item", False),
+    ],
+)
+def test_no_review_makes_a_read_of_what_gives_away_a_secret(
+    method: str, address: str, secret: bool
+) -> None:
+    each = replace(_judged("records"), method=method, addresses=(address,))
+    assert gives_a_secret(each) is secret
+    reviews = {each.tool: ("query", each.digest)}
+    found = unreviewed_reads([each], [each.tool], reviews)
+    assert found == ([(each, "SECRET_READ")] if secret else [])
+    assert unreviewed_reads([each], [], reviews) == [], "a tool that asks is in order"
 
 
 def test_a_review_is_void_when_the_code_or_a_call_changes() -> None:

@@ -59,7 +59,7 @@ SOURCES = (
 )
 
 SCHEMA_MAPPINGS = {
-    "DemoItem": {"ontology_class": "DemoItem", "field_sets": ["common"], "fields": {"size": "xsd:long"}},
+    "DemoItem": {"ontology_class": "DemoItem", "field_sets": ["common"], "fields": {"size": "xsd:long", "note": "body"}},
     "DemoLeaf": {"ontology_class": "DemoLeaf", "field_sets": ["common"]},
 }
 RESOURCES = ()
