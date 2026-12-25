@@ -39,7 +39,7 @@ from scion_sdk.ingest.model import ChangeSet, Entity, IngestBinding
 from scion_sdk.ingest.records import media_entity
 from scion_sdk.ingest.request import build_request
 from scion_sdk.ingest.transport import IngestTransport
-from scion_sdk.ingest.unmapped import count_unmapped
+from scion_sdk.ingest.unmapped import count_unmapped, note_mistyped
 
 __all__ = [
     "DEFAULT_ATTEMPTS",
@@ -201,13 +201,12 @@ class KnowledgeIngest:
             previous=status.accepted_checkpoint,
             extra_entities=media,
         )
-        unmapped = count_unmapped(
-            binding.connector,
-            (
-                (record.mapping_reference.rsplit("/", 1)[-1], record.payload)
-                for record in request.records
-            ),
-        )
+        sent = [
+            (record.mapping_reference.rsplit("/", 1)[-1], record.payload)
+            for record in request.records
+        ]
+        unmapped = count_unmapped(binding.connector, sent)
+        note_mistyped(binding.connector, sent)
         receipt = await _guard(self._write(binding, request))
         if not unmapped:
             return receipt

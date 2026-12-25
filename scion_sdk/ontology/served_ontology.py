@@ -32,6 +32,7 @@ from scion_sdk.ontology.contradictions import (
     contradictory_individuals,
     contradictory_parents,
     parents_to_drop,
+    says_little,
 )
 from scion_sdk.ontology.turtle_triples import (
     Statement,
@@ -43,7 +44,13 @@ from scion_sdk.ontology.turtle_triples import (
 )
 from scion_sdk.ontology_namespaces import CORE_NAMESPACE, module_namespace
 
-__all__ = ["ontology_faults", "read_ontology_files", "served_ontologies"]
+__all__ = [
+    "faults_to_choose",
+    "ontology_faults",
+    "own_classes",
+    "read_ontology_files",
+    "served_ontologies",
+]
 
 _logger = logging.getLogger(__name__)
 
@@ -301,6 +308,34 @@ def ontology_faults(files: Mapping[str, str]) -> list[str]:
         for each in contradictory_individuals(ontologies)
     ]
     return [*faults, *left]
+
+
+def faults_to_choose(files: Mapping[str, str]) -> list[str]:
+    """The faults that the served text settles by a guess.
+
+    To drop an upper class or the general concept beside a core class loses nothing.
+    Any other parent says something, and an approval is an operator's act.
+    """
+    served, faults = _served(tuple(files.items()))
+    readable = [files[name] for name, _ in served if not name.startswith(_SHAPES)]
+    guessed = [
+        f"{drop.cls}: {drop.parent}"
+        for drop in parents_to_drop(readable)
+        if not says_little(drop.parent)
+    ]
+    return guessed + [each for each in faults if each.startswith("APPROVAL_CLAIM")]
+
+
+def own_classes(files: Mapping[str, str]) -> frozenset[str]:
+    """The classes that the readable ontology files declare."""
+    return frozenset(
+        statement.subject.iri
+        for text in files.values()
+        if not _unread(text)
+        for statement in read_statements(text)
+        if statement.subject.iri
+        and any(t.iri == _OWL_CLASS for v in statement.verbs for t in v.objects)
+    )
 
 
 def _unread(text: str) -> str:

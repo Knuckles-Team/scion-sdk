@@ -12,6 +12,7 @@ import logging
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from functools import cache
 from importlib.metadata import entry_points
 from typing import Any
@@ -21,8 +22,10 @@ from scion_sdk.ingest.live_declaration import load_declaration
 from scion_sdk.links.pack_vocabulary import class_names
 
 __all__ = [
+    "IngestFindings",
     "count_unmapped",
     "declared_fields",
+    "note_mistyped",
     "recording_unmapped",
     "relation_domain",
 ]
@@ -33,7 +36,7 @@ _ENGINE_MEMBERS = frozenset(
 )
 _LOG = logging.getLogger(__name__)
 _warned: set[tuple[str, str]] = set()
-_recorders: list[Counter[str]] = []
+_recorders: list[IngestFindings] = []
 
 
 @cache
@@ -99,21 +102,70 @@ def count_unmapped(
                 ", ".join(sorted(unmapped)),
             )
     if _recorders:
-        _recorders[-1].update(found)
+        _recorders[-1].unmapped.update(found)
     return dict(found)
 
 
+def note_mistyped(
+    connector: str, records: Iterable[tuple[str, Mapping[str, Any]]]
+) -> None:
+    """Record the values that do not fit the datatype their mapping declares.
+
+    The engine refuses the whole batch for one such value and names the field, so
+    this runs for the tests of a connector only and costs a served ingest nothing.
+    """
+    declaration = _declaration(connector) if _recorders else None
+    if declaration is None:
+        return
+    for record_type, payload in records:
+        mapping = declaration.schema_mappings.get(record_type)
+        if mapping is None:
+            continue
+        typed = {k: v for k, v in mapping.fields.items() if v.startswith("xsd:")}
+        for name, datatype in {**typed, **mapping.datatypes}.items():
+            if name in payload and not _fits(payload[name], datatype):
+                kind = type(payload[name]).__name__
+                place = f"{record_type}.{name}: {kind} for {datatype}"
+                _recorders[-1].mistyped[place] += 1
+
+
+def _fits(value: Any, datatype: str) -> bool:
+    """The engine's own rule for a JSON value and a datatype."""
+    if value is None:
+        return True
+    whole = isinstance(value, int) and not isinstance(value, bool)
+    match datatype.removeprefix("xsd:"):
+        case "string" | "date" | "dateTime" | "anyURI":
+            return isinstance(value, str)
+        case "boolean":
+            return isinstance(value, bool)
+        case "integer" | "int" | "long":
+            return whole
+        case "nonNegativeInteger":
+            return whole and value >= 0
+        case _:
+            return whole or isinstance(value, float)
+
+
+@dataclass
+class IngestFindings:
+    """What a connector ingested that its pack does not declare as it was sent."""
+
+    unmapped: Counter[str] = field(default_factory=Counter)
+    mistyped: Counter[str] = field(default_factory=Counter)
+
+
 @contextmanager
-def recording_unmapped() -> Iterator[Counter[str]]:
-    """Collect every unmapped field counted while the block runs.
+def recording_unmapped() -> Iterator[IngestFindings]:
+    """Collect every unmapped field and unfit value while the block runs.
 
     A test that sends such a field on purpose opens its own block and looks at it;
-    the innermost block alone gets the count, so the test plugin does not fail it.
+    the innermost block alone gets the finding, so the test plugin does not fail it.
     """
-    recorder: Counter[str] = Counter()
+    recorder = IngestFindings()
     _recorders.append(recorder)
     try:
         yield recorder
     finally:
-        # By identity: two empty counters are equal.
+        # By identity: two empty findings are equal.
         _recorders[:] = [each for each in _recorders if each is not recorder]

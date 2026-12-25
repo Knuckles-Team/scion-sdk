@@ -42,6 +42,8 @@ def test_the_check_refuses_two_statements_that_differ(
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     monkeypatch.setattr(cli.verb_statements, "judged_operations", lambda *_, **__: [])
     monkeypatch.setattr(cli.verb_tables, "reviewed_reads", lambda _: {})
+    # The proof of an ingest tool is judged in test_ingest_proof.py.
+    monkeypatch.setattr(cli, "_unproven_ingests", lambda *_: {})
     monkeypatch.syspath_prepend(str(tmp_path))
     tool = SimpleNamespace(
         name="demo_look", annotations=None, meta={"effect_unresolved_reason": reason}

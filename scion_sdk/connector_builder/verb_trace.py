@@ -163,6 +163,8 @@ class _Value:
     given: tuple[tuple[_Value, ...], tuple[tuple[str, _Value], ...]] | None = None
     #: What each place of a tuple holds, for ``profile, session = make()``.
     parts: tuple[_Value, ...] | None = None
+    #: The value is this one literal text and nothing else, not even ``None``.
+    literal: bool = False
 
 
 _DATA = _Value()
@@ -920,6 +922,8 @@ class _Frame:
         self._start = start
         self._depth = depth
         self._calls: dict[int, _Value] = {}
+        #: How many inner functions are being read.
+        self._inner = 0
         self._stored: dict[str, list[_Value]] = {}
         self._returned: list[_Value] = []
         self._scope: Mapping[str, Any] = getattr(self._function, "__globals__", {})
@@ -1022,8 +1026,52 @@ class _Frame:
             self._import(node)
         elif isinstance(node, ast.ClassDef):
             self._names[node.name] = _DATA
+        elif isinstance(node, ast.If):
+            self.value(node.test)
+            taken = self._decided(node.test)
+            if taken is not False:
+                self._statements(node.body)
+            if taken is not True:
+                self._statements(node.orelse)
         else:
             self._others(node)
+
+    def _decided(self, test: ast.expr) -> bool | None:
+        """Whether the comparison of a literal text holds, or ``None``.
+
+        ``self._call("GET", path)`` never takes the other branch of
+        ``if verb == "GET"``. Only a local name that holds one literal counts. An
+        inner function can run after its names have changed, so nothing is decided
+        there.
+        """
+        if self._inner or not isinstance(test, ast.Compare) or len(test.ops) != 1:
+            return None
+        base, change = test.left, str
+        if (
+            isinstance(base, ast.Call)
+            and isinstance(base.func, ast.Attribute)
+            and base.func.attr in {"lower", "upper"}
+            and not base.args
+        ):
+            change = getattr(str, base.func.attr)
+            base = base.func.value
+        if not isinstance(base, ast.Name) or base.id not in self._names:
+            return None
+        held = self._names[base.id]
+        operator, other = test.ops[0], test.comparators[0]
+        if isinstance(operator, ast.In | ast.NotIn):
+            entries = getattr(other, "elts", None)
+        elif isinstance(operator, ast.Eq | ast.NotEq):
+            entries = [other]
+        else:
+            return None
+        if entries is None or not held.literal or not held.texts:
+            return None
+        if not all(isinstance(entry, ast.Constant) for entry in entries):
+            return None
+        (text,) = held.texts
+        equal = change(text) in [entry.value for entry in entries]
+        return equal is isinstance(operator, ast.In | ast.Eq)
 
     def _repeat(self, node: ast.For | ast.AsyncFor | ast.While, each: Any) -> None:
         """Read a loop until its names hold still: its end leads to its start."""
@@ -1073,6 +1121,8 @@ class _Frame:
             else:
                 if isinstance(child, ast.ExceptHandler) and child.name:
                     self._names[child.name] = _CAUGHT
+                for captured in _captures(child):
+                    self._names[captured] = _DATA
                 self._others(child)
 
     def _nested(
@@ -1089,7 +1139,9 @@ class _Frame:
         if isinstance(node, ast.Lambda):
             self._returned.append(self.value(node.body))
         else:
+            self._inner += 1
             self._statements(node.body)
+            self._inner -= 1
         value = _join(self._returned)
         self._names, self._returned = kept, returned
         for part in ast.walk(node):
@@ -1194,7 +1246,9 @@ class _Frame:
     def _value_Constant(self, node: ast.Constant) -> _Value:
         if node.value is None:
             return _NONE
-        return _constant(node.value) if isinstance(node.value, str) else _DATA
+        if not isinstance(node.value, str):
+            return _DATA
+        return replace(_constant(node.value), literal=True)
 
     def _written(self, node: ast.expr) -> frozenset[str]:
         """The texts of ``node``, or its own source in braces where it is unknown."""
@@ -1425,7 +1479,7 @@ class _Frame:
     def _call(self, node: ast.Call) -> _Value:
         if isinstance(node.func, ast.Name) and node.func.id == "super":
             return _Value(_Kind.SUPER)
-        if _changes_a_file(node):
+        if changes_a_file(node):
             # The request only reads, and the operation still changes this machine.
             self._unknown(node, "LOCAL_CHANGE")
         if isinstance(node.func, ast.Attribute):
@@ -1800,7 +1854,16 @@ class _Frame:
         return _UNKNOWN
 
 
-def _changes_a_file(node: ast.Call) -> bool:
+def _captures(pattern: ast.AST) -> list[str]:
+    """The names that one part of a ``case`` binds."""
+    if isinstance(pattern, ast.MatchAs | ast.MatchStar) and pattern.name:
+        return [pattern.name]
+    if isinstance(pattern, ast.MatchMapping) and pattern.rest:
+        return [pattern.rest]
+    return []
+
+
+def changes_a_file(node: ast.Call) -> bool:
     """Whether the call writes, moves or deletes something on this machine."""
     name = getattr(node.func, "attr", getattr(node.func, "id", ""))
     if name != "open":

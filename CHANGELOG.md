@@ -143,6 +143,11 @@
 
 ### Added
 
+- `scion-connector verbs` states the HTTP method of each operation that the source proves, and `scion-connector move`
+  moves a connector to this SDK and names what a person has to decide (SCION-CONNECTOR-CONTROL-R960.12,
+  SCION-CONNECTOR-BUILDER-R062.7).
+- A connector's own tests name the record types and values that the engine would refuse
+  (SCION-SOURCE-INGEST-R926.27).
 - One table states the consequences of the operations of a system. A connector adds to a row and never takes
   away; a release that takes `money` away stops until a person confirms it (SCION-CONNECTOR-CONTROL-R974.2).
 - `plain_arguments` names an argument that only sounds like a secret, so that a person who approves sees it. A

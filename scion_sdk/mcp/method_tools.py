@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import inspect
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from functools import partial
 from types import UnionType
 from typing import Any, Union, get_args, get_origin, get_type_hints
@@ -69,6 +69,7 @@ from scion_sdk.mcp.declared_effects import (
     CONSEQUENCES_META_KEY,
     calling_package,
     declared_effects,
+    declared_verb_arguments,
 )
 from scion_sdk.mcp.destructive import is_declared_destructive
 from scion_sdk.mcp.secret_arguments import plain_arguments_meta, secret_arguments_meta
@@ -377,8 +378,9 @@ def _register_operation(
     instances: Any = None,
     stated: str | None = None,
     consequences: list[str] | None = None,
+    asked_about: Collection[str] = (),
 ) -> bool:
-    resolved = resolve_verb(method, operation)
+    resolved = resolve_verb(method, operation, asked_about=asked_about)
     verb, reason = resolved.verb, resolved.reason
     declared = is_declared_destructive(method) or bool(operation.get("destructive"))
     effective_name = str(operation.get("name") or method_name)
@@ -394,7 +396,7 @@ def _register_operation(
             f"operation tool {tool_name!r}: EFFECTS states {stated!r} and the method "
             "is declared destructive; keep one of the two"
         )
-    chosen = _caller_chooses_verb(method, operation)
+    chosen = _caller_chooses_verb(method, operation, asked_about)
     if _declaration_below_verb(stated, resolved, reasoned=reads, chosen=chosen):
         # The start never fails on a doubtful verb: the tool asks, the check names it.
         stated, reads = None, False
@@ -499,6 +501,9 @@ def register_method_tools(
             stated[name] = max(
                 stated.get(name, effect), effect, key=_EFFECT_ORDER.index
             )
+    asked_about: dict[str, frozenset[str]] = {}
+    for package in filter(None, packages):
+        asked_about |= declared_verb_arguments(package)
     registered: list[str] = []
     for method_name in owners:
         operation = operations.get(method_name, {})
@@ -523,6 +528,7 @@ def register_method_tools(
                 getattr(client_cls, method_name),
                 operation,
             ),
+            asked_about=asked_about.get(tool_name, ()),
         )
         if not typed:
             untyped.add(tool_name)

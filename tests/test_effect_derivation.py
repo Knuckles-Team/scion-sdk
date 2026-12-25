@@ -28,7 +28,11 @@ from scion_sdk.mcp._method_introspect import (
 )
 from scion_sdk.mcp.action_dispatch import is_destructive_action
 from scion_sdk.mcp.call_context import ToolContextMiddleware
-from scion_sdk.mcp.declared_effects import DeclareToolEffects, without_a_false_read
+from scion_sdk.mcp.declared_effects import (
+    DeclareToolEffects,
+    declared_verb_arguments,
+    without_a_false_read,
+)
 from scion_sdk.mcp.destructive import CONFIRM_PARAMETER, destructive_operation
 from scion_sdk.mcp.method_tools import (
     DECLARED_BELOW_VERB,
@@ -540,3 +544,34 @@ def test_a_write_loses_only_its_read_only_mark() -> None:
         False,
         False,
     )
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.14
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.14")
+async def test_an_argument_that_is_part_of_a_question_names_no_method(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Api:
+        __module__ = "effects_probe.api"
+
+        def can_i(self, verb: str, method: str = "") -> dict[str, str]:
+            """GET /can-i"""
+            return {"verb": verb}
+
+    def served(table: dict[str, Any]) -> Any:
+        module = ModuleType("effects_probe.connector_contracts")
+        vars(module)["VERB_ARGUMENTS"] = table
+        monkeypatch.setitem(sys.modules, "effects_probe", ModuleType("effects_probe"))
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+        return declared_verb_arguments("effects_probe")
+
+    why = "the action the question is about"
+    assert served({"t_can_i": {"verb": why}}) == {"t_can_i": frozenset({"verb"})}
+    for wrong in ({"t": {"verb": "ok"}}, {"t": {}}, {"t": "verb"}):
+        with pytest.raises(ValueError, match="why it is no HTTP method"):
+            served(wrong)
+    both = resolve_verb(Api.can_i, asked_about=frozenset({"verb", "method"}))
+    assert both == OperationVerb("GET")
+    # Only the named argument is settled; the other can still choose the method.
+    one = resolve_verb(Api.can_i, asked_about=frozenset({"verb"}))
+    assert one != OperationVerb("GET")

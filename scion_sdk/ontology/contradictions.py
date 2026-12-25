@@ -21,6 +21,7 @@ __all__ = [
     "contradictory_individuals",
     "contradictory_parents",
     "parents_to_drop",
+    "says_little",
 ]
 
 _OWL = "http://www.w3.org/2002/07/owl#"
@@ -184,6 +185,11 @@ def _generality(parent: str) -> int:
     if parent.startswith(_UPPER):
         return 2
     return int(parent.startswith(CORE_NAMESPACE))
+
+
+def says_little(parent: str) -> bool:
+    """Whether a parent is an upper class or the general concept."""
+    return _generality(parent) > 1
 
 
 def _keep_compatible(classes: _Classes, cls: str) -> list[DroppedParent]:

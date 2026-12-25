@@ -13,6 +13,7 @@ from connector_dist import CLIENT, build
 from scion_sdk.connector_builder import move_edits
 from scion_sdk.connector_builder.cli import main
 from scion_sdk.connector_builder.connector_move import Move, move_connector
+from scion_sdk.connector_builder.move_edits import list_approvals
 from scion_sdk.connector_builder.verb_statements import spoken_action
 from scion_sdk.surface_contracts import names_an_effect
 from scion_sdk.testing import conformance
@@ -112,8 +113,6 @@ def test_a_move_states_what_is_proven_and_asks_for_the_rest(checkout: Path) -> N
 
 def test_a_move_names_what_a_person_decides(checkout: Path) -> None:
     decide = "\n".join(_run(checkout).decide)
-    assert "democonn/sender.py: sends records of Unknown" in decide
-    assert "records of DemoItem" not in decide
     assert "check demo: ConformanceFailure: a finding" in decide
     assert "tests/test_old.py:5: replaces httpx.Client" in decide
     assert "tests/test_old.py:6: expects the tool-use contracts" in decide
@@ -148,6 +147,7 @@ def test_a_report_counts_each_part() -> None:
         "asks, not proven to read: 1",
         "  t: why",
         "declared as a read, not proven: 0",
+        "only ingest, proven: 0",
         "to decide: 0",
     ]
 
@@ -231,13 +231,6 @@ def test_a_prompt_asks_for_each_destructive_tool_it_names() -> None:
     assert move_edits.list_approvals(new, {"demo_drop", "demo_other"}) == new
 
 
-def test_the_record_types_of_a_module_are_read() -> None:
-    text = (
-        'a = {"node_type": "A"}\nb = Entity(node_type="B")\nc = {"node_type": kind}\n'
-    )
-    assert move_edits.sent_record_types(text) == {"A", "B"}
-
-
 @pytest.mark.parametrize(
     ("name", "text", "said"),
     [
@@ -257,3 +250,18 @@ def test_the_words_of_a_tool_speak_of_an_action(
 def test_a_name_that_sends_or_pays_is_known() -> None:
     assert names_an_effect("demo_send_message")
     assert not names_an_effect("demo_list_messages")
+
+
+@pytest.mark.parametrize(
+    ("listed", "added"), [("crm_drop", "crm_send"), ("call crm_drop", "call crm_send")]
+)
+def test_an_approval_is_listed_in_the_form_the_agent_already_uses(
+    listed: str, added: str
+) -> None:
+    agent = {
+        "tools": ["crm_drop", "crm_send"],
+        "guardrails": {"approval_required": [listed]},
+    }
+    text = json.dumps({"agent": agent})
+    new = json.loads(list_approvals(text, {"crm_drop", "crm_send"}))
+    assert new["agent"]["guardrails"]["approval_required"] == [listed, added]

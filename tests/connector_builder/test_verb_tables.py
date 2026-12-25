@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import types
+from typing import Any
 
 import pytest
 
@@ -62,3 +63,26 @@ def test_a_review_names_one_of_the_known_reasons(
     setattr(module, REVIEWS, {"crm_find": ("harmless", "0123456789ab")})
     with pytest.raises(ValueError, match="crm_find"):
         reviewed_reads("crm")
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R062.7")
+def test_a_field_is_added_and_every_other_line_stays() -> None:
+    from scion_sdk.connector_builder.verb_tables import add_fields
+
+    text = (
+        "M = {\n    'A': {'ontology_class': 'A', 'fields': {**COMMON, 'x': 'x'}},  # why\n"
+        "    'B': {'ontology_class': 'B', 'field_sets': ['common']},\n}\n"
+    )
+    new, held = add_fields(
+        text, "M", {"A": {"y": "y"}, "B": {"z": "z"}, "C": {"q": "q"}}
+    )
+    assert held == {"A", "B"}
+    found: dict[str, Any] = {"COMMON": {"n": "name"}}
+    exec(new, found)  # nosec B102 - the text stands here
+    assert found["M"]["A"]["fields"] == {"n": "name", "x": "x", "y": "y"}
+    assert found["M"]["B"] == {
+        "ontology_class": "B",
+        "field_sets": ["common"],
+        "fields": {"z": "z"},
+    }
+    assert "# why" in new and "**COMMON" in new

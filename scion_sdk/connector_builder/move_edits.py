@@ -7,11 +7,14 @@ the places it names, keeps every other byte, and changes nothing the second time
 from __future__ import annotations
 
 import ast
+import io
 import json
 import re
+import tokenize
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
+from scion_sdk.connector_builder.toml_entries import without_entries
 from scion_sdk.links import HAS_LINK_KEY, LINK_CONTRACTS
 
 __all__ = [
@@ -23,7 +26,6 @@ __all__ = [
     "refer_to_mappings",
     "rename_link_keys",
     "scoped_link_key",
-    "sent_record_types",
 ]
 
 #: One replacement: the first byte, the byte after the last, and the new text.
@@ -40,7 +42,6 @@ _APPROVAL_SENTENCE = (
     "Every destructive tool needs an approval before it runs; ask for it first."
 )
 _OLD_REFERENCE = re.compile(r"\bcontract:([\w.-]+|<\w+>)#(\w+|<\w+>)")
-_OVERRIDES = re.compile(r"^override-dependencies = \[(.*?)\]\n", re.DOTALL | re.M)
 
 
 def _spliced(text: str, edits: Iterable[_Edit]) -> str:
@@ -87,17 +88,12 @@ def _name(node: ast.AST) -> str:
 
 def drop_driver_override(pyproject: str) -> str:
     """``pyproject`` without an own version of the MCP library: the SDK names it."""
-    found = _OVERRIDES.search(pyproject)
-    if found is None:
-        return pyproject
-    entries = re.findall(r"\"[^\"]*\"|'[^']*'", found[1])
-    kept = [each for each in entries if not re.match(r"[\"']fastmcp\b", each)]
-    if len(kept) == len(entries):
-        return pyproject
-    rows = "".join(f"    {each},\n" for each in kept)
-    new = f"override-dependencies = [\n{rows}]\n" if kept else ""
-    text = pyproject[: found.start()] + new + pyproject[found.end() :]
-    return re.sub(r"^\[tool\.uv\]\n\s*(?=\[|\Z)", "", text, flags=re.M)
+    return without_entries(
+        pyproject,
+        "tool.uv",
+        "override-dependencies",
+        lambda entry: re.match(r"fastmcp\b", entry) is not None,
+    )
 
 
 def bind_contracts(text: str) -> str:
@@ -339,22 +335,12 @@ def refer_to_mappings(text: str) -> str:
     )
 
 
-def sent_record_types(text: str) -> set[str]:
-    """The record types that a module writes out as a ``node_type``."""
-    if "node_type" not in text:
-        return set()
-    found = []
-    for node in ast.walk(ast.parse(text)):
-        if isinstance(node, ast.Dict):
-            pairs = zip(node.keys, node.values, strict=True)
-            found += [v for k, v in pairs if getattr(k, "value", "") == "node_type"]
-        elif isinstance(node, ast.keyword) and node.arg == "node_type":
-            found.append(node.value)
-    return {
-        each.value
-        for each in found
-        if isinstance(each, ast.Constant) and isinstance(each.value, str)
-    }
+def _without_comments(source: str) -> str:
+    """Python source without its comments: what they quote is no code."""
+    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+    return "".join(
+        f"{each.string} " for each in tokens if each.type != tokenize.COMMENT
+    )
 
 
 def scoped_link_key(texts: Iterable[str]) -> str | None:
@@ -364,7 +350,7 @@ def scoped_link_key(texts: Iterable[str]) -> str | None:
     """
     named = {
         contract.key_relationship
-        for text in texts
+        for text in map(_without_comments, texts)
         for name, contract in LINK_CONTRACTS.items()
         if re.search(rf"[\"'`]{re.escape(name)}[\"'`]", text)
     }
@@ -415,8 +401,13 @@ def _edge(places: _Places, node: ast.Dict) -> list[_Edit]:
     return [(places.start(place), places.end(place), new)]
 
 
-def list_approvals(text: str, destructive: Collection[str]) -> str:
-    """A prompt file whose agent asks for approval of each destructive tool it names."""
+def list_approvals(
+    text: str, destructive: Collection[str], settled: Collection[str] = ()
+) -> str:
+    """A prompt file whose agent asks for approval of each destructive tool it names.
+
+    A tool in ``settled`` asks no longer, so its entry goes.
+    """
     document = json.loads(text)
     agent = document.get("agent") if isinstance(document, dict) else None
     if not isinstance(agent, dict):
@@ -426,23 +417,29 @@ def list_approvals(text: str, destructive: Collection[str]) -> str:
         for tool in sorted(destructive)
         if re.search(rf"(?<![A-Za-z0-9_]){re.escape(tool)}(?![A-Za-z0-9_])", text)
     ]
-    if not named:
+    guarded = agent.get("guardrails")
+    before = guarded.get("approval_required") if isinstance(guarded, dict) else None
+    gone = [each for each in before or () if str(each).removeprefix("call ") in settled]
+    if not named and not gone:
         return text
     guards = agent.setdefault("guardrails", {})
     listed = guards.setdefault("approval_required", [])
     known = {str(entry).removeprefix("call ") for entry in listed}
-    missing = [f"call {tool}" for tool in named if tool not in known]
-    listed += missing
+    # An agent that lists the bare names of its tools gets no second form.
+    bare = any(str(entry) in destructive for entry in listed)
+    missing = [tool if bare else f"call {tool}" for tool in named if tool not in known]
+    listed[:] = [each for each in listed if each not in gone] + missing
     said = document.get("instructions")
     silent = (
-        isinstance(said, dict)
+        bool(named)
+        and isinstance(said, dict)
         and "core_directive" in said
         and "approval" not in str(said["core_directive"]).lower()
     )
     if silent:
         directive = str(said["core_directive"] or "").rstrip()
         said["core_directive"] = f"{directive}\n\n{_APPROVAL_SENTENCE}".strip()
-    if not missing and not silent:
+    if not missing and not silent and not gone:
         return text
     escaped = text.isascii() and "\\u" in text
     indent = re.search(r"\n( +)\"", text)

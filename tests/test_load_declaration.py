@@ -38,7 +38,12 @@ def test_shared_field_sets_expand_once_per_mapping(tmp_path, monkeypatch) -> Non
     assert declaration.connector == "demo-mcp"
     assert [s.source_id for s in declaration.sources] == ["demo-items"]
     item = declaration.schema_mappings["DemoItem"].fields
-    assert item == {"name": "xsd:string", "created": "xsd:dateTime", "size": "xsd:long"}
+    assert item == {
+        "name": "xsd:string",
+        "created": "xsd:dateTime",
+        "size": "xsd:long",
+        "note": "body",
+    }
     assert declaration.schema_mappings["DemoLeaf"].fields == {
         "name": "xsd:string",
         "created": "xsd:dateTime",

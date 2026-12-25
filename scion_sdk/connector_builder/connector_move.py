@@ -24,15 +24,18 @@ import json
 import re
 import sys
 import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 from . import move_edits, verb_statements, verb_tables
 from ._verb_sources import WRITE_VERBS
+from .ingest_proof import IngestProof, ingest_proofs
+from .sdk_line import require_sdk, restate_line, stated_line
 from .verb_statements import READS
 from .verb_trace import followed_verbs, proposed_verb
 
@@ -52,6 +55,36 @@ _PATCHED_CLIENT = re.compile(
 )
 _MOVED_FILE = re.compile(r"ontology://[^\"']*/contracts\.ttl\b")
 
+#: The records that the SDK forms itself: their fields, and the class of the core.
+_RECORDS: dict[str, tuple[dict[str, str], str | None]] = {
+    "document": (
+        {
+            "content_hash": "xsd:string",
+            "source_uri": "xsd:string",
+            "text": "body",
+            "title": "xsd:string",
+        },
+        "Document",
+    ),
+    "media": (
+        {
+            "blob_digest": "xsd:string",
+            "mime_type": "xsd:string",
+            "name": "xsd:string",
+            "size_bytes": "xsd:integer",
+        },
+        None,
+    ),
+}
+#: What the SDK's test plugin says of a field that the pack does not declare, and
+#: of a value that does not fit its declared datatype.
+_UNDECLARED = re.compile(
+    r"(?:does not declare these ingested fields|batch for these values): ([^\n;]+)"
+)
+_SENT_FIELD = re.compile(r"\b(\w+)\.([\w-]+)")
+#: The engine reads the text of a document from a field mapped to one of these.
+_READABLE = ("body", "content_ref")
+
 
 @dataclass
 class Move:
@@ -63,6 +96,8 @@ class Move:
     #: Reads that a person declared and the source does not prove.
     declared: dict[str, str] = field(default_factory=dict)
     decide: list[str] = field(default_factory=list)
+    #: Tools proven to push their own records only; they ask no question.
+    settled: list[str] = field(default_factory=list)
 
     def lines(self) -> list[str]:
         """The report as text."""
@@ -72,6 +107,7 @@ class Move:
             "declared as a read, not proven": [
                 f"{k}: {v}" for k, v in self.declared.items()
             ],
+            "only ingest, proven": self.settled,
             "to decide": self.decide,
         }
         found = []
@@ -91,17 +127,24 @@ def move_connector(
     *,
     sign_in: list[tuple[str, str]],
     render: Callable[[], list[str]],
+    tested: str = "",
 ) -> Move:
-    """Change the checkout ``repo`` and say what is left."""
+    """Change the checkout ``repo`` and say what is left.
+
+    ``tested`` is the output of the connector's own tests. The fields that they
+    sent and the pack does not declare are declared from it.
+    """
     move = Move()
     _edit_files(repo, package, move)
     _state_verbs(repo, package, sign_in, move)
     _state_effects(repo, package, sign_in, move)
     _list_approvals(repo, package, move)
+    _correct_ontology(repo, package, move)
+    _map_records(repo, package, move)
+    _declare_fields(repo, package, tested, move)
     with _attempt(move, "render"):
         move.changed += render()
     _name_checks(package, move)
-    _name_records(repo, package, move)
     _name_tests(repo, package, move)
     return move
 
@@ -129,10 +172,37 @@ def _write(repo: Path, path: Path, text: str, what: str, move: Move) -> None:
         move.changed.append(f"{path.relative_to(repo).as_posix()}: {what}")
 
 
+def _raise_line(repo: Path, project: Path, text: str, move: Move) -> None:
+    """The range of the SDK, and each place that repeats it."""
+    new, old = version("scion-sdk"), stated_line(text)
+    _write(repo, project, require_sdk(text, new), "the range of this SDK", move)
+    plain = repo / "requirements.txt"
+    if plain.is_file():
+        stated = require_sdk(plain.read_text(encoding="utf-8"), new, plain=True)
+        _write(repo, plain, stated, "the range of this SDK", move)
+    if old is None:
+        return
+    for path in _files(repo, "tests/test_*.py", "specs/**/*.md"):
+        text = path.read_text(encoding="utf-8")
+        _write(repo, path, restate_line(text, old, new), "the line of this SDK", move)
+        dated = re.fullmatch(r"test_scion_\d+_\d+\.py", path.name)
+        named = path.with_name("test_scion_sdk_line.py")
+        if dated and "scion_sdk_line_is_served" in path.read_text(encoding="utf-8"):
+            if named.exists():
+                move.decide.append(f"{path.name}: {named.name} exists already")
+            else:
+                path.rename(named)
+                move.changed.append(f"{named.relative_to(repo)}: was {path.name}")
+
+
 def _edit_files(repo: Path, package: str, move: Move) -> None:
     project = repo / "pyproject.toml"
-    text = move_edits.drop_driver_override(project.read_text(encoding="utf-8"))
-    _write(repo, project, text, "the SDK names the version of the MCP library", move)
+    text = project.read_text(encoding="utf-8")
+    with _attempt(move, project.name):
+        text = move_edits.drop_driver_override(text)
+        what = "the SDK names the version of the MCP library"
+        _write(repo, project, text, what, move)
+        _raise_line(repo, project, text, move)
     own = [path.read_text(encoding="utf-8") for path in _files(repo / package, "*.py")]
     whole = move_edits.scoped_link_key(own)
     distribution = str(tomllib.loads(text)["project"]["name"])
@@ -178,9 +248,9 @@ def _unstated_verbs() -> Iterator[list[Any]]:
     It gets the verb that the source sends, or ``POST`` when nobody can tell. The
     functions are collected, so that the answer is not taken for a statement.
     """
-    from scion_sdk.mcp import method_tools
+    from scion_sdk.mcp import destructive, method_tools
 
-    real = method_tools.operation_verb
+    real, declare = method_tools.operation_verb, destructive.destructive_operation
     unstated: list[Any] = []
 
     def answer(function: Any, *rest: Any, **named: Any) -> str | None:
@@ -190,7 +260,16 @@ def _unstated_verbs() -> Iterator[list[Any]]:
             return _sent(function) or "POST"
         return verb
 
-    with patch.object(method_tools, "operation_verb", answer):
+    def declared(function: Any = None, **named: Any) -> Any:
+        """A connector that declares its writes by the verb takes ours for one."""
+        if any(function is each for each in unstated):
+            return function
+        return declare(function, **named)
+
+    with (
+        patch.object(method_tools, "operation_verb", answer),
+        patch.object(destructive, "destructive_operation", declared),
+    ):
         yield unstated
 
 
@@ -272,8 +351,15 @@ def _state_effects(
             if unsettled or (silent and (not stated or names_an_effect(name))):
                 asks[name] = why.get(name) or "states no effect"
         reviews = _reviews(package)
-        for each, _code in verb_statements.unreviewed_reads(found, reads, reviews):
-            if own.get(each.tool) == "read":
+        for each, code in verb_statements.unreviewed_reads(found, reads, reviews):
+            if code == "SECRET_READ":
+                asks[each.tool] = "its answer is a secret"
+                if own.get(each.tool) == "read":
+                    move.decide.append(
+                        f"{each.tool}: states a read and gives away a secret; "
+                        "state it as destructive"
+                    )
+            elif own.get(each.tool) == "read":
                 move.declared[each.tool] = _reason(each)
             else:
                 asks[each.tool] = _reason(each)
@@ -300,6 +386,22 @@ def _state_effects(
             for tool in _passed_on(package)
             if tool.name not in own and not tool.destructive
         }
+        proofs = ingest_proofs(package, found, asks)
+        settled = _only_ingest(package, proofs, move)
+        for name, proof in proofs.items():
+            if name in settled:
+                continue
+            # It changes the graph, so it is no read; what else it does is not known.
+            move.declared.pop(name, None)
+            asks[name] = (
+                f"ingests, and more: {proof.doubts[0]}"
+                if proof.doubts
+                else ("only ingests, but declares itself destructive")
+            )
+        for name in settled:
+            asks.pop(name, None)
+            for part in (move.doubtful, move.declared):
+                part.pop(name, None)
         move.doubtful = dict(sorted((move.doubtful | passed_on | asks).items()))
         # A write needs a declaration of its own; its verb alone is none.
         writes = {
@@ -313,6 +415,31 @@ def _state_effects(
             if name in tools
         }
         _declare(repo, package, new, move)
+        ingests = {name: "write" for name in settled if own.get(name) != "write"}
+        _declare(repo, package, ingests, move, "tools only ingest")
+        move.settled = settled
+
+
+def _only_ingest(
+    package: str, proofs: Mapping[str, IngestProof], move: Move
+) -> list[str]:
+    """The tools that the source proves to push their own records and nothing else."""
+    from scion_sdk.connector import build_server
+    from scion_sdk.mcp.destructive import is_declared_destructive
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    _, server = build_server(package, command_args=[])
+    functions: dict[str, Any] = {
+        each.name: getattr(each, "fn", None)
+        for each in registered_tools(server).values()
+    }
+    proven = [name for name, proof in sorted(proofs.items()) if proof.only_ingests]
+    held = [name for name in proven if is_declared_destructive(functions[name])]
+    for name in held:
+        move.decide.append(
+            f"{name} only ingests; take @destructive_operation from its function"
+        )
+    return [name for name in proven if name not in held]
 
 
 def _reviews(package: str) -> dict[str, tuple[str, str]]:
@@ -322,7 +449,13 @@ def _reviews(package: str) -> dict[str, tuple[str, str]]:
         return {}
 
 
-def _declare(repo: Path, package: str, effects: dict[str, str], move: Move) -> bool:
+def _declare(
+    repo: Path,
+    package: str,
+    effects: dict[str, str],
+    move: Move,
+    what: str = "tools ask",
+) -> bool:
     """Write the effects of these tools; ``False`` when there is no table for them."""
     if not effects:
         return True
@@ -333,7 +466,7 @@ def _declare(repo: Path, package: str, effects: dict[str, str], move: Move) -> b
         return False
     text = path.read_text(encoding="utf-8")
     new = verb_tables.set_entries(text, "EFFECTS", effects)
-    _write(repo, path, new, f"{len(effects)} tools ask", move)
+    _write(repo, path, new, f"{len(effects)} {what}", move)
     return True
 
 
@@ -362,12 +495,21 @@ def _hint(tool: Any, name: str) -> bool:
 
 
 def _list_approvals(repo: Path, package: str, move: Move) -> None:
+    from scion_sdk.mcp.declared_effects import declared_effects
+
     with _attempt(move, "prompts"):
         _forget(package)
         asking = {t.name for t in _served(package) if _hint(t, "destructive_hint")}
-        asking |= {tool.name for tool in _passed_on(package) if tool.destructive}
+        stated = declared_effects(package)
+        asking |= {
+            tool.name
+            for tool in _passed_on(package)
+            if tool.destructive or stated.get(tool.name) == "destructive"
+        }
         for path in _files(repo / package, "prompts/*.json", "prompts/**/*.json"):
-            text = move_edits.list_approvals(path.read_text(encoding="utf-8"), asking)
+            text = move_edits.list_approvals(
+                path.read_text(encoding="utf-8"), asking, move.settled
+            )
             _write(repo, path, text, "approval_required", move)
 
 
@@ -382,19 +524,108 @@ def _name_checks(package: str, move: Move) -> None:
             check.run(resolve_connector(package))
 
 
-def _name_records(repo: Path, package: str, move: Move) -> None:
-    """The record types without a mapping: the engine refuses every such batch."""
+def _correct_ontology(repo: Path, package: str, move: Move) -> None:
+    """Write the ontology as the SDK serves it, when no meaning has to be chosen."""
+    from scion_sdk.ontology.served_ontology import (
+        faults_to_choose,
+        read_ontology_files,
+        served_ontologies,
+    )
+
+    folder = repo / package / "ontology"
+    if not folder.is_dir():
+        return
+    with _attempt(move, "ontology"):
+        files = read_ontology_files(folder)
+        # A parent that says something, or an approval: a person reads it first.
+        if faults_to_choose(files):
+            return
+        for name, text in served_ontologies(package, files).items():
+            _write(repo, folder / name, text, "the text that is served", move)
+
+
+def _class_names(root: Path) -> dict[str, str | None]:
+    """What a mapping states for each known class: a core class by its name.
+
+    A class of the connector stays open: the SDK fills in its address when it reads
+    the declaration.
+    """
+    from scion_sdk.ontology.core_catalog import declared_classes
+    from scion_sdk.ontology.served_ontology import own_classes, read_ontology_files
+
+    own = own_classes(read_ontology_files(root / "ontology"))
+    core = {iri.rsplit("#", 1)[-1] for iri in declared_classes()}
+    return {name: name for name in core} | {iri.rsplit("#", 1)[-1]: None for iri in own}
+
+
+def _declare_fields(repo: Path, package: str, tested: str, move: Move) -> None:
+    """Declare the fields that the tests sent, each under its own name."""
     from scion_sdk.ingest.live_declaration import load_declaration
 
-    with _attempt(move, "records"):
+    named = dict.fromkeys(
+        (record_type, name)
+        for line in _UNDECLARED.findall(tested)
+        for record_type, name in _SENT_FIELD.findall(line)
+    )
+    if not named:
+        return
+    with _attempt(move, "fields"):
+        _forget(package)
         declared = load_declaration(package).schema_mappings
-        for path in _files(repo / package, "*.py"):
-            sent = move_edits.sent_record_types(path.read_text(encoding="utf-8"))
-            for name in sorted(sent - declared.keys()):
-                move.decide.append(
-                    f"{path.relative_to(repo).as_posix()}: sends records of {name}, "
-                    "which has no schema mapping; the engine refuses them"
-                )
+        new: dict[str, dict[str, str]] = {}
+        for record_type, name in named:
+            if record_type in declared and name not in declared[record_type].fields:
+                new.setdefault(record_type, {})[name] = name
+        path = repo / package / "connector_sources.py"
+        edited, held = verb_tables.add_fields(
+            path.read_text(encoding="utf-8"), "SCHEMA_MAPPINGS", new
+        )
+        # The mapping of the others comes from their source alone: state it whole.
+        classes = _class_names(repo / package)
+        derived = {
+            name: {
+                "ontology_class": classes.get(name),
+                "fields": {**declared[name].fields, **fields},
+            }
+            for name, fields in new.items()
+            if name not in held
+        }
+        edited = verb_tables.set_entries(edited, "SCHEMA_MAPPINGS", derived)
+        _write(repo, path, edited, f"fields of {', '.join(new)}", move)
+
+
+def _map_records(repo: Path, package: str, move: Move) -> None:
+    """The mappings of the records that the connector sends and does not map."""
+    from scion_sdk.ingest.live_declaration import load_declaration
+    from scion_sdk.testing.record_mappings import (
+        carried_record_types,
+        sent_record_types,
+    )
+
+    path = repo / package / "connector_sources.py"
+    if not path.is_file():
+        return
+    with _attempt(move, "records"):
+        _forget(package)
+        _served(package)
+        declared = load_declaration(package).schema_mappings
+        new: dict[str, Any] = {}
+        for name, kind in carried_record_types(package, repo / package).items():
+            fields, ontology_class = _RECORDS[kind]
+            if name not in declared:
+                new[name] = {"fields": fields, "ontology_class": ontology_class}
+                continue
+            kept = declared[name].model_dump(exclude_defaults=True)
+            text_field = declared[name].fields.get("text")
+            if kind == "document" and text_field not in (None, *_READABLE):
+                new[name] = {**kept, "fields": {**kept["fields"], "text": "body"}}
+        unmapped = sent_record_types(package, repo / package).keys() - declared.keys()
+        classes = _class_names(repo / package)
+        for name in sorted((unmapped - new.keys()) & classes.keys()):
+            new[name] = {"fields": {}, "ontology_class": classes[name]}
+        text = path.read_text(encoding="utf-8")
+        edited = verb_tables.set_entries(text, "SCHEMA_MAPPINGS", new)
+        _write(repo, path, edited, f"mapping of {', '.join(new)}", move)
 
 
 def _name_tests(repo: Path, package: str, move: Move) -> None:

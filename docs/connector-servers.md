@@ -238,7 +238,15 @@ Run it with the new SDK installed, look at the diff and settle each line of the 
 | declared as a read, not proven | look once whether the statement still holds |
 | to decide | a failed check, a record type without a schema mapping, or a test of the old behaviour |
 
-It raises no version and never declares a read.
+It never declares a read. It raises the range of the SDK in `pyproject.toml` and
+`requirements.txt` and leaves the version of the connector alone. Then, in this order:
+
+1. Resolve the project in an empty environment (`uv lock`, then `uv sync --locked`). A
+   move is not done before this works: an override or an old dependency shows only here.
+2. Run the tests as the [conformance kit](conformance-kit.md) describes, without the
+   variables and the home of your session.
+3. When a test says that the pack does not declare an ingested field, keep the output
+   and run `scion-connector move --tested <file>`: it declares each field that was sent.
 
 ### Which tools read
 
@@ -262,7 +270,16 @@ REVIEWED_READS = {"crm_find": ("search", "0123456789ab")}
 
 A change of the code or of a request it reaches makes the review void, and the check fails
 until somebody has read it again. The check also fails for a read whose description says
-that it creates, deletes or starts something.
+that it creates, deletes or starts something, and for every read of a password, a secret,
+an API key or a recovery code: such a tool asks, and no review changes that.
+
+An argument called `verb` or `method` makes a tool ask, because a caller could choose the
+method. When it is only part of the question, say so: `VERB_ARGUMENTS = {"crm_can_i":
+{"verb": "the action the permission question is about"}}`.
+
+A tool that pushes records into the graph is a `write` and does not ask, when its source
+shows that it submits only the connector's own records and calls only reads. The check
+refuses the declaration otherwise (`INGEST_NOT_PROVEN`) and names what else the tool does.
 
 **What the rule cannot find:** a GET that changes something and says so in no name, address
 or description. Three things still protect there: the rights of the credential in the other

@@ -721,6 +721,54 @@ class Sly(Base):
     def behind_a_wrapper_by_position(self) -> Any:
         return self._get("/a")
 
+    def _routed(self, verb: str | None, path: str) -> Any:
+        if verb == "GET":
+            return self._http.get(path)
+        else:
+            return self._http.post(path)
+
+    def by_a_routed_write(self) -> Any:
+        return self._routed("POST", "/a")
+
+    def by_a_routed_choice(self, change: bool) -> Any:
+        return self._routed("POST" if change else "GET", "/a")
+
+    def by_a_routed_name_that_can_be_missing(self, reads: bool) -> Any:
+        verb = None
+        if reads:
+            verb = "GET"
+        return self._routed(verb, "/a")
+
+    def by_a_name_that_changes_later(self) -> Any:
+        verb = "GET"
+
+        def send() -> Any:
+            if verb == "GET":
+                return self._get("/a")
+            return self._http.post("/a")
+
+        verb = "POST"
+        return send()
+
+    def by_a_name_that_a_case_binds(self, given: str) -> Any:
+        verb = "GET"
+        match given:
+            case str() as verb:
+                pass
+        if verb == "GET":
+            return self._get("/a")
+        else:
+            return self._http.post("/a")
+
+    def by_a_routed_loop(self) -> None:
+        verb = "GET"
+        for _ in range(2):
+            if verb == "GET":
+                self._get("/a")
+            else:
+                self._http.delete("/a")
+            verb = "DELETE"
+
     def later_in_a_loop(self) -> None:
         method = "GET"
         for _ in range(2):
@@ -828,6 +876,23 @@ class Plain(Base):
 
     def _verb_of(self, name: str, path: str) -> Any:
         return getattr(self._http, name)(path)
+
+    def _routed(self, verb: str | None, path: str) -> Any:
+        if verb == "GET":
+            return self._http.get(path)
+        else:
+            return self._http.post(path)
+
+    def _lowered(self, verb: str, path: str) -> Any:
+        if verb.lower() not in ("get", "head"):
+            return self._http.delete(path)
+        return self._http.get(path)
+
+    def by_a_route_that_reads(self) -> Any:
+        return self._routed("GET", "/a")
+
+    def by_a_route_in_small_letters(self) -> Any:
+        return self._lowered("GET", "/a")
 
     def by_a_module_function(self) -> Any:
         return with_client(self)

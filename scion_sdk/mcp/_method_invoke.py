@@ -5,7 +5,7 @@ from __future__ import annotations
 import inspect
 import logging
 import typing
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Annotated, Any
 
 from fastmcp import Context
@@ -182,8 +182,11 @@ async def _invoke(
     previews: frozenset[str] = frozenset(),
     returns: Any = Any,
     judged_by_class: bool = False,
+    declared: Collection[str] = (),
 ) -> Any:
-    if not writes and any(name.casefold() in VERB_PARAMETERS for name in kwargs):
+    if not writes and any(
+        name.casefold() in VERB_PARAMETERS for name in kwargs if name not in declared
+    ):
         # Only an open argument list lets such a name through to a stated read.
         raise RefusalError(
             "INVALID_ARGUMENT", "a tool that only reads takes no HTTP method"
@@ -280,6 +283,7 @@ def _typed_tool(
             returns=returns,
             judged_by_class=method is not None
             and _declared_by_call(method) is not None,
+            declared=declared,
         )
 
     typed_names = declared | {"params_json"}

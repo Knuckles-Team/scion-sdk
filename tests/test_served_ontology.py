@@ -26,10 +26,13 @@ from scion_sdk.ontology.contradictions import (
     contradictory_individuals,
     contradictory_parents,
     parents_to_drop,
+    says_little,
 )
 from scion_sdk.ontology.core_catalog import declared_classes
 from scion_sdk.ontology.served_ontology import (
+    faults_to_choose,
     ontology_faults,
+    own_classes,
     read_ontology_files,
     served_ontologies,
 )
@@ -377,3 +380,14 @@ def test_the_release_names_what_a_server_cannot_repair() -> None:
     text = PREFIXES + INDIVIDUAL + ":i a :Use ; :of :j ; vg:approved true ."
     codes = [f.partition(":")[0] for f in ontology_faults({"demo.ttl": text})]
     assert codes == ["APPROVAL_CLAIM", "CONTRADICTORY_INDIVIDUAL"]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-BUILDER-R062.7")
+def test_only_a_parent_that_says_something_is_left_to_a_person() -> None:
+    assert says_little(f"{CORE}Concept") and not says_little(f"{CORE}File")
+    little = PREFIXES + ":A a owl:Class ; rdfs:subClassOf kg:File, kg:Concept .\n"
+    much = PREFIXES + ":B a owl:Class ; rdfs:subClassOf kg:File, kg:Blob .\n"
+    assert faults_to_choose({"a.ttl": little}) == []
+    (fault,) = faults_to_choose({"b.ttl": much})
+    assert fault.startswith(f"{OWN}B: ")
+    assert own_classes({"a.ttl": little, "b.ttl": much}) == {f"{OWN}A", f"{OWN}B"}

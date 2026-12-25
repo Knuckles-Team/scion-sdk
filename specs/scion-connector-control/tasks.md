@@ -857,6 +857,8 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T512 [US1] SCION-CONNECTOR-CONTROL-R999.20 Give every resource of a pack a content schema.
 - [ ] T513 [US1] SCION-CONNECTOR-CONTROL-R999.21 Resolve a relative IRI the same on every Python version.
 - [ ] T514 [US1] SCION-CONNECTOR-CONTROL-R999.22 Repair a text in one pass.
+- [x] T554 [US1] SCION-CONNECTOR-CONTROL-R960.13 Prove an ingest tool from its source and refuse a declared write with a doubt.
+- [x] T555 [US1] SCION-CONNECTOR-CONTROL-R960.14 Settle a named argument that is no HTTP method.
   - Files: `scion_sdk/mcp/content.py`, `scion_sdk/mcp/server.py`, `scion_sdk/connector/_serve.py`, `scion_sdk/testing/conformance.py`, `tests/test_seed_at_start.py`.
   - Outcome: A source that names a late tool must get its seed, and a failed build must be named.
   - Refusal triggers: n/a: the start is not refused.

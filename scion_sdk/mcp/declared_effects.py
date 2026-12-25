@@ -30,6 +30,7 @@ __all__ = [
     "check_money_tools",
     "declared_consequences",
     "declared_effects",
+    "declared_verb_arguments",
     "without_a_false_read",
 ]
 
@@ -132,6 +133,26 @@ def declared_effects(package: str) -> dict[str, str]:
             f"EFFECTS holds values outside {sorted(EFFECT_VALUES)}: {unknown}"
         )
     return table
+
+
+def declared_verb_arguments(package: str) -> dict[str, frozenset[str]]:
+    """The ``VERB_ARGUMENTS`` table: arguments of a tool that name no HTTP method.
+
+    ``{"demo_can_i": {"verb": "the action the question is about"}}`` says why this
+    one argument of this one tool is part of a question and not of the request
+    (SCION-CONNECTOR-CONTROL-R960.14).
+    """
+    found = {}
+    for tool, arguments in _declared_table(package, "VERB_ARGUMENTS").items():
+        reasoned = isinstance(arguments, Mapping) and all(
+            isinstance(why, str) and len(why.split()) > 2 for why in arguments.values()
+        )
+        if not arguments or not reasoned:
+            raise ValueError(
+                f"VERB_ARGUMENTS takes an argument and why it is no HTTP method: {tool!r}"
+            )
+        found[tool] = frozenset(str(name).casefold() for name in arguments)
+    return found
 
 
 def without_a_false_read(tool: Any) -> Any:

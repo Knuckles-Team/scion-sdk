@@ -5,7 +5,7 @@ from __future__ import annotations
 import inspect
 import os.path
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -150,23 +150,29 @@ def _statements(
 
 
 def _caller_chooses_verb(
-    method: Callable[..., Any], operation: Mapping[str, Any] | None
+    method: Callable[..., Any],
+    operation: Mapping[str, Any] | None,
+    asked_about: Collection[str] = (),
 ) -> bool:
-    """Whether an argument of the operation can name the HTTP method."""
+    """Whether an argument of the operation can name the HTTP method.
+
+    An argument in ``asked_about`` is declared to be part of a question.
+    """
     names = {
         str(entry.get(key, "")).casefold()
         for entry in (operation or {}).get("parameters") or []
         if isinstance(entry, Mapping)
         for key in ("name", "python_name")
     }
-    if names & VERB_PARAMETERS:
+    naming = VERB_PARAMETERS - set(asked_about)
+    if names & naming:
         return True
     try:
         parameters = inspect.signature(method).parameters.values()
     except (TypeError, ValueError):
         return False
     return any(
-        parameter.name.casefold() in VERB_PARAMETERS
+        parameter.name.casefold() in naming
         or str(parameter.default).upper() in _STRICTEST_FIRST
         or _QUOTED_WRITE.search(str(parameter.annotation)) is not None
         for parameter in parameters
@@ -174,7 +180,10 @@ def _caller_chooses_verb(
 
 
 def resolve_verb(
-    method: Callable[..., Any], operation: Mapping[str, Any] | None = None
+    method: Callable[..., Any],
+    operation: Mapping[str, Any] | None = None,
+    *,
+    asked_about: Collection[str] = (),
 ) -> OperationVerb:
     """The verb the connector states for an operation, and why it may not settle it.
 
@@ -196,7 +205,7 @@ def resolve_verb(
         return OperationVerb(verb, CONTRADICTED if mixed else "")
     if verb not in READ_VERBS:
         return OperationVerb(None, VERB_UNKNOWN)
-    if _caller_chooses_verb(method, operation):
+    if _caller_chooses_verb(method, operation, asked_about):
         return OperationVerb(None, VERB_CHOSEN)
     return OperationVerb(verb)
 
