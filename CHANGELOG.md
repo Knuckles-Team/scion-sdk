@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `scion-connector move` lowers no ingest tool that the connector states as destructive in any place: table, hint, metadata, consequence, decorator, prompt or contract (SCION-CONNECTOR-CONTROL-R960.13).
 - A function with `destructive_operation` asks also behind a mounted server, a namespace or another tool name. A bare hint does not settle a tool that is named for destroying something: state its effect in `EFFECTS` (SCION-CONNECTOR-CONTROL-R045.8.1).
 - A server with a tool that takes its approval as an argument does not start; the error names each such argument (SCION-CONNECTOR-CONTROL-R994.4).
 - An HTTP 404 after a call was sent to an upstream refuses with `INDETERMINATE`, because the call may have run (SCION-CONNECTOR-CONTROL-R914.15).

@@ -173,14 +173,74 @@ def test_the_command_never_lowers_a_stated_effect(
         "ingest_proofs",
         lambda *_: {"demo_ingest_items": IngestProof(ingests=True)},
     )
-    monkeypatch.setattr(
-        connector_move, "_only_ingest", lambda *_: ["demo_ingest_items"]
-    )
     move = _run(checkout)
     assert '"demo_ingest_items": "destructive"' in table.read_text(encoding="utf-8")
     assert any(
-        "demo_ingest_items is stated as destructive" in each for each in move.decide
+        "demo_ingest_items" in each and "EFFECTS" in each for each in move.decide
     )
+
+
+_PROVEN = {"demo_ingest_items": IngestProof(ingests=True)}
+_PLACES = {
+    "EFFECTS": "",
+    "its destructive hint": 'annotations={"destructiveHint": True}',
+    "its metadata": 'meta={"effect": "destructive"}',
+    "@destructive_operation": "",
+    "@destructive_actions": "",
+    "@effect_by_call": 'annotations={"destructiveHint": True}, '
+    'meta={"scion/consequences": ["settings"]}',
+    "a prompt or a contract": "",
+}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.13")
+@pytest.mark.parametrize("place", _PLACES)
+def test_a_statement_in_any_place_keeps_an_ingest_tool_asking(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch, place: str
+) -> None:
+    package = checkout / "democonn"
+    table = package / "connector_contracts.py"
+    mark = {
+        "@destructive_operation": "destructive.destructive_operation",
+        "@destructive_actions": 'destructive.destructive_actions("wipe")',
+        "@effect_by_call": "dispatch_effect.effect_by_call(lambda _: None)",
+    }.get(place, "lambda function: function")
+    init = package / "__init__.py"
+    init.write_text(
+        init.read_text(encoding="utf-8")
+        + f"""
+
+import dataclasses
+
+from scion_sdk.mcp import destructive, dispatch_effect
+
+
+async def _stated(action: str = "") -> dict:
+    return {{}}
+
+
+def _states(context):
+    marked = ({mark})(_stated)
+    context.server.tool(name="demo_ingest_items", {_PLACES[place]})(marked)
+
+
+connector = dataclasses.replace(connector, extra_registrations=(_states,))
+""",
+        encoding="utf-8",
+    )
+    if place == "EFFECTS":
+        text = table.read_text(encoding="utf-8")
+        said = '\nEFFECTS = {"demo_ingest_items": "destructive"}\n'
+        table.write_text(text + said, encoding="utf-8")
+    if place == "a prompt or a contract":
+        monkeypatch.setattr(
+            connector_move, "_asked_by_text", lambda *_: {"demo_ingest_items"}
+        )
+    monkeypatch.setattr(connector_move, "ingest_proofs", lambda *_: _PROVEN)
+    move = _run(checkout)
+    assert '"demo_ingest_items": "write"' not in table.read_text(encoding="utf-8")
+    assert move.settled == []
+    assert any("demo_ingest_items" in each and place in each for each in move.decide)
 
 
 def test_a_report_counts_each_part() -> None:

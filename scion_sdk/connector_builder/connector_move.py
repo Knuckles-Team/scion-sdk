@@ -389,7 +389,8 @@ def _state_effects(
             if tool.name not in own and not tool.destructive
         }
         proofs = ingest_proofs(package, found, asks)
-        settled = _only_ingest(package, proofs, move)
+        spoken = _stated_to_ask(repo, package, tools)
+        settled = _only_ingest(proofs, spoken, move)
         for name, proof in proofs.items():
             if name in settled:
                 continue
@@ -430,25 +431,84 @@ def _state_effects(
 
 
 def _only_ingest(
-    package: str, proofs: Mapping[str, IngestProof], move: Move
+    proofs: Mapping[str, IngestProof], spoken: Mapping[str, list[str]], move: Move
 ) -> list[str]:
-    """The tools that the source proves to push their own records and nothing else."""
+    """The tools that the source proves to push their own records and nothing else.
+
+    A tool that the connector states as destructive in any place keeps asking: only a
+    person takes such a statement back.
+    """
+    proven = [name for name, proof in sorted(proofs.items()) if proof.only_ingests]
+    for name in proven:
+        if name in spoken:
+            move.decide.append(
+                f"{name} only ingests by its source and is stated to ask in "
+                f"{', '.join(spoken[name])}; it asks until a person changes that"
+            )
+    return [name for name in proven if name not in spoken]
+
+
+def _stated_to_ask(
+    repo: Path, package: str, served: Mapping[str, Any]
+) -> dict[str, list[str]]:
+    """Each tool that the connector states as destructive, with every place that says so."""
     from scion_sdk.connector import build_server
-    from scion_sdk.mcp.destructive import is_declared_destructive
+    from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY, declared_effects
+    from scion_sdk.mcp.destructive import (
+        declared_destructive_actions,
+        is_declared_destructive,
+    )
+    from scion_sdk.mcp.dispatch_effect import _declared_by_call
     from scion_sdk.mcp.tool_surface import registered_tools
 
+    table = declared_effects(package)
+    asked = _asked_by_text(repo, package)
     _, server = build_server(package, command_args=[])
-    functions: dict[str, Any] = {
-        each.name: getattr(each, "fn", None)
-        for each in registered_tools(server).values()
-    }
-    proven = [name for name, proof in sorted(proofs.items()) if proof.only_ingests]
-    held = [name for name in proven if is_declared_destructive(functions[name])]
-    for name in held:
-        move.decide.append(
-            f"{name} only ingests; take @destructive_operation from its function"
-        )
-    return [name for name in proven if name not in held]
+    # The tool as it is registered: the marks of the table have not covered it yet.
+    raw = {each.name: each for each in registered_tools(server).values()}
+    found = {}
+    for name in {*raw, *served, *table, *asked}:
+        forms = [each for each in (raw.get(name), served.get(name)) if each is not None]
+        metas = [each.meta or {} for each in forms]
+        functions: list[Any] = [each.fn for each in forms if hasattr(each, "fn")]
+        said = {
+            "EFFECTS": table.get(name) == "destructive",
+            "its destructive hint": any(
+                _hint(each, "destructive_hint") for each in forms
+            ),
+            "its metadata": any(
+                meta.get("effect") == "destructive"
+                or meta.get("owner_approval_required")
+                or meta.get(CONSEQUENCES_META_KEY)
+                for meta in metas
+            ),
+            "@destructive_operation": any(map(is_declared_destructive, functions)),
+            "@destructive_actions": any(map(declared_destructive_actions, functions)),
+            "@effect_by_call": any(map(_declared_by_call, functions)),
+            "a prompt or a contract": name in asked,
+        }
+        if places := [place for place, states in said.items() if states]:
+            found[name] = places
+    return found
+
+
+def _asked_by_text(repo: Path, package: str) -> set[str]:
+    """The tools that a prompt or a tool-use contract says need an approval."""
+    from scion_sdk.surface_contracts import load_surface
+
+    asked: set[str] = set()
+    for path in _files(repo / package, "prompts/*.json", "prompts/**/*.json"):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        rails = (document.get("agent") or {}).get("guardrails") or {}
+        listed = rails.get("approval_required") or []
+        asked |= {each.partition(" ")[0] for each in listed if isinstance(each, str)}
+    surface = load_surface(package)
+    for contract in surface.contracts if surface else ():
+        for step in contract.steps:
+            codes = [each.code.casefold() for each in step.refusals]
+            if any("approval" in code or "confirm" in code for code in codes):
+                asked.add(step.tool)
+    return asked
 
 
 def _reviews(package: str) -> dict[str, tuple[str, str]]:
