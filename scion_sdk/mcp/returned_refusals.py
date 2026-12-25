@@ -4,9 +4,11 @@ A tool may return its refusal in place of raising it. Its caller then reads succ
 unless it knows the form of that one tool. :func:`marked` gives such an answer the error
 mark and a reason in its meta (SCION-CONNECTOR-CONTROL-R967.1). Only the forms of this
 package count: ``refused`` or ``failed`` as ``true`` with a ``code`` or a ``reason``, and an
-``outcome`` with a ``reason``, as an object or as its JSON text. An object with any field
-beside those of a refusal is a record of the other system and stays as it is. A record that
-has only such fields cannot be told from a refusal by its form; it gets the mark.
+``outcome`` with a ``reason``, as an object or as its JSON text. ``refused: true`` with a
+code counts whatever else the object says, and so does a result type of this package. Any
+other object with a field beside those of a refusal is a record of the other system and
+stays as it is. A record that has only such fields cannot be told from a refusal by its
+form; it gets the mark.
 """
 
 from __future__ import annotations
@@ -27,12 +29,16 @@ _CODE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
 _FIELDS = frozenset(
     {
         "action",
+        "because",
         "cancelled",
         "code",
+        "configure",
         "detail",
         "details",
+        "effect",
         "error",
         "failed",
+        "field",
         "hint",
         "message",
         "operation",
@@ -40,8 +46,21 @@ _FIELDS = frozenset(
         "reason",
         "refused",
         "retryable",
+        "stage",
+        "status",
         "tool",
     }
+)
+#: What tells the result types of this package: each says whether it was refused or failed.
+_OWN_RESULTS = (
+    # EnterpriseResult
+    frozenset({"request_id", "contract_revision", "operation_digest"}),
+    # PlatformResult
+    frozenset({"request_id", "request_digest", "skipped_backends"}),
+    # ProviderReport
+    frozenset({"provider_id", "continuation", "retry_after_seconds"}),
+    # WorkspaceOutcome
+    frozenset({"file", "locations", "elapsed_seconds"}),
 )
 
 
@@ -52,9 +71,12 @@ def _said(content: Any) -> tuple[str, Any] | None:
     if set(content) == {"result"}:
         # The wrapper of a return type that is no object of its own.
         return _said(_read(content["result"]))
-    if not set(content) <= _FIELDS:
-        return None
     code = content.get("code")
+    if content.get("refused") is True and isinstance(code, str) and code:
+        return REFUSED, code
+    fields = set(content)
+    if not fields <= _FIELDS and not any(own <= fields for own in _OWN_RESULTS):
+        return None
     outcome, reason = content.get("outcome"), content.get("reason")
     if content.get("refused") is True:
         return REFUSED, code or reason

@@ -28,8 +28,8 @@
   (SCION-CONNECTOR-CONTROL-R974.2).
 - An operation that hands on headers or open keyword arguments of its caller is no proven read
   (SCION-CONNECTOR-CONTROL-R960.12).
-- Only an object with nothing but the fields of a refusal gets the error mark, also when it is JSON text; a record
-  that has such a field beside others is data (SCION-CONNECTOR-CONTROL-R967.1).
+- `refused: true` with a code, each result type of the SDK that says `refused` or `failed`, and an object with nothing
+  but the fields of a refusal get the error mark, also as JSON text; any other record is data (SCION-CONNECTOR-CONTROL-R967.1).
 - An address with a key, a token or a password in a parameter stops the release (SCION-CONNECTOR-CONTROL-R074.10).
 - A recorded answer shape names every object under `look_at` whose members are all empty or differ from record to
   record (SCION-CONNECTOR-CONTROL-R021.1).

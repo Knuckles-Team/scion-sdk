@@ -166,6 +166,7 @@ async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_p
     from test_writeback_process_restart import _reference_change_set
 
     from scion_sdk.identity import use_actor
+    from scion_sdk.mcp.call_context import ToolContextMiddleware
     from scion_sdk.testing.writeback_audit import InMemoryAuditReservation
     from scion_sdk.vendor_extractors.enterprise_contract import CreateInvoice
     from scion_sdk.writeback.connector import DurableWritableConnector
@@ -286,6 +287,17 @@ async def test_invoice_effect_requires_admitted_writer_and_durable_receipt(tmp_p
             assert (await transport.read_current(change)).source_version == "v1"
             with gate_scope("person:test"):
                 done = await served.call_tool("enterprise_operation", {"request": sent})
+        # The caller of the served tool sees by the mark that it was refused.
+        gated: FastMCP = FastMCP("gated")
+        gated.add_middleware(ToolContextMiddleware("erp"))
+        register_enterprise_tools(gated, admitted)
+        reads = {"operation": "read_invoice", "invoice_id": "i"}
+        foreign = {**sent, "tenant": "elsewhere", "parameters": reads}
+        async with Client(gated) as served:
+            refused = await served.call_tool(
+                "enterprise_operation", {"request": foreign}, raise_on_error=False
+            )
+        assert refused.is_error is True and refused.meta["reason"] == "unauthorized"
     result = EnterpriseResult.model_validate_json(json.dumps(done.data))
     assert result.outcome == "ok" and result.effect_receipt is not None
     assert result.effect_receipt.change_set_digest == change.change_set_digest
