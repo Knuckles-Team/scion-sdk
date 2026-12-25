@@ -75,8 +75,7 @@ def test_both_builds_stamp_before_and_check_after() -> None:
     stamp, check = text.index("source_links.py"), text.rindex("source_links.py")
     assert "stamp" in text[stamp : stamp + 30]
     assert text[check:].startswith("source_links.py check")
-    assert stamp < text.index("uv build --wheel") < text.rindex("uv build --sdist")
-    assert text.rindex("uv build --sdist") < check
+    assert stamp < text.index("uv build") < text.rindex("\nfor kind") < check
     # The workflow builds only through that script, and uploads what it checked.
     workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
     assert "uv build" not in workflow

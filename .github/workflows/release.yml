@@ -86,6 +86,17 @@ jobs:
         run: |
           set -euo pipefail
           ls dist/*.whl dist/*.tar.gz
+      # SCION-QUALITY-RELEASE-R010: the release of the tag was made with the digests of the
+      # tested files. This build has to have the same bytes.
+      - name: Refuse other bytes than the tested ones
+        env:
+          TAG: ${{ inputs.ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/package.sha256"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/package.sha256" "$url" \
+            || { echo "::error::TESTED_BYTES_MISSING: the release of $TAG holds no package.sha256. Nothing published."; exit 1; }
+          python3 scripts/tested_bytes.py "$RUNNER_TEMP/package.sha256" dist/*.whl dist/*.tar.gz
       # --check-url makes a retry add only a file PyPI does not already hold
       # with this hash.
       - name: Publish the validated Scion wheel and source distribution

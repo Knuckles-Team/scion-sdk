@@ -307,6 +307,7 @@
   head cannot be decoded, the sink imports with no expected head.
 - The wheel and the sdist name their source repository, commit and tag in their metadata, so Arbora can record the
   release; the build fails when a link is missing or names another commit (SCION-QUALITY-RELEASE-R009).
+- A release publishes only the bytes that were tested: the workflow builds again and compares (SCION-QUALITY-RELEASE-R010).
 - A host can pack a running connector's prompts again. The connector serves the blueprint of each of its prompt files
   in the prompt's `_meta`; a prompt without one is left out and named in `refused_prompts`, and the rest is packed
   (SCION-CONNECTOR-CONTROL-R970). A connector must be built on 0.18.0 for its prompts to be packed.

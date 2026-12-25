@@ -18,6 +18,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_distribution_files as check  # noqa: E402
 import normalize_sdist  # noqa: E402
+import tested_bytes  # noqa: E402
+
+from scion_sdk.manifest.release_digest import wheel_release_evidence  # noqa: E402
 
 #: The finished content pack and its digest (SCION-CONNECTOR-CONTROL-R650.1.8).
 PACK_ENDS = ("/content_pack.gz", "/content_pack.digest")
@@ -101,8 +104,9 @@ def test_a_stray_bytecode_file_in_the_working_tree_never_reaches_the_wheel(
     stray.write_bytes(b"\0")
     try:
         out = tmp_path / "dist"
+        script = ROOT / "scripts" / "release_build.sh"
         subprocess.run(
-            ["bash", str(ROOT / "scripts" / "release_build.sh"), "HEAD", str(out)],
+            ["bash", str(script), "HEAD", os.path.relpath(out, ROOT)],
             check=True,
             cwd=ROOT,
             capture_output=True,
@@ -111,9 +115,17 @@ def test_a_stray_bytecode_file_in_the_working_tree_never_reaches_the_wheel(
         (wheel,) = out.glob("*.whl")
         with zipfile.ZipFile(wheel) as built:
             assert not [n for n in built.namelist() if n.endswith(".pyc")]
+            links = built.read(
+                next(n for n in built.namelist() if n.endswith("/METADATA"))
+            )
             held = {n for n in built.namelist() if n.endswith(PACK_ENDS)}
         assert held == {f"scion_sdk{end}" for end in PACK_ENDS}
+        # What Arbora records a release from: the source commit and the digest.
+        assert f"/commit/{_git(ROOT, 'rev-parse', 'HEAD').strip()}\n" in links.decode()
+        assert wheel_release_evidence(wheel).distribution == "scion-sdk"
         (sdist,) = out.glob("*.tar.gz")
+        tested = (out / "package.sha256").read_text()
+        assert tested_bytes.problem(tested, [wheel, sdist]) is None
         with tarfile.open(sdist) as source:
             assert not [n for n in source.getnames() if n.endswith(".pyc")]
     finally:
