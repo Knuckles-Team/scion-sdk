@@ -10,9 +10,10 @@ from pathlib import Path
 import pytest
 from connector_dist import CLIENT, build
 
-from scion_sdk.connector_builder import move_edits
+from scion_sdk.connector_builder import connector_move, move_edits
 from scion_sdk.connector_builder.cli import main
 from scion_sdk.connector_builder.connector_move import Move, move_connector
+from scion_sdk.connector_builder.ingest_proof import IngestProof
 from scion_sdk.connector_builder.move_edits import list_approvals
 from scion_sdk.connector_builder.verb_statements import spoken_action
 from scion_sdk.surface_contracts import names_an_effect
@@ -126,16 +127,59 @@ def test_a_second_move_changes_nothing(checkout: Path) -> None:
 
 
 def test_the_command_writes_the_report(
-    checkout: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    checkout: Path, tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     report = tmp_path / "report.json"
     status = main(
         ["move", str(checkout), "--package", "democonn", "--json", str(report)]
     )
     assert status == 1, "something is left to decide"
-    assert "asks, not proven to read:" in capsys.readouterr().out
+    assert "asks, not proven to read:" in capfd.readouterr().out
     assert (
         "demo_restart_get" in json.loads(report.read_text(encoding="utf-8"))["doubtful"]
+    )
+
+
+def test_the_connector_runs_with_nothing_of_the_caller(
+    checkout: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = tmp_path / "seen.json"
+    init = checkout / "democonn" / "__init__.py"
+    init.write_text(
+        init.read_text(encoding="utf-8")
+        + "\nimport json, os, pathlib\n"
+        + f"pathlib.Path({str(seen)!r}).write_text(json.dumps(dict(os.environ)))\n",
+        encoding="utf-8",
+    )
+    for name in ("KUBECONFIG", "SSH_AUTH_SOCK", "DEMO_TOKEN"):
+        monkeypatch.setenv(name, "zz9")
+    main(["move", str(checkout), "--package", "democonn"])
+    held = json.loads(seen.read_text(encoding="utf-8"))
+    assert "zz9" not in held.values()
+    assert held["HOME"] != str(Path.home())
+    assert not Path(held["HOME"]).exists(), "the home goes with the run"
+
+
+def test_the_command_never_lowers_a_stated_effect(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    table = checkout / "democonn" / "connector_contracts.py"
+    text = table.read_text(encoding="utf-8")
+    table.write_text(
+        text + '\nEFFECTS = {"demo_ingest_items": "destructive"}\n', encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        connector_move,
+        "ingest_proofs",
+        lambda *_: {"demo_ingest_items": IngestProof(ingests=True)},
+    )
+    monkeypatch.setattr(
+        connector_move, "_only_ingest", lambda *_: ["demo_ingest_items"]
+    )
+    move = _run(checkout)
+    assert '"demo_ingest_items": "destructive"' in table.read_text(encoding="utf-8")
+    assert any(
+        "demo_ingest_items is stated as destructive" in each for each in move.decide
     )
 
 

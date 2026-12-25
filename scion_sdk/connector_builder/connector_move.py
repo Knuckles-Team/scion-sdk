@@ -12,8 +12,10 @@ working tree, and names the rest:
 4. each prompt lists the destructive tools it names under ``approval_required``;
 5. the files that are rendered from the connector are rendered again.
 
-It never declares a read. It raises no version: the pin and the lock move when the
-SDK is published. A second run changes nothing.
+It never declares a read, and it never lowers an effect that is stated. It sets the range of this
+SDK in ``pyproject.toml``; it raises no version of the connector and writes no lock. It
+imports and runs the code of the connector, so the command starts itself again with an
+empty environment and a home of its own. A second run changes nothing.
 """
 
 from __future__ import annotations
@@ -415,7 +417,14 @@ def _state_effects(
             if name in tools
         }
         _declare(repo, package, new, move)
-        ingests = {name: "write" for name in settled if own.get(name) != "write"}
+        # A stated ``destructive`` is lowered by a person only.
+        for name in settled:
+            if own.get(name) == "destructive":
+                move.decide.append(
+                    f"{name} is stated as destructive and only ingests by its source; "
+                    "it still asks until a person states it as write"
+                )
+        ingests = {name: "write" for name in settled if name not in own}
         _declare(repo, package, ingests, move, "tools only ingest")
         move.settled = settled
 

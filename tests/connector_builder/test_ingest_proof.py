@@ -22,6 +22,8 @@ pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.13")
 
 _SENDER = """\
 import subprocess
+from dataclasses import dataclass
+from typing import Any
 from pathlib import Path
 
 from scion_sdk.ingest import ChangeSet, Entity, IngestBinding, KnowledgeIngest
@@ -76,9 +78,83 @@ async def chooses(client, ingest: KnowledgeIngest, name: str):
 """
 
 
+#: One change of a service each, on an object whose name says nothing of a service.
+_FORMS = {
+    "remove": 'tracker.remove("1")',
+    "update": 'gitea.update("1")',
+    "insert": 't.insert("1", {})',
+    "item_write": 'tracker["1"] = {}',
+    "item_delete": 'del tracker["1"]',
+    "called": 'tracker("1")',
+    "property": "tracker.emptied",
+    "mapped": 'list(map(tracker.remove, ["1"]))',
+    "aliased": 'gone = tracker.remove; gone("1")',
+    "through_a_helper": "_purge(tracker)",
+    "in_a_list": '[each.remove("1") for each in [tracker]]',
+    "attribute_write": 'tracker.state = "closed"',
+    "in_a_mapping": '_purge_all({"a": tracker})',
+    "in_a_record": 'Holder(tracker).kept.remove("1")',
+    "record_with_an_action": 'Active("1").update()',
+    "live_answer": 'client.live_item().update("1")',
+    "own_method_handed_on": "list(map(Active('1').update, []))",
+    "chosen": 'getattr(tracker, "rem" + "ove")("1")',
+}
+_FORMS_SOURCE = (
+    _SENDER
+    + """
+
+def _purge(rows):
+    rows.remove("1")
+
+
+def _purge_all(services: dict[str, Any]):
+    services["a"].remove("1")
+
+
+@dataclass
+class Holder:
+    kept: object
+
+
+@dataclass
+class Active:
+    ident: str
+
+    def update(self):
+        subprocess.run(["true"], check=True)
+
+
+class Live:
+    def live_item(self):
+        return self.session.item("1")
+
+
+async def on_data(client, ingest: KnowledgeIngest, names: list[str]):
+    rows = client.list_items()
+    found = {}
+    for row in rows:
+        found[row["id"]] = row
+        row.update(seen=True)
+    names.append("x")
+    text = ", ".join(sorted(names)).replace("a", "b")
+    _purge(names)
+    return await ingest.submit(OWN, _records([*found.values(), {"id": text}]))
+"""
+    + "".join(
+        f"""
+
+async def form_{name}(client, tracker, gitea, t, ingest: KnowledgeIngest):
+    {code}
+    return await ingest.submit(OWN, _records(client.list_items()))
+"""
+        for name, code in _FORMS.items()
+    )
+)
+
+
 @pytest.fixture
 def sender(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
-    build(tmp_path, extra_files={"sender.py": _SENDER})
+    build(tmp_path, extra_files={"sender.py": _FORMS_SOURCE})
     monkeypatch.syspath_prepend(str(tmp_path))
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         monkeypatch.delitem(sys.modules, name)
@@ -88,7 +164,7 @@ def sender(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleTy
 
 
 def _prove(sender: ModuleType, name: str) -> IngestProof:
-    operations = {"list_items": True, "delete_item": False}
+    operations = {"list_items": True, "delete_item": False, "live_item": True}
     return prove_ingest("democonn", "demo", getattr(sender, name), operations)
 
 
@@ -116,6 +192,20 @@ def test_anything_beside_the_own_records_is_a_doubt(
     proof = _prove(sender, name)
     assert not proof.only_ingests
     assert doubt in "; ".join(proof.doubts)
+
+
+@pytest.mark.parametrize("form", _FORMS)
+def test_a_change_of_an_object_that_is_not_proven_data_is_a_doubt(
+    sender: ModuleType, form: str
+) -> None:
+    proof = _prove(sender, f"form_{form}")
+    assert proof.ingests
+    assert proof.doubts
+
+
+def test_changing_plain_data_is_no_doubt(sender: ModuleType) -> None:
+    proof = _prove(sender, "on_data")
+    assert proof.only_ingests, proof.doubts
 
 
 def test_a_tool_that_asks_is_no_read_for_the_proof(tmp_path: Path) -> None:

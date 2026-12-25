@@ -27,6 +27,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import (
+    _own_environment,
     agent_readiness,
     agent_readiness_tck,
     brief_draft,
@@ -312,6 +313,16 @@ def _render(repo: Path, package: str, catalog: Path | None) -> list[str]:
 
 def _move(args: argparse.Namespace) -> int:
     repo: Path = args.repo.resolve()
+    if not _own_environment.is_own(os.environ):
+        given = [str(repo)]
+        for name in ("package", "catalog", "json", "tested"):
+            value = getattr(args, name)
+            if value is not None:
+                path = value.resolve() if isinstance(value, Path) else value
+                given += [f"--{name}", str(path)]
+        return _own_environment.run_again(
+            "scion_sdk.connector_builder.cli", ["move", *given]
+        )
     package = args.package or _package_of(repo)
     _importable(repo)
     found = connector_move.move_connector(

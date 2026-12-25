@@ -11,7 +11,9 @@ package and names the first thing it cannot answer for.
 - The client is asked only through operations that read.
 - No request, program or file change goes past the client.
 
-A call that it does not know is a doubt, and a doubtful tool asks.
+A call, an item write, a deletion or an attribute counts only on an object that the
+source proves to be data (:mod:`scion_sdk.connector_builder._plain_values`); how the object
+is named proves nothing. Everything else is a doubt, and a doubtful tool asks.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ import ast
 import asyncio
 import builtins
 import datetime
+import functools
 import importlib
 import inspect
 import logging
@@ -31,6 +34,9 @@ from dataclasses import dataclass, field, is_dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
+from scion_sdk.mcp.concurrency import run_blocking
+
+from ._plain_values import PlainValues, plain_annotation
 from ._verb_sources import SDK_LOCAL, is_harmless, is_session_class, top_package
 from .verb_statements import READS, Judgement, judge
 from .verb_trace import changes_a_file, followed_verbs
@@ -128,12 +134,10 @@ _VALUE_METHODS = frozenset(
     "rglob",
     "total_seconds",
 }
-#: Value methods that also change something when the object is no plain value.
-_CHANGING = frozenset(
-    {"add", "clear", "discard", "insert", "pop", "popitem", "remove", "replace"}
-    | {"append", "update", "setdefault"}
-)
-_SERVICE = re.compile(r"(^|_)(api|cli|client|conn|connection|manager|service|session)$")
+#: They run the function that is their first argument and give its answer.
+_RUNNERS = (asyncio.to_thread, run_blocking)
+#: What a tool may do with the context of its call.
+_TOLD = frozenset({"debug", "error", "info", "log", "report_progress", "warning"})
 
 
 @dataclass
@@ -172,7 +176,7 @@ def prove_ingest(
     walk.leave(getattr(signs_in, "get_client", None))
     for target in connector.verbose_targets:
         walk.leave(target.get("get_client"), target.get("client_cls"))
-    walk.follow(function)
+    walk.follow(function, wire=True)
     return walk.proof
 
 
@@ -215,36 +219,83 @@ class _Walk:
         self.name = name
         self.operations = operations
         self.proof = IngestProof()
-        self._seen: set[int] = set()
+        self._seen: set[tuple[int, frozenset[str]]] = set()
+        self._left: set[int] = set()
+        self._gives: dict[tuple[int, frozenset[str], bool], bool] = {}
 
     def leave(self, *known: Any) -> None:
         """Do not read these: the caller answers for them."""
-        self._seen |= {id(inspect.unwrap(each)) for each in known if callable(each)}
+        self._left |= {id(inspect.unwrap(each)) for each in known if callable(each)}
 
     def doubt(self, where: str, what: str) -> None:
         said = f"{where}: {what}"
         if said not in self.proof.doubts:
             self.proof.doubts.append(said)
 
-    def follow(self, function: Any) -> None:
-        """Read one function, once."""
+    def follow(
+        self, function: Any, data: Collection[str] = (), *, wire: bool = False
+    ) -> None:
+        """Read one function, once for each set of parameters that hold data."""
         spec = _declared_source(function)
         if spec is not None:
             self.proof.ingests = True
             function = spec
         inner = inspect.unwrap(getattr(function, "__func__", function))
-        if id(inner) in self._seen:
+        read = (id(inner), frozenset(data))
+        if id(inner) in self._left or read in self._seen:
             return
-        self._seen.add(id(inner))
+        self._seen.add(read)
         node = _source(inner)
         if node is None:
             self.doubt(getattr(inner, "__qualname__", repr(inner)), "has no source")
             return
-        _Body(self, inner, node).read()
+        _Body(self, inner, node, data, wire=wire).read()
+
+    def gives_data(
+        self, function: Any, data: Collection[str] = (), *, asked: bool = False
+    ) -> bool:
+        """Whether every value that ``function`` returns is data.
+
+        ``asked`` is an operation that the rule of the verbs calls a read: the body of
+        its answer is data.
+        """
+        inner = inspect.unwrap(getattr(function, "__func__", function))
+        read = (id(inner), frozenset(data), asked)
+        if read not in self._gives:
+            self._gives[read] = True  # A recursion is decided by the other returns.
+            node = _source(inner) if inspect.isfunction(inner) else None
+            if node is None:
+                self._gives[read] = False
+            else:
+                body = _Body(self, inner, node, data, asked=asked)
+                self._gives[read] = plain_annotation(node.returns, wire=asked) or all(
+                    each.value is None or body.plain.holds(each.value)
+                    for each in _body_nodes(node)
+                    if isinstance(each, ast.Return | ast.Yield)
+                )
+        return self._gives[read]
+
+    def answers_data(self, operation: str) -> bool:
+        """Whether an operation that reads gives data, not a live object."""
+        own = self.methods(operation)
+        return bool(own) and all(
+            self.gives_data(method, asked=True) for _, method in own
+        )
+
+    def properties(self, attribute: str) -> list[Any]:
+        """The getters of that name in the classes of the package."""
+        return [
+            value.fget if isinstance(value, property) else value.func
+            for module in _modules(self.package)
+            for owner in list(vars(module).values())
+            if isinstance(owner, type) and top_package(owner) == self.package
+            for value in (vars(owner).get(attribute),)
+            if isinstance(value, property | functools.cached_property)
+        ]
 
     def left(self, value: Any) -> bool:
         """Whether the caller answers for this class."""
-        return id(value) in self._seen
+        return id(value) in self._left
 
     def methods(self, attribute: str) -> list[tuple[type, Any]]:
         """The methods of that name in the classes of the package, with their class."""
@@ -304,9 +355,17 @@ class _Body:
     """The references and calls of one function."""
 
     def __init__(
-        self, walk: _Walk, function: Any, node: ast.FunctionDef | ast.AsyncFunctionDef
+        self,
+        walk: _Walk,
+        function: Any,
+        node: ast.FunctionDef | ast.AsyncFunctionDef,
+        data: Collection[str] = (),
+        *,
+        wire: bool = False,
+        asked: bool = False,
     ) -> None:
         self.walk = walk
+        self.asked = asked
         self.node = node
         self.where = function.__name__
         self.scope = _names_of(function)
@@ -320,6 +379,14 @@ class _Body:
         self.parameters = {
             each.arg for each in ast.walk(node) if isinstance(each, ast.arg)
         }
+        self.contexts = {
+            each.arg
+            for each in ast.walk(node)
+            if isinstance(each, ast.arg)
+            and each.annotation is not None
+            and re.search(r"\bContext\b", ast.unparse(each.annotation))
+        }
+        self._followed: set[int] = set()
         self.pushers = {
             each.arg
             for each in ast.walk(node)
@@ -333,11 +400,67 @@ class _Body:
                     target.id for target in each.targets if isinstance(target, ast.Name)
                 }
 
+        self.plain = PlainValues(node, data, self._computes, self._known, wire)
+        first = next(iter(node.args.posonlyargs + node.args.args), None)
+        #: The object of the method itself: its class is followed, not doubted.
+        self.own = first.arg if first and first.arg in ("self", "cls") else ""
+
+    def _known(self, name: str) -> bool:
+        """Whether a name from outside the function holds data."""
+        return isinstance(self.scope.get(name), _VALUES)
+
+    def _computes(self, node: ast.Call, plain: PlainValues) -> bool:
+        """Whether a call gives data: by a reader, a plain type or a computation."""
+        func = node.func
+        found = self._resolve(func)
+        if isinstance(func, ast.Attribute) and found is None:
+            if plain.holds(func.value):
+                return func.attr in _VALUE_METHODS
+            if self.asked and func.attr == "json":
+                return True
+            if self._is_own(func.value):
+                own = [method for _, method in self.walk.methods(func.attr)]
+                return bool(own) and all(
+                    self.walk.gives_data(each, asked=self.asked) for each in own
+                )
+            return self._answers(func)
+        if found in _RUNNERS:
+            return bool(node.args) and self._answers(node.args[0])
+        handed = all(map(plain.holds, _handed(node)))
+        if isinstance(found, type):
+            if issubclass(found, _VALUES) or found in (
+                map,
+                filter,
+                zip,
+                enumerate,
+                type,
+            ):
+                return handed
+            return handed and _is_record(found)
+        if inspect.isfunction(found) and top_package(found) == self.walk.package:
+            return self.walk.gives_data(found, self._data_of(node, found))
+        # A computation gives back nothing but what it got.
+        return found is not None and is_harmless(found) and handed
+
+    def _answers(self, node: ast.expr) -> bool:
+        """An operation of the client that reads and gives data."""
+        return (
+            isinstance(node, ast.Attribute)
+            and self.walk.operations.get(node.attr) is True
+            and self.walk.answers_data(node.attr)
+        )
+
     def read(self) -> None:
+        called = set()
         for each in _body_nodes(self.node):
             if isinstance(each, ast.Call):
+                called.add(id(each.func))
                 self._call(each)
+            self._change(each)
+            if isinstance(each, ast.Name | ast.Attribute) and self._passed_data(each):
+                continue
             if isinstance(each, ast.Attribute):
+                self._value_of(each, id(each) in called)
                 self._attribute(each)
             elif isinstance(each, ast.Name) and isinstance(each.ctx, ast.Load):
                 self._object(self._resolve(each), each.id)
@@ -345,6 +468,68 @@ class _Body:
                 self._doubt(each.value, f"takes records away ({each.arg})")
             elif isinstance(each, ast.Constant) and each.value in _REMOVING_WORDS:
                 self._doubt(each, f"takes records away ({each.value})")
+
+    def _passed_data(self, node: ast.expr) -> bool:
+        """Whether this is a function of the package whose call was followed with its data."""
+        return id(node) in self._followed
+
+    def _change(self, node: ast.AST) -> None:
+        """An item or attribute that is written or deleted on an object that is no data."""
+        targets: Collection[ast.AST] = ()
+        if isinstance(node, ast.Assign | ast.Delete):
+            targets = node.targets
+        elif isinstance(node, ast.AugAssign | ast.AnnAssign | ast.For | ast.AsyncFor):
+            targets = (node.target,)
+        for target in targets:
+            for each in ast.walk(target):
+                if (
+                    isinstance(each, ast.Subscript | ast.Attribute)
+                    and not isinstance(each.ctx, ast.Load)
+                    and not self._is_own(each.value)
+                    and not self.plain.holds(each.value)
+                ):
+                    self._doubt(node, f"changes {ast.unparse(each)[:60]}")
+
+    def _is_own(self, node: ast.expr) -> bool:
+        return isinstance(node, ast.Name) and bool(self.own) and node.id == self.own
+
+    def _value_of(self, node: ast.Attribute, called: bool) -> None:
+        """Reading an attribute can run a property; a called one is judged as a call."""
+        if (
+            called
+            or not isinstance(node.ctx, ast.Load)
+            or self._resolve(node) is not None
+            or self._of_ingest(node.value)
+        ):
+            return
+        getters = self.walk.properties(node.attr)
+        for getter in getters:
+            self.walk.follow(getter)
+        if (
+            getters
+            or self._is_own(node.value)
+            or self.plain.holds(node.value)
+            or self.walk.operations.get(node.attr) is True
+            or self._is_model(node.value)
+        ):
+            return
+        self._doubt(node, f"reads {ast.unparse(node)[:60]}")
+
+    def _is_model(self, node: ast.expr) -> bool:
+        """An object whose annotation is a record of the package: its fields are read."""
+        if not isinstance(node, ast.Name):
+            return False
+        said = [
+            each.annotation
+            for each in ast.walk(self.node)
+            if isinstance(each, ast.arg) and each.arg == node.id
+        ]
+        kinds = [self._resolve(each) for each in said if each is not None]
+        return (
+            bool(kinds)
+            and len(kinds) == len(said)
+            and all(isinstance(kind, type) and _is_record(kind) for kind in kinds)
+        )
 
     def _doubt(self, node: ast.AST, what: str) -> None:
         line = getattr(node, "lineno", 0)
@@ -423,18 +608,12 @@ class _Body:
             self._doubt(node, f"calls the operation {name}, which is no read")
 
     def _may_be_client(self, node: ast.Attribute) -> bool:
-        """Not a name that a plain value has too, on an object that is no service."""
-        return node.attr not in _VALUE_METHODS or bool(self._service(node.value))
+        """Any object that is not proven to be data."""
+        return not self.plain.holds(node.value)
 
-    @staticmethod
-    def _service(node: ast.expr) -> str:
-        """The name of the object when it speaks of a service."""
-        if isinstance(node, ast.Await):
-            node = node.value
-        if isinstance(node, ast.Call):
-            node = node.func
-        name = getattr(node, "attr", getattr(node, "id", "")).casefold()
-        return name if _SERVICE.search(name) else ""
+    def _is_context(self, node: ast.expr) -> bool:
+        """The context of the call, which only tells the caller something."""
+        return isinstance(node, ast.Name) and node.id in self.contexts
 
     def _call(self, node: ast.Call) -> None:
         func = node.func
@@ -465,30 +644,65 @@ class _Body:
         )
 
     def _named_call(self, node: ast.Call, func: ast.Name) -> None:
+        found = self._resolve(func)
+        if inspect.isfunction(found) and top_package(found) == self.walk.package:
+            # Read below with the data that this call hands on.
+            self._followed.add(id(func))
+            self.walk.follow(found, self._data_of(node, found))
+        elif found is not None and not (inspect.isroutine(found) or callable(found)):
+            self._doubt(node, f"calls the value {func.id}")
+        elif not (found is None or isinstance(found, type) or inspect.isroutine(found)):
+            self._doubt(node, f"calls the object {func.id}")
         if func.id == "getattr" and self._resolve(func) is getattr:
             chosen = node.args[1] if len(node.args) > 1 else node
             if isinstance(chosen, ast.Constant):
                 named = str(chosen.value)
                 if self.walk.operations.get(named) is False:
                     self._doubt(node, f"calls the operation {named}")
-            elif self._service(node.args[0]):
+            elif not self.plain.holds(node.args[0]):
                 self._doubt(node, "chooses an operation at run time")
         elif (
             func.id in self.local
             and func.id not in self.scope
-            and func.id not in self.parameters
+            and not self.plain.name(func.id)
         ):
-            # What is handed to a parameter was read where it was handed on.
             self._doubt(node, f"calls the value {func.id}")
+
+    def _data_of(self, node: ast.Call, function: Any) -> set[str]:
+        """The parameters of ``function`` that this call hands data to."""
+        if any(isinstance(each, ast.Starred) for each in node.args) or any(
+            each.arg is None for each in node.keywords
+        ):
+            return set()
+        try:
+            signature = inspect.signature(inspect.unwrap(function))
+            bound = signature.bind_partial(
+                *node.args, **{str(each.arg): each.value for each in node.keywords}
+            )
+        except (TypeError, ValueError):
+            return set()
+        given = {
+            name
+            for name, value in bound.arguments.items()
+            if isinstance(value, ast.expr) and self.plain.holds(value)
+        }
+        # A default is written in the source: only a plain one is data.
+        return given | {
+            each.name
+            for each in signature.parameters.values()
+            if each.name not in bound.arguments
+            and (each.default is None or isinstance(each.default, _VALUES))
+        }
 
     def _handed_on(self, node: ast.Call) -> None:
         """A method of a service that is an argument runs in the function called."""
         for each in (*node.args, *(keyword.value for keyword in node.keywords)):
             if (
                 isinstance(each, ast.Attribute)
-                and self._service(each.value)
                 and each.attr not in self.walk.operations
-                and each.attr not in _VALUE_METHODS
+                and not self.plain.holds(each.value)
+                and not self._is_own(each.value)
+                and not self._is_model(each.value)
                 and self._resolve(each) is None
             ):
                 for owner, method in self.walk.methods(each.attr):
@@ -499,21 +713,54 @@ class _Body:
 
     def _method_call(self, node: ast.Call, func: ast.Attribute) -> None:
         name = func.attr
-        service = self._service(func.value)
-        if name in self.walk.operations and (service or name not in _VALUE_METHODS):
+        if self.plain.holds(func.value) and name in _VALUE_METHODS:
+            return
+        if name in self.walk.operations:
             return
         if name in _PUSHING and self._of_ingest(func.value):
             self.walk.proof.ingests = True
             return
-        if name in _BUILDING and not service:
+        if name in _BUILDING and self._of_ingest(func.value):
+            return
+        if name in _TOLD and self._is_context(func.value):
             return
         own = self.walk.methods(name)
-        if own and (service or name not in _VALUE_METHODS):
+        if own and (self._is_own(func.value) or name not in _VALUE_METHODS):
             for owner, method in own:
                 if not self.walk.reads(owner, method):
                     self.walk.follow(method)
-        elif name not in _VALUE_METHODS or (name in _CHANGING and service):
+        else:
             self._doubt(node, f"calls {ast.unparse(func)[:60]}")
+
+
+def _is_record(kind: type) -> bool:
+    """A data class or model whose own methods have no name of a plain value."""
+    if not (is_dataclass(kind) or hasattr(kind, "model_fields")):
+        return False
+    made = [
+        each
+        for each in kind.__mro__
+        if top_package(each) not in ("builtins", "pydantic", "typing")
+    ]
+    return not any(name in _VALUE_METHODS for each in made for name in vars(each))
+
+
+def _handed(node: ast.Call) -> list[ast.expr]:
+    return [*node.args, *(each.value for each in node.keywords)]
+
+
+def _parsed(annotation: Any) -> ast.expr | None:
+    """The syntax of a return annotation, written out or as an object."""
+    if annotation is None:
+        return None
+    said = annotation
+    if not isinstance(said, str):
+        said = getattr(said, "__name__", "") if isinstance(said, type) else str(said)
+    try:
+        parsed: ast.Expression = ast.parse(said, mode="eval")
+        return parsed.body
+    except SyntaxError:
+        return None
 
 
 def _is_ingest(value: Any) -> bool:

@@ -4,6 +4,10 @@
 
 ### Changed
 
+- `scion-connector move` lowers no effect that a connector states, and names such a tool to a person. The proof of
+  an ingest tool accepts a call, an item write, a deletion or an attribute only on an object that the source proves
+  to be data (SCION-CONNECTOR-CONTROL-R960.13). The command runs the code of the connector with an empty
+  environment and a home of its own (SCION-CONNECTOR-BUILDER-R062.7).
 - **Breaking:** nothing that the caller writes into a call is an approval. No tool of the SDK has a `confirm`
   argument any more, and `ctx_confirm_destructive`, `guard_destructive`, `guard_dispatch` and `dispatch_async` take
   none. An approval that the gate redeemed for the call answers the question of the SDK. `confirm_this_call` asks it
