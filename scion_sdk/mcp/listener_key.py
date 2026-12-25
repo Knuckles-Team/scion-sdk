@@ -41,33 +41,38 @@ LISTENER_KEY_INVALID: Final = "LISTENER_KEY_INVALID"
 
 _FORM = re.compile(r"[A-Za-z0-9_-]{32,256}")
 _lock = threading.Lock()
+#: The digest of the key; ``_UNUSABLE`` when the variable held something else.
 _taken: list[bytes] = []
+_UNUSABLE = b""
 
 
 def _digest(key: bytes) -> bytes:
     return hashlib.sha256(key).digest()
 
 
+def _out_of_environment() -> None:
+    """Keep the digest and drop the variable, so no tool and no process started by the
+    connector gets the key. ``stdio`` needs no key, but drops it as well."""
+    with _lock:
+        key = os.environ.pop("MCP_LISTENER_KEY", None)
+        if key is not None:
+            usable = _FORM.fullmatch(key)
+            _taken[:] = [_digest(key.encode("ascii")) if usable else _UNUSABLE]
+
+
 def take_listener_key() -> bytes | None:
     """The digest of the key of this process; ``None`` when the host gave none.
-
-    The variable is read once and leaves the environment, so no tool and no process that
-    the connector starts gets it.
 
     Raises:
         NetworkExposureError: ``LISTENER_KEY_INVALID``; the text never holds the value.
     """
-    with _lock:
-        key = os.environ.get("MCP_LISTENER_KEY")
-        if key is not None:
-            if not _FORM.fullmatch(key):
-                raise NetworkExposureError(
-                    f"{LISTENER_KEY_INVALID}: {LISTENER_KEY_SETTING} needs 32 to 256 "
-                    "characters of A-Z, a-z, 0-9, _ and -"
-                )
-            _taken[:] = [_digest(key.encode("ascii"))]
-            del os.environ[LISTENER_KEY_SETTING]
-        return _taken[0] if _taken else None
+    _out_of_environment()
+    if _taken == [_UNUSABLE]:
+        raise NetworkExposureError(
+            f"{LISTENER_KEY_INVALID}: {LISTENER_KEY_SETTING} needs 32 to 256 "
+            "characters of A-Z, a-z, 0-9, _ and -"
+        )
+    return _taken[0] if _taken else None
 
 
 class _ListenerKeyMiddleware(_BoundaryMiddleware):

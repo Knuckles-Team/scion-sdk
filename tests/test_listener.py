@@ -447,7 +447,17 @@ def test_the_key_is_read_once_and_counts_for_the_whole_process(
 
 
 @key
-def test_a_server_on_stdio_ignores_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(LISTENER_KEY_SETTING, "short")
+@pytest.mark.parametrize("value", [KEY, "short"])
+def test_a_server_on_stdio_only_removes_the_key(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setattr("scion_sdk.mcp.listener_key._taken", [])
+    monkeypatch.setenv(LISTENER_KEY_SETTING, value)
     args, _, _ = create_mcp_server("demo", version="1", command_args=[])
-    assert args.transport == "stdio"
+    assert args.transport == "stdio" and LISTENER_KEY_SETTING not in os.environ
+    # A listener that the same process builds later still knows what the host gave.
+    if value == KEY:
+        assert take_listener_key() is not None
+    else:
+        with pytest.raises(NetworkExposureError, match=LISTENER_KEY_INVALID):
+            take_listener_key()

@@ -109,7 +109,8 @@ refuses the start with `LISTENER_KEY_INVALID`. There is no command line option.
   and the processes that it starts do not get it. It is never logged.
 - It changes no identity: `Authorization`, scopes, confirmation and approval work as
   without it. Host and Origin are checked first.
-- Without the variable nothing changes. `stdio` has no listener and needs none.
+- Without the variable nothing changes. `stdio` has no listener and needs no
+  key; it only removes the variable.
 - It stops other users and closed sandboxes on the machine. It does not stop a process
   of the same user, which can read the environment or the memory of the connector.
 

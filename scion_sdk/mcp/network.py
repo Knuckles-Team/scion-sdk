@@ -19,7 +19,11 @@ from scion_sdk.mcp.http_boundary import (
     _OriginPolicyMiddleware,
     _TrustedProxyPeerMiddleware,
 )
-from scion_sdk.mcp.listener_key import _ListenerKeyMiddleware, take_listener_key
+from scion_sdk.mcp.listener_key import (
+    _ListenerKeyMiddleware,
+    _out_of_environment,
+    take_listener_key,
+)
 from scion_sdk.mcp.network_inputs import (
     DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS,
     DEFAULT_KEEPALIVE_TIMEOUT_SECONDS,
@@ -270,5 +274,6 @@ def build_network_serving_config(
     """
     inputs = resolve_network_inputs(args)
     if inputs is None:
+        _out_of_environment()
         return None
     return NetworkServingConfig(**inputs, listener_key=take_listener_key())
