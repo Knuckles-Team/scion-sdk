@@ -33,7 +33,9 @@ from scion_sdk.mcp.upstreams.drift import (
 )
 from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_CIRCUIT_OPEN,
+    UPSTREAM_DRIFT_REFUSED,
     UPSTREAM_SPAWN_FAILED,
+    UPSTREAM_TOOL_REMOVED,
     UpstreamDecl,
     UpstreamStatus,
 )
@@ -113,13 +115,20 @@ class UpstreamRegistry:
         #: ``configured`` or ``not_configured`` when a declaration binds the
         #: artifact exchange (R914.13); ``None`` when none does.
         self.exchange_state: str | None = None
+        #: What each upstream with declared tools listed last, tool by tool.
+        self._live: dict[str, dict[str, str]] = {}
         for decl in declarations:
+            if decl.declared_tools is not None:
+                self._fingerprints[decl.effective_namespace] = tool_fingerprint_map(
+                    decl.declared_tools
+                )
             self._statuses[decl.effective_namespace] = UpstreamStatus(
                 name=decl.name,
                 namespace=decl.effective_namespace,
                 kind=decl.kind,
                 state=LifecycleState.UNCONFIGURED,
                 reason="not_activated" if decl.enabled else "disabled_by_operator",
+                tool_count=len(decl.declared_tools or ()),
             )
 
     @property
@@ -127,7 +136,12 @@ class UpstreamRegistry:
         return self._error_strategy
 
     def activation_for(self, decl: UpstreamDecl) -> str:
-        """The declaration's activation, or the setting's (``lazy`` to start)."""
+        """The declaration's activation, or the setting's (``lazy`` to start).
+
+        A declared list is always served: there is nothing to wait for and to reveal.
+        """
+        if decl.declared_tools is not None:
+            return "active"
         return (
             decl.activation if decl.activation is not None else self._activation_setting
         )
@@ -150,6 +164,18 @@ class UpstreamRegistry:
         report = self._drift.get(decl.effective_namespace)
         return bool(report and report.is_drifted and decl.on_drift == "refuse")
 
+    def declared_tool_refusal(self, namespace: str, tool: str) -> str | None:
+        """The code that refuses a declared tool which the upstream serves otherwise.
+
+        Its effect was stated for the declared form. The report of the drift is cut
+        at 50 names, so the decision reads the whole listing. ``None`` when the tool
+        is as declared, or before the upstream has listed anything.
+        """
+        live = self._live.get(namespace)
+        if live is None or live.get(tool) == self._fingerprints[namespace].get(tool):
+            return None
+        return UPSTREAM_DRIFT_REFUSED if tool in live else UPSTREAM_TOOL_REMOVED
+
     async def note_listed(
         self, decl: UpstreamDecl, tools: Sequence[Any], version: str | None = None
     ) -> DriftReport:
@@ -168,7 +194,11 @@ class UpstreamRegistry:
             expected_mismatch = expected is not None and fingerprint != expected
             if expected_mismatch and not report.is_drifted:
                 report = DriftReport(changed=tuple(sorted(mapping)))
-            self._fingerprints[namespace] = mapping
+            if decl.declared_tools is None:
+                self._fingerprints[namespace] = mapping
+            else:
+                # The declared list stays what every later listing is compared with.
+                self._live[namespace] = mapping
             self._drift[namespace] = report
             drifted = report.is_drifted or expected_mismatch
             current = self._statuses[namespace]

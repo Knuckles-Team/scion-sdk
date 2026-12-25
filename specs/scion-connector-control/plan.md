@@ -969,6 +969,8 @@ Risk: a hidden provider still answers list calls in the framework. The gate subc
 
 Decision, artifact exchange (R914.13): the proxy wraps each bound call in the exchange of `SCION-CENTRALIZED-CAPABILITIES-R043`. A pooled child receives its roots once, at spawn. So the exchange passes one input tree and one output tree as roots. Each call then works in its own run directory under those trees. The proxy rewrites relative path arguments into the run's output directory. The child writes there, and the exchange publishes what it finds. An absolute path passes through; the child's own roots still govern it.
 
+Decision, declared tools (R914.14): a pinned release of an upstream always serves the same tools, so its list is data of the connector. The server lists it without the upstream, which makes the list complete at the first moment and in the pack. Activation served a model that reads the whole list; a caller that searches a catalog needs the list to be complete. The running upstream is compared with the declaration tool by tool, because one changed tool should not take the others with it.
+
 ### Connector surface contracts (R916)
 
 Every connector accounts for its whole MCP surface, and its ontology records how the surface is used. The SDK owns the shared parts, so a connector writes declarations only.

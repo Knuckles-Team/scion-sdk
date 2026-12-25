@@ -5,6 +5,7 @@ its ``Connector``; :func:`attach_upstreams` validates, namespaces, pools and
 proxies them behind the connector's own server. The registry names no vendor.
 """
 
+from scion_sdk.mcp.upstreams.declared import StatesTools, declared_tools
 from scion_sdk.mcp.upstreams.loader import attach_upstreams, read_registry_settings
 from scion_sdk.mcp.upstreams.model import (
     REFUSAL_CODES,
@@ -24,11 +25,13 @@ __all__ = [
     "BridgeDecl",
     "ExchangeBinding",
     "SandboxRoots",
+    "StatesTools",
     "UpstreamDecl",
     "UpstreamDeclError",
     "UpstreamError",
     "UpstreamStatus",
     "attach_upstreams",
+    "declared_tools",
     "is_reserved_namespace",
     "read_registry_settings",
     "validate_declarations",

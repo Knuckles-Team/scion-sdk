@@ -23,9 +23,9 @@ from fastmcp.server.dependencies import get_context
 from fastmcp.server.providers.base import Provider
 from fastmcp.server.transforms.visibility import get_visibility_rules
 
+from scion_sdk.mcp.upstreams.declared import DeclaredProvider, failure_code
 from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_DRIFT_REFUSED,
-    UPSTREAM_SPAWN_FAILED,
     UpstreamDecl,
 )
 
@@ -36,12 +36,6 @@ if TYPE_CHECKING:
 __all__ = ["ActivationGate", "session_active_namespaces"]
 
 _logger = logging.getLogger(__name__)
-
-
-def _failure_code(exc: Exception) -> str:
-    """The refusal code a listing failure records: a token, never error text."""
-    code = getattr(exc, "code", None)
-    return code if isinstance(code, str) else UPSTREAM_SPAWN_FAILED
 
 
 async def session_active_namespaces() -> set[str]:
@@ -87,9 +81,12 @@ class ActivationGate(Provider):
         activation: str,
         pool: UpstreamPool | None = None,
         exchange: ExchangeRuntime | None = None,
+        declared: DeclaredProvider | None = None,
     ) -> None:
         super().__init__()
         self._exchange = exchange
+        #: The provider under ``inner`` when the connector states the tools.
+        self._declared = declared
         self._inner = inner
         self._decl = decl
         self._registry = registry
@@ -105,6 +102,9 @@ class ActivationGate(Provider):
             return False  # no session: nothing is activated, fail closed
 
     async def list_tools(self) -> Sequence[Any]:
+        if self._declared is not None:
+            # Stated by the connector; the state of the upstream is in its status.
+            return await self._inner.list_tools()
         if not await self._active():
             return []
         if self._registry.drift_refuses(self._decl):
@@ -112,7 +112,7 @@ class ActivationGate(Provider):
         try:
             tools = await self._inner.list_tools()
         except Exception as exc:
-            await self._registry.note_failure(self._decl, _failure_code(exc))
+            await self._registry.note_failure(self._decl, failure_code(exc))
             if self._registry.error_strategy == "raise":
                 raise
             _logger.warning(
@@ -180,7 +180,8 @@ class ActivationGate(Provider):
 
     async def probe(self) -> tuple[Sequence[Any], str | None]:
         """Re-list the namespace for the prober; active namespaces only."""
-        tools = await self._inner.list_tools()
+        source = self._declared
+        tools = await (source.live_tools() if source else self._inner.list_tools())
         return tools, await self._version()
 
     async def _version(self) -> str | None:

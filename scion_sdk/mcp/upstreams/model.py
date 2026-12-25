@@ -12,6 +12,7 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
+from mcp_types import Tool
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from scion_sdk.connector_lifecycle import LifecycleState
@@ -58,6 +59,10 @@ UPSTREAM_POOL_FULL = "UPSTREAM_POOL_FULL"
 UPSTREAM_SPAWN_FAILED = "UPSTREAM_SPAWN_FAILED"
 UPSTREAM_DRIFT_REFUSED = "UPSTREAM_DRIFT_REFUSED"
 UPSTREAM_ELICITATION_UNAVAILABLE = "UPSTREAM_ELICITATION_UNAVAILABLE"
+#: A call to an upstream with declared tools that still starts; it may be repeated.
+UPSTREAM_WARMING = "UPSTREAM_WARMING"
+#: A declared tool that the running upstream does not serve.
+UPSTREAM_TOOL_REMOVED = "UPSTREAM_TOOL_REMOVED"
 
 #: Every refusal code the registry can emit, one taxonomy.
 REFUSAL_CODES: frozenset[str] = frozenset(
@@ -83,6 +88,8 @@ REFUSAL_CODES: frozenset[str] = frozenset(
         UPSTREAM_SPAWN_FAILED,
         UPSTREAM_DRIFT_REFUSED,
         UPSTREAM_ELICITATION_UNAVAILABLE,
+        UPSTREAM_WARMING,
+        UPSTREAM_TOOL_REMOVED,
     }
 )
 
@@ -199,7 +206,9 @@ class UpstreamDecl(BaseModel):
 
     ``namespace`` defaults to ``name``. ``kind`` selects which transport fields
     are legal; a field that belongs to another kind refuses. References hold
-    secret *references* only.
+    secret *references* only. ``declared_tools`` is the tool list of the pinned
+    release of the upstream: it is served at once and without the upstream
+    (SCION-CONNECTOR-CONTROL-R914.14).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -221,6 +230,7 @@ class UpstreamDecl(BaseModel):
     expected_fingerprint: str | None = None
     on_drift: OnDrift = "warn"
     exchange: ExchangeBinding | None = None
+    declared_tools: tuple[Tool, ...] | None = None
 
     @property
     def effective_namespace(self) -> str:
