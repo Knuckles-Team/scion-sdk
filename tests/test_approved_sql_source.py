@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import pytest
@@ -21,7 +21,6 @@ from scion_sdk.adapters.sql_source import (
 )
 from scion_sdk.engine_capability import (
     EngineCapabilityUnavailable,
-    engine_capability_present,
 )
 
 OBSERVED = {"source_revision": "r1", "schema_digest": "s1", "snapshot_ref": "snap"}
@@ -228,9 +227,10 @@ async def test_page_provenance_and_redaction() -> None:
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R004.9")
 @pytest.mark.spec("SCION-SOURCE-INGEST-R004.12")
-async def test_engine_verifier_is_refused_while_the_pinned_engine_lacks_it() -> None:
-    if engine_capability_present("VerifySourceQueryApproval"):
-        pytest.skip("the pin serves VerifySourceQueryApproval")
+async def test_engine_verifier_is_refused_while_the_pinned_engine_lacks_it(
+    engine_without: Callable[[str], None],
+) -> None:
+    engine_without("VerifySourceQueryApproval")
     with pytest.raises(EngineCapabilityUnavailable) as caught:
         engine_verifier(object(), {})
     assert caught.value.method == "VerifySourceQueryApproval"

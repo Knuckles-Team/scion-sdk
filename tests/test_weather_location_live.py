@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 
 import pytest
 from fastmcp import FastMCP
@@ -158,8 +157,6 @@ async def exercise(url, with_quality):
 
 @pytest.mark.parametrize("with_quality", [False, True])
 def test_located_weather_refusal_and_repeat(live_ingest, with_quality):  # noqa: F811
-    if with_quality and os.environ.get("EG_TEST_SOURCE_SHAPES") != "1":
-        pytest.skip("requires the graph source datatype and shape projection candidate")
 
     def body(latitude):
         rows = [

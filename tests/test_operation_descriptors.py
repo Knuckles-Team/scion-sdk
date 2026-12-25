@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,6 @@ from fastmcp import Client, FastMCP
 import scion_sdk.mcp.descriptors as descriptors_module
 from scion_sdk.engine_capability import (
     EngineCapabilityUnavailable,
-    engine_capability_present,
 )
 from scion_sdk.manifest.resource_descriptor import RESOURCES_URI
 from scion_sdk.mcp.declaration_resource import register_live_declaration
@@ -152,11 +152,10 @@ class _EngineDouble:
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R045.12")
-async def test_engine_contract_is_refused_while_the_pin_lacks_describe_contract() -> (
-    None
-):
-    if engine_capability_present("DescribeContract"):
-        pytest.skip("the pin serves DescribeContract")
+async def test_engine_contract_is_refused_while_the_pin_lacks_describe_contract(
+    engine_without: Callable[[str], None],
+) -> None:
+    engine_without("DescribeContract")
     with pytest.raises(EngineCapabilityUnavailable) as caught:
         await fetch_engine_contract(_EngineDouble(["d"]))
     assert caught.value.method == "DescribeContract"

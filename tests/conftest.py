@@ -134,6 +134,18 @@ def _open_gate() -> Iterator[None]:
 
 
 @pytest.fixture
+def engine_without(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """Take one method away from the installed engine client, as an older one lacks it."""
+    from scion_sdk.engine_capability import ENGINE_CAPABILITIES
+
+    def remove(method: str) -> None:
+        module, attribute = ENGINE_CAPABILITIES[method]
+        monkeypatch.delattr(f"{module}.{attribute}")
+
+    return remove
+
+
+@pytest.fixture
 def sqlite_dsn(tmp_path) -> str:
     """A sqlite database with two tables joined by a foreign key."""
     import sqlite3

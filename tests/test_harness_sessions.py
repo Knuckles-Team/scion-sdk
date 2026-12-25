@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from types import SimpleNamespace
 from typing import Any
 
@@ -22,7 +22,6 @@ from scion_sdk.adapters.harness_sessions import (
 )
 from scion_sdk.engine_capability import (
     EngineCapabilityUnavailable,
-    engine_capability_present,
 )
 from scion_sdk.manifest.harness import HarnessEntry, HarnessManifest
 
@@ -244,9 +243,10 @@ async def test_adapter_calls_operation_then_index_once_per_page() -> None:
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R013.3")
-async def test_index_refuses_naming_the_method_while_the_pin_lacks_it() -> None:
-    if engine_capability_present("IndexHarnessSessionBatch"):
-        pytest.skip("the pin serves IndexHarnessSessionBatch")
+async def test_index_refuses_naming_the_method_while_the_pin_lacks_it(
+    engine_without: Callable[[str], None],
+) -> None:
+    engine_without("IndexHarnessSessionBatch")
     with pytest.raises(EngineCapabilityUnavailable) as caught:
         await EngineHarnessIndex(object()).index({"records": []})
     assert caught.value.method == "IndexHarnessSessionBatch"

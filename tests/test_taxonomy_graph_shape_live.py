@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 from contextlib import asynccontextmanager
 
 import pytest
@@ -30,11 +29,6 @@ from scion_sdk.sinks.medulla import MedullaSink
 from scion_sdk.taxonomy.graph_stream import register_taxonomy_graph_stream
 from scion_sdk.taxonomy.provider import TaxonomyProvider
 from scion_sdk.testing.http_server import ScriptedHttpServer, ScriptedResponse
-
-pytestmark = pytest.mark.skipif(
-    os.environ.get("EG_TEST_SOURCE_SHAPES") != "1",
-    reason="requires the graph source datatype and shape projection candidate",
-)
 
 
 def _response(provider_name, identifier):

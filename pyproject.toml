@@ -303,7 +303,7 @@ scion_sdk = [
 
 [dependency-groups]
 test = [
-    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp,testing,release,dataframes,builder]",
+    "scion-sdk[mcp,feeds,dataprep,integrity,graphql,a2a,requests,workspace,storage-s3,acp,testing,release,dataframes,builder,market]",
     "moto[s3]>=5.2.6",
     "uvloop>=0.23.0; sys_platform != 'win32'",
     "codespell>=2.4.1",

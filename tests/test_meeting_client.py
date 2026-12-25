@@ -7,7 +7,6 @@ import pytest
 from scion_sdk.engine_capability import (
     ENGINE_CAPABILITIES,
     EngineCapabilityUnavailable,
-    engine_capability_present,
 )
 from scion_sdk.meeting import (
     MeetingRefusal,
@@ -208,9 +207,8 @@ async def test_evidence_has_digests_only_and_matches_engine_readback(
 
 
 @pytest.mark.spec("SCION-SOURCE-INGEST-R014.2")
-async def test_pinned_engine_refuses_while_it_lacks_the_method():
-    if engine_capability_present("MeetingTranscriptRevision"):
-        pytest.skip("the pin serves MeetingTranscriptRevision")
+async def test_pinned_engine_refuses_while_it_lacks_the_method(engine_without):
+    engine_without("MeetingTranscriptRevision")
     engine = _Engine()
     with pytest.raises(EngineCapabilityUnavailable) as caught:
         await client(engine).append([seg(0)])

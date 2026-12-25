@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -11,7 +12,6 @@ import pytest
 
 from scion_sdk.engine_capability import (
     EngineCapabilityUnavailable,
-    engine_capability_present,
 )
 from scion_sdk.http.options import HttpClientOptions
 from scion_sdk.http.retry import RetryPolicy
@@ -89,7 +89,9 @@ def test_three_queries_bounds_and_truncation_refusal() -> None:
 
 @pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R053")
 @pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R053.2")
-async def test_submission_is_refused_while_the_pinned_engine_lacks_the_method() -> None:
+async def test_submission_is_refused_while_the_pinned_engine_lacks_the_method(
+    engine_without: Callable[[str], None],
+) -> None:
     sent: list[dict[str, Any]] = []
 
     async def send(batch: dict[str, Any]) -> object:
@@ -97,18 +99,13 @@ async def test_submission_is_refused_while_the_pinned_engine_lacks_the_method() 
         return None
 
     profile = build_instance_profile(_client())
-    if engine_capability_present("ProfileSubmission"):
-        pytest.skip("the pin serves ProfileSubmission")
+    engine_without("ProfileSubmission")
     with pytest.raises(EngineCapabilityUnavailable) as caught:
         await submit_instance_profile(profile, proposal_id="p1", send=send)
     assert caught.value.method == "ProfileSubmission"
     assert sent == []
 
 
-@pytest.mark.skipif(
-    not engine_capability_present("ProfileSubmission"),
-    reason="runs once the pinned engine client serves ProfileSubmission",
-)
 async def test_profile_from_loopback_endpoint_matches_the_wire_model() -> None:
     ProfileSubmission = importlib.import_module(
         "medulla.generated.source_ingestion"

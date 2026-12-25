@@ -1,6 +1,5 @@
 import asyncio
 import json
-import os
 
 import pytest
 import source_graph_helpers as graph_helpers
@@ -219,8 +218,6 @@ def _wrong_location(provider_name):
 
 @pytest.mark.parametrize("provider_name", ["gbif", "inaturalist"])
 def test_occurrence_context_source_shape_and_replay(live_ingest, provider_name):  # noqa: F811
-    if os.environ.get("EG_TEST_SOURCE_SHAPES") != "1":
-        pytest.skip("requires the graph source datatype and shape projection candidate")
     scripted = [
         ScriptedResponse(body=_body(provider_name, 1)),
         ScriptedResponse(body=_wrong_location(provider_name)),
