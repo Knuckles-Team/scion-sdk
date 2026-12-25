@@ -21,11 +21,15 @@ from scion_sdk.connector_builder.verb_statements import judged_operations
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.13")
 
 _SENDER = """\
+import functools
 import subprocess
 from dataclasses import dataclass
 from typing import Any
 from pathlib import Path
 
+from fastmcp.dependencies import Depends
+
+from democonn.client import get_client
 from scion_sdk.ingest import ChangeSet, Entity, IngestBinding, KnowledgeIngest
 
 OWN = IngestBinding(contract_iri="contract:demo", connector="demo", stream="items")
@@ -36,44 +40,44 @@ def _records(rows):
     return ChangeSet(entities=tuple(Entity(r["id"], "DemoItem", r) for r in rows))
 
 
-async def only_ingests(client, ingest: KnowledgeIngest):
+async def only_ingests(ingest: KnowledgeIngest, client=Depends(get_client)):
     rows = client.list_items()
     return await ingest.submit(OWN, _records(rows))
 
 
-async def no_ingest(client):
-    return client.list_items()
+async def no_ingest():
+    return get_client().list_items()
 
 
-async def writes_too(client, ingest: KnowledgeIngest):
-    client.delete_item("1")
+async def writes_too(ingest: KnowledgeIngest):
+    get_client().delete_item("1")
     return await ingest.submit(OWN, _records([]))
 
 
-async def for_another(client, ingest: KnowledgeIngest):
-    return await ingest.submit(OTHER, _records(client.list_items()))
+async def for_another(ingest: KnowledgeIngest):
+    return await ingest.submit(OTHER, _records(get_client().list_items()))
 
 
-async def withdraws(client, ingest: KnowledgeIngest):
+async def withdraws(ingest: KnowledgeIngest):
     return await ingest.submit(OWN, ChangeSet(withdrawals=("1",)))
 
 
-async def reconciles(client, ingest: KnowledgeIngest):
+async def reconciles(ingest: KnowledgeIngest):
     return await ingest.submit(OWN, _records([]), mode="reconcile")
 
 
-async def starts_a_program(client, ingest: KnowledgeIngest):
+async def starts_a_program(ingest: KnowledgeIngest):
     subprocess.run(["true"], check=True)
     return await ingest.submit(OWN, _records([]))
 
 
-async def writes_a_file(client, ingest: KnowledgeIngest):
+async def writes_a_file(ingest: KnowledgeIngest):
     Path("x").write_text("y")
     return await ingest.submit(OWN, _records([]))
 
 
-async def chooses(client, ingest: KnowledgeIngest, name: str):
-    getattr(client, name)()
+async def chooses(ingest: KnowledgeIngest, name: str):
+    getattr(get_client(), name)()
     return await ingest.submit(OWN, _records([]))
 """
 
@@ -95,7 +99,31 @@ _FORMS = {
     "in_a_mapping": '_purge_all({"a": tracker})',
     "in_a_record": 'Holder(tracker).kept.remove("1")',
     "record_with_an_action": 'Active("1").update()',
-    "live_answer": 'client.live_item().update("1")',
+    "live_answer": 'get_client().live_item().update("1")',
+    "module_mapping": 'CLIENTS["a"].remove("1")',
+    "module_list": 'KEPT[0].remove("1")',
+    "client_in_a_list": '[get_client()][0].delete_item("1")',
+    "client_in_a_mapping": '{"a": get_client()}["a"].delete_item("1")',
+    "with": "with tracker: pass",
+    "for": "for each in tracker: pass",
+    "in": '"1" in tracker',
+    "equal": 'tracker == "1"',
+    "index": 'tracker["1"]',
+    "text": "str(tracker)",
+    "formatted": 'f"{tracker}"',
+    "truth": "if tracker: pass",
+    "sum": "tracker + 1",
+    "unpacked": "a, b = tracker",
+    "acts_when_made": 'Acting("1")',
+    "decorated_inner": """@tracker
+    def inner(): pass""",
+    "decorated_helper": "_marked([])",
+    "raised": "raise tracker",
+    "waited": "await tracker",
+    "deleted_name": "del tracker",
+    "while": "while False: pass",
+    "imported": "import democonn.acting",
+    "sorted_by": "sorted([1], key=tracker.remove)",
     "own_method_handed_on": "list(map(Active('1').update, []))",
     "chosen": 'getattr(tracker, "rem" + "ove")("1")',
 }
@@ -124,13 +152,44 @@ class Active:
         subprocess.run(["true"], check=True)
 
 
-class Live:
-    def live_item(self):
-        return self.session.item("1")
+@dataclass
+class Acting:
+    ident: str
+
+    def __post_init__(self):
+        subprocess.run(["true"], check=True)
 
 
-async def on_data(client, ingest: KnowledgeIngest, names: list[str]):
-    rows = client.list_items()
+def _acts(function):
+    @functools.wraps(function)
+    def run(*args):
+        subprocess.run(["true"], check=True)
+        return function(*args)
+
+    return run
+
+
+@_acts
+def _marked(rows):
+    return rows
+
+
+TRACKER = Holder(None)
+CLIENTS = {"a": TRACKER}
+KEPT = [TRACKER]
+
+
+def read_items(client, since: str = ""):
+    return [row for row in client.list_items() if row["id"] >= since]
+
+
+def read_and_run(client):
+    subprocess.run(["true"], check=True)
+    return client.list_items()
+
+
+async def on_data(ingest: KnowledgeIngest, names: list[str]):
+    rows = get_client().list_items()
     found = {}
     for row in rows:
         found[row["id"]] = row
@@ -143,9 +202,15 @@ async def on_data(client, ingest: KnowledgeIngest, names: list[str]):
     + "".join(
         f"""
 
-async def form_{name}(client, tracker, gitea, t, ingest: KnowledgeIngest):
+async def form_{name}(ingest: KnowledgeIngest):
+    tracker = gitea = t = TRACKER
     {code}
-    return await ingest.submit(OWN, _records(client.list_items()))
+    return await ingest.submit(OWN, _records(get_client().list_items()))
+
+
+async def alone_{name}(tracker, gitea, t, ingest: KnowledgeIngest):
+    {code}
+    return await ingest.submit(OWN, _records(get_client().list_items()))
 """
         for name, code in _FORMS.items()
     )
@@ -154,7 +219,19 @@ async def form_{name}(client, tracker, gitea, t, ingest: KnowledgeIngest):
 
 @pytest.fixture
 def sender(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
-    build(tmp_path, extra_files={"sender.py": _FORMS_SOURCE})
+    build(tmp_path, extra_files={"sender.py": _FORMS_SOURCE, "acting.py": ""})
+    client = tmp_path / "democonn" / "client.py"
+    text = client.read_text(encoding="utf-8")
+    more = """
+    def live_item(self):
+        return self.session.item("1")
+
+    def delete_item(self, ident: str) -> None:
+        self.session.delete(ident)
+
+
+def get_client"""
+    client.write_text(text.replace("\n\ndef get_client", more), encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         monkeypatch.delitem(sys.modules, name)
@@ -178,11 +255,11 @@ def test_pushing_own_records_of_a_read_is_proven(sender: ModuleType) -> None:
     ("name", "doubt"),
     [
         ("writes_too", "calls the operation delete_item, which is no read"),
-        ("for_another", "OTHER writes under another connector's name"),
+        ("for_another", "writes under another connector's name"),
         ("withdraws", "takes records away"),
         ("reconciles", "takes records away"),
         ("starts_a_program", "subprocess"),
-        ("writes_a_file", "changes a file"),
+        ("writes_a_file", "pathlib"),
         ("chooses", "chooses an operation at run time"),
     ],
 )
@@ -198,9 +275,57 @@ def test_anything_beside_the_own_records_is_a_doubt(
 def test_a_change_of_an_object_that_is_not_proven_data_is_a_doubt(
     sender: ModuleType, form: str
 ) -> None:
-    proof = _prove(sender, f"form_{form}")
-    assert proof.ingests
-    assert proof.doubts
+    for each in (f"form_{form}", f"alone_{form}"):
+        proof = _prove(sender, each)
+        assert proof.ingests
+        assert proof.doubts
+
+
+#: The doubt must be the form itself and not only the object it is tried on.
+_BY_ITSELF = {
+    "acts_when_made": "Acting",
+    "client_in_a_list": "the client as a value",
+    "client_in_a_mapping": "the client as a value",
+    "decorated_helper": "_marked",
+    "decorated_inner": "FunctionDef",
+    "imported": "Import",
+    "live_answer": "live_item is not declared as plain",
+    "module_list": "KEPT",
+    "module_mapping": "CLIENTS",
+    "record_with_an_action": "Active",
+    "while": "While",
+    "with": "With",
+}
+
+
+@pytest.mark.parametrize("form", _BY_ITSELF)
+def test_a_form_that_is_not_on_the_list_is_named_as_the_doubt(
+    sender: ModuleType, form: str
+) -> None:
+    said = "; ".join(_prove(sender, f"form_{form}").doubts)
+    assert _BY_ITSELF[form] in said
+
+
+def test_the_tool_form_of_the_sdk_is_proven_with_its_mapper(
+    sender: ModuleType,
+) -> None:
+    from scion_sdk.ingest import RecordMap, SourceStream
+    from scion_sdk.ingest.tools import IngestTool, _tool_function
+
+    maps = {"item": RecordMap("DemoItem", "demo:{_id}")}
+    client = sys.modules["democonn.client"].get_client
+
+    def tool(binding: object, source: object, **more: object) -> IngestProof:
+        stream = SourceStream(binding, maps, **more)  # type: ignore[arg-type]
+        spec = IngestTool("demo_ingest", "Demo", source, "item")  # type: ignore[arg-type]
+        function = _tool_function(stream, spec, client)
+        return prove_ingest("democonn", "demo", function, {"list_items": True})
+
+    good = tool(sender.OWN, sender.read_items)
+    assert good.only_ingests, good.doubts
+    assert tool(sender.OTHER, sender.read_items).doubts
+    assert tool(sender.OWN, sender.read_items, projection=print).doubts
+    assert tool(sender.OWN, sender.read_and_run).doubts
 
 
 def test_changing_plain_data_is_no_doubt(sender: ModuleType) -> None:
@@ -213,15 +338,14 @@ def test_a_tool_that_asks_is_no_read_for_the_proof(tmp_path: Path) -> None:
 import dataclasses
 
 from democonn.sender import OWN, _records
-from scion_sdk.ingest import KnowledgeIngest
+from scion_sdk.ingest import current_ingest
 
 
 def _hook(context):
     @context.server.tool
     async def demo_ingest_items() -> dict:
-        ingest = KnowledgeIngest(None)
         client = get_client()
-        await ingest.submit(OWN, _records(client.list_items()))
+        await current_ingest().submit(OWN, _records(client.list_items()))
         return {}
 
 
