@@ -118,8 +118,11 @@ def _declared_by_call(fn: Any) -> ByCall | None:
 
 async def _class_of_call(
     classify: ByCall, arguments: Mapping[str, Any] | None
-) -> tuple[DispatchEffect, str, Any]:
-    """The class of this call, why it is what it is, and what it was judged by."""
+) -> tuple[DispatchEffect, str, Any, bool]:
+    """The class of this call, why, what it was judged by, and whether it moves money.
+
+    A call whose class is unknown counts as one that does.
+    """
     try:
         answer = classify(dict(arguments or {}))
         if inspect.isawaitable(answer):
@@ -127,20 +130,21 @@ async def _class_of_call(
         if not isinstance(answer, CallClass) or not isinstance(
             answer.effect, DispatchEffect
         ):
-            return DispatchEffect.DESTRUCTIVE, "unknown", None
+            return DispatchEffect.DESTRUCTIVE, "unknown", None, True
         consequences = tuple(answer.consequences)
         named = set(consequences)
         if len(named) != len(consequences) or not named <= CONSEQUENCE_VALUES:
-            return DispatchEffect.DESTRUCTIVE, "unknown", answer.state
+            return DispatchEffect.DESTRUCTIVE, "unknown", answer.state, True
     except Exception as error:
         # The kind only: the text can hold an argument of the call.
         _logger.warning(
             "effect_by_call failed (%s); the call is destructive", type(error).__name__
         )
-        return DispatchEffect.DESTRUCTIVE, "error", None
+        return DispatchEffect.DESTRUCTIVE, "error", None, True
     if consequences:
-        return DispatchEffect.DESTRUCTIVE, "consequence", answer.state
-    return answer.effect, "declared", answer.state
+        moves_money = "money" in named
+        return DispatchEffect.DESTRUCTIVE, "consequence", answer.state, moves_money
+    return answer.effect, "declared", answer.state, False
 
 
 def table_classifier(

@@ -44,6 +44,11 @@ from scion_sdk.mcp.content import (
     register_connector_content,
     seed_failure,
 )
+from scion_sdk.mcp.declared_effects import (
+    DeclareToolEffects,
+    calling_package,
+    check_money_tools,
+)
 from scion_sdk.mcp.exposure import NetworkExposureError
 from scion_sdk.mcp.middleware import build_middleware
 from scion_sdk.mcp.network import NetworkServingConfig, build_network_serving_config
@@ -118,6 +123,7 @@ def _finishing_start(
 
     @asynccontextmanager
     async def lifespan(server: Any) -> AsyncIterator[None]:
+        check_money_tools(server)
         finish_seed(server)
         if inner is None:
             yield
@@ -243,8 +249,6 @@ def create_mcp_server(
         register_enterprise_tools(mcp, enterprise_dispatcher)
     if content is not None:
         register_connector_content(mcp, content)
-    from scion_sdk.mcp.declared_effects import DeclareToolEffects, calling_package
-
     package = content.package_root.name if content is not None else calling_package()
     if content is None and package:
         _require_content(package)

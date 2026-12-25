@@ -169,6 +169,22 @@ def test_inline_tools_are_added_through_fastmcp(democonn, monkeypatch) -> None:
     assert any("list_items" in t for t in tools)
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R986.4")
+def test_a_connector_with_a_money_tool_that_asks_nobody_does_not_start(
+    democonn, monkeypatch
+) -> None:
+    """The start and the conformance kit refuse it with the name of the tool."""
+    from scion_sdk.connector import resolve_connector
+    from scion_sdk.testing.conformance import check_startup
+
+    pay = tool(name="demo_pay", meta={"scion/consequences": ["money"]})(inline_plain)
+    connector = Connector(inline_tools=(pay,))
+    with pytest.raises(ValueError, match="MONEY_WITHOUT_APPROVAL: demo_pay"):
+        _server(monkeypatch, connector)
+    with pytest.raises(ValueError, match="MONEY_WITHOUT_APPROVAL: demo_pay"):
+        check_startup(resolve_connector("democonn"))
+
+
 # --- routes and readiness -------------------------------------------------------------------------
 async def _version(_request: Request) -> Response:
     return PlainTextResponse("v")

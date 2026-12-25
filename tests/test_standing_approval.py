@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from approval_support import issue, verifier_installed
 from fastmcp import Client, Context, FastMCP
+from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 
@@ -24,6 +25,9 @@ from scion_sdk.mcp.approval_voucher import (
 )
 from scion_sdk.mcp.call_context import APPROVAL_META_KEY, ToolContextMiddleware
 from scion_sdk.mcp.confirmation import ctx_confirm_destructive
+from scion_sdk.mcp.declared_effects import DeclareToolEffects, check_money_tools
+from scion_sdk.mcp.dispatch_effect import CallClass, DispatchEffect, effect_by_call
+from scion_sdk.mcp.server import _finishing_start
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R986.4")
 
@@ -61,6 +65,23 @@ def _server() -> FastMCP[Any]:
     serve("post", **{"scion/consequences": ["outsiders"]})
     serve("pay", **{"scion/consequences": ["delete", "money"]})
     serve("unclear", **{"scion/consequences": [{"money": {"unless": "x"}}]})
+
+    def classify(arguments: Any) -> Any:
+        answers = {
+            "pay": CallClass(DispatchEffect.READ, ("money",)),
+            "mail": CallClass(DispatchEffect.READ, ("outsiders",)),
+            "odd": CallClass(DispatchEffect.READ, ("teleport",)),
+        }
+        return answers[arguments["command"]]
+
+    @server.tool(
+        annotations=ToolAnnotations(destructiveHint=True),
+        meta={"scion/consequences": ["outsiders"]},
+    )
+    @effect_by_call(classify)
+    def command(command: str) -> str:
+        done_tools.append(command)
+        return command
 
     @server.tool(annotations=ToolAnnotations(destructiveHint=True))
     async def job(tool: str, ctx: Context) -> str:
@@ -179,6 +200,53 @@ async def test_a_tool_that_declares_money_never_runs_on_a_standing_approval(
 async def test_a_tool_with_other_consequences_runs(approve: Any) -> None:
     await _call("post", approve("post", {}, **STANDING))
     assert done_tools == ["post"]
+
+
+@pytest.mark.parametrize("named", ["pay", "odd", "fails"])
+async def test_a_call_that_its_own_class_says_moves_money_needs_a_person(
+    approve: Any, named: str
+) -> None:
+    """The list of the tool does not name money; the class of this call does, or is unclear."""
+    call = {"command": named}
+    refused = await _call("command", approve("command", call, **STANDING), **call)
+    assert refused == "approval_standing_moves_money"
+    await _call("command", approve("command", call, **IN_PERSON), **call)
+    assert done_tools == [named]
+
+
+async def test_a_call_with_another_consequence_runs(approve: Any) -> None:
+    call = {"command": "mail"}
+    await _call("command", approve("command", call, **STANDING), **call)
+    assert done_tools == ["mail"]
+
+
+@pytest.mark.parametrize("marks", [None, {"readOnlyHint": True}, {}])
+async def test_a_tool_that_moves_money_and_asks_nobody_is_refused(marks: Any) -> None:
+    """At the start, in the list and at the call, also inside another tool."""
+    server = _server()
+
+    def give() -> str:
+        done_tools.append("give")
+        return "give"
+
+    server.tool(
+        give,
+        annotations=None if marks is None else ToolAnnotations(**marks),
+        meta={"scion/consequences": ["money"]},
+    )
+    server.add_transform(DeclareToolEffects({}))
+    with pytest.raises(ValueError, match="MONEY_WITHOUT_APPROVAL: give"):
+        check_money_tools(server)
+    with pytest.raises(ValueError, match="MONEY_WITHOUT_APPROVAL: give"):
+        async with _finishing_start(None)(server):
+            pytest.fail("the server has started")
+    async with Client(server) as client:
+        with pytest.raises(MCPError):
+            await client.list_tools()
+        for tool, call in (("give", {}), ("job", {"tool": "give"})):
+            with pytest.raises((MCPError, ToolError)):
+                await client.call_tool(tool, call, meta=_proof(tool, call, **IN_PERSON))
+    assert done_tools == []
 
 
 async def _run_inside(

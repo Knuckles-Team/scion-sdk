@@ -637,7 +637,8 @@ class _Judgement(NamedTuple):
     because: str = ""
     #: What its class function judged the call by.
     state: Any = None
-    #: By its own declaration; true as well when that cannot be read.
+    #: By the declaration of the tool or the class of this call; true as well when
+    #: one of them cannot be read.
     moves_money: bool = False
 
 
@@ -681,11 +682,13 @@ async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
     annotations = getattr(tool, "annotations", None)
     destructive = bool(getattr(annotations, "destructive_hint", False))
     read_only = bool(getattr(annotations, "read_only_hint", False))
-    because, state = "", None
+    because, state, moves_money = "", None, False
     classify = _declared_by_call(getattr(tool, "fn", None))
     if classify is not None:
         _require_flaggable(tool)
-        effect, because, state = await _class_of_call(classify, message.arguments)
+        effect, because, state, moves_money = await _class_of_call(
+            classify, message.arguments
+        )
         destructive = effect is DispatchEffect.DESTRUCTIVE
         read_only = effect is DispatchEffect.READ
     previews = _previews(tool, message.arguments or {})
@@ -703,7 +706,7 @@ async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
         ),
         because,
         state,
-        _may_move_money(getattr(tool, "meta", None) or {}),
+        moves_money or _may_move_money(getattr(tool, "meta", None) or {}),
     )
 
 

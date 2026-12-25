@@ -25,6 +25,7 @@ __all__ = [
     "EFFECT_VALUES",
     "DeclareToolEffects",
     "calling_package",
+    "check_money_tools",
     "declared_consequences",
     "declared_effects",
     "without_a_false_read",
@@ -177,7 +178,23 @@ class DeclareToolEffects(Transform):
         return self._table
 
     def _mark(self, tool: Any) -> Any:
-        return None if tool is None else without_a_false_read(self._declared(tool))
+        if tool is None:
+            return None
+        return self._require_asks_for_money(without_a_false_read(self._declared(tool)))
+
+    def _require_asks_for_money(self, tool: Any) -> Any:
+        """``tool``; refused when it declares money and its calls ask nobody.
+
+        Raises:
+            ValueError: ``MONEY_WITHOUT_APPROVAL``, the tool is not destructive.
+        """
+        asks = getattr(tool.annotations, "destructive_hint", None) is True
+        if not asks and _may_move_money(tool.meta or {}):
+            raise ValueError(
+                f"MONEY_WITHOUT_APPROVAL: {tool.name} declares that it moves money, "
+                "or its consequences cannot be read; declare its effect destructive"
+            )
+        return tool
 
     def _declared(self, tool: Any) -> Any:
         if (named := self._consequences.get(tool.name)) is not None:
@@ -205,3 +222,17 @@ class DeclareToolEffects(Transform):
 
     async def get_tool(self, name: str, call_next: Any, *, version: Any = None) -> Any:
         return self._mark(await call_next(name, version=version))
+
+
+def check_money_tools(mcp: Any) -> None:
+    """Refuse the start of a server with a tool that moves money and asks nobody.
+
+    Raises:
+        ValueError: ``MONEY_WITHOUT_APPROVAL``, with the name of the tool.
+    """
+    from scion_sdk.mcp.tool_surface import registered_tools
+
+    for marks in mcp.transforms:
+        if isinstance(marks, DeclareToolEffects):
+            for tool in registered_tools(mcp).values():
+                marks._mark(tool)

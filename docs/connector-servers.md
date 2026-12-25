@@ -180,9 +180,17 @@ named as always.
   table `CONSEQUENCES` of its `connector_contracts` module. The refusal also holds when
   another tool calls it. **A tool without an entry in that table is not recognised here.**
   Then only the rule of the host protects it, so state the consequences of every tool that
-  pays, transfers or orders.
+  pays, transfers or orders. When the class of a tool depends on the call
+  (`effect_by_call`), `money` counts there too, and so does a class that is unknown.
+- A tool that declares `money` must also be declared destructive. Otherwise nobody would be
+  asked, so the server refuses to start with `MONEY_WITHOUT_APPROVAL` and the name of the
+  tool. A tool that is registered later is refused in the list and at the call.
 - `CONNECTOR_APPROVAL_ACCEPT_STANDING=false` refuses every standing approval of the
   connector with `approval_standing_not_accepted`. Any value that is no plain yes does so.
+  Empty means unset, as for every setting, and unset accepts them.
+- **The issuer decides who may approve like that.** The connector does not check that the
+  tenant has one person only, nor which clients may use such an approval: it accepts one
+  for the call of a service or of a delegate too.
 - An issuer consumes an approval before it answers, so a refused one is used up.
 - The receipt of the call, in the answer and in the log, says under `approval_basis` what
   the approval rests on: `another_person`, `sole_approver_in_person` or

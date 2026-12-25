@@ -121,7 +121,8 @@
 - An issuer or a host can say that a call has a standing approval: `ApprovalVerdict.standing_approval`, nobody
   looked at this call and a person approved such calls beforehand. It lets the caller's own approval pass, as
   `sole_approver_in_person` does; both together are refused `approval_contradictory`. A tool that declares the
-  consequence `money` refuses it (`approval_standing_moves_money`), and an operator turns it off with
+  consequence `money` refuses it (`approval_standing_moves_money`), and must be destructive: otherwise the server
+  does not start (`MONEY_WITHOUT_APPROVAL`). An operator turns it off with
   `CONNECTOR_APPROVAL_ACCEPT_STANDING=false`. The receipt names what an approval rests on (`approval_basis`)
   (SCION-CONNECTOR-CONTROL-R986.4).
 - A released connector brings its finished pack along, so a host builds nothing when it takes the connector in.
