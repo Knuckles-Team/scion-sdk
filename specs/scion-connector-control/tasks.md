@@ -308,8 +308,9 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T295 [US1] SCION-CONNECTOR-CONTROL-R914.11 Behavior: schema-fingerprint drift is detected and reported.
 - [x] T296 [US1] SCION-CONNECTOR-CONTROL-R914.12 Behavior: certification treats upstream tools as declared and unpinned.
 - [ ] T297 [US1] SCION-CONNECTOR-CONTROL-R914.13 Behavior: a declared upstream runs its calls through the artifact exchange.
-- [x] T298 [US1] SCION-CONNECTOR-CONTROL-R915 Behavior: a connector serves each of its lists in byte- and count-bounded pages.
 - [x] T532 [US1] SCION-CONNECTOR-CONTROL-R914.14 Behavior: a connector declares the tools of an upstream, and the server lists them from its first moment.
+- [x] T535 [US1] SCION-CONNECTOR-CONTROL-R914.15 Refusal: a call that was sent and has no answer says that it may have run.
+- [x] T298 [US1] SCION-CONNECTOR-CONTROL-R915 Behavior: a connector serves each of its lists in byte- and count-bounded pages.
 - [x] T299 [US1] SCION-CONNECTOR-CONTROL-R916 Connector surface contracts and self-check (rollup).
 - [x] T300 [US1] SCION-CONNECTOR-CONTROL-R916.1 Vocabulary: surface-contract classes extend core classes.
 - [x] T301 [US1] SCION-CONNECTOR-CONTROL-R916.2 Builders: declarations load and render as Turtle individuals.
@@ -641,7 +642,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T440 [US1] SCION-CONNECTOR-CONTROL-R961.9 The connector pack states as facts which agent uses a tool and which one acts.
 - [x] T533 [US1] SCION-CONNECTOR-CONTROL-R961.10 The published use cases name agents and tools that the packs hold.
 - [ ] T534 [US1] SCION-CONNECTOR-CONTROL-R961.11 An agent gets a resource with the tool that reads it.
-- [x] T535 [US1] SCION-CONNECTOR-CONTROL-R961.12 The skill about changing a connector belongs to the developer agent of the host.
+- [x] T536 [US1] SCION-CONNECTOR-CONTROL-R961.12 The skill about changing a connector belongs to the developer agent of the host.
 - [ ] T409 [US1] SCION-CONNECTOR-CONTROL-R963 A connector is its descriptions and one declaration: prove the child rows.
 - [ ] T427 [US1] SCION-CONNECTOR-CONTROL-R963.1 Load the one declaration file with a closed schema and line numbers; bind `tests/connector_runtime/test_declaration_file.py::test_every_fault_names_its_line_and_key` (planned).
 - [ ] T428 [US1] SCION-CONNECTOR-CONTROL-R963.2 Declare named systems with their own description, address, sign-in and limits; bind `tests/connector_runtime/test_systems.py::test_one_and_two_systems_use_one_shape` (planned).

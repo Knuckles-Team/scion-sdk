@@ -15,6 +15,8 @@
   call waits for it at most `SCION_UPSTREAMS_WARMUP_WAIT_S` seconds (20). A tool that the running upstream no
   longer serves as declared is refused before it is sent. When every enabled upstream has a list, only
   `registry_status` is served of the registry tools (SCION-CONNECTOR-CONTROL-R914.14).
+- A call that was sent to an upstream and got no answer in time refuses with `INDETERMINATE` and says that it may
+  have run (SCION-CONNECTOR-CONTROL-R914.15).
 - The seed of a server is an explicit state machine (`none`, `deferred`, `served`, `failed`); an event that
   a state does not know is refused with `SEED_TRANSITION_ILLEGAL` (SCION-CONNECTOR-CONTROL-R999.11). A
   `Readiness` holds one lifecycle state, and `ready` follows from it: read `state` in place of

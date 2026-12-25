@@ -23,10 +23,20 @@ from fastmcp.server.context import Context
 from fastmcp.server.dependencies import get_context
 from fastmcp.server.providers.proxy import ClientFactoryT, ProxyTool
 from fastmcp.tools.base import ToolResult
-from mcp_types import ElicitRequestFormParams, ElicitRequestURLParams
+from mcp.shared.exceptions import MCPError
+from mcp_types import (
+    CONNECTION_CLOSED,
+    REQUEST_TIMEOUT,
+    ElicitRequestFormParams,
+    ElicitRequestURLParams,
+)
 
 from scion_sdk.mcp.confirmation import elicitation_unavailable
-from scion_sdk.mcp.upstreams.model import UPSTREAM_ELICITATION_UNAVAILABLE
+from scion_sdk.mcp.upstreams.model import (
+    INDETERMINATE,
+    UPSTREAM_ELICITATION_UNAVAILABLE,
+    UpstreamError,
+)
 
 __all__ = ["ELICITATION_META_KEY", "ForwardingProxyTool", "make_elicitation_forwarder"]
 
@@ -87,7 +97,8 @@ class ForwardingProxyTool(ProxyTool):
     """A proxy tool that tags its result when the client cannot elicit.
 
     The upstream's own refusal comes back unchanged; only the
-    :data:`ELICITATION_META_KEY` metadata is added, never a different error.
+    :data:`ELICITATION_META_KEY` metadata is added, never a different error. A call
+    without an answer is ``INDETERMINATE``, never the answer of one that was not sent.
     """
 
     def __init__(self, client_factory: ClientFactoryT, **kwargs: Any) -> None:
@@ -115,7 +126,17 @@ class ForwardingProxyTool(ProxyTool):
                 context = get_context()
             except RuntimeError:
                 context = None
-        result = await super().run(arguments, context)
+        try:
+            result = await super().run(arguments, context)
+        except MCPError as exc:
+            # Only a request that was sent ends so; a failed start is another error.
+            if exc.error.code not in (REQUEST_TIMEOUT, CONNECTION_CLOSED):
+                raise
+            raise UpstreamError(
+                INDETERMINATE,
+                f"{self.name} was sent and gave no answer, so it may have run; look "
+                "at the result first, and repeat it only if it changes nothing",
+            ) from exc
         if isinstance(context, Context) and elicitation_unavailable(context):
             result.meta = {**(result.meta or {}), ELICITATION_META_KEY: "unavailable"}
         return result
