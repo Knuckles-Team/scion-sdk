@@ -10,9 +10,13 @@ import pytest
 from fastmcp import Client, FastMCP
 from mcp.types import ToolAnnotations
 
-from scion_sdk.mcp._method_introspect import NOT_STATED, operation_words
+from scion_sdk.mcp._method_introspect import operation_words
 from scion_sdk.mcp.declared_effects import DeclareToolEffects
-from scion_sdk.mcp.method_tools import misstated_tools, register_method_tools
+from scion_sdk.mcp.method_tools import (
+    EFFECT_NOT_STATED,
+    misstated_tools,
+    register_method_tools,
+)
 from scion_sdk.mcp.plain_writes import (
     WRITE_CODES,
     WRITE_DOUBTED,
@@ -461,7 +465,7 @@ async def test_a_hint_alone_states_no_effect(shop: ModuleType) -> None:
     written = ToolAnnotations(read_only_hint=False, destructive_hint=False)
     tool = await _hand_written(shop, "shop_look", annotations=written)
     found = judged_effect(tool, package="plainshop")
-    assert found[:2] == (None, NOT_STATED)
+    assert found[:2] == (None, EFFECT_NOT_STATED)
     vars(shop)["EFFECTS"] = {"shop_look": "read"}
     tool = await _hand_written(shop, "shop_look", annotations=hint)
     assert judged_effect(tool, package="plainshop") == JudgedEffect("read")

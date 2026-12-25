@@ -114,7 +114,7 @@ def build_server(
     from scion_sdk.mcp.declared_effects import check_money_tools
 
     check_money_tools(mcp)
-    from scion_sdk.testing.self_approval import check_self_approvals
+    from scion_sdk.mcp.self_approval import check_self_approvals
 
     check_self_approvals(mcp)
     # Everything is registered: late tools count, and so does every failure.

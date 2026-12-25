@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-from scion_sdk.testing import self_approval
+from scion_sdk.mcp import self_approval
 from scion_sdk.tool_labels import needs_approval, stated_effect
 
 from . import move_edits, verb_statements, verb_tables

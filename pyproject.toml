@@ -814,6 +814,7 @@ packages = ["scion_sdk"]
 name = "foundation"
 units = [
     "access_notice",
+    "approved_call",
     "config",
     "config_git",
     "config_mounts",
@@ -830,6 +831,7 @@ units = [
     "exposure",
     "extras",
     "file_lock",
+    "graphql_call",
     "host",
     "identifiers",
     "identity",

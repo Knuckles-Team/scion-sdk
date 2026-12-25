@@ -138,7 +138,10 @@ def build_served_connector(
     pkg_root = tmp_path / "pkg"
     pkg_root.mkdir(exist_ok=True)
     # A foreign tool needs an approval unless the connector's own table lowers it.
-    effects = 'EFFECTS = {"alpha_echo": "read", "alpha_copy": "write"}\n'
+    effects = (
+        'EFFECTS = {"alpha_echo": "read", "alpha_copy": "write"}\n'
+        'PLAIN_WRITES = {"alpha_copy": "it adds a file and overwrites none"}\n'
+    )
     build(pkg_root, init=init, sources=None, contracts=CONTRACTS + effects)
     monkeypatch.syspath_prepend(str(pkg_root))
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:

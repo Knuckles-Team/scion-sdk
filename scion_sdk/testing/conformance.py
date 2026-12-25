@@ -215,7 +215,7 @@ def check_dispatch_reach(resolved: ResolvedConnector) -> None:
 
 def check_self_approval(resolved: ResolvedConnector) -> None:
     """No tool lets its caller answer the question that belongs to a person."""
-    from scion_sdk.testing.self_approval import self_approvals
+    from scion_sdk.mcp.self_approval import self_approvals
 
     mcp = _server(resolved, "--transport", "stdio")
     found = self_approvals(asyncio.run(mcp.list_tools(run_middleware=False)))

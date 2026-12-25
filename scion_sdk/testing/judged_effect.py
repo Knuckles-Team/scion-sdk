@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from typing import Any, NamedTuple
 
-from scion_sdk.mcp._method_introspect import NOT_STATED, OPERATION_TAG
+from scion_sdk.mcp.method_tools import EFFECT_NOT_STATED, OPERATION_TAG
 from scion_sdk.mcp.plain_writes import plain_writes, settled_write
 from scion_sdk.tool_labels import stated_effect
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
@@ -41,12 +41,12 @@ def judged_effect(
     meta: Mapping[str, Any] = tool.meta or {}
     effect = stated_effect(tool)
     if effect is None:
-        code = meta.get("effect_unresolved_reason") or NOT_STATED
+        code = meta.get("effect_unresolved_reason") or EFFECT_NOT_STATED
         return JudgedEffect(None, str(code), str(meta.get("scion/effectDoubt") or ""))
     if effect != "destructive" and meta.get("effect") != effect:
         if effect == "read":
             return JudgedEffect(effect, READ_UNPROVEN)
-        return JudgedEffect(None, NOT_STATED, "only a hint says that it writes")
+        return JudgedEffect(None, EFFECT_NOT_STATED, "only a hint says that it writes")
     weighed = OPERATION_TAG in (tool.tags or ()) or UPSTREAM_META_KEY in meta
     if effect != "write" or weighed or not sends:
         return JudgedEffect(effect)

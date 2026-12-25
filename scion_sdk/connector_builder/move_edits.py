@@ -16,7 +16,7 @@ from typing import Any
 
 from scion_sdk.connector_builder.toml_entries import without_entries
 from scion_sdk.links import HAS_LINK_KEY, LINK_CONTRACTS
-from scion_sdk.testing.self_approval import _ANSWERS
+from scion_sdk.mcp.self_approval import _ANSWERS
 
 __all__ = [
     "accept_version",

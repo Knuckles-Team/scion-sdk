@@ -89,6 +89,7 @@ from scion_sdk.mcp.secret_redaction import VENDOR_OUTPUT_META_KEY
 
 __all__ = [
     "APPROVAL_FLAG_MISSING",
+    "EFFECT_NOT_STATED",
     "GATED_TAG",
     "GRANULAR_TAG",
     "OPERATION_TAG",
@@ -109,6 +110,8 @@ logger = logging.getLogger(__name__)
 
 #: ``EFFECTS`` states less than the verb the operation states or lets a caller choose.
 DECLARED_BELOW_VERB = "EFFECT_DECLARED_BELOW_VERB"
+#: Nobody states the effect of the tool.
+EFFECT_NOT_STATED = NOT_STATED
 #: A merge method without ``owner_approval_required``; its tool needs the approval.
 APPROVAL_FLAG_MISSING = "TOOL_APPROVAL_FLAG_MISSING"
 #: The reasons a release is refused for: a statement of the connector is wrong.

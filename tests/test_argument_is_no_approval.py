@@ -26,14 +26,14 @@ from scion_sdk.mcp.destructive import (
     guard_destructive,
 )
 from scion_sdk.mcp.method_tools import register_method_tools
-from scion_sdk.testing.approval import installed_approval_verifier, issue_approval
-from scion_sdk.testing.money_tools import MONEY_NOT_DECLARED, undeclared_payments
-from scion_sdk.testing.self_approval import (
+from scion_sdk.mcp.self_approval import (
     APPROVER_NAMED_BY_CALLER,
     SELF_CONFIRMED,
     check_self_approvals,
     self_approvals,
 )
+from scion_sdk.testing.approval import installed_approval_verifier, issue_approval
+from scion_sdk.testing.money_tools import MONEY_NOT_DECLARED, undeclared_payments
 from scion_sdk.tool_labels import declares_destructive, needs_approval, stated_effect
 from tests.test_effect_by_call import ALICE
 from tests.test_tool_context_served import _As
