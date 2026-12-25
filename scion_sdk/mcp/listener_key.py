@@ -76,7 +76,11 @@ def take_listener_key() -> bytes | None:
 
 
 class _ListenerKeyMiddleware(_BoundaryMiddleware):
-    """Holds the digest only: a printed middleware or a traceback shows no key."""
+    """Holds the digest only: a printed middleware or a traceback shows no key.
+
+    The header ends here. A tool sees every header of its request, and a proxy sends
+    them on to its upstream.
+    """
 
     def __init__(self, app: Any, digest: bytes) -> None:
         name = LISTENER_KEY_HEADER.lower().encode("ascii")
@@ -87,3 +91,11 @@ class _ListenerKeyMiddleware(_BoundaryMiddleware):
             return hmac.compare_digest(_digest(sent), digest) or _is_health(scope)
 
         super().__init__(app, admits, status=401, reason=LISTENER_KEY_REFUSED)
+        self._name = name
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if self._admits(scope) and "headers" in scope:
+            kept = [pair for pair in scope["headers"] if pair[0].lower() != self._name]
+            await self.app({**scope, "headers": kept}, receive, send)
+            return
+        await super().__call__(scope, receive, send)

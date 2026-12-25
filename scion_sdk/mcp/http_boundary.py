@@ -17,6 +17,8 @@ from scion_sdk.mcp.network_validation import (
 )
 
 _MAX_HEADER_VALUE_BYTES = 16_384
+#: The one path without the checks of Host, peer and listener key.
+_HEALTH_PATH = "/health"
 
 
 def _header_values(scope: Mapping[str, Any], name: bytes) -> list[bytes]:
@@ -54,8 +56,15 @@ def _peer_admitted(networks: tuple[Any, ...], scope: Any) -> bool:
 
 
 def _is_health(scope: Any) -> bool:
-    """A probe of ``/health``: it comes by address, and learns only that we are alive."""
-    return bool(scope.get("type") == "http" and scope.get("path") == "/health")
+    """A probe of ``/health``: it comes by address, and learns only that we are alive.
+
+    :class:`~scion_sdk.mcp.bounded_server.BoundedServer` lets nothing else answer there.
+    """
+    return (
+        scope.get("type") == "http"
+        and scope.get("path") == _HEALTH_PATH
+        and scope.get("method") in {"GET", "HEAD"}
+    )
 
 
 class _BoundaryMiddleware:

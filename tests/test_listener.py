@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 import pytest
 import uvicorn
+from fastmcp import FastMCP
 
 from scion_sdk.fixtures.fleet import profile_roles
 from scion_sdk.mcp.bounded_server import BoundedServer
@@ -48,6 +49,22 @@ def seen() -> str:
     return f"{'MCP_LISTENER_KEY' in os.environ} {child.stdout.strip()}"
 mcp.run(transport=args.transport, host=args.host, port=args.port)
 """
+SEES = """
+from fastmcp.server.dependencies import get_http_headers, get_http_request
+@mcp.tool
+def headers() -> str:
+    "Every header that the request of this call shows to a tool."
+    return repr((get_http_headers(include_all=True), get_http_request().headers))
+mcp.run("""
+#: The ways of a connector to listen without ``run``.
+APPS = {
+    "app": "import uvicorn; uvicorn.run(mcp.http_app(), port=args.port)",
+    "mounted": (
+        "import uvicorn; from starlette.applications import Starlette; "
+        "from starlette.routing import Mount; app = mcp.http_app(); "
+        "uvicorn.run(Starlette(routes=[Mount('/in', app)]), port=args.port)"
+    ),
+}
 HELLO = {
     "jsonrpc": "2.0",
     "id": 1,
@@ -89,11 +106,13 @@ def _free_port() -> int:
 def start(tmp_path: Path) -> Iterator[Start]:
     running: list[subprocess.Popen[bytes]] = []
 
-    def started(*options: str, fleet: str = "", **env: str) -> Listener:
+    def started(
+        *options: str, fleet: str = "", server: str = SERVER, **env: str
+    ) -> Listener:
         port = _free_port()
         listener = Listener(port, tmp_path / f"{port}.log")
         network = ["--transport", "streamable-http", "--host", "127.0.0.1"]
-        command = ["-c", SERVER, *network, "--auth-type", "none"]
+        command = ["-c", server, *network, "--auth-type", "none"]
         if fleet:
             command = ["-m", "scion_sdk.fixtures.fleet", "serve", fleet]
         base = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
@@ -154,6 +173,23 @@ def test_a_probe_by_address_learns_only_that_the_server_is_alive(start: Start) -
     assert (probe.status_code, probe.json()) == (200, {"status": "ok"})
     for path in ("/health/ready", "/health/", "/ready", "/mcp"):
         assert listener.post(path=path, host="10.1.2.3:8000").status_code == 400, path
+
+
+@pytest.mark.parametrize("path", ["/health", "/health/", "/{any}", "/{any:path}"])
+def test_the_mcp_endpoint_does_not_take_the_path_of_the_probes(
+    start: Start, path: str
+) -> None:
+    """``/health`` is exempt from the checks, so nothing else may answer there."""
+    named = SERVER.replace("port=args.port)", f"port=args.port, path={path!r})")
+    with pytest.raises(RuntimeError, match="HEALTH_PATH_TAKEN"):
+        start(server=named)
+    with pytest.raises(RuntimeError, match="HEALTH_PATH_TAKEN"):
+        start(FASTMCP_STREAMABLE_HTTP_PATH=path)
+
+
+def test_only_a_read_of_the_health_path_is_exempt(start: Start) -> None:
+    listener = start("--allowed-hosts", "demo.example")
+    assert listener.post(path="/health", host="other.example").status_code == 400
 
 
 def test_a_listed_origin_is_admitted(start: Start) -> None:
@@ -283,14 +319,14 @@ async def _listening(
     _, mcp, _ = create_mcp_server("demo", version="1", command_args=[])
     mcp._boundary = config  # type: ignore[attr-defined]
     sizes: list[Any] = []
-    app = mcp.http_app
+    app = FastMCP.http_app
 
-    def noted_app(**options: Any) -> Any:
+    def noted_app(self: Any, **options: Any) -> Any:
         sizes.append((options["transport"], options["max_request_body_size"]))
-        return app(**options)
+        return app(self, **options)
 
     monkeypatch.setattr(
-        mcp,
+        FastMCP,
         "http_app",
         noted_app,
     )
@@ -379,6 +415,30 @@ def test_each_request_needs_the_key_of_the_host(start: Start) -> None:
     assert listener.post(**named, origin="https://other.example").status_code == 403
     assert listener.health().json() == {"status": "ok"}
     assert KEY not in listener.log.read_text("utf-8")
+
+
+@key
+def test_no_tool_sees_the_key_in_its_request(start: Start) -> None:
+    seeing = SERVER.replace("mcp.run(", SEES)
+    listener = start(server=seeing, **{LISTENER_KEY_SETTING: KEY})
+    named = {LISTENER_KEY_HEADER.replace("-", "_"): KEY}
+    session = listener.post(**named).headers["mcp-session-id"]
+    params = {"name": "headers", "arguments": {}}
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": params}
+    answer = listener.post(call, **named, mcp_session_id=session, x_other="stays")
+    assert "stays" in answer.text
+    assert KEY not in answer.text and "listener-key" not in answer.text.lower()
+
+
+@key
+@pytest.mark.parametrize("way", list(APPS))
+def test_no_app_of_a_connector_listens_without_the_key_of_the_host(
+    start: Start, way: str
+) -> None:
+    server = SERVER[: SERVER.index("mcp.run(")] + APPS[way]
+    assert start(server=server).health().status_code in {200, 404}
+    with pytest.raises(RuntimeError, match="LISTENER_NOT_CHECKED"):
+        start(server=server, **{LISTENER_KEY_SETTING: KEY})
 
 
 @key

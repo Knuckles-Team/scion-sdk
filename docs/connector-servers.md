@@ -74,7 +74,8 @@ gets it from `build_network_serving_config(args).fastmcp_run_kwargs()`.
 An entry of `--allowed-hosts` without a port names that host at every port; an entry
 with a port names only that port. There is no wildcard. A request with another Host is
 answered with 400. `/health` answers every Host and every peer, because a probe comes by
-address; it tells only that the server is alive.
+address; it tells only that the server is alive. Every other path has the checks, `/ready` too: a
+probe of `/ready` has to send a listed Host. The MCP endpoint cannot be at `/health`.
 
 The typed configuration enforces exact Host and browser/WebSocket Origin
 allowlists, a bounded request body with a read timeout, and the immediate-peer
@@ -103,6 +104,10 @@ Each request then needs the key in the header `X-Scion-Listener-Key`; without it
 with another one, the answer is 401 `LISTENER_KEY_REFUSED`. A value in another form
 refuses the start with `LISTENER_KEY_INVALID`. There is no command line option.
 
+- The header ends at the check: no tool sees it, and no proxy sends it to an upstream.
+- `http_app()` refuses when the host gave a key, because only `run()` asks for it. A
+  connector that is mounted in another FastMCP server is served by that server: neither
+  the key nor the settings above apply there, so that server needs its own boundary.
 - `/health` needs no key. It tells only `status` and, for recorded answers,
   `fixture_mode`. Every other path needs it, `/ready` too.
 - The connector reads the key once and removes it from its environment, so its tools

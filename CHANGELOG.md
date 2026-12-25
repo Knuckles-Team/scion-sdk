@@ -115,7 +115,7 @@
   `connector_pack.gz` into the package; `--check` compares it with a second build. The server serves the file as
   `connector://pack`. `connector-release-digest` prints two more entries for the release record: the digest of the pack's
   bytes and its content digest, the one that the engine states. A connector gets its pack with its next release
-  (SCION-CONNECTOR-CONTROL-R650.1.6).
+  (SCION-CONNECTOR-CONTROL-R650.1.6). A wheel with the pack of a connector that it does not declare is refused.
 - `scripts/pin_engine_release.py` moves every place that names the engine release
   to one version, and `--check` compares them.
 - A method-tool manifest entry can say `"output": "vendor"`: the answer is the
@@ -146,12 +146,16 @@
 ### Security
 
 - TLS, host, origin, proxy and size settings of a connector now apply to its listener, also when the connector calls
-  `mcp.run(...)` itself. Check your own list before the update. An entry of `MCP_ALLOWED_HOSTS` without a port names the
-  host at every port, an entry with a port only that port; another Host gets 400. With `MCP_ALLOWED_ORIGINS` or on a
-  loopback address, a browser origin that is not listed gets 403; an exposed listener without that list warns, and
-  release 0.19.0 will refuse there too. A proxy has to be in `MCP_TRUSTED_PROXY_CIDRS`. `/health`
-  answers every Host. A certificate that does not fit its key refuses the start. A server that was built for `stdio` refuses to
-  listen on a port: pass `--transport` when it is built (SCION-CONNECTOR-CONTROL-R025.3.1).
+  `mcp.run(...)` itself. Check your own list before the update (SCION-CONNECTOR-CONTROL-R025.3.1):
+  - An entry of `MCP_ALLOWED_HOSTS` without a port names the host at every port, an entry with a port only that port;
+    another Host gets 400.
+  - `/health` answers every Host. `/ready` does not: a probe by address gets 400 there, so it has to send a listed Host.
+    The MCP endpoint cannot be at `/health`.
+  - With `MCP_ALLOWED_ORIGINS` or on a loopback address, a browser origin that is not listed gets 403. An exposed
+    listener without that list warns, and release 0.19.0 will refuse there too.
+  - A proxy has to be in `MCP_TRUSTED_PROXY_CIDRS`.
+  - A certificate that does not fit its key refuses the start. A server that was built for `stdio` refuses to listen on
+    a port: pass `--transport` when it is built.
 - A host can demand a key of everybody who calls the connector that it started: `MCP_LISTENER_KEY` in the environment,
   `X-Scion-Listener-Key` in each request (SCION-CONNECTOR-CONTROL-R025.3.2).
 - A confirmation answer counts once. The question carries a random one-use value, and the digest of

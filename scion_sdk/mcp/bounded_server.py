@@ -7,9 +7,11 @@ from typing import Any
 
 import uvicorn
 from fastmcp import FastMCP
+from starlette.routing import Match
 
 from scion_sdk.mcp.exposure import NetworkExposureError, is_loopback_host
-from scion_sdk.mcp.http_boundary import _OriginPolicyMiddleware
+from scion_sdk.mcp.http_boundary import _HEALTH_PATH, _OriginPolicyMiddleware
+from scion_sdk.mcp.listener_key import LISTENER_KEY_SETTING, take_listener_key
 from scion_sdk.mcp.network import NetworkServingConfig
 
 __all__ = ["BoundedServer"]
@@ -54,7 +56,7 @@ class BoundedServer(FastMCP[Any]):
                 "setting was checked for it; pass --transport when it is built"
             )
         _require_validated(boundary, options)
-        app: Any = self.http_app(
+        app: Any = super().http_app(
             path=options.get("path"),
             transport=boundary.transport,
             middleware=middleware,
@@ -64,6 +66,7 @@ class BoundedServer(FastMCP[Any]):
             stateless_http=options.get("stateless_http"),
             max_request_body_size=boundary.max_request_bytes,
         )
+        self._require_free_health_path(app)
         serving = boundary.fastmcp_run_kwargs()
         # Around the whole application, so nothing of a sign-in runs before them.
         for check in reversed(serving["middleware"]):
@@ -84,6 +87,31 @@ class BoundedServer(FastMCP[Any]):
         )
         async with self._lifespan_manager():
             await uvicorn.Server(config).serve()
+
+    def http_app(self, *args: Any, **options: Any) -> Any:
+        """The bare application, for a test or a host with a boundary of its own.
+
+        Raises:
+            NetworkExposureError: the host gave a listener key; only ``run`` asks for it.
+        """
+        if take_listener_key() is not None:
+            raise NetworkExposureError(
+                f"LISTENER_NOT_CHECKED: an application of its own does not ask for "
+                f"{LISTENER_KEY_SETTING}; serve the connector with run()"
+            )
+        return super().http_app(*args, **options)
+
+    def _require_free_health_path(self, app: Any) -> None:
+        """Refuse an endpoint of the protocol or of the sign-in at the exempt path."""
+        own = {id(route) for route in self._get_additional_http_routes()}
+        for path in (_HEALTH_PATH, f"{_HEALTH_PATH}/"):
+            for route in app.routes:
+                scope = {"type": "http", "path": path, "method": "GET", "headers": []}
+                if id(route) not in own and route.matches(scope)[0] is not Match.NONE:
+                    raise NetworkExposureError(
+                        f"HEALTH_PATH_TAKEN: {route.path} answers at {_HEALTH_PATH}, "
+                        "which needs no key and no listed host; name another path"
+                    )
 
 
 def _takes_each_origin(boundary: NetworkServingConfig) -> bool:
