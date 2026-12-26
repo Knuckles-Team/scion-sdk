@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import ast
 import builtins
 import dataclasses
 import enum
+import inspect
 import sys
+import textwrap
+from collections.abc import Iterable
+from functools import lru_cache
+from types import FunctionType
 from typing import Any
 
 import httpx
@@ -190,6 +196,56 @@ def is_pure_module(module: str) -> bool:
 def top_package(value: Any) -> str:
     """The top package a function or class is defined in."""
     return str(getattr(value, "__module__", "") or "").partition(".")[0]
+
+
+#: What a caller may set on a generated operation without another request.
+_SAFE_OPTIONS = frozenset({"_preload_content", "_request_timeout"})
+
+
+def replaces_the_request(
+    klass: type, name: str, positional: int, named: Iterable[str]
+) -> bool:
+    """Whether an argument gives a generated operation its headers, sign-in or host."""
+    taken = inspect.unwrap(getattr(klass, name)).__code__.co_varnames
+    given = {*taken[1 : positional + 1], *named}
+    return any(each.startswith("_") for each in given - _SAFE_OPTIONS)
+
+
+@lru_cache(maxsize=4096)
+def generated_request(klass: type, name: str) -> tuple[str, str] | None:
+    """The method and the address of an operation of a generated API client.
+
+    A generator writes both as literal texts into the source of the operation, once. A
+    connection, as for a shell in a container, is opened by GET and is no such request.
+    """
+    if name.startswith(("_", "connect")):
+        return None
+    found: set[tuple[str, str]] = set()
+    for each in (f"_{name}_serialize", f"{name}_with_http_info"):
+        function = getattr(klass, each, None)
+        if not isinstance(function, FunctionType):
+            continue
+        try:
+            tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
+        except (OSError, SyntaxError):
+            return None
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(
+                node.func, ast.Attribute
+            ):
+                continue
+            if node.func.attr == "param_serialize":
+                given = {each.arg: each.value for each in node.keywords}
+                pair = (given.get("method"), given.get("resource_path"))
+            elif node.func.attr == "call_api" and len(node.args) > 1:
+                pair = (node.args[1], node.args[0])
+            else:
+                continue
+            texts = [each.value for each in pair if isinstance(each, ast.Constant)]
+            if len(texts) != 2 or texts[0] not in VERBS:
+                return None
+            found.add((str(texts[0]), str(texts[1])))
+    return found.pop() if len(found) == 1 else None
 
 
 def is_session_class(klass: type) -> bool:

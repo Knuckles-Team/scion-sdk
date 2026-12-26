@@ -34,7 +34,7 @@ from types import (
     MethodType,
     ModuleType,
 )
-from typing import Any, get_args, get_type_hints
+from typing import Any, cast, get_args, get_type_hints
 from urllib.parse import quote, urljoin
 
 from scion_sdk.connector_builder._verb_sources import (
@@ -48,11 +48,13 @@ from scion_sdk.connector_builder._verb_sources import (
     VERBS,
     WRAPPING_LIBRARIES,
     WRITE_VERBS,
+    generated_request,
     holds_objects,
     is_harmless,
     is_pure_module,
     is_request_builder,
     is_session_class,
+    replaces_the_request,
     top_package,
 )
 
@@ -1537,7 +1539,13 @@ class _Frame:
         if is_request_builder(base.of):
             return _Value(_Kind.BUILDER, texts=frozenset({f"/{node.attr}"}))
         if not self._tracer.readable(base.of):
-            return _DATA if is_harmless(base.of) else _LIBRARY
+            if is_harmless(base.of):
+                return _DATA
+            sends = generated_request(base.of, node.attr)
+            if sends is None:
+                return _LIBRARY
+            named = (*sends, node.attr)
+            return _Value(_Kind.SEND, of=named, owner=base.of, name="generated")
         local = str(base.of.__module__).startswith(SDK_LOCAL)
         if (
             not local
@@ -1801,6 +1809,14 @@ class _Frame:
             return _DECLARED
         if callee == _DECLARED or (callee.of is vars and every == [_DECLARED]):
             return _DECLARED
+        if callee.kind is _Kind.SEND and callee.name == "generated":
+            verb, address, name = callee.of
+            if lost is not None or replaces_the_request(
+                cast(type, callee.owner), name, len(positional), named
+            ):
+                return self._unknown(node, "CALLER_OPTIONS")
+            self.result.reached.append(Reached(verb, frozenset({address}), direct=True))
+            return _ANSWER
         if callee.kind is _Kind.SEND:
             return self._send(node, callee.name, positional, named, lost)
         if callee.kind is _Kind.CLASS:

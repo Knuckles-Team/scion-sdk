@@ -473,3 +473,53 @@ def test_a_get_that_changes_a_local_file_is_no_read(name: str, effect: str) -> N
 def test_the_word_of_an_action_is_found_in_a_name_and_not_in_a_field() -> None:
     assert named_action("restart_node", (), ()) == "restart"
     assert not named_action("list_nodes", ["/nodes"], ["restart-count"])
+
+
+@pytest.mark.parametrize(
+    ("name", "address", "word"),
+    [
+        # The word names what is read.
+        ("crm_poll_get_poll_runs", "/poll_runs", ""),
+        ("risk_sync_preview_retrieve", "/risks/{id}/sync_preview", ""),
+        ("get_poll", "/polls/{id}", ""),
+        # The word is what the call does.
+        ("poll_events", "/events", "poll"),
+        ("mark_read", "/items/{id}/mark", "mark"),
+        ("update_list", "/lists/{id}", "update"),
+        ("node_restart_get", "/nodes/{id}", "restart"),
+        ("job_run_get", "/jobs/{id}/run", "run"),
+        ("get_node", "/nodes/{id}/restart", "restart"),
+        ("get_item", "/items/{id}/delete", "delete"),
+    ],
+)
+def test_a_word_that_names_a_thing_is_no_action(
+    name: str, address: str, word: str
+) -> None:
+    assert named_action(name, [address], ()) == word
+
+
+class Pages:
+    def __init__(self) -> None:
+        self.http = httpx.Client()
+
+    def get_calendar(self, start: str | None = None, format: str = "json") -> Any:
+        params: dict[str, Any] = {}
+        params["start"] = start
+        params["format"] = format
+        return self.http.get("/calendar", params=params).json()
+
+    def get_job(self) -> Any:
+        params: dict[str, Any] = {}
+        params["restart"] = "1"
+        return self.http.get("/jobs", params=params).json()
+
+
+def test_a_field_that_says_where_a_list_begins_is_no_action() -> None:
+    found = [
+        judge(name, getattr(Pages, name), followed_verbs(getattr(Pages, name), Pages))
+        for name in ("get_calendar", "get_job")
+    ]
+    assert [(each.effect, each.reason) for each in found] == [
+        (READS, ""),
+        (CHANGES, "word: restart"),
+    ]

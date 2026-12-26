@@ -331,6 +331,7 @@ _THINGS = frozenset(
         "pay",
         "ping",
         "play",
+        "poll",
         "post",
         "power",
         "print",
@@ -380,6 +381,8 @@ _DEEDS = frozenset(
         "sync",
     ]
 )
+#: These say it at any place of a name: ``survey_poll_get`` and ``risk_sync_retrieve``.
+_READS_THAT = frozenset({"get", "retrieve"})
 _READING = frozenset(
     [
         "browse",
@@ -480,8 +483,8 @@ _SIGN_IN = frozenset(
 )
 #: From how many operations on a request that nearly all of them share is a sign-in.
 _SHARED_FROM = 5
-#: Fields of a request that say where a list begins and how it is sorted.
-_PAGING = frozenset({"order", "skip", "start", "step"})
+#: Fields of a request that say where a list begins, how it is sorted and written.
+_PAGING = frozenset({"format", "order", "skip", "start", "step"})
 #: ``api_key`` is a credential; the ``key`` of a process definition is its name.
 _GUARDED_KEY = re.compile(
     r"(?:access|api|auth|deploy|encryption|gpg|license|private|recovery|secret|security"
@@ -527,8 +530,8 @@ def named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
     ``restart-count`` is a field.
     """
     actions = ACTION_WORDS | _GUARDED_WORDS
-    first = next(iter(_WORD.findall(name)), "").casefold()
-    if first in _READING:
+    spoken = [each.casefold() for each in _WORD.findall(name)]
+    if {*spoken[:1]} & _READING or {*spoken} & _READS_THAT:
         actions -= _THINGS | _DEEDS
     for text in (name, *paths):
         if _GUARDED_KEY.search(text):
@@ -638,6 +641,10 @@ def _own_words(function: Any) -> list[str]:
         for node in ast.walk(body)
         if isinstance(node, ast.Dict)
         for key in node.keys
+    } | {
+        id(node.slice)
+        for node in ast.walk(body)
+        if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store)
     }
     return [
         node.value

@@ -5,6 +5,9 @@ Rows: SCION-CONNECTOR-CONTROL-R960.12.
 
 from __future__ import annotations
 
+import importlib
+import sys
+from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import urljoin
 
@@ -12,7 +15,11 @@ import httpx
 import pytest
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from scion_sdk.connector_builder.verb_statements import ASKS, READS, judge
+from scion_sdk.connector_builder._verb_sources import (
+    generated_request,
+    replaces_the_request,
+)
+from scion_sdk.connector_builder.verb_statements import ASKS, CHANGES, READS, judge
 from scion_sdk.connector_builder.verb_trace import followed_verbs, proposed_verb
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.12")
@@ -147,3 +154,120 @@ def test_a_change_at_the_next_page_stays_a_change() -> None:
 @pytest.mark.parametrize("name", ["checked", "loud", "switched"])
 def test_a_field_with_code_or_a_method_in_it_is_not_plain(name: str) -> None:
     assert proposed_verb(followed_verbs(getattr(Lists, name), Lists)) != "GET"
+
+
+_GENERATED = '''"""A client that a generator made from a published API description."""
+
+
+class ApiClient:
+    def param_serialize(self, **request): ...
+
+    def call(self, *request, **options): ...
+
+
+class NodesApi:
+    def __init__(self):
+        self.api_client = ApiClient()
+
+    def read_node(self, name, _headers=None):
+        return self.api_client.call(self._read_node_serialize(name, _headers))
+
+    def _read_node_serialize(self, name, _headers):
+        """method='DELETE' is only a word here."""
+        return self.api_client.param_serialize(
+            method='GET', resource_path='/api/v1/nodes/{name}', header_params=_headers
+        )
+
+    def delete_node(self, name):
+        return self.delete_node_with_http_info(name)
+
+    def delete_node_with_http_info(self, name):
+        return self.api_client.call_api('/api/v1/nodes/{name}', 'DELETE', {})
+
+    def read_secret(self, name):
+        return self._read_secret_serialize(name)
+
+    def _read_secret_serialize(self, name):
+        return self.api_client.param_serialize(
+            method='GET', resource_path='/api/v1/secrets/{name}'
+        )
+
+    def connect_get_exec(self, name):
+        return self._connect_get_exec_serialize(name)
+
+    def _connect_get_exec_serialize(self, name):
+        return self.api_client.param_serialize(
+            method='GET', resource_path='/api/v1/nodes/{name}/exec'
+        )
+
+    def raw(self, method, path):
+        return self._raw_serialize(method, path)
+
+    def _raw_serialize(self, method, path):
+        return self.api_client.param_serialize(method=method, resource_path=path)
+'''
+
+
+@pytest.fixture
+def nodes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> type:
+    (tmp_path / "generated_nodes.py").write_text(_GENERATED, "utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "generated_nodes", raising=False)
+    library = importlib.import_module("generated_nodes")
+
+    class Nodes:
+        def __init__(self) -> None:
+            self.core = library.NodesApi()
+
+        def get_node(self, name: str) -> Any:
+            return self.core.read_node(name).status
+
+        def get_drain(self, name: str) -> Any:
+            return self.core.delete_node(name)
+
+        def get_safe(self, name: str) -> Any:
+            return self.core.read_secret(name)
+
+        def get_shell(self, name: str) -> Any:
+            return self.core.connect_get_exec(name)
+
+        def get_raw(self, method: str) -> Any:
+            return self.core.raw(method, "/api/v1/nodes")
+
+        def get_with(self, name: str, headers: dict[str, str]) -> Any:
+            return self.core.read_node(name, _headers=headers)
+
+        def get_open(self, name: str, **options: Any) -> Any:
+            return self.core.read_node(name, **options)
+
+    return Nodes
+
+
+@pytest.mark.parametrize(
+    ("name", "effect"),
+    [
+        ("get_node", READS),
+        ("get_drain", CHANGES),
+        ("get_safe", CHANGES),
+        ("get_shell", ASKS),
+        ("get_raw", ASKS),
+        ("get_with", ASKS),
+        ("get_open", ASKS),
+    ],
+)
+def test_a_generated_client_states_its_request_in_its_own_source(
+    nodes: type, name: str, effect: str
+) -> None:
+    function = getattr(nodes, name)
+    found = judge(f"crm_{name}", function, followed_verbs(function, nodes))
+    assert found.effect == effect, found
+
+
+def test_a_generated_request_is_read_only_from_literal_texts(nodes: type) -> None:
+    client = type(nodes().core)
+    assert generated_request(client, "read_node") == ("GET", "/api/v1/nodes/{name}")
+    assert generated_request(client, "raw") is None
+    assert generated_request(client, "connect_get_exec") is None
+    # The second value would reach the headers.
+    assert replaces_the_request(client, "read_node", 2, ())
+    assert not replaces_the_request(client, "read_node", 1, ("_request_timeout",))
