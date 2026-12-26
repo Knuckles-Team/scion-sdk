@@ -196,8 +196,12 @@ async def test_a_wrong_entry_for_an_open_upstream_makes_its_tools_ask(
     tables, listed_first, caplog
 ) -> None:
     upstream: FastMCP[Any] = FastMCP("upstream")
-    for name in ("wipe", "tidy"):
-        _tool(upstream, name)
+    _tool(upstream, "wipe")
+
+    @upstream.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    def tidy() -> str:
+        _RAN.append("tidy")
+        return "ran"
 
     def served() -> FastMCP[Any]:
         server, _ = _server()

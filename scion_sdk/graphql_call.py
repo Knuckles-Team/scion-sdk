@@ -23,6 +23,7 @@ __all__ = [
     "graphql_documents",
     "graphql_operation",
     "graphql_scope",
+    "handed_over",
     "require_judged_operation",
     "stated_documents",
 ]
@@ -138,16 +139,30 @@ _allowed: ContextVar[_Allowed | None] = ContextVar(
 )
 
 
+#: Set in a worker thread that work outside every served call was handed to.
+_outside: ContextVar[bool] = ContextVar("scion_graphql_outside", default=False)
+
+
 class _Running:
     """How many served calls this process runs now, for a thread without their context."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.calls = 0
+        self.served = False
 
     def add(self, number: int) -> None:
         with self._lock:
             self.calls += number
+            self.served = True
+
+    def may_be_late(self) -> bool:
+        """Whether code without a context can still be work of a served call.
+
+        A thread can live longer than the call that started it.
+        """
+        late = threading.current_thread() is not threading.main_thread()
+        return self.calls > 0 or (self.served and late and not _outside.get())
 
 
 _running = _Running()
@@ -182,18 +197,34 @@ def graphql_scope(
         _allowed.reset(token)
 
 
+def handed_over[T](call: Callable[[], T]) -> Callable[[], T]:
+    """``call`` for a worker thread that runs it with a copy of the present context.
+
+    Work outside a served call, as at the start or in a job of the server, stays
+    outside one in its worker.
+    """
+    if _allowed.get() is not None or _running.may_be_late():
+        return call
+
+    def run() -> T:
+        _outside.set(True)
+        return call()
+
+    return run
+
+
 def require_judged_operation(document: str, operation_name: str | None) -> None:
     """Refuse a document that the running call was not judged by.
 
     Every client that sends GraphQL calls this directly before it sends. A thread that
-    was started without the context of its call cannot say which call it serves: while
-    any served call runs, it sends queries only.
+    was started without the context of its call cannot say which call it serves: from the
+    first served call on it sends queries only, also after that call has ended.
 
     Raises:
         RefusalError: ``graphql_not_judged`` or ``graphql_not_a_read``.
     """
     allowed = _allowed.get()
-    if allowed is None and not _running.calls:
+    if allowed is None and not _running.may_be_late():
         return
     if allowed is not None and allowed.any:
         return

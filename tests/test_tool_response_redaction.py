@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
@@ -300,3 +302,28 @@ def test_the_key_of_a_signed_address_goes_and_the_address_stays(parameter: str) 
     assert "abcdef0123" not in shown["download_url"]
     assert shown["download_url"].startswith("https://files.example/a/b?expires=1")
     assert shown["download_url"].endswith("&v=4") and shown["size"] == 3
+
+
+def test_a_value_beside_the_kind_of_a_secret_goes() -> None:
+    for named in ("type", "kind", "label"):
+        assert sanitize_tool_response({named: "password", "value": "hunter2"}) == {
+            named: "password",
+            "value": "[REDACTED_SECRET]",
+        }
+    assert sanitize_tool_response({"type": "text", "value": "blue"})["value"] == "blue"
+
+
+async def test_a_json_text_is_masked_alike_in_both_forms_of_the_answer() -> None:
+    server: FastMCP = FastMCP("texts")
+    held = {"streamKeys": ["abcd-1"], "args": ["--token", "efgh-2"], "title": "Live"}
+
+    @server.tool(annotations={"readOnlyHint": True})
+    def told() -> str:
+        return json.dumps(held)
+
+    install_secret_redaction(server)
+    async with Client(server) as client:
+        answer = await client.call_tool("told", {})
+    shown = answer.structured_content["result"]
+    assert shown == answer.content[0].text
+    assert "abcd-1" not in shown and "efgh-2" not in shown and "Live" in shown

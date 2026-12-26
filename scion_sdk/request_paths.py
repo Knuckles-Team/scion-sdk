@@ -39,7 +39,8 @@ def _decoded(text: str) -> str:
 def has_dot_segment(path: str) -> bool:
     """The one rule: a ``.`` or ``..`` segment once every encoding is read away."""
     parts = _decoded(path).replace("\\", "/").split("/")
-    return any(part in {".", ".."} for part in parts)
+    # Some servers cut the parameters of a segment off first: ``..;v=1`` is ``..``.
+    return any(part.partition(";")[0] in {".", ".."} for part in parts)
 
 
 def refuse_dot_segments(url: str) -> None:

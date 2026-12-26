@@ -117,6 +117,8 @@ class Reached:
     addresses: frozenset[str]
     #: Whether the call stands in the body of the operation itself.
     direct: bool
+    #: Whether the caller of the operation chooses where the request goes.
+    open: bool = False
 
 
 @dataclass(frozen=True)
@@ -172,6 +174,8 @@ class _Value:
     literal: bool = False
     #: Every text is known to its last letter: no part is only a name in braces.
     fixed: bool = False
+    #: The caller of the operation gave it, or a part of it.
+    caller: bool = False
 
 
 _DATA = _Value()
@@ -193,6 +197,14 @@ _EMPTY = _Value(name="empty")
 #: blank makes it no name of the source.
 NEXT_PAGE = "{next page}"
 _NEXT = _Value(texts=frozenset({NEXT_PAGE}))
+#: Ends the name of a part that the caller fills, inside its braces. It never leaves
+#: the trace: a request is noted without it.
+_CALLERS = "\x00"
+#: The part of an address that says where the request goes: all before the first slash.
+_PLACE_OF_REQUEST = re.compile(
+    r"^(?:[a-z][a-z0-9+.\-]*://|\{[^{}]*\}://)?((?:\{[^{}]*\}|[^/?#{}])*)",
+    re.IGNORECASE,
+)
 _READS_ANSWER = frozenset({"get", "items", "json", "pop", "values"})
 _STRIPS = frozenset({"get", "lstrip", "rstrip", "strip"})
 #: Methods of a text, and methods of a table or a list: neither can send a request. The
@@ -221,6 +233,23 @@ _TABLE_ONLY = frozenset(
     ["append", "extend", "get", "items", "keys", "setdefault", "sort", "values"]
 )
 _ENTERS = frozenset({"__enter__", "__aenter__"})
+_FROM_CALLER = _Value(caller=True)
+#: Values that say what they are, whoever takes part in them.
+_FORMS = (
+    _LOCAL,
+    _CAUGHT,
+    _REQUEST,
+    _DECLARED,
+    _ANSWER,
+    _EMPTY,
+    _NEXT,
+    _Value(name="wrapped"),
+)
+#: Headers or settings by which a session sends another HTTP method.
+_OVERRIDE = _Value(_Kind.UNKNOWN, name="override")
+_OVERRIDES = re.compile(
+    r"_method|x[-_](?:http[-_])?method(?:[-_]override)?", re.IGNORECASE
+)
 #: The address in the statement; the real one is a setting of the client.
 _GRAPHQL_ADDRESS = frozenset({"/graphql"})
 #: Methods of a session that send no request of their own.
@@ -286,23 +315,62 @@ _KEEPS = frozenset(
 )
 #: The special methods a builtin calls on the object it is given.
 _CALLED_BY = {
+    "abs": ("__abs__",),
+    "all": ("__iter__", "__next__"),
+    "any": ("__iter__", "__next__"),
     "bool": ("__bool__", "__len__"),
     "dict": ("__iter__", "keys", "__getitem__"),
     "enumerate": ("__iter__", "__next__"),
+    "float": ("__float__", "__index__"),
+    "hash": ("__hash__",),
+    "int": ("__int__", "__index__"),
     "iter": ("__iter__",),
     "len": ("__len__",),
     "list": ("__iter__", "__next__"),
+    "max": ("__iter__", "__next__"),
+    "min": ("__iter__", "__next__"),
     "next": ("__next__",),
     "repr": ("__repr__",),
+    "round": ("__round__",),
     "set": ("__iter__", "__next__"),
     "sorted": ("__iter__", "__next__"),
     "str": ("__str__", "__repr__"),
+    "sum": ("__iter__", "__next__"),
     "tuple": ("__iter__", "__next__"),
 }
+#: The special methods behind each arithmetic operator, without the underscores.
+_ARITHMETIC = {
+    ast.Add: "add",
+    ast.BitAnd: "and",
+    ast.BitOr: "or",
+    ast.BitXor: "xor",
+    ast.Div: "truediv",
+    ast.FloorDiv: "floordiv",
+    ast.LShift: "lshift",
+    ast.MatMult: "matmul",
+    ast.Mod: "mod",
+    ast.Mult: "mul",
+    ast.Pow: "pow",
+    ast.RShift: "rshift",
+    ast.Sub: "sub",
+}
+_COMPARES = tuple(
+    f"__{name}__" for name in ("contains", "eq", "ne", "lt", "le", "gt", "ge", "iter")
+)
+_ENTRIES = ("__iter__", "__aiter__", "__next__", "__anext__", "__getitem__")
 _OBJECTS = (_Kind.SELF, _Kind.INSTANCE)
 _CALLABLE = (_Kind.FUNCTION, _Kind.SEND, _Kind.CLASS, _Kind.MODULE)
 #: Method names, beside the write verbs, that only an object that sends has.
 _SENDING_NAMES = frozenset({"request", "send", "stream"})
+
+
+def _left_methods(operator: ast.operator) -> tuple[str, ...]:
+    name = _ARITHMETIC[type(operator)]
+    return f"__{name}__", f"__i{name}__"
+
+
+def _right_methods(operator: ast.operator) -> tuple[str, ...]:
+    return (f"__r{_ARITHMETIC[type(operator)]}__",)
 
 
 def _texts(found: Iterable[str]) -> frozenset[str] | None:
@@ -314,12 +382,26 @@ def _texts(found: Iterable[str]) -> frozenset[str] | None:
 def _loose(value: _Value) -> _Value:
     """The value without its text: something of this kind, but not which."""
     if value.kind is _Kind.DATA:
-        return value if value in (_DECLARED, _ANSWER) else _DATA
+        if value in (_DECLARED, _ANSWER):
+            return value
+        return _FROM_CALLER if value.caller else _DATA
     return replace(value, texts=None, parts=None)
+
+
+def _from_caller(value: _Value, given: Iterable[_Value]) -> _Value:
+    """``value`` as one that the caller can choose, when one of ``given`` is."""
+    if value.kind is not _Kind.DATA or value in _FORMS or value.name == "inner":
+        return value
+    return replace(value, caller=True) if any(v.caller for v in given) else value
 
 
 def _join(values: Iterable[_Value]) -> _Value:
     """One value for several possible ones; what can send wins over data."""
+    held = list(values)
+    return _from_caller(_joined([replace(v, caller=False) for v in held]), held)
+
+
+def _joined(values: Iterable[_Value]) -> _Value:
     known = list(dict.fromkeys(values))
     if not known:
         return _DATA
@@ -351,6 +433,11 @@ def _join(values: Iterable[_Value]) -> _Value:
         return _Value(_Kind.CLASS, of=Exception)
     first = strong[0]
     return first if all(value == first for value in strong) else _UNKNOWN
+
+
+def _names_an_override(texts: Iterable[Any] | None) -> bool:
+    """Whether a header of this name makes the system run another HTTP method."""
+    return any(isinstance(t, str) and _OVERRIDES.fullmatch(t) for t in texts or ())
 
 
 def _is_error(value: _Value) -> bool:
@@ -822,6 +909,20 @@ class _Tracer:
             for name, values in found.items()
         }
 
+    def answers_any_name(self, owner: type, name: str) -> bool:
+        """Whether code of the class decides what ``name`` gives: ``__getattr__``."""
+        for hook in ("__getattribute__", "__getattr__"):
+            method = inspect.getattr_static(owner, hook, None)
+            if isinstance(method, FunctionType) and self.readable(method):
+                known = (
+                    inspect.getattr_static(owner, name, _MISSING) is not _MISSING
+                    or bool(self._assigned(owner, name))
+                    or name in getattr(owner, "__annotations__", {})
+                )
+                if hook == "__getattribute__" or not known:
+                    return True
+        return False
+
     @staticmethod
     def getter(owner: type, name: str) -> Any:
         """The function behind a property, or ``None``."""
@@ -905,6 +1006,8 @@ def _constant(value: Any) -> _Value:
     if is_session_class(type(value)):
         return _session(type(value))
     if isinstance(value, Mapping | list | tuple | set | frozenset | deque):
+        if isinstance(value, Mapping) and _names_an_override(value):
+            return _OVERRIDE
         held = list(value.values()) if isinstance(value, Mapping) else list(value)
         fixed = isinstance(value, tuple | frozenset | MappingProxyType)
         if not held and not fixed:
@@ -922,14 +1025,42 @@ def _constant(value: Any) -> _Value:
 
 def _session(klass: type) -> _Value:
     """A session; one of the connector that sends in its own way is not known."""
-    own = ("_request", "_send", "request", "send", "stream", *map(str.lower, VERBS))
+    own = (
+        "_init_transport",
+        "_request",
+        "_send",
+        "_send_single_request",
+        "build_request",
+        "get_adapter",
+        "prepare_request",
+        "request",
+        "send",
+        "stream",
+        *map(str.lower, VERBS),
+    )
     for each in klass.__mro__:
         if top_package(each) in {*HTTP_LIBRARIES, "scion_sdk"}:
             break
         changed = [name for name in own if name in vars(each)]
-        if any(not _hands_on(each, name) for name in changed):
+        if any(not _hands_on(each, name) for name in changed) or _overrides(each):
             return _LIBRARY
     return _Value(_Kind.SESSION)
+
+
+def _overrides(klass: type) -> bool:
+    """Whether the start of a session's own class can change the method of a request."""
+    if any(_names_an_override(v) for v in vars(klass).values() if isinstance(v, dict)):
+        return True
+    parsed = _definition(vars(klass).get("__init__"))
+    for node in ast.walk(parsed[0]) if parsed else ():
+        if isinstance(node, ast.Constant) and _names_an_override([node.value]):
+            return True
+        if isinstance(node, ast.keyword) and node.arg in {"mounts", "transport"}:
+            return True
+        if isinstance(node, ast.Constant) and node.value == "request":
+            # A hook that sees each request before it goes out.
+            return True
+    return False
 
 
 def _hands_on(klass: type, name: str) -> bool:
@@ -967,6 +1098,90 @@ def _hands_on(klass: type, name: str) -> bool:
     return True
 
 
+def _sends_otherwise(value: _Value) -> bool:
+    """Whether this adapter or transport can send another request than it is given."""
+    if value.kind is _Kind.INSTANCE:
+        return not _passes_on(value.of)
+    return value.kind is not _Kind.DATA
+
+
+def _only_signs(value: _Value) -> bool:
+    """Whether a sign-in adds itself to a request and leaves its method as it is."""
+    if value.kind is not _Kind.INSTANCE:
+        return value.kind is _Kind.DATA
+    for each in value.of.__mro__:
+        if top_package(each) in {*HTTP_LIBRARIES, "scion_sdk"} or each is object:
+            return True
+        for held in vars(each).values():
+            parsed = _definition(held) if isinstance(held, FunctionType) else None
+            for node in ast.walk(parsed[0]) if parsed else ():
+                changes = isinstance(node, ast.Attribute) and (
+                    node.attr in {"prepare", "prepare_method"}
+                    or (node.attr == "method" and isinstance(node.ctx, ast.Store))
+                )
+                named = isinstance(node, ast.Constant) and _names_an_override(
+                    [node.value]
+                )
+                if changes or named or ast.unparse(node) == "setattr":
+                    return False
+    return True
+
+
+def _passes_on(klass: type) -> bool:
+    """Whether an adapter or a transport sends the request that it was given, unchanged."""
+    for each in klass.__mro__:
+        if top_package(each) in {*HTTP_LIBRARIES, "scion_sdk"}:
+            return each is not object
+        if {"add_headers", "request_url"} & vars(each).keys():
+            return False
+        for name in ("send", "handle_request", "handle_async_request"):
+            if name in vars(each) and not _passes_on_in(vars(each)[name], name):
+                return False
+    return False
+
+
+def _passes_on_in(function: Any, name: str) -> bool:
+    """The same of one method: it reads the request and gives it to the library."""
+    parsed = _definition(function)
+    if parsed is None or len(parsed[0].args.args) < 2:
+        return False
+    request = parsed[0].args.args[1].arg
+    handed = 0
+    for node in ast.walk(parsed[0]):
+        if isinstance(node, ast.Attribute | ast.Subscript | ast.Name):
+            root = re.split(r"[.\[]", ast.unparse(node), maxsplit=1)[0]
+            if root == request and not isinstance(node.ctx, ast.Load):
+                return False
+        elif isinstance(node, ast.Call):
+            called = ast.unparse(node.func)
+            given = [*node.args, *(each.value for each in node.keywords)]
+            if called == f"super().{name}":
+                if not node.args or ast.unparse(node.args[0]) != request:
+                    return False
+                handed += 1
+                given = given[1:]
+            elif called.rpartition(".")[2] in _SENDS_OR_CHANGES:
+                return False
+            if any(isinstance(n, ast.Name) and n.id == request for n in given):
+                # Another function could change it.
+                return False
+            reads = called.endswith(".get") or called.startswith(f"{request}.url.")
+            if called.partition(".")[0] == request and not reads:
+                return False
+        elif (
+            isinstance(node, ast.Assign | ast.AnnAssign | ast.NamedExpr)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == request
+        ):
+            return False
+    return handed > 0
+
+
+#: Calls that send another request or change the one that a method was given.
+_SENDS_OR_CHANGES = frozenset(
+    {"Request", "request", "send", "setattr", "stream", "urlopen"}
+    | {verb.lower() for verb in VERBS if verb != "GET"}
+)
 _MISSING = object()
 #: Annotations that say nothing about what the value can do.
 _ANYTHING = (Any, object, type, Callable, typing.Callable)
@@ -1138,18 +1353,22 @@ class _Frame:
                 default_value = self.value(defaults[argument.arg])
                 if self._depth == 0 and default_value.kind is _Kind.DATA:
                     # The default of an operation is only what its caller left out.
-                    default_value = _DATA
+                    absent = default_value == _NONE
+                    default_value = _ABSENT if absent else _FROM_CALLER
+                    default_value = replace(default_value, caller=True)
                 self._names[argument.arg] = (
                     _ABSENT if default_value == _NONE else default_value
                 )
             elif self._depth == 0:
                 # A caller of the operation gives plain values.
-                self._names[argument.arg] = _DATA
+                self._names[argument.arg] = _FROM_CALLER
             else:
                 self._names[argument.arg] = _annotated(argument.annotation, self._scope)
         for extra in (arguments.vararg, arguments.kwarg):
             if extra is not None:
-                self._names.setdefault(extra.arg, _DATA)
+                self._names.setdefault(
+                    extra.arg, _DATA if self._depth else _FROM_CALLER
+                )
 
     def _statements(self, body: Sequence[ast.stmt]) -> None:
         for statement in body:
@@ -1172,7 +1391,7 @@ class _Frame:
                 self._returned.append(self.value(node.value))
         elif isinstance(node, ast.For | ast.AsyncFor):
             given = self.value(node.iter)
-            entries = self._special(node, given, "__iter__", "__aiter__", "__next__")
+            entries = self._special(node, given, *_ENTRIES)
             self._repeat(node, given if entries is None else entries)
         elif isinstance(node, ast.While):
             self._repeat(node, None)
@@ -1194,8 +1413,12 @@ class _Frame:
             self._import(node)
         elif isinstance(node, ast.ClassDef):
             self._names[node.name] = _DATA
+        elif isinstance(node, ast.Assert):
+            self._truth(node.test)
+            if node.msg is not None:
+                self.value(node.msg)
         elif isinstance(node, ast.If):
-            self.value(node.test)
+            self._truth(node.test)
             taken = self._decided(node.test)
             if taken is not False:
                 self._statements(node.body)
@@ -1246,7 +1469,7 @@ class _Frame:
         for _ in range(_MAX_ROUNDS):
             before = dict(self._names)
             if isinstance(node, ast.While):
-                self.value(node.test)
+                self._truth(node.test)
             else:
                 self._bind(node.target, each)
             self._statements(node.body)
@@ -1352,11 +1575,13 @@ class _Frame:
             for part, held in zip(target.elts, value.parts, strict=True):
                 self._bind(part, held)
         elif isinstance(target, ast.Tuple | ast.List):
+            self._special(target, value, *_ENTRIES)
             for part in target.elts:
                 inner = part.value if isinstance(part, ast.Starred) else part
                 self._bind(inner, _loose(value))
         elif isinstance(target, ast.Subscript):
-            self.value(target.slice)
+            if _names_an_override(self.value(target.slice).texts):
+                value = _OVERRIDE
             held = self.value(target.value)
             self._special(target, held, "__setitem__")
             self._keep(_base(target), value)
@@ -1387,6 +1612,10 @@ class _Frame:
             or (held.kind is _Kind.SESSION and target.attr not in SESSION_DATA)
         ):
             self._unknown(target, "OBJECT_UNKNOWN")
+            if held.kind is _Kind.SESSION:
+                self._keep(_base(target.value), _UNKNOWN)
+        elif target.attr == "base_url" and _starts_with_the_caller(value):
+            self._unknown(target, "ADDRESS_OPEN")
         elif value.kind is not _Kind.DATA:
             self._keep(_base(target.value), value)
 
@@ -1436,10 +1665,13 @@ class _Frame:
         """What :meth:`_written` gives, and whether each text is the whole truth."""
         value = self.value(node)
         # Python would call ``__str__`` here.
-        self._special(node, value, "__str__")
-        if value.texts:
-            return value.texts, value.fixed
-        return frozenset({"{" + ast.unparse(node)[:60] + "}"}), False
+        self._special(node, value, "__str__", "__format__", "__repr__")
+        mark = _CALLERS if value.caller else ""
+        hole = "{" + ast.unparse(node)[:60] + mark + "}"
+        if not value.texts:
+            return frozenset({hole}), False
+        # The caller can put something else in the place of the known texts.
+        return value.texts | ({hole} if mark else set()), value.fixed and not mark
 
     def _value_JoinedStr(self, node: ast.JoinedStr) -> _Value:
         texts: frozenset[str] | None = frozenset({""})
@@ -1454,19 +1686,46 @@ class _Frame:
             else:
                 return _UNKNOWN
             texts = texts and _texts(a + b for a in texts for b in found)
+        if texts is None:
+            holes = [p.value for p in node.values if isinstance(p, ast.FormattedValue)]
+            return _from_caller(_DATA, [self.value(hole) for hole in holes])
         return _Value(texts=texts, fixed=fixed)
 
     def _value_BinOp(self, node: ast.BinOp) -> _Value:
         left, right = self.value(node.left), self.value(node.right)
+        self._special(node, left, *_left_methods(node.op))
+        self._special(node, right, *_right_methods(node.op))
         strong = [each for each in (left, right) if each.kind is not _Kind.DATA]
         if strong:
             return _UNKNOWN
         if not isinstance(node.op, ast.Add) or left.texts is right.texts is None:
-            return _DATA
+            return _from_caller(_DATA, (left, right))
         before, whole = self._spelled(node.left)
         after, too = self._spelled(node.right)
         texts = _texts(a + b for a in before for b in after)
+        if texts is None:
+            return _from_caller(_DATA, (left, right))
         return _Value(texts=texts, fixed=whole and too)
+
+    def _truth(self, node: ast.expr) -> _Value:
+        """What ``node`` holds where Python asks whether it is true."""
+        value = self.value(node)
+        self._special(node, value, "__bool__", "__len__")
+        return value
+
+    def _items(self, node: ast.expr) -> _Value:
+        """What ``node`` holds where Python reads its entries one by one."""
+        value = self.value(node)
+        entries = self._special(node, value, *_ENTRIES)
+        return value if entries is None else entries
+
+    def _value_UnaryOp(self, node: ast.UnaryOp) -> _Value:
+        if isinstance(node.op, ast.Not):
+            self._truth(node.operand)
+        else:
+            value = self.value(node.operand)
+            self._special(node, value, "__neg__", "__pos__", "__invert__")
+        return _DATA
 
     def _value_Yield(self, node: ast.Yield) -> _Value:
         if node.value is not None:
@@ -1474,12 +1733,12 @@ class _Frame:
         return _UNKNOWN
 
     def _value_YieldFrom(self, node: ast.YieldFrom) -> _Value:
-        self._returned.append(self.value(node.value))
+        self._returned.append(self._items(node.value))
         return _UNKNOWN
 
     def _value_Compare(self, node: ast.Compare) -> _Value:
         for part in (node.left, *node.comparators):
-            self._special(node, self.value(part), "__contains__", "__eq__")
+            self._special(node, self.value(part), *_COMPARES)
         return _DATA
 
     def _value_Name(self, node: ast.Name) -> _Value:
@@ -1538,7 +1797,7 @@ class _Frame:
             return _further(base, node.attr)
         if base in (_DECLARED, _ANSWER):
             return base
-        return base if base.kind is _Kind.UNKNOWN else _DATA
+        return base if base.kind is _Kind.UNKNOWN else _from_caller(_DATA, [base])
 
     def _member(self, base: _Value, node: ast.Attribute) -> _Value:
         if is_request_builder(base.of):
@@ -1562,6 +1821,8 @@ class _Frame:
         if getter is not None:
             method = _Value(_Kind.FUNCTION, of=getter, owner=base.of, name="self")
             return self._function_call(node, method, [], {})
+        if self._tracer.answers_any_name(base.of, node.attr):
+            return self._unknown(node, "OBJECT_UNKNOWN")
         value = self._tracer.attribute(base.of, node.attr)
         if value.kind is _Kind.FUNCTION and value.name == "self":
             return replace(value, owner=base.of)
@@ -1588,7 +1849,7 @@ class _Frame:
         return self.value(node.value)
 
     def _value_Starred(self, node: ast.Starred) -> _Value:
-        return self.value(node.value)
+        return self._items(node.value)
 
     def _value_NamedExpr(self, node: ast.NamedExpr) -> _Value:
         value = self.value(node.value)
@@ -1596,19 +1857,20 @@ class _Frame:
         return value
 
     def _value_IfExp(self, node: ast.IfExp) -> _Value:
-        self.value(node.test)
+        self._truth(node.test)
         return _join([self.value(node.body), self.value(node.orelse)])
 
     def _value_BoolOp(self, node: ast.BoolOp) -> _Value:
         found: list[_Value] = []
         for part in node.values:
-            value = self.value(part)
+            value = self._truth(part)
             if isinstance(node.op, ast.Or) and value.kind is _Kind.DATA and value.texts:
                 if all(value.texts):
                     # A text is true, so what follows ``or`` is never taken.
                     return _join([*found, value])
                 if part is not node.values[-1]:
-                    value = _Value(texts=frozenset(filter(None, value.texts)))
+                    kept = frozenset(filter(None, value.texts))
+                    value = _Value(texts=kept, caller=value.caller)
             found.append(value)
         return _join(found)
 
@@ -1624,9 +1886,11 @@ class _Frame:
     def _value_Dict(self, node: ast.Dict) -> _Value:
         if not node.keys:
             return _EMPTY
-        for key in node.keys:
-            if key is not None:
-                self.value(key)
+        for key, held in zip(node.keys, node.values, strict=True):
+            if key is None:
+                self._special(held, self.value(held), "keys", "__getitem__")
+            elif _names_an_override(self.value(key).texts):
+                return _OVERRIDE
         return _loose(_join([self.value(item) for item in node.values]))
 
     def _value_List(self, node: ast.List) -> _Value:
@@ -1634,7 +1898,9 @@ class _Frame:
 
     def _value_Tuple(self, node: ast.Tuple) -> _Value:
         whole = self._elements(node.elts)
-        if any(isinstance(element, ast.Starred) for element in node.elts):
+        if whole == _OVERRIDE or any(
+            isinstance(element, ast.Starred) for element in node.elts
+        ):
             return whole
         return replace(whole, parts=tuple(self.value(each) for each in node.elts))
 
@@ -1642,6 +1908,9 @@ class _Frame:
         return self._elements(node.elts)
 
     def _elements(self, elements: Sequence[ast.expr]) -> _Value:
+        if elements and _names_an_override(self.value(elements[0]).texts):
+            # A header as a pair: its name, then its value.
+            return _OVERRIDE
         # The texts of the elements stay, so ``for verb in ("PUT", "POST")`` is known.
         return _join([self.value(element) for element in elements])
 
@@ -1651,9 +1920,9 @@ class _Frame:
 
     def _comprehension(self, node: Any, *results: ast.expr) -> _Value:
         for part in node.generators:
-            self._bind(part.target, _loose(self.value(part.iter)))
+            self._bind(part.target, _loose(self._items(part.iter)))
             for condition in part.ifs:
-                self.value(condition)
+                self._truth(condition)
         return _loose(_join([self.value(r) for r in results]))
 
     def _value_ListComp(self, node: ast.ListComp) -> _Value:
@@ -1702,7 +1971,8 @@ class _Frame:
             elif held == _NEXT and name in _STRIPS:
                 return _join([held, *(self.value(each) for each in node.args[1:])])
             if held.kind is _Kind.DATA and held.texts and name in _TEXT_METHODS:
-                return self._changed_text(node, held.texts, name)
+                changed = self._changed_text(node, held.texts, name)
+                return _from_caller(changed, [held])
             if name == "get" and _is_error(held):
                 # A table of exception classes gives one of them.
                 return _join([held, *(self.value(each) for each in node.args[1:])])
@@ -1712,7 +1982,7 @@ class _Frame:
             if same.kind is _Kind.DATA and same.texts:
                 for other in (*node.args[1:], *(k.value for k in node.keywords)):
                     self.value(other)
-                return _Value(texts=same.texts)
+                return _Value(texts=same.texts, caller=same.caller)
         if callee.of is getattr and len(node.args) in (2, 3):
             chosen = node.args[1]
             if isinstance(chosen, ast.Constant) and isinstance(chosen.value, str):
@@ -1739,9 +2009,16 @@ class _Frame:
                 lost.append(_loose(value))
             else:
                 named[keyword.arg] = value
-        return self._apply(
+        answer = self._apply(
             node, callee, positional, named, lost=_join(lost) if lost else None
         )
+        if callee.kind is _Kind.FUNCTION and self._tracer.readable(callee.of):
+            # The function was read: what it gives back says whose value it is.
+            return answer
+        sources = [*positional, *named.values(), *lost]
+        if isinstance(node.func, ast.Attribute):
+            sources.append(self.value(node.func.value))
+        return _from_caller(answer, sources)
 
     def _changed_text(self, node: ast.Call, texts: frozenset[str], name: str) -> _Value:
         """``"/a/{}".format(x)`` and ``path.strip("/")``: a text made from texts."""
@@ -1762,7 +2039,8 @@ class _Frame:
             # ``"/a/{id}".replace("{id}", str(x))``: the unknown part keeps its name.
             parts[1] = self._written(node.args[1])
         if node.keywords or any(not part or len(part) != 1 for part in parts):
-            return _DATA
+            mine = any(_CALLERS in text for text in texts)
+            return replace(_DATA, caller=mine)
         change = getattr(str, name)
         arguments = [next(iter(part or ())) for part in parts]
         return _Value(texts=_texts(change(text, *arguments) for text in texts))
@@ -1881,7 +2159,10 @@ class _Frame:
         lost: _Value | None,
     ) -> _Value:
         if is_session_class(klass):
-            return _session(klass)
+            changed = _OVERRIDE in positional or self._sends_its_own_way(node, named)
+            if _starts_with_the_caller(named.get("base_url", _DATA)):
+                return self._unknown(node, "ADDRESS_OPEN")
+            return _LIBRARY if changed or lost == _OVERRIDE else _session(klass)
         if top_package(klass) in HTTP_LIBRARIES and "Request" in klass.__name__:
             return self._send(node, "build_request", positional, named, lost)
         if holds_objects(klass):
@@ -1899,6 +2180,27 @@ class _Frame:
             made = _Value(_Kind.FUNCTION, of=start, owner=klass, name="self")
             self._function_call(node, made, positional, named, lost)
         return _Value(_Kind.INSTANCE, of=klass)
+
+    @staticmethod
+    def _sends_its_own_way(node: ast.AST, named: Mapping[str, _Value]) -> bool:
+        """Whether an argument of a new session can change the method of a request."""
+        if any(value == _OVERRIDE for value in named.values()):
+            return True
+        if any(
+            _sends_otherwise(named.get(name, _DATA))
+            for name in ("app", "mounts", "transport")
+        ) or not _only_signs(named.get("auth", _DATA)):
+            return True
+        if named.get("event_hooks", _DATA).kind is _Kind.DATA:
+            return False
+        given = next(
+            k.value for k in getattr(node, "keywords", ()) if k.arg == "event_hooks"
+        )
+        # Hooks on the answer change no request.
+        return not isinstance(given, ast.Dict) or any(
+            not isinstance(key, ast.Constant) or key.value != "response"
+            for key in given.keys
+        )
 
     def _function_call(
         self,
@@ -2082,14 +2384,26 @@ class _Frame:
         elif name in _ENTERS:
             return _Value(_Kind.SESSION)
         elif name in _SENDS_NOTHING:
+            if name == "mount" and any(map(_sends_otherwise, positional)):
+                # An adapter of the connector itself sends from now on.
+                func = getattr(node, "func", None)
+                if isinstance(func, ast.Attribute):
+                    self._keep(_base(func.value), _UNKNOWN)
+                return self._unknown(node, "OBJECT_UNKNOWN")
             return _DATA
         else:
             return self._unknown(node, "LIBRARY_METHOD")
+        changed = _OVERRIDE in (*positional, *named.values(), lost)
+        if changed or not _only_signs(named.get("auth", _DATA)):
+            return self._unknown(node, "VERB_DYNAMIC")
         address = named.get("url") or named.get("path") or (rest[0] if rest else _DATA)
+        written = address.texts or frozenset()
+        texts = frozenset(text.replace(_CALLERS, "") for text in written)
+        chosen = _starts_with_the_caller(address)
         for verb in sorted(verbs):
-            self.result.reached.append(
-                Reached(verb, address.texts or frozenset(), direct=True)
-            )
+            self.result.reached.append(Reached(verb, texts, direct=True, open=chosen))
+        if not verbs & set(WRITE_VERBS) and any(map(_is_graphql, texts)):
+            self._unknown(node, "GRAPHQL_DOCUMENT_OPEN")
         return _REQUEST if name == "build_request" else _ANSWER
 
     def _unknown(self, node: Any, code: str) -> _Value:
@@ -2100,6 +2414,24 @@ class _Frame:
             Unresolved(code, _file(self._function), line, text)
         )
         return _UNKNOWN
+
+
+def _starts_with_the_caller(address: _Value) -> bool:
+    """Whether the caller of the operation chooses the server of this address."""
+    if address.texts is None:
+        return address.caller
+    return (address.caller and bool(address.texts)) or any(
+        _CALLERS in _PLACE_OF_REQUEST.findall(text)[0] for text in address.texts
+    )
+
+
+def _is_graphql(address: str) -> bool:
+    """Whether a GraphQL server stands there: the document decides, not the method."""
+    path = address.partition("?")[0].rstrip("/}").casefold()
+    return (
+        re.search(r"(?:graphql|gql)(?:_?(?:url|uri|endpoint|address))?$", path)
+        is not None
+    )
 
 
 def _captures(pattern: ast.AST) -> list[str]:

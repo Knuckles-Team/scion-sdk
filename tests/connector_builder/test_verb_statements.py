@@ -525,9 +525,15 @@ def test_the_word_of_an_action_is_found_in_a_name_and_not_in_a_field() -> None:
         ("risk_sync_to_actions_retrieve", "/risks/{id}/syncToActions/", "sync"),
         ("report_check_retrieve", "/reports/{id}/validate_report/", "validate"),
         # A person signs in or out there.
-        ("handle_auth_redirect", "/auth/indieauth/callback", "callback"),
+        ("auth_answer", "/auth/indieauth/callback", "callback"),
         ("get_link", "/oidc/authorize/{id}", "authorize"),
         ("get_user", "/users/{id}/activate/now", "activate"),
+        ("handle_auth_endpoint_get", "/auth/provider/indieauth", "handle"),
+        ("get_cron", "/v1/cron/{cli_token}", "cron"),
+        ("get_cron", "/cron/{name}/history", ""),
+        ("get_redirect_location", "/redirect_location", ""),
+        ("list_cron_jobs", "/namespaces/{namespace}/cronjobs", ""),
+        ("cron_jobs_list", "/cron-jobs/", ""),
         # A secret asks wherever it stands.
         ("get_user_access_tokens", "/users/tokens", "tokens"),
         ("get_deploy_key", "/projects/{id}/deploy", "key"),
@@ -597,7 +603,7 @@ class Pages:
         return self.http.get("/blocked", params=params).json()
 
     def get_cron(self, name: str) -> Any:
-        job = self.http.get(f"/cron/{name}").json()
+        job = self.http.get(f"/cronjobs/{name}").json()
         return {"name": name, "suspend": job.get("suspend"), "restart": job["restart"]}
 
     def get_library(self, refresh: bool = False) -> Any:

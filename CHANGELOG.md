@@ -13,6 +13,11 @@
 - A list that follows the next page of the answer, or keeps the page number in its model, is proven to read (SCION-CONNECTOR-CONTROL-R960.12).
 - The verb of an operation of a generated client, as of Kubernetes, is read from its source (SCION-CONNECTOR-CONTROL-R960.12).
 - The place of a word decides whether a GET names an action: `delete_rule`, `/reset` and `createcategory` ask, `get_start_form` reads. A word of a secret and an address where a person signs in ask at any place (SCION-CONNECTOR-CONTROL-R960.12).
+- A GET is no proven read when the caller gives the beginning of its address or names the action in a field of a request model, when a session can change the method, when it goes to a GraphQL address without `GraphQLClient`, or when a request stands behind an operator or `__getattr__` (SCION-CONNECTOR-CONTROL-R960.12).
+- An entry of `EFFECTS` settles a tool whose author gave only a bare hint; such a tool went on asking. `meta={"effect": "write"}` on a tool written by hand states no write (SCION-CONNECTOR-CONTROL-R960.15).
+- A wrong `CONNECTOR_ANSWER_CHARACTERS` stops the start; it turned the answer of a finished write into an error (SCION-CONNECTOR-CONTROL-R984.3).
+- A thread that outlives its call sends no GraphQL mutation (SCION-CONNECTOR-CONTROL-R960.18).
+- A `value` beside `type: password` is masked, a tool that answers with JSON as text has the same masked text in both forms of its answer, and a path with `..;` is refused (SCION-CONNECTOR-CONTROL-R025.7, R965).
 - `scion_sdk.connector_builder.tool_requests.reads_stated_as_changes` and `scion-connector move` name each tool that asks as a change although every request that it can make is a read (SCION-CONNECTOR-CONTROL-R960.23).
 - An agent no longer asks a person for a tool that is proven to read: `scion-connector move` takes the entry out of `approval_required`, unless `approval_reasons` says why it stays (SCION-CONNECTOR-CONTROL-R960.24).
 - `scion-connector move` refuses with `SURFACE_NOT_WHOLE` when the connector serves fewer tools than its contracts, locations and agents name, and gives the library that is missing (SCION-CONNECTOR-CONTROL-R960.25).

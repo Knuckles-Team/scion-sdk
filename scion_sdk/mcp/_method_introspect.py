@@ -40,6 +40,11 @@ VERB_UNKNOWN = "EFFECT_VERB_UNKNOWN"
 VERB_CHOSEN = "EFFECT_VERB_CHOSEN"
 #: One statement says read, another says write.
 CONTRADICTED = "EFFECT_VERB_CONTRADICTED"
+#: A stated read at the address of a GraphQL server: its document says what it does.
+GRAPHQL_BY_GET = "EFFECT_GRAPHQL_DOCUMENT"
+_GRAPHQL_ADDRESS = re.compile(
+    r"^\s*[A-Z]+\s+[^\s?]*(?:graphql|gql)/?(?:\?\S*)?\s*$", re.IGNORECASE | re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
@@ -208,6 +213,10 @@ def resolve_verb(
         return OperationVerb(verb, CONTRADICTED if mixed else "")
     if verb not in READ_VERBS:
         return OperationVerb(None, VERB_UNKNOWN)
+    stated = ((operation or {}).get("http"), getattr(method, "__http_method__", None))
+    texts = [*(str(each) for each in stated if each), inspect.getdoc(method) or ""]
+    if verb != "QUERY" and any(map(_GRAPHQL_ADDRESS.search, texts)):
+        return OperationVerb(None, GRAPHQL_BY_GET)
     if _caller_chooses_verb(method, operation, asked_about):
         return OperationVerb(None, VERB_CHOSEN)
     return OperationVerb(verb)

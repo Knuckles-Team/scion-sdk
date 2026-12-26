@@ -251,12 +251,12 @@ async def test_a_tool_that_moves_money_and_asks_nobody_is_refused(marks: Any) ->
 
 
 def _upstream() -> FastMCP[Any]:
-    """Another server: a healthy read and write, and two tools that are not served."""
+    """Another server: two healthy tools, and two tools that are not served."""
     other: FastMCP[Any] = FastMCP("other")
     word = {"scion/consequences": ["teleport"]}
     for name, marks, meta in (
         ("look", {"readOnlyHint": True}, {}),
-        ("note", {"destructiveHint": False}, {"effect": "write"}),
+        ("note", {"readOnlyHint": True}, {}),
         ("give", {"readOnlyHint": True}, {"scion/consequences": ["money"]}),
         ("odd", {"readOnlyHint": True}, word),
     ):
@@ -273,7 +273,7 @@ def _upstream() -> FastMCP[Any]:
 async def test_one_bad_tool_of_another_server_takes_nothing_from_the_others(
     proxied: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A client lists the tools to check an answer; that must not fail a write that ran."""
+    """A client lists the tools to check an answer; that must not fail a call that ran."""
     _, server, middlewares = create_mcp_server("demo", version="1.0", command_args=[])
     for middleware in middlewares:
         server.add_middleware(middleware)

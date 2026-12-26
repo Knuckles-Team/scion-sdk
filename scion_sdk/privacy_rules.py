@@ -99,7 +99,7 @@ _SECRET_ENDING = re.compile(
     r"|privatekey|psk|passphrase|totp|otpseed|recoverycodes?)$"
 )
 #: The fields that name what a sibling ``value`` holds.
-_NAMING_FIELDS = frozenset({"name", "key", "id", "field"})
+_NAMING_FIELDS = frozenset({"field", "id", "key", "kind", "label", "name", "type"})
 
 
 def is_secret_field(field: str) -> bool:

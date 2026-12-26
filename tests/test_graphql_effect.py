@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from threading import Event
 from types import ModuleType
 from typing import Any, ClassVar
 
@@ -20,6 +22,7 @@ from scion_sdk.graphql_call import (
     graphql_documents,
     graphql_operation,
     graphql_scope,
+    handed_over,
     require_judged_operation,
     stated_documents,
 )
@@ -28,6 +31,7 @@ from scion_sdk.mcp.call_context import (
     EFFECT_META_KEY,
     ToolContextMiddleware,
 )
+from scion_sdk.mcp.concurrency import run_blocking
 from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
 from scion_sdk.mcp.destructive import destructive_operation
 from scion_sdk.mcp.graphql_effect import graphql_effect
@@ -241,6 +245,31 @@ def test_a_thread_without_its_call_sends_no_mutation():
     assert client.sent == [(_READ, None)]
     client.execute(_CHANGE)
     assert len(client.sent) == 2, "no served call runs"
+
+
+def test_a_thread_that_outlives_its_call_sends_no_mutation():
+    client = _Sent()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        ended = Event()
+        with graphql_scope(reads=True):
+            late = pool.submit(lambda: ended.wait(5) and client.execute(_CHANGE))
+        ended.set()
+        with pytest.raises(RefusalError) as refused:
+            late.result()
+    assert refused.value.reason == "graphql_not_judged"
+    assert client.sent == []
+
+
+async def test_a_job_of_the_server_hands_its_mutation_to_a_worker():
+    with graphql_scope(reads=True):
+        pass
+    client = _Sent()
+    await run_blocking(client.execute, _CHANGE)
+    assert client.sent == [(_CHANGE, None)]
+    with graphql_scope(reads=True):
+        # Inside a call nothing is handed over as work of the server.
+        kept = partial(client.execute, _CHANGE)
+        assert handed_over(kept) is kept
 
 
 def test_a_plain_write_sends_only_the_documents_it_states():

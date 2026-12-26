@@ -28,6 +28,7 @@ from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.tool_labels import (
     NOT_STATED,
     declares_destructive,
+    functions_behind,
     needs_approval,
     stated_effect,
 )
@@ -175,6 +176,10 @@ def _stated(table: Mapping[str, str]) -> dict[str, str]:
     return {name: effect for name, effect in table.items() if effect != NOT_STATED}
 
 
+#: Metadata of a tool whose effect nobody has settled, and why.
+_OPEN_MARKS = ("effect_unresolved", "effect_unresolved_reason", "scion/effectDoubt")
+
+
 def _left_open(tool: Any) -> Any:
     """``tool`` as one that nobody has judged; a stricter statement in it stands."""
     if stated_effect(tool) == "destructive" or declares_destructive(tool):
@@ -187,6 +192,26 @@ def _left_open(tool: Any) -> Any:
         "effect_unresolved": True,
     }
     return tool.model_copy(update={"meta": meta})
+
+
+def _write_by_hand(tool: Any) -> Any:
+    """``tool``; left open when only its own metadata says that it is a plain write.
+
+    A write runs without a question, so it needs an entry with its reason (R960.15).
+    The SDK states the effect of the tools that it makes itself.
+    """
+    from scion_sdk.mcp.plain_writes import WRITE_NOT_STATED
+
+    meta = tool.meta or {}
+    if meta.get("effect") != "write" or OPERATION_TAG in (tool.tags or ()):
+        return tool
+    if all(
+        str(getattr(function, "__module__", "")).startswith("scion_sdk.")
+        for function in functions_behind(tool)
+    ):
+        return tool
+    reason = {"effect_unresolved_reason": WRITE_NOT_STATED}
+    return _left_open(tool.model_copy(update={"meta": {**meta, **reason}}))
 
 
 def declared_verb_arguments(package: str) -> dict[str, frozenset[str]]:
@@ -403,7 +428,7 @@ class DeclareToolEffects(Transform):
         if self._meant_another(tool.name):
             return _left_open(tool)
         if effect is None:
-            return tool
+            return _write_by_hand(tool)
         if effect == NOT_STATED:
             return _left_open(tool)
         if effect != "destructive" and OPERATION_TAG in (tool.tags or ()):
@@ -422,7 +447,9 @@ class DeclareToolEffects(Transform):
             idempotent_hint=True if effect == "read" else None,
             open_world_hint=getattr(tool.annotations, "open_world_hint", True),
         )
-        meta = {**(tool.meta or {}), "effect": effect}
+        # The entry settles the tool: a mark that it was open goes with it.
+        meta = {k: v for k, v in (tool.meta or {}).items() if k not in _OPEN_MARKS}
+        meta["effect"] = effect
         return tool.model_copy(update={"annotations": annotations, "meta": meta})
 
     def _weighed(self, tool: Any) -> tuple[str | None, dict[str, Any]]:

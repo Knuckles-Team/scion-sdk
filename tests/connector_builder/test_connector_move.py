@@ -278,11 +278,9 @@ def test_a_move_takes_out_the_answer_of_the_caller(checkout: Path) -> None:
     said = move.unstated["demo_silent"]
     assert said.startswith("states no effect (democonn/__init__.py:"), said
     assert any("the caller confirms the call" in each for each in move.decide)
-    # Its caller confirmed it before, and no hint made the gate ask. The command makes
-    # it ask and claims nothing about it.
-    assert '"demo_note": "not stated"' in (
-        checkout / "democonn/connector_contracts.py"
-    ).read_text(encoding="utf-8").replace("'", '"')
+    # Its caller confirmed it before. It states a write without a reason, so it asks
+    # already, and the report names it.
+    assert "demo_note" in move.unstated, move.json()
 
 
 @pytest.mark.parametrize(

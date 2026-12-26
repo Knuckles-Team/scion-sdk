@@ -10,7 +10,7 @@ and to filter, and it never gives a right (SCION-CONNECTOR-CONTROL-R974.1).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from scion_sdk.manifest.tool_schema import read_field
@@ -22,6 +22,7 @@ __all__ = [
     "PAYING_NAME_WORDS",
     "UNSTATED_SENTENCE",
     "declares_destructive",
+    "functions_behind",
     "needs_approval",
     "stated_effect",
     "tool_labels",
@@ -141,35 +142,41 @@ def _named_for_more(tool: Any) -> bool:
 
 
 def declares_destructive(tool: Any) -> bool:
-    """Whether the function behind ``tool`` declares itself destructive.
+    """Whether the function behind ``tool`` declares itself destructive."""
+    return any(
+        getattr(function, DECLARED_DESTRUCTIVE, False) is True
+        for function in functions_behind(tool)
+    )
+
+
+def functions_behind(tool: Any) -> Iterator[Any]:
+    """The functions that a call of ``tool`` can run.
 
     The tool of a mounted server hides its function, and a renamed tool stands before
     another one, so both are looked through.
     """
-    if getattr(getattr(tool, "fn", None), DECLARED_DESTRUCTIVE, False) is True:
-        return True
-    before = getattr(tool, "parent_tool", None)
-    if before is not None and declares_destructive(before):
-        return True
+    if (function := getattr(tool, "fn", None)) is not None:
+        yield function
+    if (before := getattr(tool, "parent_tool", None)) is not None:
+        yield from functions_behind(before)
     server = getattr(tool, "_server", None)
     name = getattr(tool, "_original_name", None)
-    return server is not None and bool(name) and _declared_in(server, str(name), 0)
+    if server is not None and name:
+        yield from _functions_in(server, str(name), 0)
 
 
-def _declared_in(server: Any, name: str, depth: int) -> bool:
-    """The same of a tool of a mounted server; each mount can put a word before the name."""
+def _functions_in(server: Any, name: str, depth: int) -> Iterator[Any]:
+    """The same of a mounted server; each mount can put a word before the name."""
     for provider in getattr(server, "providers", ()):
         while (inner := getattr(provider, "_inner", None)) is not None:
             provider = inner
         for held in (getattr(provider, "_components", None) or {}).values():
             own = str(getattr(held, "name", ""))
-            fits = own and (name == own or name.endswith(f"_{own}"))
-            if fits and declares_destructive(held):
-                return True
+            if own and (name == own or name.endswith(f"_{own}")):
+                yield from functions_behind(held)
         below = getattr(provider, "server", None)
-        if below is not None and depth < 8 and _declared_in(below, name, depth + 1):
-            return True
-    return False
+        if below is not None and depth < 8:
+            yield from _functions_in(below, name, depth + 1)
 
 
 def needs_approval(tool: Any) -> bool:

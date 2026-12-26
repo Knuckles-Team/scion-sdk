@@ -272,7 +272,7 @@ def test_a_tool_that_no_server_shows_keeps_its_guard(checkout: Path) -> None:
 def test_a_tool_that_cannot_be_made_to_ask_keeps_its_guard(
     checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    init = _add(checkout, SHAPES["marked as harmless"][0])
+    init = _add(checkout, SHAPES["marked as a read"][0])
     # The entry does not arrive, so nothing proves that the tool asks.
     monkeypatch.setattr(guard_removal.verb_tables, "set_entries", lambda text, *_: text)
     move = _run(checkout)
@@ -297,14 +297,12 @@ def test_a_move_that_lets_a_tool_run_changes_nothing(
     _add(checkout, SHAPES["name by position"][0])
 
     def change(repo: Path, _move: Move) -> None:
-        init = repo / "democonn" / "__init__.py"
-        text = init.read_text("utf-8")
-        hints = 'meta={"effect": "write"}'
-        init.write_text(text.replace('"demo_pos"', f'"demo_pos", {hints}'), "utf-8")
         table = repo / "democonn" / "connector_contracts.py"
-        table.write_text(
-            table.read_text("utf-8").replace("not stated", "write"), "utf-8"
-        )
+        stated = """
+EFFECTS = {"demo_pos": "write"}
+PLAIN_WRITES = {"demo_pos": "it adds one note and loses nothing"}
+"""
+        table.write_text(table.read_text("utf-8") + stated, "utf-8")
         (repo / "left.txt").write_text("new", "utf-8")
 
     _asks_no_more(monkeypatch, change)

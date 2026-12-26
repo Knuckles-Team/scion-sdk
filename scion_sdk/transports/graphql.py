@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 import anyio
 
 from scion_sdk.exceptions import ParameterError
-from scion_sdk.graphql_call import require_judged_operation
+from scion_sdk.graphql_call import handed_over, require_judged_operation
 from scion_sdk.tls.profile import ResolvedTLSProfile
 from scion_sdk.tls.resolve import resolve_tls_profile
 from scion_sdk.transports._graphql_client import _build_profiled_client
@@ -313,7 +313,7 @@ class GraphQLClient:
             allow_partial=allow_partial,
             idempotency_key=idempotency_key,
         )
-        return await anyio.to_thread.run_sync(run)
+        return await anyio.to_thread.run_sync(handed_over(run))
 
     # -- pagination ----------------------------------------------------------
     def paginate(

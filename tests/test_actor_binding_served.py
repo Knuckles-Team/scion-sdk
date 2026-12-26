@@ -48,7 +48,6 @@ from scion_sdk.mcp.middleware import (
 from scion_sdk.mcp.server import create_mcp_server
 
 _READ = ToolAnnotations(readOnlyHint=True)
-_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 INVENTORY = ("prod-a", "prod-b", "lab", "edge")
 ISSUER = "https://idp.example.invalid/realms/demo"
 AUDIENCE = "fixture-hosts"
@@ -72,9 +71,9 @@ def _register_host_tools(mcp: FastMCP[Any]) -> None:
         actor = current_actor()
         return {"actor_id": actor.actor_id, "anonymous": is_anonymous(actor)}
 
-    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
+    @mcp.tool(annotations=_READ)
     def add_host(alias: str) -> str:
-        """A mutation: only an authenticated actor may add an alias."""
+        """Tell who would add an alias: only an authenticated actor may ask."""
         actor = require_authenticated_actor()
         return f"{actor.actor_id} added {alias}"
 

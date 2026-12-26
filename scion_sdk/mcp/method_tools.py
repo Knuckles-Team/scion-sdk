@@ -42,6 +42,7 @@ from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp._method_introspect import (
     CONTRADICTED,
+    GRAPHQL_BY_GET,
     NOT_STATED,
     OPERATION_TAG,
     READ_VERBS,
@@ -311,11 +312,12 @@ def _declaration_below_verb(
     """Whether a declaration lowers a request the operation states or leaves open.
 
     Only a reasoned read of a stated POST may, and only while the caller cannot
-    choose another verb.
+    choose another verb or the document of a GraphQL request.
     """
     if not reasoned and stated not in ("read", "write"):
         return False
-    if chosen or resolved.reason in (CONTRADICTED, VERB_CHOSEN, VERB_UNKNOWN):
+    never = (CONTRADICTED, GRAPHQL_BY_GET, VERB_CHOSEN, VERB_UNKNOWN)
+    if chosen or resolved.reason in never:
         return True
     if resolved.verb == "DELETE":
         return not reasoned

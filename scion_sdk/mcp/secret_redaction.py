@@ -148,6 +148,13 @@ def stamp_secret_bearing(tools: Iterable[Any]) -> None:
 
 def _keep(value: Any, fields: tuple[str, ...]) -> Any:
     """Sanitize ``value`` but leave top-level ``fields`` of a mapping in place."""
+    if (
+        isinstance(value, dict)
+        and set(value) == {"result"} - set(fields)
+        and isinstance(value["result"], str)
+    ):
+        # A tool that answers with a text: its text block is read the same way.
+        return {"result": _text(value["result"], fields)}
     if not fields or not isinstance(value, dict):
         return sanitize_tool_response(value)
     kept = {name: value[name] for name in fields if name in value}
@@ -163,6 +170,9 @@ class SecretRedactionMiddleware(Middleware):
 
     def __init__(self, max_answer_bytes: int = MAX_ANSWER_BYTES) -> None:
         self._limit = max_answer_bytes
+        # Read before the first call: a wrong setting stops the start and never
+        # takes the answer from a write that has already run.
+        self._characters = min(answer_characters(), max_answer_bytes)
 
     async def on_call_tool(
         self,
@@ -231,7 +241,7 @@ class SecretRedactionMiddleware(Middleware):
         cut = None
         if not result.is_error and not own_page(tool):
             structured, content, cut = _parted(
-                structured, content, fields, min(answer_characters(), self._limit), wish
+                structured, content, fields, self._characters, wish
             )
         if not result.is_error:
             vendor = meta.get(VENDOR_OUTPUT_META_KEY) == "vendor"
@@ -257,7 +267,7 @@ class SecretRedactionMiddleware(Middleware):
             extra={
                 "tool": name,
                 "arguments": sanitize_tool_response(shown),
-                "result": sanitize_tool_response(structured),
+                "result": _keep(structured, ()),
             },
         )
         return ToolResult(

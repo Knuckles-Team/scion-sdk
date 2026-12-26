@@ -198,6 +198,11 @@ def _followed(
                 # The function of the tool is followed beside its class.
                 if not (owner is not None and each.call == "self.fn" and len(own) > 1)
             ]
+            reasons += [
+                f"ADDRESS_OPEN {call.verb} {next(iter(sorted(call.addresses)), '')}"
+                for call in trace.reached
+                if call.open
+            ]
         if not own:
             reasons = ["the tool has no function that can be read"]
         why, digest = next(iter(reasons), ""), ""

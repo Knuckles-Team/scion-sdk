@@ -912,3 +912,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T582 [US1] SCION-CONNECTOR-CONTROL-R960.24 An agent asks a person for a change, not for a proven read.
 - [ ] T583 [US1] SCION-CONNECTOR-CONTROL-R960.25 A connector is judged as a whole, never by the part that is left.
 - [ ] T584 [US1] SCION-CONNECTOR-CONTROL-R960.12 The place of a word decides whether it is an action.
+- [ ] T585 [US1] SCION-CONNECTOR-CONTROL-R960.12 A read is proven only when no caller, operator or session can make another request of it.
+- [ ] T586 [US1] SCION-CONNECTOR-CONTROL-R960.15 An entry of the table settles its tool, and the metadata of a tool settles nothing.

@@ -16,6 +16,7 @@ from mcp.types import ToolAnnotations
 from scion_sdk.mcp import method_tools
 from scion_sdk.mcp._method_introspect import (
     CONTRADICTED,
+    GRAPHQL_BY_GET,
     NOT_STATED,
     READ_VERBS,
     VERB_CHOSEN,
@@ -402,6 +403,54 @@ async def test_no_declaration_makes_a_read_of_a_chosen_or_unknown_verb(
     assert misstated_tools([tool]) == {f"t_{name}": DECLARED_BELOW_VERB}
     given = {"search": {"how": "DELETE"}, "find": {"method": "DELETE"}}.get(name, {})
     assert await _asks(Lowered, name, given, manifest)
+
+
+class GraphQLByGet:
+    def fixed(self) -> str:
+        """GET /graphql"""
+        return "ran"
+
+    def versioned(self) -> str:
+        """Look at it.
+
+        Method: GET
+        GET /api/v2/graphql?query={query}
+        """
+        return "ran"
+
+    def about(self) -> str:
+        """GET /graphql/schema"""
+        return "ran"
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.18
+@pytest.mark.parametrize(
+    ("name", "asks"), [("fixed", True), ("versioned", True), ("about", False)]
+)
+async def test_no_entry_makes_a_read_of_a_graphql_server(
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    asks: bool,
+) -> None:
+    monkeypatch.setattr(GraphQLByGet, "__module__", "effects_probe.api")
+    _contracts(monkeypatch, **{f"t_{name}": "read"})
+    tool = (await _served(GraphQLByGet))[f"t_{name}"]
+    assert tool.annotations.read_only_hint is not asks
+    assert (f"t_{name}" in misstated_tools([tool])) is asks
+
+
+# spec: SCION-CONNECTOR-CONTROL-R960.18
+@pytest.mark.parametrize(
+    ("name", "asks"), [("fixed", True), ("versioned", True), ("about", False)]
+)
+async def test_a_stated_get_of_a_graphql_server_is_no_read(
+    name: str, asks: bool
+) -> None:
+    tool = (await _served(GraphQLByGet))[f"t_{name}"]
+    assert tool.annotations.read_only_hint is not asks
+    assert tool.meta.get("effect_unresolved_reason") == (
+        GRAPHQL_BY_GET if asks else None
+    )
 
 
 # spec: SCION-CONNECTOR-CONTROL-R960.6

@@ -27,8 +27,10 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args, get_type_hints
 from unittest.mock import patch
+
+from pydantic import BaseModel
 
 from ._verb_sources import GRAPHQL_QUERY, WRITE_VERBS
 from .verb_trace import NEXT_PAGE, Trace, followed_verbs, proposed_verb
@@ -74,6 +76,7 @@ ACTION_WORDS = frozenset(
         "build",
         "bump",
         "call",
+        "callback",
         "cancel",
         "change",
         "charge",
@@ -90,6 +93,7 @@ ACTION_WORDS = frozenset(
         "convert",
         "copy",
         "create",
+        "cron",
         "deactivate",
         "decline",
         "delete",
@@ -126,6 +130,7 @@ ACTION_WORDS = frozenset(
         "grab",
         "grant",
         "halt",
+        "handle",
         "handshake",
         "heal",
         "impersonate",
@@ -192,6 +197,7 @@ ACTION_WORDS = frozenset(
         "reconnect",
         "record",
         "recover",
+        "redirect",
         "redeem",
         "redeploy",
         "refresh",
@@ -296,6 +302,7 @@ _THINGS = frozenset(
         "block",
         "build",
         "call",
+        "callback",
         "change",
         "charge",
         "compact",
@@ -342,6 +349,7 @@ _THINGS = frozenset(
         "put",
         "queue",
         "record",
+        "redirect",
         "release",
         "report",
         "request",
@@ -473,8 +481,10 @@ _PLACES = frozenset(
 _IDENTIFIERS = frozenset({"id", "ids", "key", "name", "number", "slug", "uid", "uuid"})
 #: A caller who fills one of these in a fixed address chooses what the request does.
 _SELECTORS = frozenset(
-    ["action", "cmd", "command", "func", "function", "op", "operation", "verb"]
+    ["action", "cmd", "cmnd", "command", "func", "function", "op", "operation", "verb"]
 )
+#: The same for an operation that does not say that it reads: a list filters by it.
+_SWITCHED = frozenset({"state"})
 #: Words of a sign-in in an address that every operation of a client reaches.
 _SIGN_IN = frozenset(
     [
@@ -558,7 +568,7 @@ def named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
 
 #: Terms of a trade in which the word of an action is part of a noun.
 _TERMS = re.compile(
-    r"kill[_\- ]?chains?|merge[_\- ]?requests?|push[_\- ]?subscriptions?"
+    r"cron[_\- ]?jobs?|kill[_\- ]?chains?|merge[_\- ]?requests?|push[_\- ]?subscriptions?"
     r"|(?:replica|data)[_\- ]?sets?",
     re.IGNORECASE,
 )
@@ -860,6 +870,26 @@ def _fixed_words(function: Any) -> list[str]:
     )
 
 
+def _chosen_action(function: Any, name: str, words: Iterable[str]) -> str:
+    """The parameter, or the field of a model, by which a caller chooses the action."""
+    try:
+        hints = get_type_hints(function)
+    except (NameError, TypeError, AttributeError):
+        hints = {}
+    models = [
+        kind
+        for hint in hints.values()
+        for kind in (hint, *get_args(hint))
+        if isinstance(kind, type) and issubclass(kind, BaseModel)
+    ]
+    fields = [field for model in models for field in model.model_fields]
+    spoken = [each.casefold() for each in _WORD.findall(name)]
+    reads = _begins_to_read(spoken) or bool({"get", "list", "retrieve"} & {*spoken})
+    given = {word.casefold() for word in (*words, *fields)}
+    switched = set() if reads else _SWITCHED & {*inspect.signature(function).parameters}
+    return next(iter(sorted((_SELECTORS & given) | switched)), "")
+
+
 def _names(node: ast.AST) -> set[str]:
     return {each.id for each in ast.walk(node) if isinstance(each, ast.Name)}
 
@@ -922,14 +952,14 @@ def judge(
         effect, reason = CHANGES, f"word: {word}"
     elif verb is None:
         effect, reason = ASKS, trace.unresolved[0].code
-    elif any(not call.addresses for call in trace.reached) or any(
+    elif any(call.open or not call.addresses for call in trace.reached) or any(
         _open_address(each) for each in addresses
     ):
         effect, reason = ASKS, "ADDRESS_OPEN"
     elif word:
         effect, reason = CHANGES, f"word: {word}"
-    elif chosen := sorted(_SELECTORS & {*map(str.casefold, (*parameters, *words))}):
-        effect, reason = ASKS, f"caller chooses: {chosen[0]}"
+    elif chosen := _chosen_action(inner, name, (*parameters, *words)):
+        effect, reason = ASKS, f"caller chooses: {chosen}"
     else:
         effect, reason = READS, ""
     return Judgement(

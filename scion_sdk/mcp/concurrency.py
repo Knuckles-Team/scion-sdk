@@ -16,6 +16,8 @@ from typing import Any, cast
 
 import anyio
 
+from scion_sdk.graphql_call import handed_over
+
 __all__ = ["fold_body_arguments", "invoke_client_method", "run_blocking"]
 
 #: Names fleet API-client methods use for their single REST-body parameter.
@@ -71,7 +73,7 @@ async def run_blocking[T](func: Callable[..., T], /, *args: Any, **kwargs: Any) 
     if inspect.iscoroutinefunction(func):
         raise TypeError("run_blocking requires a synchronous callable")
     call = functools.partial(func, *args, **fold_body_arguments(func, args, kwargs))
-    result = await anyio.to_thread.run_sync(call)
+    result = await anyio.to_thread.run_sync(handed_over(call))
     if inspect.isawaitable(result):
         if inspect.iscoroutine(result):
             result.close()
@@ -90,9 +92,8 @@ async def invoke_client_method[T](
     call_kwargs = fold_body_arguments(func, args, kwargs)
     if inspect.iscoroutinefunction(func):
         return cast(T, await func(*args, **call_kwargs))
-    result = await anyio.to_thread.run_sync(
-        functools.partial(func, *args, **call_kwargs)
-    )
+    call = functools.partial(func, *args, **call_kwargs)
+    result = await anyio.to_thread.run_sync(handed_over(call))
     if inspect.isawaitable(result):
         return await cast(Awaitable[T], result)
     return result

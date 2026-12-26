@@ -20,6 +20,7 @@ A tool can carry `effect_unresolved: true` with a reason code. Its hints are tho
 
 - `EFFECT_VERB_UNRESOLVED`: the connector has a declaration file, and one or more operations have an unknown verb and no declared effect. The server starts and marks them; only the check and the gate refuse. The error lists each tool, client method and call that was not followed. The gate prints the list and fails CI.
 - `EFFECT_VERB_CONTRADICTED`: one statement of the connector says read and another says write. The write counts. The server starts and serves the tool as a destructive one, with this code in `effect_unresolved_reason`. `scion-connector check` refuses the connector.
+- `EFFECT_GRAPHQL_DOCUMENT`: a stated read goes to the address of a GraphQL server. No entry of `EFFECTS` makes it a read. A fixed document states `QUERY /graphql`, and `graphql_effect` judges the document of a caller.
 - `EFFECT_DECLARED_BELOW_VERB`: `EFFECTS` states less than the stated verb, or a read for an operation whose caller chooses the verb. The tool is served and refused in the same way.
 - The four codes of `SCION-CONNECTOR-CONTROL-R960.2`: the declared exceptions are not valid. The gate reports them as `EFFECT_DECLARATION_INVALID` with the SDK code in the text.
 - `POST_READ_UNDECLARED`: a POST is served as a read without an entry.

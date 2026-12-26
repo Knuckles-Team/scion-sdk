@@ -196,6 +196,26 @@ def test_the_bound_is_a_setting_within_limits(monkeypatch) -> None:
         answer_characters()
 
 
+async def test_a_wrong_setting_stops_the_start_and_never_a_finished_call(
+    monkeypatch,
+) -> None:
+    ran: list[int] = []
+    server: FastMCP[Any] = FastMCP("writes")
+
+    @server.tool
+    def write() -> str:
+        ran.append(1)
+        monkeypatch.setenv("CONNECTOR_ANSWER_CHARACTERS", "3000")
+        return "done"
+
+    install(server)
+    async with Client(server) as client:
+        assert (await client.call_tool("write", {})).data == "done"
+    assert ran == [1]
+    with pytest.raises(ValueError, match="10000 to 3000000"):
+        install(FastMCP("next"))
+
+
 async def test_the_parts_of_the_rule() -> None:
     assert part_of({"a": 1}, 10_000) == {"a": 1}
     assert part_of({"a": "x" * 20_000}, 10_000) is None
