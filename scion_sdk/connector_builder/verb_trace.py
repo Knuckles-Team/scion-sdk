@@ -330,7 +330,12 @@ def _join(values: Iterable[_Value]) -> _Value:
     if not strong:
         if _DECLARED in known:
             return _DECLARED
-        filled = [value for value in known if value not in (_NONE, _EMPTY)]
+        # An empty text names nothing, as ``None`` does.
+        filled = [
+            value
+            for value in known
+            if value not in (_NONE, _EMPTY) and value.texts != frozenset({""})
+        ]
         if filled and (_ANSWER in known or _NEXT in known):
             known = filled
         if all(value == known[0] for value in known):

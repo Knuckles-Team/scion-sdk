@@ -74,6 +74,24 @@ class Lists:
             following = body.get("next")
         return items
 
+    def _typed(self, path: str) -> Any:
+        response = self.http.get(urljoin(self.base_url + "/", path))
+        kind = response.headers.get("Content-Type", "")
+        if "application/json" in kind:
+            return response.json()
+        return {"status": response.status_code, "content_type": kind}
+
+    def typed(self) -> list[Any]:
+        body = self._typed("/tags")
+        items = list(body.get("results", []))
+        while body.get("next"):
+            body = self._typed(body.get("next", ""))
+            items.extend(body.get("results", []))
+        return items
+
+    def typed_preset(self, address: str) -> Any:
+        return self._typed(self._typed("/tags").get("next", address))
+
     def linked(self) -> list[Any]:
         url, items = "/users", []
         while url:
@@ -137,12 +155,14 @@ def _effect(name: str) -> tuple[str, str]:
     return found.effect, found.reason
 
 
-@pytest.mark.parametrize("name", ["documents", "linked", "records", "pulls"])
+@pytest.mark.parametrize("name", ["documents", "typed", "linked", "records", "pulls"])
 def test_a_list_that_reads_every_page_is_a_read(name: str) -> None:
     assert _effect(name) == (READS, "")
 
 
-@pytest.mark.parametrize("name", ["resumed", "chosen", "filled", "preset", "hooked"])
+@pytest.mark.parametrize(
+    "name", ["resumed", "chosen", "filled", "preset", "typed_preset", "hooked"]
+)
 def test_an_address_from_the_caller_or_from_a_record_is_no_next_page(name: str) -> None:
     assert _effect(name) == (ASKS, "ADDRESS_OPEN")
 

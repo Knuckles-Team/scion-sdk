@@ -14,6 +14,7 @@
 - The verb of an operation of a generated client, as of Kubernetes, is read from its source (SCION-CONNECTOR-CONTROL-R960.12).
 - `scion_sdk.connector_builder.tool_requests.reads_stated_as_changes` and `scion-connector move` name each tool that asks as a change although every request that it can make is a read (SCION-CONNECTOR-CONTROL-R960.23).
 - An agent no longer asks a person for a tool that is proven to read: `scion-connector move` takes the entry out of `approval_required`, unless `approval_reasons` says why it stays (SCION-CONNECTOR-CONTROL-R960.24).
+- `scion-connector move` refuses with `SURFACE_NOT_WHOLE` when the connector serves fewer tools than its contracts, locations and agents name, and gives the library that is missing (SCION-CONNECTOR-CONTROL-R960.25).
 - `scion-connector move` takes a confirm guard out only where the served tool is proven to ask without it, and changes nothing when a tool would run that did not run before (SCION-CONNECTOR-BUILDER-R062.8).
 - An answer to the model has at most 100,000 characters (`CONNECTOR_ANSWER_CHARACTERS`). A longer list is cut between records; the field `answer_part` says how many of how many. A read with a list takes `answer_from` and `answer_fields` (SCION-CONNECTOR-CONTROL-R984.3).
 - A client is built in a worker thread within 10 seconds, and a connection has a limit of 5 seconds of its own. A system that never answers no longer holds the other callers (SCION-CONNECTOR-CONTROL-R984.4).

@@ -57,6 +57,8 @@ from .verb_trace import followed_verbs, proposed_verb
 if TYPE_CHECKING:
     from scion_sdk.surface_contracts import UpstreamTool
 
+from .whole_surface import SURFACE_NOT_WHOLE, surface_fault
+
 __all__ = ["Move", "move_connector"]
 
 _SKIPPED = frozenset(
@@ -169,6 +171,7 @@ def move_connector(
         patch.object(self_approval, "check_self_approvals", lambda _: None),
         _whole_or_nothing(repo),
     ):
+        _require_whole(package)
         before = _move(repo, package, sign_in, tested, move)
         with _attempt(move, "render"):
             move.changed += render()
@@ -182,6 +185,23 @@ def move_connector(
             for entry in sorted(stale)
         ]
     return move
+
+
+def _require_whole(package: str) -> None:
+    """Refuse a connector of which this environment serves only a part (R960.25)."""
+    from scion_sdk.connector import build_server
+
+    guard_removal.forget(package)
+    with _unstated_verbs():
+        try:
+            _, server = build_server(package, command_args=[])
+        except Exception:
+            # Nothing is served at all; the first step names the reason.
+            return
+        fault = surface_fault(package, server)
+    guard_removal.forget(package)
+    if fault:
+        raise MoveUnsafe(f"{SURFACE_NOT_WHOLE}: {fault}")
 
 
 @contextmanager
