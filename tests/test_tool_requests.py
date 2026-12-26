@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 from typing import Any
@@ -12,8 +13,10 @@ import pytest
 from scion_sdk.connector import build_server
 from scion_sdk.connector_builder.tool_requests import (
     NOT_SEEN,
+    READ_STATED_AS_CHANGE,
     ToolRequests,
     declared_sign_in,
+    reads_stated_as_changes,
     tool_requests,
 )
 from scion_sdk.connector_builder.verb_trace import followed_tool
@@ -61,6 +64,18 @@ def _own_tools(context):
     def demo_open(ident: str) -> str:
         return globals()["_hand" + "_on"](None, ident)
 
+    @server.tool(meta={"effect": "destructive"})
+    def demo_settings(ident: str) -> str:
+        return httpx.get("https://a.example/settings/" + ident).text
+
+    @server.tool(meta={"effect": "destructive"})
+    def demo_restart(ident: str) -> str:
+        return httpx.get("https://a.example/node/" + ident).text
+
+    @server.tool(meta={"effect": "destructive"})
+    def demo_dropped(ident: str) -> str:
+        return httpx.delete("https://a.example/items/" + ident).text
+
     class Facade(Tool):
         async def run(self, arguments):
             return ToolResult(Tracker().drop(arguments["ident"]))
@@ -105,17 +120,24 @@ def look(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
     root = build(tmp_path / "dist")
     package = root / "democonn"
+    for path in package.rglob("*.py"):
+        text = path.read_text("utf-8")
+        sends = 'import httpx; return httpx.get("https://a.example/items").json()'
+        path.write_text(text.replace('return [{"id": "1"}]', sends), "utf-8")
     (package / "tracker.py").write_text(_TRACKER, "utf-8")
     init = package / "__init__.py"
     init.write_text(init.read_text("utf-8") + _TOOLS, "utf-8")
     monkeypatch.syspath_prepend(str(root))
 
-    def requests(more: str = "") -> dict[str, ToolRequests]:
+    def requests(more: str = "", *, stated: bool = False) -> Any:
         contracts = package / "connector_contracts.py"
         contracts.write_text(contracts.read_text("utf-8") + more, "utf-8")
         for name in [each for each in sys.modules if each.startswith("democonn")]:
             monkeypatch.delitem(sys.modules, name)
         server: Any = build_server("democonn", command_args=[])[1]
+        if stated:
+            tools = asyncio.run(server.list_tools())
+            return reads_stated_as_changes(tools, "democonn")
         return tool_requests(own_tools(server), "democonn")
 
     return requests
@@ -173,3 +195,20 @@ def test_the_sign_in_addresses_come_from_the_project_file(tmp_path: Path) -> Non
     project.write_text('[tool.scion-connector]\nsign_in = ["POST"]\n')
     with pytest.raises(ValueError, match="SIGN_IN_ADDRESS_INVALID"):
         declared_sign_in(tmp_path)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.23")
+def test_a_read_that_is_stated_as_a_change_is_named_with_its_request(look) -> None:
+    table = '\nEFFECTS = {**globals().get("EFFECTS", {}), "demo_list_items": "destructive"}\n'
+    found = look(table, stated=True)
+    assert READ_STATED_AS_CHANGE == "READ_STATED_AS_CHANGE"
+    # The others have a reason: the word of an action, or a request that changes.
+    assert sorted(found) == ["demo_list_items", "demo_settings"], found
+    assert found["demo_settings"].startswith("GET ")
+    assert "/items" in found["demo_list_items"], found
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.23")
+def test_a_read_that_answers_with_a_credential_has_its_reason_to_ask(look) -> None:
+    reason = '\nCONSEQUENCES = {"demo_settings": ["credentials"]}\n'
+    assert look(reason, stated=True) == {}

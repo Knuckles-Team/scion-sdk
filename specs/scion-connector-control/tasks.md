@@ -908,3 +908,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T578 [US1] SCION-CONNECTOR-CONTROL-R960.22 A check follows the code of a tool that was written by hand to every request.
 - [ ] T579 [US1] SCION-CONNECTOR-CONTROL-R984.3 A long answer is cut between records and says so.
 - [ ] T580 [US1] SCION-CONNECTOR-CONTROL-R984.4 A client is built beside the event loop and in a limited time.
+- [ ] T581 [US1] SCION-CONNECTOR-CONTROL-R960.23 A tool that can only read does not ask as a change.

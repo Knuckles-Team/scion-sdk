@@ -49,6 +49,7 @@ from ._verb_sources import WRITE_VERBS
 from .guard_removal import MoveUnsafe
 from .ingest_proof import IngestProof, ingest_proofs
 from .sdk_line import require_sdk, restate_line, stated_line
+from .tool_requests import READ_STATED_AS_CHANGE, reads_stated_as_changes
 from .verb_statements import READS
 from .verb_trace import followed_verbs, proposed_verb
 
@@ -536,6 +537,13 @@ def _state_effects(
                 asks[name] = f"a read by its mark, an action by its words: {said}"
             else:
                 move.declared[name] = "hand-written tool"
+        for name, sends in reads_stated_as_changes(
+            tools.values(), package, sign_in=sign_in
+        ).items():
+            move.decide.append(
+                f"{READ_STATED_AS_CHANGE} {name}: it sends only {sends}; name the "
+                "consequence in CONSEQUENCES or take the statement away"
+            )
         # The tools of an upstream are not served here; without an effect they ask.
         passed_on = {
             tool.name: "tool of an upstream, states no effect"

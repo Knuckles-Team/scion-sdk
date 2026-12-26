@@ -30,7 +30,7 @@ from typing import Any
 from unittest.mock import patch
 
 from ._verb_sources import GRAPHQL_QUERY, WRITE_VERBS
-from .verb_trace import Trace, followed_verbs, proposed_verb
+from .verb_trace import NEXT_PAGE, Trace, followed_verbs, proposed_verb
 
 __all__ = [
     "ACTION_WORDS",
@@ -39,6 +39,7 @@ __all__ = [
     "described_action",
     "judge",
     "judged_operations",
+    "named_action",
     "review_digest",
     "spoken_action",
     "unreviewed_reads",
@@ -519,7 +520,7 @@ def _words(text: str) -> set[str]:
     return {word.casefold() for word in _WORD.findall(text)}
 
 
-def _named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
+def named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
     """The first word of an action or a credential in a name, a path or a value.
 
     A value of the request counts only as a whole: ``restart`` is an action,
@@ -546,6 +547,9 @@ def _named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str
 def _open_address(address: str) -> bool:
     """Whether a caller can choose the resource and not only its identifier."""
     start = _START.match(address)
+    if start and start.group().endswith(NEXT_PAGE):
+        # The system named it in the answer to the request before.
+        return False
     rest = address[start.end() :] if start else address
     if not re.match(r"/|[\w.\-$]+(?:[/?]|$)", rest):
         return True
@@ -585,7 +589,7 @@ def spoken_action(package: str, name: str, text: str) -> str:
     words, own = name.split("_"), package.split("_")
     while len(words) > 1 and words[0] in own:
         words.pop(0)
-    return described_action(text) or _named_action("_".join(words), (), ())
+    return described_action(text) or named_action("_".join(words), (), ())
 
 
 def review_digest(function: Callable[..., Any], trace: Trace) -> str:
@@ -662,7 +666,7 @@ def judge(
     parameters = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
     paths = [_BRACES.sub("", _START.sub("", each)) for each in addresses]
     words = _own_words(inner)
-    word = _named_action(name, paths, words)
+    word = named_action(name, paths, words)
     if verb in WRITE_VERBS:
         effect, reason = CHANGES, ""
     elif word and stated is not None and stated not in WRITE_VERBS:

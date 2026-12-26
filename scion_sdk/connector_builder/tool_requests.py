@@ -18,10 +18,19 @@ from typing import Any, NamedTuple
 
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
-__all__ = ["NOT_SEEN", "ToolRequests", "declared_sign_in", "tool_requests"]
+__all__ = [
+    "NOT_SEEN",
+    "READ_STATED_AS_CHANGE",
+    "ToolRequests",
+    "declared_sign_in",
+    "reads_stated_as_changes",
+    "tool_requests",
+]
 
 #: The code of a tool whose requests nobody could read.
 NOT_SEEN = "REQUEST_NOT_SEEN"
+#: A tool that asks as a change, although each request it can make is a read.
+READ_STATED_AS_CHANGE = "READ_STATED_AS_CHANGE"
 
 
 class ToolRequests(NamedTuple):
@@ -77,6 +86,51 @@ def tool_requests(
         for name in _only_ingest(package, sign_in) & found.keys():
             found[name] = ToolRequests()
     return found
+
+
+def reads_stated_as_changes(
+    tools: Iterable[Any], package: str, *, sign_in: Sequence[tuple[str, str]] = ()
+) -> dict[str, str]:
+    """The request of each tool that is served as a change and can only read.
+
+    The proof is the request in the code and never the name of the tool. A named consequence
+    is a reason to ask, so is an answer that is a secret, so is the word of an action in the
+    operation or its address, and so is a request that nobody could follow (SCION-CONNECTOR-CONTROL-R960.23).
+    """
+    from fastmcp.tools.base import Tool
+
+    from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
+    from scion_sdk.tool_labels import stated_effect
+
+    from .verb_statements import (
+        READS,
+        gives_a_secret,
+        judged_operations,
+        named_action,
+    )
+
+    changes = {
+        tool.name: tool
+        for tool in tools
+        if stated_effect(tool) in ("write", "destructive")
+        and not (tool.meta or {}).get(CONSEQUENCES_META_KEY)
+    }
+    if not changes:
+        return {}
+    found = {
+        each.tool: f"{each.verb} {next(iter(each.addresses), '')} "
+        f"({Path(each.file).name}:{each.line})"
+        for each in judged_operations(package, sign_in=sign_in)
+        if each.tool in changes and each.effect == READS and not gives_a_secret(each)
+    }
+    # A tool in its wire form shows no code to follow.
+    own = [tool for tool in changes.values() if isinstance(tool, Tool)]
+    sent = tool_requests(own, package, sign_in=sign_in)
+    for name, each in sent.items():
+        reads = each.sends and set(each.sends) <= {"GET", "HEAD"}
+        if reads and not each.not_seen and not named_action(name, (), ()):
+            found[name] = f"{' and '.join(each.sends)} in its own code"
+    return dict(sorted(found.items()))
 
 
 def _only_ingest(package: str, sign_in: Sequence[tuple[str, str]]) -> set[str]:

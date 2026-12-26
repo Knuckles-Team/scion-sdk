@@ -10,6 +10,8 @@
 - A tool that was written by hand and is stated as a write needs its reason in `PLAIN_WRITES` too, and a bare hint states no write. Without that the tool asks (SCION-CONNECTOR-CONTROL-R960.15).
 - An entry of `EFFECTS`, `CONSEQUENCES`, `PLAIN_WRITES`, `SENSITIVE` or `VERB_ARGUMENTS` that names no served tool stops the start with `ENTRY_NAMES_NO_TOOL` (SCION-CONNECTOR-CONTROL-R960.21).
 - `scion_sdk.connector_builder.tool_requests` follows the code of a tool that was written by hand to every request and names the first call that it cannot follow (SCION-CONNECTOR-CONTROL-R960.22).
+- A list that follows the next page of the answer, or keeps the page number in its model, is proven to read (SCION-CONNECTOR-CONTROL-R960.12).
+- `scion_sdk.connector_builder.tool_requests.reads_stated_as_changes` and `scion-connector move` name each tool that asks as a change although every request that it can make is a read (SCION-CONNECTOR-CONTROL-R960.23).
 - `scion-connector move` takes a confirm guard out only where the served tool is proven to ask without it, and changes nothing when a tool would run that did not run before (SCION-CONNECTOR-BUILDER-R062.8).
 - An answer to the model has at most 100,000 characters (`CONNECTOR_ANSWER_CHARACTERS`). A longer list is cut between records; the field `answer_part` says how many of how many. A read with a list takes `answer_from` and `answer_fields` (SCION-CONNECTOR-CONTROL-R984.3).
 - A client is built in a worker thread within 10 seconds, and a connection has a limit of 5 seconds of its own. A system that never answers no longer holds the other callers (SCION-CONNECTOR-CONTROL-R984.4).

@@ -184,6 +184,15 @@ _CAUGHT = _Value(name="caught")
 _REQUEST = _Value(name="request")
 #: What the class of a request builder declares: names and records of parameters.
 _DECLARED = _Value(name="declared")
+#: What a system answered, and an empty table or list that nothing fills.
+_ANSWER = _Value(name="answer")
+_EMPTY = _Value(name="empty")
+#: The address of the next page in the answer of a request. A caller cannot write it: the
+#: blank makes it no name of the source.
+NEXT_PAGE = "{next page}"
+_NEXT = _Value(texts=frozenset({NEXT_PAGE}))
+_READS_ANSWER = frozenset({"get", "items", "json", "pop", "values"})
+_STRIPS = frozenset({"get", "lstrip", "rstrip", "strip"})
 #: Methods of a text, and methods of a table or a list: neither can send a request. The
 #: worst that ``get`` does is a GET.
 _TEXT_ONLY = frozenset(
@@ -303,7 +312,7 @@ def _texts(found: Iterable[str]) -> frozenset[str] | None:
 def _loose(value: _Value) -> _Value:
     """The value without its text: something of this kind, but not which."""
     if value.kind is _Kind.DATA:
-        return value if value == _DECLARED else _DATA
+        return value if value in (_DECLARED, _ANSWER) else _DATA
     return replace(value, texts=None, parts=None)
 
 
@@ -319,6 +328,9 @@ def _join(values: Iterable[_Value]) -> _Value:
     if not strong:
         if _DECLARED in known:
             return _DECLARED
+        filled = [value for value in known if value not in (_NONE, _EMPTY)]
+        if filled and (_ANSWER in known or _NEXT in known):
+            known = filled
         if all(value == known[0] for value in known):
             return known[0]
         texts = [value.texts for value in known]
@@ -1363,13 +1375,23 @@ class _Frame:
             ):
                 self._unknown(target, "OBJECT_UNKNOWN")
         elif (
-            held.kind is _Kind.INSTANCE
+            (held.kind is _Kind.INSTANCE and not _plain_field(held, target.attr, value))
             or held == _REQUEST
             or (held.kind is _Kind.SESSION and target.attr not in SESSION_DATA)
         ):
             self._unknown(target, "OBJECT_UNKNOWN")
         elif value.kind is not _Kind.DATA:
             self._keep(_base(target.value), value)
+
+    @staticmethod
+    def _followed_page(held: _Value, key: ast.expr | None) -> _Value | None:
+        """What a key of an answer holds: the address of the next page, or more of it."""
+        if held == _NEXT:
+            return _NEXT
+        if held != _ANSWER:
+            return None
+        text = key.value if isinstance(key, ast.Constant) else None
+        return _NEXT if isinstance(text, str) and "next" in text.casefold() else _ANSWER
 
     def _keep(self, holder: ast.expr, value: _Value) -> None:
         """``holder`` now also holds ``value``."""
@@ -1507,7 +1529,7 @@ class _Frame:
             return _constant(found)
         if base.kind is _Kind.BUILDER:
             return _further(base, node.attr)
-        if base == _DECLARED:
+        if base in (_DECLARED, _ANSWER):
             return base
         return base if base.kind is _Kind.UNKNOWN else _DATA
 
@@ -1580,17 +1602,22 @@ class _Frame:
     def _value_Subscript(self, node: ast.Subscript) -> _Value:
         self.value(node.slice)
         base = self.value(node.value)
+        page = self._followed_page(base, node.slice)
+        if page is not None:
+            return page
         item = self._special(node, base, "__getitem__")
         return _loose(base) if item is None else item
 
     def _value_Dict(self, node: ast.Dict) -> _Value:
+        if not node.keys:
+            return _EMPTY
         for key in node.keys:
             if key is not None:
                 self.value(key)
         return _loose(_join([self.value(item) for item in node.values]))
 
     def _value_List(self, node: ast.List) -> _Value:
-        return self._elements(node.elts)
+        return self._elements(node.elts) if node.elts else _EMPTY
 
     def _value_Tuple(self, node: ast.Tuple) -> _Value:
         whole = self._elements(node.elts)
@@ -1652,6 +1679,15 @@ class _Frame:
                 for given in (*node.args, *(each.value for each in node.keywords)):
                     self.value(given)
                 return _DATA if name in _TEXT_ONLY else _UNKNOWN
+            if held == _ANSWER and name in _KEEPS:
+                # Something else is put into the answer, perhaps from the caller.
+                self._keep(_base(node.func.value), _DATA)
+            elif held == _ANSWER and name in _READS_ANSWER:
+                page = self._followed_page(held, node.args[0] if node.args else None)
+                others = [self.value(each) for each in node.args[1:]]
+                return _join([page or held, *others])
+            elif held == _NEXT and name in _STRIPS:
+                return _join([held, *(self.value(each) for each in node.args[1:])])
             if held.kind is _Kind.DATA and held.texts and name in _TEXT_METHODS:
                 return self._changed_text(node, held.texts, name)
             if name == "get" and _is_error(held):
@@ -2033,7 +2069,7 @@ class _Frame:
             self.result.reached.append(
                 Reached(verb, address.texts or frozenset(), direct=True)
             )
-        return _REQUEST if name == "build_request" else _DATA
+        return _REQUEST if name == "build_request" else _ANSWER
 
     def _unknown(self, node: Any, code: str) -> _Value:
         line = self._start + node.lineno - 1
@@ -2073,6 +2109,26 @@ def changes_a_file(node: ast.Call) -> bool:
     return False
 
 
+def _plain_field(held: _Value, name: str, value: _Value) -> bool:
+    """Whether data goes into a declared field and no code of the class sees it.
+
+    A read of the field gives the kind of its annotation and never the default text, so a
+    method that is kept there stays unknown.
+    """
+    klass = held.of
+    if value.kind is not _Kind.DATA or not hasattr(klass, "model_fields"):
+        return False
+    setter = inspect.getattr_static(klass, "__setattr__", None)
+    return (
+        name in klass.model_fields
+        and top_package(next(k for k in klass.__mro__ if "__setattr__" in vars(k)))
+        == "pydantic"
+        and setter is not None
+        and not klass.model_config.get("validate_assignment")
+        and not _overridden(klass, "__setattr__")
+    )
+
+
 def _further(base: _Value, name: str) -> _Value:
     """The next part of an address that a request builder collects."""
     texts = _texts(f"{text}/{name}" for text in base.texts or ())
@@ -2084,7 +2140,9 @@ def _joined_address(starts: frozenset[str], path: _Value) -> _Value:
     found: set[str] = set()
     for text in path.texts or ():
         for start in starts:
-            if not start.startswith("{"):
+            if text == NEXT_PAGE:
+                found.add(text)
+            elif not start.startswith("{"):
                 found.add(urljoin(start, text))
             elif re.match(r"[a-z][a-z0-9+.\-]*://", text):
                 found.add(text)

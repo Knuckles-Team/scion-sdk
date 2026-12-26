@@ -25,6 +25,7 @@ from scion_sdk.connector_builder.verb_statements import (
     gives_a_secret,
     judge,
     judged_operations,
+    named_action,
     review_digest,
     shared_sign_in,
     unreviewed_reads,
@@ -467,3 +468,8 @@ def test_a_get_that_changes_a_local_file_is_no_read(name: str, effect: str) -> N
     found = judge(name, function, followed_verbs(function, Files))
     assert found.effect == effect
     assert found.reason == ("LOCAL_CHANGE" if effect == ASKS else "")
+
+
+def test_the_word_of_an_action_is_found_in_a_name_and_not_in_a_field() -> None:
+    assert named_action("restart_node", (), ()) == "restart"
+    assert not named_action("list_nodes", ["/nodes"], ["restart-count"])
