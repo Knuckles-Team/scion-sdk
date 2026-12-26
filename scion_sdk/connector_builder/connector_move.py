@@ -46,6 +46,7 @@ from scion_sdk.tool_labels import NOT_STATED, needs_approval, stated_effect
 
 from . import guard_removal, move_edits, verb_statements, verb_tables
 from ._verb_sources import WRITE_VERBS
+from .agent_approvals import proven_reads
 from .guard_removal import MoveUnsafe
 from .ingest_proof import IngestProof, ingest_proofs
 from .sdk_line import require_sdk, restate_line, stated_line
@@ -280,7 +281,7 @@ def _move(
         _state_verbs(repo, package, sign_in, move)
         _drop_guards(repo, package, move)
     _state_effects(repo, package, sign_in, move)
-    _list_approvals(repo, package, move)
+    _list_approvals(repo, package, sign_in, move)
     _correct_ontology(repo, package, move)
     _map_records(repo, package, move)
     _declare_fields(repo, package, tested, move)
@@ -538,7 +539,7 @@ def _state_effects(
             else:
                 move.declared[name] = "hand-written tool"
         for name, sends in reads_stated_as_changes(
-            tools.values(), package, sign_in=sign_in
+            guard_removal.tools_of(package).values(), package, sign_in=sign_in
         ).items():
             move.decide.append(
                 f"{READ_STATED_AS_CHANGE} {name}: it sends only {sends}; name the "
@@ -812,7 +813,9 @@ def _hint(tool: Any, name: str) -> bool:
     return getattr(tool.annotations, name, None) is True
 
 
-def _list_approvals(repo: Path, package: str, move: Move) -> None:
+def _list_approvals(
+    repo: Path, package: str, sign_in: list[tuple[str, str]], move: Move
+) -> None:
     from scion_sdk.mcp.declared_effects import declared_effects
 
     with _attempt(move, "prompts"):
@@ -824,9 +827,11 @@ def _list_approvals(repo: Path, package: str, move: Move) -> None:
             for tool in _passed_on(package)
             if tool.destructive or stated.get(tool.name) == "destructive"
         }
+        served = guard_removal.tools_of(package).values()
+        reads = proven_reads(served, package, sign_in=sign_in)
         for path in _files(repo / package, "prompts/*.json", "prompts/**/*.json"):
             text = move_edits.list_approvals(
-                path.read_text(encoding="utf-8"), asking, move.settled
+                path.read_text(encoding="utf-8"), asking, reads | {*move.settled}
             )
             _write(repo, path, text, "approval_required", move)
 

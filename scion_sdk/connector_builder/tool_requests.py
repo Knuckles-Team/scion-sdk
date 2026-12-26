@@ -95,13 +95,15 @@ def reads_stated_as_changes(
 
     The proof is the request in the code and never the name of the tool. A named consequence
     is a reason to ask, so is an answer that is a secret, so is the word of an action in the
-    operation or its address, and so is a request that nobody could follow (SCION-CONNECTOR-CONTROL-R960.23).
+    operation or its address, so is a stated method that changes, for a system that changes
+    something on a GET, and so is a request that nobody could follow (SCION-CONNECTOR-CONTROL-R960.23).
     """
     from fastmcp.tools.base import Tool
 
     from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
     from scion_sdk.tool_labels import stated_effect
 
+    from ._verb_sources import WRITE_VERBS
     from .verb_statements import (
         READS,
         gives_a_secret,
@@ -112,7 +114,7 @@ def reads_stated_as_changes(
     changes = {
         tool.name: tool
         for tool in tools
-        if stated_effect(tool) in ("write", "destructive")
+        if stated_effect(tool) == "destructive"
         and not (tool.meta or {}).get(CONSEQUENCES_META_KEY)
     }
     if not changes:
@@ -121,7 +123,10 @@ def reads_stated_as_changes(
         each.tool: f"{each.verb} {next(iter(each.addresses), '')} "
         f"({Path(each.file).name}:{each.line})"
         for each in judged_operations(package, sign_in=sign_in)
-        if each.tool in changes and each.effect == READS and not gives_a_secret(each)
+        if each.tool in changes
+        and each.effect == READS
+        and not gives_a_secret(each)
+        and each.stated not in WRITE_VERBS
     }
     # A tool in its wire form shows no code to follow.
     own = [tool for tool in changes.values() if isinstance(tool, Tool)]

@@ -551,6 +551,29 @@ def test_an_approval_is_listed_in_the_form_the_agent_already_uses(
     assert new["agent"]["guardrails"]["approval_required"] == [listed, added]
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.24")
+def test_a_proven_read_leaves_the_list_unless_a_person_wrote_why() -> None:
+    agent = {
+        "tools": ["crm_drop", "crm_list", "crm_wages", "crm_open"],
+        "guardrails": {
+            "approval_required": [
+                "crm_drop",
+                "call crm_list",
+                "crm_wages",
+                "crm_open",
+                "any bulk change",
+            ],
+            "approval_reasons": {"crm_wages": "the answer holds wages", "crm_list": ""},
+        },
+    }
+    new = list_approvals(
+        json.dumps({"agent": agent}), {"crm_drop"}, {"crm_list", "crm_wages"}
+    )
+    asked = json.loads(new)["agent"]["guardrails"]["approval_required"]
+    assert asked == ["crm_drop", "crm_wages", "crm_open", "any bulk change"]
+    assert list_approvals(new, {"crm_drop"}, {"crm_list", "crm_wages"}) == new
+
+
 class _Annotated:
     _http: httpx.Client
 

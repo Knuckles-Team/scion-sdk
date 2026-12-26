@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,13 @@ import httpx
 import pytest
 
 from scion_sdk.connector import build_server
+from scion_sdk.connector_builder.agent_approvals import (
+    APPROVAL_FOR_READ,
+    APPROVAL_REASONS,
+    approvals_for_reads,
+    proven_reads,
+    unneeded_approvals,
+)
 from scion_sdk.connector_builder.tool_requests import (
     NOT_SEEN,
     READ_STATED_AS_CHANGE,
@@ -139,12 +147,15 @@ def look(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     init.write_text(init.read_text("utf-8") + _TOOLS, "utf-8")
     monkeypatch.syspath_prepend(str(root))
 
-    def requests(more: str = "", *, stated: bool = False) -> Any:
+    def requests(more: str = "", *, stated: bool = False, proven: bool = False) -> Any:
         contracts = package / "connector_contracts.py"
         contracts.write_text(contracts.read_text("utf-8") + more, "utf-8")
         for name in [each for each in sys.modules if each.startswith("democonn")]:
             monkeypatch.delitem(sys.modules, name)
         server: Any = build_server("democonn", command_args=[])[1]
+        if proven:
+            tools = asyncio.run(server.list_tools())
+            return proven_reads(tools, "democonn")
         if stated:
             tools = asyncio.run(server.list_tools())
             return reads_stated_as_changes(tools, "democonn")
@@ -220,6 +231,36 @@ def test_a_read_that_is_stated_as_a_change_is_named_with_its_request(look) -> No
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.23")
+def test_a_get_that_its_connector_states_as_a_change_has_its_reason(look) -> None:
+    table = (
+        '\nEFFECTS = {**globals().get("EFFECTS", {}), "demo_list_items": "destructive"}'
+        "\nfrom democonn.client import Api"
+        '\nApi.list_items.__http_method__ = "POST"\n'
+    )
+    assert list(look(table, stated=True)) == ["demo_settings"]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.23")
 def test_a_read_that_answers_with_a_credential_has_its_reason_to_ask(look) -> None:
     reason = '\nCONSEQUENCES = {"demo_settings": ["credentials"]}\n'
     assert look(reason, stated=True) == {}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.24")
+def test_only_a_tool_whose_requests_are_seen_is_a_proven_read(look) -> None:
+    found = look('\nCONSEQUENCES = {"demo_direct": ["credentials"]}\n', proven=True)
+    # Each other one deletes, asks, names a consequence or cannot be followed.
+    assert found == {"demo_list_items", "demo_nothing"}
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.24")
+def test_each_agent_that_asks_for_a_read_is_named(tmp_path: Path) -> None:
+    agent = {"guardrails": {"approval_required": ["call crm_list", "crm_drop"]}}
+    prompts = tmp_path / "prompts" / "roles"
+    prompts.mkdir(parents=True)
+    (prompts / "clerk.json").write_text(json.dumps({"agent": agent}), "utf-8")
+    assert approvals_for_reads(tmp_path, {"crm_list"}) == {"clerk": ["crm_list"]}
+    assert unneeded_approvals(agent, {"crm_list"}) == {"call crm_list": "crm_list"}
+    agent["guardrails"][APPROVAL_REASONS] = {"crm_list": "it holds wages"}
+    assert unneeded_approvals(agent, {"crm_list"}) == {}
+    assert APPROVAL_FOR_READ == "APPROVAL_FOR_READ"

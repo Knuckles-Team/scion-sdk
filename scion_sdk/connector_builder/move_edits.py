@@ -14,6 +14,7 @@ import tokenize
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
+from scion_sdk.connector_builder.agent_approvals import unneeded_approvals
 from scion_sdk.connector_builder.toml_entries import without_entries
 from scion_sdk.links import HAS_LINK_KEY, LINK_CONTRACTS
 from scion_sdk.tool_labels import CALLER_ANSWERS
@@ -601,7 +602,8 @@ def list_approvals(
 ) -> str:
     """A prompt file whose agent asks for approval of each destructive tool it names.
 
-    A tool in ``settled`` asks no longer, so its entry goes.
+    A tool in ``settled`` asks no longer, so its entry goes, unless a person wrote the
+    reason of this agent beside it.
     """
     document = json.loads(text)
     agent = document.get("agent") if isinstance(document, dict) else None
@@ -612,9 +614,7 @@ def list_approvals(
         for tool in sorted(destructive)
         if re.search(rf"(?<![A-Za-z0-9_]){re.escape(tool)}(?![A-Za-z0-9_])", text)
     ]
-    guarded = agent.get("guardrails")
-    before = guarded.get("approval_required") if isinstance(guarded, dict) else None
-    gone = [each for each in before or () if str(each).removeprefix("call ") in settled]
+    gone = unneeded_approvals(agent, settled)
     if not named and not gone:
         return text
     guards = agent.setdefault("guardrails", {})
