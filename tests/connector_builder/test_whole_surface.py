@@ -67,7 +67,8 @@ def _tree(root: Path) -> dict[Path, bytes]:
 def test_a_tool_that_an_agent_names_and_nobody_serves_is_the_fault(
     checkout: Path,
 ) -> None:
-    _name_in_an_agent(checkout, "demo_measure", "demo_list_*")
+    # The SDK, and not this environment, decides whether it serves a registry tool.
+    _name_in_an_agent(checkout, "demo_measure", "demo_list_*", "registry_activate")
     _, server = build_server("democonn", command_args=[])
     assert unserved_tools("democonn", server) == ["demo_measure"]
     fault = surface_fault("democonn", server)

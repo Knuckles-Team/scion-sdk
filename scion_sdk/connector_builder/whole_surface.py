@@ -24,14 +24,16 @@ def unserved_tools(package: str, server: Any) -> list[str]:
     """Each tool that a contract, a location or an agent names and ``server`` lacks.
 
     A tool that a setting switches off counts as served. The tools of an upstream that
-    states no list are known only when it answers, so its prefix is left out.
+    states no list are known only when it answers, so its prefix is left out. The SDK
+    itself decides whether it serves the registry tools.
     """
     from scion_sdk.mcp.declared_names import _switched_off, own_tools
     from scion_sdk.mcp.upstreams.declared import declared_tools, open_prefixes
-    from scion_sdk.surface_contracts import load_surface
+    from scion_sdk.surface_contracts import REGISTRY_TOOL_NAMES, load_surface
 
     named = set(_agent_tools(_folder(package)))
     known = {tool.name for tool in own_tools(server)} | declared_tools(server).keys()
+    known |= {*REGISTRY_TOOL_NAMES}
     if surface := load_surface(package):
         known |= {tool.name for tool in surface.upstream_tools}
         named |= {each.read_tool for each in surface.locations if each.read_tool}
