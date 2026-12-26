@@ -571,6 +571,22 @@ def test_a_connector_may_walk_its_class_while_the_verbs_are_read() -> None:
     assert found == {"drop": "DELETE", "look": "GET"}
 
 
+def test_a_proven_ingest_without_a_table_to_state_it_goes_to_a_person(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    init = checkout / "democonn" / "__init__.py"
+    init.write_text(init.read_text(encoding="utf-8") + _LOOKS_HARMLESS)
+    (checkout / "democonn" / "connector_contracts.py").unlink()
+    proof = IngestProof(ingests=True)
+    monkeypatch.setattr(
+        connector_move, "ingest_proofs", lambda *_: {"demo_store": proof}
+    )
+    move = _run(checkout)
+    assert not any(each.startswith("effects:") for each in move.decide), move.json()
+    assert any("to declare the effect of: demo_store" in each for each in move.decide)
+    assert move.settled == []
+
+
 def test_a_proven_ingest_runs_with_its_reason_and_a_stale_entry_is_named(
     checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

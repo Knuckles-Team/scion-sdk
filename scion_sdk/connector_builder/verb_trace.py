@@ -207,7 +207,7 @@ _TEXT_ONLY = frozenset(
     ]
 )
 _TABLE_ONLY = frozenset(
-    ["append", "extend", "get", "items", "keys", "setdefault", "values"]
+    ["append", "extend", "get", "items", "keys", "setdefault", "sort", "values"]
 )
 _ENTERS = frozenset({"__enter__", "__aenter__"})
 #: The address in the statement; the real one is a setting of the client.

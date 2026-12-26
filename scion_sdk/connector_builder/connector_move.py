@@ -596,12 +596,14 @@ def _state_effects(
                     "it still asks until a person states it as write"
                 )
         ingests = {name: "write" for name in settled if name not in own}
-        _declare(repo, package, ingests, move, "tools only ingest")
+        if not _declare(repo, package, ingests, move, "tools only ingest"):
+            return
         reasons = {name: _ingest_reason(tools[name]) for name in settled}
         contracts = repo / package / "connector_contracts.py"
-        text = contracts.read_text(encoding="utf-8")
-        text = verb_tables.set_entries(text, "PLAIN_WRITES", reasons)
-        _write(repo, contracts, text, "the reason of each ingest", move)
+        if reasons:
+            text = contracts.read_text(encoding="utf-8")
+            text = verb_tables.set_entries(text, "PLAIN_WRITES", reasons)
+            _write(repo, contracts, text, "the reason of each ingest", move)
         move.settled = settled
 
 
