@@ -15,7 +15,8 @@ from __future__ import annotations
 import importlib
 import logging
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+import weakref
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 from fastmcp.server.transforms import Transform
@@ -30,7 +31,6 @@ from scion_sdk.tool_labels import (
     needs_approval,
     stated_effect,
 )
-from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
     "CONSEQUENCE_VALUES",
@@ -278,6 +278,70 @@ class DeclareToolEffects(Transform):
         #: Tools found unfit and not served, until a list or a call finds them fit.
         self.withheld: frozenset[str] = frozenset()
         self._marked = ListingMemo(self._mark)
+        #: For each upstream without a declared list, the entries that fit none of its
+        #: tools. It is empty for an upstream that has not listed its tools yet.
+        self._unfit: dict[str, tuple[str, ...]] = {}
+        self._server: Any = None
+
+    def serve(self, server: Any) -> None:
+        """Look the upstreams up on ``server``, to compare the entries with their tools."""
+        self._server = weakref.ref(server)
+
+    def _entries_for(self, prefix: str) -> set[str]:
+        tables: list[Collection[str]] = [
+            self._effects,
+            self._consequences,
+            self._sensitive,
+        ]
+        if self._package:
+            names = ("PLAIN_WRITES", "VERB_ARGUMENTS")
+            tables += [_declared_table(self._package, name) for name in names]
+        return {name for table in tables for name in table if name.startswith(prefix)}
+
+    def _compare(self, names: Collection[str]) -> None:
+        """Note the entries for an upstream that name none of the tools it lists."""
+        from scion_sdk.mcp.upstreams.declared import open_prefixes
+
+        server = self._server() if self._server else None
+        for prefix, on in open_prefixes(server).items() if server else ():
+            listed = {name for name in names if name.startswith(prefix)}
+            if not on or not listed:
+                continue
+            unfit = tuple(sorted(self._entries_for(prefix) - listed))
+            if unfit and unfit != self._unfit.get(prefix):
+                _logger.error(
+                    "ENTRY_NAMES_NO_TOOL: %s name no tool of the upstream, so each of "
+                    "its tools without an entry asks",
+                    ", ".join(unfit),
+                )
+            if unfit != self._unfit.get(prefix):
+                self._unfit[prefix] = unfit
+                self._marked = ListingMemo(self._mark)
+
+    async def _known(self, name: str, *, anew: bool = False) -> None:
+        """Read what the upstream of ``name`` lists: the caller may see less than that.
+
+        A call reads it when no list came before it. The upstream keeps its list, so this
+        asks it no more often than a list of the server does.
+        """
+        from scion_sdk.mcp.upstreams.declared import open_prefixes, upstream_provider
+
+        server = self._server() if self._server else None
+        for prefix, on in open_prefixes(server).items() if server else ():
+            if (
+                on
+                and (prefix.startswith(name) if anew else name.startswith(prefix))
+                and (anew or prefix not in self._unfit)
+                and self._entries_for(prefix)
+            ):
+                tools = await upstream_provider(server).list_tools()
+                self._compare({tool.name for tool in tools})
+
+    def _meant_another(self, name: str) -> bool:
+        """Whether an entry that fits no tool of the upstream could be for this one."""
+        return name not in self._effects and any(
+            unfit and name.startswith(prefix) for prefix, unfit in self._unfit.items()
+        )
 
     @property
     def _consequences(self) -> dict[str, list[str]]:
@@ -336,6 +400,8 @@ class DeclareToolEffects(Transform):
             if named and OPERATION_TAG in (tool.tags or ()):
                 tool = _with_a_consequence(tool)
         effect = self._effects.get(tool.name)
+        if self._meant_another(tool.name):
+            return _left_open(tool)
         if effect is None:
             return tool
         if effect == NOT_STATED:
@@ -343,13 +409,11 @@ class DeclareToolEffects(Transform):
         if effect != "destructive" and OPERATION_TAG in (tool.tags or ()):
             # Registration weighed this declaration against the stated verb.
             return tool
-        if effect == "write" and UPSTREAM_META_KEY in (tool.meta or {}):
+        if effect == "write":
             effect, open_because = self._weighed(tool)
             if effect is None:
-                # The hints of a proxied tool ask already.
-                return tool.model_copy(
-                    update={"meta": {**(tool.meta or {}), **open_because}}
-                )
+                meta = {**(tool.meta or {}), **open_because}
+                return _left_open(tool.model_copy(update={"meta": meta}))
         title = getattr(tool.annotations, "title", None)
         annotations = ToolAnnotations(
             title=title,
@@ -362,7 +426,7 @@ class DeclareToolEffects(Transform):
         return tool.model_copy(update={"annotations": annotations, "meta": meta})
 
     def _weighed(self, tool: Any) -> tuple[str | None, dict[str, Any]]:
-        """Whether a tool of an upstream that is stated as a write is a plain one."""
+        """Whether a tool that no registration weighed and that is stated as a write is one."""
         # The rule reads the tables of this module.
         from scion_sdk.mcp.plain_writes import plain_writes, settled_write
 
@@ -380,6 +444,8 @@ class DeclareToolEffects(Transform):
 
     async def list_tools(self, tools: Sequence[Tool]) -> Sequence[Tool]:
         """The tools as :meth:`settle` leaves them."""
+        for prefix in {f"{tool.name.partition('_')[0]}_" for tool in tools}:
+            await self._known(prefix, anew=True)
         return self.settle(tools)
 
     def settle(self, tools: Iterable[Tool]) -> list[Tool]:
@@ -399,6 +465,8 @@ class DeclareToolEffects(Transform):
 
     async def get_tool(self, name: str, call_next: Any, *, version: Any = None) -> Any:
         tool = await call_next(name, version=version)
+        if tool is not None:
+            await self._known(tool.name)
         try:
             return self._mark(tool)
         except _MoneyWithoutApproval as error:

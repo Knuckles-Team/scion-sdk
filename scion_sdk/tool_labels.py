@@ -19,6 +19,7 @@ __all__ = [
     "CALLER_ANSWERS",
     "NOT_DECLARED",
     "NOT_STATED",
+    "PAYING_NAME_WORDS",
     "UNSTATED_SENTENCE",
     "declares_destructive",
     "needs_approval",
@@ -65,6 +66,37 @@ DESTRUCTIVE_NAME_WORDS = frozenset(
         "wipe",
     }
 )
+#: Words of a tool name that say that it pays.
+PAYING_NAME_WORDS = frozenset(
+    {
+        "buy",
+        "charge",
+        "checkout",
+        "donate",
+        "escrow",
+        "invoice",
+        "offer",
+        "order",
+        "orders",
+        "pay",
+        "payment",
+        "payments",
+        "payout",
+        "payouts",
+        "purchase",
+        "refund",
+        "refunds",
+        "sell",
+        "subscription",
+        "swap",
+        "trade",
+        "trades",
+        "wallet",
+        "withdraw",
+        "withdrawal",
+        "x402",
+    }
+)
 _CONSEQUENCES = "scion/consequences"
 _SENSITIVE = "scion/sensitive"
 #: A proxied tool gets the hints of a destructive one until its connector says more.
@@ -99,9 +131,8 @@ def stated_effect(tool: Any) -> str | None:
         return "destructive"
     if _named_for_more(tool):
         return None
-    if reads is True:
-        return "read"
-    return "write" if destroys is False else None
+    # A hint is no statement of a write: that needs its reason (R960.15).
+    return "read" if reads is True else None
 
 
 def _named_for_more(tool: Any) -> bool:
@@ -145,8 +176,9 @@ def needs_approval(tool: Any) -> bool:
     """Whether a call of ``tool`` waits for an approval.
 
     A destructive one does, and one about which nothing is stated at all: a missing hint
-    means destructive in MCP, and silence is never a permission. A bare hint does not
-    settle a tool that is named for destroying something: the connector states its effect.
+    means destructive in MCP, and silence is never a permission. A bare hint settles
+    neither a write nor a tool that is named for destroying something: the connector
+    states the effect.
     """
     if declares_destructive(tool):
         # The function was registered by hand, without the hint it declares.
@@ -157,7 +189,7 @@ def needs_approval(tool: Any) -> bool:
     stated = _meta(tool).get("effect") in ("read", "write")
     if destroys is True:
         return True
-    if destroys is False or reads is True:
+    if reads is True:
         return not stated and _named_for_more(tool)
     return not stated
 

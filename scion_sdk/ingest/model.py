@@ -12,10 +12,12 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from importlib.metadata import packages_distributions, version
+from importlib.metadata import version
 from typing import Any
 
 from medulla.generated.source_ingestion import SourceIngestionMode
+
+from scion_sdk.installed_packages import distributions_of
 
 __all__ = [
     "ChangeSet",
@@ -48,7 +50,7 @@ class NestedMapping:
 
 def _package_version(package: str) -> str:
     """The version of the distribution that provides ``package``, else empty."""
-    for distribution in packages_distributions().get(package, ()):
+    for distribution in distributions_of(package):
         return version(distribution)
     return ""
 

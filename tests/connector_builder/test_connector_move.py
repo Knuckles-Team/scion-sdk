@@ -189,7 +189,7 @@ def _own_tools(context):
             return "pass confirm=true"
         return name
 
-    @server.tool(annotations={"destructiveHint": False})
+    @server.tool(annotations={"destructiveHint": False}, meta={"effect": "write"})
     async def demo_note(name: str, *, confirm: bool = False) -> str:
         \"\"\"Write a note.\"\"\"
         return name
@@ -252,9 +252,11 @@ def test_the_command_writes_no_claim_about_a_tool_that_nobody_judged(
     move = _run(checkout)
     table = (checkout / "democonn/connector_contracts.py").read_text(encoding="utf-8")
     effects = table.partition("EFFECTS")[2].replace("'", '"')
-    for name in ("demo_store", "demo_report"):
-        assert f'"{name}": "not stated"' in effects, effects
-        assert name in move.doubtful
+    assert '"demo_report": "not stated"' in effects, effects
+    assert "demo_report" in move.doubtful
+    # Its hint states no write, so it asks already and the report names it.
+    assert "demo_store" not in effects
+    assert "demo_store" in move.unstated, move.json()
     assert '"destructive"' not in effects
     before = _tree(checkout)
     assert _run(checkout).changed == [] and _tree(checkout) == before
@@ -300,10 +302,12 @@ def test_a_move_takes_out_the_answer_of_the_caller(checkout: Path) -> None:
 )
 def test_one_parameter_leaves_a_signature_in_order(signature: str, left: str) -> None:
     old = f"@mcp.tool\ndef wipe({signature}):\n    return 1\n"
-    new, tools = move_edits.drop_confirmations(old, [])
+    served = {1: {"demo_wipe", "demo_wipe_too"}}
+    new, tools = move_edits.drop_confirmations(old, [], served)
     assert new == old.replace(signature, left)
-    assert tools == ["wipe"]
-    assert move_edits.drop_confirmations(new, []) == (new, [])
+    assert tools == ["demo_wipe", "demo_wipe_too"]
+    assert move_edits.drop_confirmations(new, [], served) == (new, [])
+    assert move_edits.drop_confirmations(old, [], {}) == (old, []), "not served"
 
 
 @pytest.mark.parametrize(
@@ -318,16 +322,20 @@ def test_one_parameter_leaves_a_signature_in_order(signature: str, left: str) ->
 )
 def test_an_argument_with_another_use_stays(body: str) -> None:
     old = f"@mcp.tool\ndef wipe(confirm: bool = False):\n{body}"
-    assert move_edits.drop_confirmations(old, []) == (old, [])
+    assert move_edits.drop_confirmations(old, [], {1: {"wipe"}}) == (old, [])
 
 
 def test_an_argument_that_a_caller_in_the_package_gives_stays() -> None:
     old = "def wipe(confirm=False):\n    return 1\n"
     passed = move_edits.confirmed_by_caller(["api.wipe(confirm=True)\n", "other()\n"])
     assert passed == {"wipe"}
-    assert move_edits.drop_confirmations(old, passed) == (old, [])
+    served = {1: {"wipe"}}
+    assert move_edits.drop_confirmations(old, passed, served) == (old, [])
     guarded = "def wipe(confirm=False):\n    if not confirm:\n        return 0\n    return 1\n"
-    assert move_edits.drop_confirmations(guarded, []) == (guarded, []), "no tool"
+    assert move_edits.drop_confirmations(guarded, [], {}) == (guarded, []), "no tool"
+    reached = move_edits.referred_to(["import api\napi.wipe()\n"])
+    assert "wipe" in reached
+    assert move_edits.drop_confirmations(guarded, [], served, reached) == (guarded, [])
 
 
 def test_the_command_never_lowers_a_stated_effect(
@@ -561,3 +569,30 @@ def test_a_connector_may_walk_its_class_while_the_verbs_are_read() -> None:
             if name in ("drop", "look")
         }
     assert found == {"drop": "DELETE", "look": "GET"}
+
+
+def test_a_proven_ingest_runs_with_its_reason_and_a_stale_entry_is_named(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    init = checkout / "democonn" / "__init__.py"
+    text = _LOOKS_HARMLESS.replace("demo_store(name: str)", "demo_store(status: str)")
+    init.write_text(init.read_text(encoding="utf-8") + text.replace("return name", ""))
+    contracts = checkout / "democonn" / "connector_contracts.py"
+    contracts.write_text(
+        contracts.read_text(encoding="utf-8")
+        + '\nPLAIN_WRITES = {"demo_stor": "adds a note that can go again"}\n',
+        encoding="utf-8",
+    )
+    proof = IngestProof(ingests=True)
+    monkeypatch.setattr(
+        connector_move, "ingest_proofs", lambda *_: {"demo_store": proof}
+    )
+    move = _run(checkout)
+    assert move.settled == ["demo_store"], move.json()
+    assert "demo_store" not in {**move.unstated, **move.doubtful}
+    held = contracts.read_text(encoding="utf-8")
+    assert "only stores its own records" in held and "'status'" in held
+    (stale,) = (each for each in move.decide if "PLAIN_WRITES['demo_stor']" in each)
+    assert "names no served tool" in stale
+    before = _tree(checkout)
+    assert _run(checkout).changed == [] and _tree(checkout) == before

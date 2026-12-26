@@ -256,7 +256,7 @@ def _upstream() -> FastMCP[Any]:
     word = {"scion/consequences": ["teleport"]}
     for name, marks, meta in (
         ("look", {"readOnlyHint": True}, {}),
-        ("note", {"destructiveHint": False}, {}),
+        ("note", {"destructiveHint": False}, {"effect": "write"}),
         ("give", {"readOnlyHint": True}, {"scion/consequences": ["money"]}),
         ("odd", {"readOnlyHint": True}, word),
     ):

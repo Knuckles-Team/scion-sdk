@@ -90,15 +90,16 @@ def _server(gate: bool, effect: str) -> FastMCP[Any]:
     hints = ToolAnnotations(
         read_only_hint=effect == "read", destructive_hint=effect == "destructive"
     )
+    stated = {"effect": effect}
 
-    @mcp.tool(annotations=hints)
+    @mcp.tool(annotations=hints, meta=stated)
     async def guarded(ctx: Context) -> Any:
         if refused := await guard_destructive(ctx, "guarded", {}):
             return refused
         _DONE.append("guarded")
         return "done"
 
-    @mcp.tool(annotations=hints)
+    @mcp.tool(annotations=hints, meta=stated)
     async def asks_itself(ctx: Context) -> Any:
         said = await ctx_confirm_destructive(ctx, "empty the shelf")
         if said is not True:
@@ -106,15 +107,15 @@ def _server(gate: bool, effect: str) -> FastMCP[Any]:
         _DONE.append("asked")
         return "done"
 
-    @mcp.tool(annotations=hints)
+    @mcp.tool(annotations=hints, meta=stated)
     async def routed(ctx: Context) -> Any:
         return await dispatch_async(_Items(), "delete_item", {"item": "x"}, ctx=ctx)
 
-    @mcp.tool(annotations=hints)
+    @mcp.tool(annotations=hints, meta=stated)
     async def buys(ctx: Context) -> str:
         return await _pay(ctx_payment_approver(ctx))
 
-    @mcp.tool(annotations=hints)
+    @mcp.tool(annotations=hints, meta=stated)
     async def buys_alone() -> str:
         return await _pay(lambda _: True)
 

@@ -904,3 +904,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T573 [US1] SCION-CONNECTOR-CONTROL-R960.18 The document of a GraphQL call decides whether it asks.
 - [ ] T574 [US1] SCION-CONNECTOR-CONTROL-R960.19 A fixed GraphQL document in the source is its own statement.
 - [x] T576 [US1] SCION-CONNECTOR-CONTROL-R960.20 A tool that nobody has judged can be named as such, and it asks.
+- [ ] T577 [US1] SCION-CONNECTOR-CONTROL-R960.21 An entry of a tool table names a tool that is served.
+- [ ] T578 [US1] SCION-CONNECTOR-CONTROL-R960.22 A check follows the code of a tool that was written by hand to every request.
+- [ ] T579 [US1] SCION-CONNECTOR-CONTROL-R984.3 A long answer is cut between records and says so.
+- [ ] T580 [US1] SCION-CONNECTOR-CONTROL-R984.4 A client is built beside the event loop and in a limited time.

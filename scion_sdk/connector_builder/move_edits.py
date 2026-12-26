@@ -25,8 +25,10 @@ __all__ = [
     "confirmed_by_caller",
     "drop_confirmations",
     "drop_driver_override",
+    "guarded_functions",
     "list_approvals",
     "refer_to_mappings",
+    "referred_to",
     "rename_link_keys",
     "scoped_link_key",
 ]
@@ -211,12 +213,79 @@ def confirmed_by_caller(texts: Iterable[str]) -> frozenset[str]:
     )
 
 
-def drop_confirmations(text: str, passed: Collection[str]) -> tuple[str, list[str]]:
+def referred_to(texts: Iterable[str]) -> frozenset[str]:
+    """The functions that the package reaches by name, other than to register a tool.
+
+    Such a function is refused there today because nobody confirms the call. It would
+    run without its guard, and no gate asks on that way.
+    """
+    found: set[str] = set()
+    for text in texts:
+        tree = ast.parse(text)
+        modules: set[str] = set()
+        registers: set[int] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import | ast.ImportFrom):
+                modules |= {each.asname or each.name for each in node.names}
+                found |= {each.name for each in node.names if each.asname}
+            if isinstance(node, ast.Call) and _registers(node):
+                given = [*node.args, *(each.value for each in node.keywords)]
+                registers |= {id(each) for each in given}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                if id(node) not in registers:
+                    found.add(node.id)
+            elif isinstance(node, ast.Attribute) and _name(node.value) in modules:
+                found.add(node.attr)
+            elif isinstance(node, ast.Call) and _name(node.func) == "getattr":
+                found |= {
+                    str(each.value)
+                    for each in node.args
+                    if isinstance(each, ast.Constant)
+                }
+    return frozenset(found)
+
+
+def _registers(call: ast.Call) -> bool:
+    """``server.tool(f)``, ``server.tool(name=n)(f)``, ``add_tool(f)`` or ``from_function(f)``."""
+    inner = call.func.func if isinstance(call.func, ast.Call) else call.func
+    return _name(inner) in {"add_tool", "from_function", "tool"}
+
+
+def guarded_functions(text: str) -> dict[int, str]:
+    """The first line of each function that a caller can confirm, with a name for a person.
+
+    The name is read from the decorator, so it only serves the report: what the server
+    calls the tool is known to the server alone.
+    """
+    if not any(name in text for name in CALLER_ANSWERS):
+        return {}
+    return {
+        _first_line(node): _tool_name(node) or node.name
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and any(
+            each.arg in CALLER_ANSWERS
+            for each in [*node.args.args, *node.args.kwonlyargs]
+        )
+    }
+
+
+def drop_confirmations(
+    text: str,
+    passed: Collection[str],
+    served: Mapping[int, Collection[str]],
+    reached: Collection[str] = (),
+) -> tuple[str, list[str]]:
     """``text`` without the arguments by which a caller confirms its own call.
+
+    ``served`` gives the names of the served tools behind the function that begins on a
+    line. A function that is not in it stays as it is: no gate is known to ask for it.
 
     An argument goes when the function does not use it, or uses it only to refuse the
     call or as an answer to the SDK's own question: the gate asks before the function
-    runs. A function in ``passed`` keeps it, and so does one that does more with it.
+    runs. A function in ``passed`` keeps it, and so does one that does more with it. A
+    function in ``reached`` keeps its guard, because it also runs behind other functions.
     Returns the names of the changed tools as well; each of them has to go on asking.
     """
     if not any(name in text for name in CALLER_ANSWERS):
@@ -225,27 +294,34 @@ def drop_confirmations(text: str, passed: Collection[str]) -> tuple[str, list[st
     for node in ast.walk(places.tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
+        tools = served.get(_first_line(node))
+        if not tools or node.name in passed:
+            continue
         given = [*node.args.args, *node.args.kwonlyargs]
         for argument in [each for each in given if each.arg in CALLER_ANSWERS]:
             uses = _answers(places, node, argument.arg)
-            tool = _tool_name(node)
-            # A guard may go only where the gate asks, and that is a tool.
-            if uses is None or node.name in passed or (uses and tool is None):
+            if uses is None or (uses and node.name in reached):
                 continue
             edits += [*uses, _without_parameter(places, node, argument)]
-            changed.append(tool or node.name)
+            changed += sorted(tools)
     return (_without_unused(text, _spliced(text, edits)) if edits else text), changed
 
 
 def _tool_name(node: Any) -> str | None:
-    """The name of the tool that the decorator of ``node`` registers."""
+    """The name of the tool that the decorator of ``node`` seems to register."""
     for each in node.decorator_list:
         call = each if isinstance(each, ast.Call) else None
         if _name(call.func if call else each) != "tool":
             continue
-        for keyword in call.keywords if call else ():
-            if keyword.arg == "name" and isinstance(keyword.value, ast.Constant):
-                return str(keyword.value.value)
+        named = (
+            [each.value for each in call.keywords if each.arg == "name"] if call else []
+        )
+        for given in [*named, *(call.args[:1] if call else ())]:
+            return (
+                str(given.value)
+                if isinstance(given, ast.Constant)
+                else ast.unparse(given)
+            )
         return str(node.name)
     return None
 

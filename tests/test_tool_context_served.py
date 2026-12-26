@@ -58,7 +58,9 @@ def _server(backend: Backend, actor: ActorContext = ALICE) -> FastMCP[Any]:
     mcp.add_middleware(_As(actor))
     mcp.add_middleware(ToolContextMiddleware("ctxsrv"))
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(
+        annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+    )
     async def work(note: str = "") -> str:
         context = current_tool_context()
         backend.seen.append(context)
@@ -75,7 +77,9 @@ def _server(backend: Backend, actor: ActorContext = ALICE) -> FastMCP[Any]:
         backend.effects += 1
         return "wiped"
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(
+        annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+    )
     async def explode() -> str:
         record_effect("effect:partial")
         raise RuntimeError(SECRET_ARG)
@@ -136,7 +140,9 @@ async def test_both_registrars_share_context_identity() -> None:
             return {"ok": True}
 
     def register_extra_tools(server: FastMCP[Any]) -> None:
-        @server.tool(annotations=ToolAnnotations(destructiveHint=False))
+        @server.tool(
+            annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+        )
         def extra_item() -> str:
             seen.append(current_tool_context())
             return "extra"

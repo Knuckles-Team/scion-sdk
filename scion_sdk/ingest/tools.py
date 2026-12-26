@@ -124,6 +124,8 @@ def ingest_registration(
                     "openWorldHint": True,
                 },
                 tags=set(INGEST_TOOL_TAGS),
+                # The SDK builds the tool, and it writes to the graph only.
+                meta={"effect": "write"},
             )(_tool_function(stream, spec, get_client))
 
     return register

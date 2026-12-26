@@ -72,7 +72,7 @@ def _register_host_tools(mcp: FastMCP[Any]) -> None:
         actor = current_actor()
         return {"actor_id": actor.actor_id, "anonymous": is_anonymous(actor)}
 
-    @mcp.tool(annotations=_WRITE)
+    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
     def add_host(alias: str) -> str:
         """A mutation: only an authenticated actor may add an alias."""
         actor = require_authenticated_actor()

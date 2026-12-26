@@ -49,7 +49,7 @@ def _server(ran: list[str], later: list[asyncio.Task[Any]]) -> FastMCP[Any]:
         ran.append("read")
         return "read"
 
-    @mcp.tool(annotations=_WRITE)
+    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
     async def mark() -> str:
         record_effect("effect:inner")
         return "marked"
@@ -68,7 +68,7 @@ def _server(ran: list[str], later: list[asyncio.Task[Any]]) -> FastMCP[Any]:
     async def poll(ctx: Context) -> str:
         return await thrice(ctx, "read")
 
-    @mcp.tool(annotations=_WRITE)
+    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
     async def look_then_call(ctx: Context) -> str:
         await ctx.fastmcp.call_tool("read", {})
         await ctx.fastmcp.call_tool("wipe", {})
@@ -84,12 +84,12 @@ def _server(ran: list[str], later: list[asyncio.Task[Any]]) -> FastMCP[Any]:
         await ctx.fastmcp.call_tool("clean", {})
         return "done"
 
-    @mcp.tool(annotations=_WRITE)
+    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
     async def mark_then_fail(ctx: Context) -> str:
         await ctx.fastmcp.call_tool("mark", {})
         raise RuntimeError("late")
 
-    @mcp.tool(annotations=_WRITE)
+    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
     async def start(ctx: Context) -> str:
         async def after() -> None:
             await asyncio.sleep(0.05)
@@ -207,11 +207,11 @@ def _jobs(calls: list[str], asked: list[str]) -> FastMCP[Any]:
     async def job(ctx: Context) -> str:
         return await steps(ctx)
 
-    @mcp.tool(annotations=_WRITE)
+    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
     async def quiet_job(ctx: Context) -> str:
         return await steps(ctx)
 
-    @mcp.tool(annotations=_WRITE)
+    @mcp.tool(annotations=_WRITE, meta={"effect": "write"})
     async def helper(ctx: Context) -> str:
         return await steps(ctx)
 

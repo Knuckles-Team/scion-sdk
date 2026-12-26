@@ -8,9 +8,11 @@ from typing import Any, ClassVar, Literal, TypedDict
 
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 
 from scion_sdk.mcp._method_introspect import operation_words
+from scion_sdk.mcp.call_context import ToolContextMiddleware
 from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.method_tools import (
     EFFECT_NOT_STATED,
@@ -31,10 +33,13 @@ from scion_sdk.mcp.plain_writes import (
 )
 from scion_sdk.testing.asking_tools import asking_tools
 from scion_sdk.testing.judged_effect import (
+    READ_SENDS_MORE,
     READ_UNPROVEN,
     JudgedEffect,
     judged_effect,
 )
+from tests.test_effect_by_call import ALICE
+from tests.test_tool_context_served import _As
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.15")
 
@@ -441,13 +446,15 @@ async def test_a_hand_written_write_is_judged_by_what_its_code_sends(
     vars(shop)["EFFECTS"] = {"shop_note": "write", "shop_send": "write"}
     vars(shop)["PLAIN_WRITES"] = {"shop_send": _WHY}
     tool = await _hand_written(shop, "shop_note")
+    found = judged_effect(tool, package="plainshop")
+    assert found[:2] == (None, WRITE_NEEDS_REASON), "the server weighs it too"
+    vars(shop)["PLAIN_WRITES"]["shop_note"] = _WHY
+    tool = await _hand_written(shop, "shop_note")
 
     def judged(*sends: str) -> tuple[str | None, str]:
         return judged_effect(tool, package="plainshop", sends=sends)[:2]
 
-    assert judged() == ("write", ""), "it changes our own state only"
-    assert judged("POST") == (None, WRITE_NEEDS_REASON)
-    vars(shop)["PLAIN_WRITES"]["shop_note"] = _WHY
+    assert judged() == ("write", "")
     assert judged("POST", "GET") == ("write", "")
     assert judged("POST", "DELETE") == ("destructive", "")
     sending = await _hand_written(shop, "shop_send")
@@ -482,3 +489,85 @@ async def test_the_judgement_of_an_operation_is_the_one_of_the_server(
         is_open = meta.get("effect_unresolved") is True
         assert effect == (None if is_open else meta.get("effect")), name
         assert code == meta.get("effect_unresolved_reason", ""), name
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "t_create_payout",
+        "t_withdraw_funds",
+        "t_create_charge",
+        "t_set_role",
+        "t_create_api_key",
+        "t_add_member",
+        "t_make_public",
+        "t_post_message",
+        "t_reboot_host",
+        "t_ban_user",
+        "t_trash_file",
+        "t_eval_code",
+    ],
+)
+def test_a_name_that_pays_gives_tells_or_ends_always_asks(name: str) -> None:
+    doubt = write_doubt([name], {"type": "object", "properties": {}}, {name})
+    assert doubt.endswith("which always asks")
+
+
+@pytest.mark.parametrize(
+    ("argument", "always"),
+    [
+        ("role", True),
+        ("visibility", True),
+        ("is_admin", True),
+        ("recipients", True),
+        ("amount", False),
+        ("code", False),
+    ],
+)
+def test_an_argument_that_gives_access_or_counts_money_is_a_doubt(
+    argument: str, always: bool
+) -> None:
+    schema = {"type": "object", "properties": {argument: {"type": "string"}}}
+    assert argument in write_doubt(["t_tidy"], schema)
+    weighed = write_doubt(["t_tidy"], schema, {argument})
+    assert bool(weighed) is always
+
+
+def test_a_sentence_may_name_a_person_or_a_format() -> None:
+    schema = {"type": "object", "properties": {}}
+    sentence = "Set the color of a member card in a public list"
+    assert write_doubt(["t_set_color", sentence], schema) == ""
+    assert "format" in write_doubt(["t_format_disk"], schema)
+
+
+async def test_a_hand_written_write_without_a_reason_asks(shop: ModuleType) -> None:
+    ran: list[str] = []
+    mcp: FastMCP[Any] = FastMCP("hand")
+    mcp.add_middleware(_As(ALICE))
+    mcp.add_middleware(ToolContextMiddleware("hand"))
+
+    def shop_tidy() -> str:
+        ran.append("tidy")
+        return "ran"
+
+    mcp.tool(shop_tidy, annotations=ToolAnnotations(readOnlyHint=False))
+    mcp.add_transform(DeclareToolEffects(package="plainshop"))
+    vars(shop)["EFFECTS"] = {"shop_tidy": "write"}
+    vars(shop)["PLAIN_WRITES"] = {}
+    async with Client(mcp) as client:
+        with pytest.raises(MCPError, match="approval_required"):
+            await client.call_tool("shop_tidy", {})
+    assert ran == []
+    vars(shop)["PLAIN_WRITES"] = {"shop_tidy": "the same tool sets it back"}
+    async with Client(mcp) as client:
+        await client.call_tool("shop_tidy", {})
+    assert ran == ["tidy"]
+
+
+async def test_a_stated_read_that_sends_more_is_named(shop: ModuleType) -> None:
+    vars(shop)["EFFECTS"] = {"shop_look": "read"}
+    tool = await _hand_written(shop, "shop_look")
+    judged = judged_effect(tool, package="plainshop", sends=["DELETE", "GET"])
+    assert (judged.effect, judged.code) == ("read", READ_SENDS_MORE)
+    assert "DELETE" in judged.why
+    assert judged_effect(tool, package="plainshop", sends=["GET"]).code == ""

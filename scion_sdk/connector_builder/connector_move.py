@@ -5,10 +5,10 @@ working tree, and names the rest:
 
 1. the own version of the MCP library goes, ingest bindings name their contract and
    pass no digest, a test transport accepts the version of the connector, and an
-   edge carries the key relationship of its link contract; an argument by which the
-   caller confirms its own call goes where nothing but a refusal uses it;
+   edge carries the key relationship of its link contract;
 2. the HTTP method of an operation is stated where the source proves it
-   (``scion-connector verbs``);
+   (``scion-connector verbs``), and an argument by which the caller confirms its own
+   call goes where every tool behind it is served and proven to ask without it;
 3. a tool that is marked as a read and not proven to read, and a write without a
    statement, get the entry ``not stated``, so they ask and nothing is claimed. A tool
    that asks already, because nobody states its effect, stands in the
@@ -20,6 +20,10 @@ It never declares a read, and it never lowers an effect that is stated. It sets 
 SDK in ``pyproject.toml``; it raises no version of the connector and writes no lock. It
 imports and runs the code of the connector, so the command starts itself again with an
 empty environment and a home of its own. A second run changes nothing.
+
+Its last check compares the whole connector with its state before: no tool may run that
+asked, refused or stopped the start, unless it is proven to read (R062.8). A move that
+fails this check, or that stops with an error, leaves the checkout as it was.
 """
 
 from __future__ import annotations
@@ -40,8 +44,9 @@ from unittest.mock import patch
 
 from scion_sdk.tool_labels import NOT_STATED, needs_approval, stated_effect
 
-from . import move_edits, verb_statements, verb_tables
+from . import guard_removal, move_edits, verb_statements, verb_tables
 from ._verb_sources import WRITE_VERBS
+from .guard_removal import MoveUnsafe
 from .ingest_proof import IngestProof, ingest_proofs
 from .sdk_line import require_sdk, restate_line, stated_line
 from .verb_statements import READS
@@ -147,30 +152,155 @@ def move_connector(
     ``tested`` is the output of the connector's own tests. The fields that they
     sent and the pack does not declare are declared from it.
     """
-    from scion_sdk.mcp import self_approval
+    from scion_sdk.mcp import declared_names, self_approval
 
     move = Move()
-    # The start refuses such a tool; here it is changed or named (R994.4).
-    with patch.object(self_approval, "check_self_approvals", lambda _: None):
-        _move(repo, package, sign_in, tested, move)
+    stale: set[str] = set()
+
+    def note(server: Any) -> None:
+        stale.update(declared_names.unserved_entries(server))
+
+    # The start refuses such a tool and such an entry; here it is changed or named
+    # (R994.4, R960.21).
+    with (
+        patch.object(declared_names, "check_declared_names", note),
+        patch.object(self_approval, "check_self_approvals", lambda _: None),
+        _whole_or_nothing(repo),
+    ):
+        before = _move(repo, package, sign_in, tested, move)
         with _attempt(move, "render"):
             move.changed += render()
         _name_confirmations(repo, package, move)
         _name_checks(package, move)
-    _name_tests(repo, package, move)
+        _name_tests(repo, package, move)
+        _prove(package, sign_in, before, move)
+        move.decide += [
+            f"{entry}: names no served tool, so the server does not start; correct the "
+            "name, or take the entry out when the tool is gone"
+            for entry in sorted(stale)
+        ]
     return move
+
+
+@contextmanager
+def _whole_or_nothing(repo: Path) -> Iterator[None]:
+    """An error leaves the checkout as it was (R062.8)."""
+    before = {path: path.read_bytes() for path in _files(repo, "*") if path.is_file()}
+    try:
+        yield
+    except BaseException:
+        for path in [each for each in _files(repo, "*") if each.is_file()]:
+            if path not in before:
+                path.unlink()
+        for path, data in before.items():
+            if not path.is_file() or path.read_bytes() != data:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+        raise
+
+
+def _state(
+    package: str, sign_in: list[tuple[str, str]]
+) -> tuple[dict[str, bool], set[str]]:
+    """For each tool whether it runs without a question, and the proven reads."""
+    guard_removal.forget(package)
+    with _unstated_verbs() as unstated:
+        importlib.import_module(package)
+        found = verb_statements.judged_operations(package, sign_in=sign_in)
+        tools = guard_removal.tools_of(package)
+        held = set()
+        for function in unstated:
+            code = inspect.unwrap(function).__code__
+            held.add((Path(code.co_filename).resolve(), code.co_firstlineno))
+    refused = {
+        each.tool for each in found if (Path(each.file).resolve(), each.line) in held
+    }
+    running = {
+        name: runs and name not in refused
+        for name, runs in guard_removal.running_tools(tools, held).items()
+    }
+    proven = {
+        each.tool
+        for each in found
+        if each.effect == READS and not each.described and each.verb is not None
+    }
+    guard_removal.forget(package)
+    return running, proven
+
+
+def _prove(
+    package: str,
+    sign_in: list[tuple[str, str]],
+    before: dict[str, bool] | None,
+    move: Move,
+) -> None:
+    """The last check: no tool runs that did not run before, unless it is proven to read.
+
+    Raises:
+        MoveUnsafe: every such tool, and every tool without its guard that is not served.
+    """
+    if before is None:
+        # The connector did not load, so no guard was taken out and no effect was stated.
+        return
+    try:
+        running, proven = _state(package, sign_in)
+    except Exception as error:
+        if move.unconfirmed:
+            raise MoveUnsafe(
+                "the connector does not load after the move, so nothing proves that "
+                f"these tools ask: {', '.join(move.unconfirmed)}"
+            ) from error
+        return
+    if gone := sorted(set(move.unconfirmed) - running.keys()):
+        raise MoveUnsafe(
+            f"no server shows these tools, whose guard was taken out: {', '.join(gone)}"
+        )
+    allowed = (proven | set(move.settled)) - set(move.unconfirmed)
+    if loose := sorted(
+        name
+        for name, runs in running.items()
+        if runs and not before.get(name) and name not in allowed
+    ):
+        raise MoveUnsafe(
+            "these tools asked, refused or stopped the start before, and would run now: "
+            f"{', '.join(loose)}"
+        )
 
 
 def _move(
     repo: Path, package: str, sign_in: list[tuple[str, str]], tested: str, move: Move
-) -> None:
+) -> dict[str, bool] | None:
+    """Run each step; what ran before the first step that can change an effect."""
+    before = None
     _edit_files(repo, package, move)
-    _state_verbs(repo, package, sign_in, move)
+    with _attempt(move, "load"):
+        before, _ = _state(package, sign_in)
+    if before is not None:
+        _state_verbs(repo, package, sign_in, move)
+        _drop_guards(repo, package, move)
     _state_effects(repo, package, sign_in, move)
     _list_approvals(repo, package, move)
     _correct_ontology(repo, package, move)
     _map_records(repo, package, move)
     _declare_fields(repo, package, tested, move)
+    return before
+
+
+def _drop_guards(repo: Path, package: str, move: Move) -> None:
+    with _attempt(move, "confirm guards"):
+        root = repo / package
+        done = guard_removal.remove_guards(
+            package, list(_files(root, "*.py")), root / "connector_contracts.py"
+        )
+        for path in done.changed:
+            name = path.relative_to(repo).as_posix()
+            move.changed.append(f"{name}: tools no longer confirm themselves")
+        move.unconfirmed = done.tools
+        for (path, line), name in sorted(done.kept.items()):
+            move.decide.append(
+                f"{name}: its confirm guard stays; no served tool is proven to ask "
+                f"without it{_where(repo, (str(path), line))}"
+            )
 
 
 @contextmanager
@@ -230,14 +360,6 @@ def _edit_files(repo: Path, package: str, move: Move) -> None:
     own = [path.read_text(encoding="utf-8") for path in _files(repo / package, "*.py")]
     whole = move_edits.scoped_link_key(own)
     distribution = str(tomllib.loads(text)["project"]["name"])
-    passed = move_edits.confirmed_by_caller(own)
-    for path in _files(repo / package, "*.py"):
-        text = path.read_text(encoding="utf-8")
-        with _attempt(move, path.relative_to(repo).as_posix()):
-            text, tools = move_edits.drop_confirmations(text, passed)
-            what = f"{len(tools)} tools no longer confirm themselves"
-            _write(repo, path, text, what, move)
-            move.unconfirmed += tools
     for path in _files(repo / "tests", "*.py"):
         text = path.read_text(encoding="utf-8")
         with _attempt(move, path.relative_to(repo).as_posix()):
@@ -264,13 +386,6 @@ def _edit_files(repo: Path, package: str, move: Move) -> None:
         text = path.read_text(encoding="utf-8")
         new = re.sub(r"\bhasLinkKey\b", whole, text)
         _write(repo, path, new, "key relationship of the link contract", move)
-
-
-def _forget(package: str) -> None:
-    """The next import reads the changed files."""
-    for name in [n for n in sys.modules if n.partition(".")[0] == package]:
-        del sys.modules[name]
-    importlib.invalidate_caches()
 
 
 @contextmanager
@@ -324,7 +439,7 @@ def _judged(
     package: str, sign_in: list[tuple[str, str]]
 ) -> tuple[list[verb_statements.Judgement], set[tuple[str, int]]]:
     """Each judgement, and the places of the functions the import itself refuses."""
-    _forget(package)
+    guard_removal.forget(package)
     with _unstated_verbs() as unstated:
         importlib.import_module(package)
         refused = set()
@@ -376,7 +491,7 @@ def _state_effects(
 
     with _attempt(move, "effects"):
         found, _ = _judged(package, sign_in)
-        _forget(package)
+        guard_removal.forget(package)
         tools = {tool.name: tool for tool in _served(package)}
         own = declared_effects(package)
         reads = [n for n, tool in tools.items() if _hint(tool, "read_only_hint")]
@@ -401,9 +516,8 @@ def _state_effects(
                 move.declared[each.tool] = _reason(each)
             else:
                 asks[each.tool] = _reason(each)
-        # Its own guard is gone, so the gate has to ask.
         for name in move.unconfirmed:
-            if name in tools and not needs_approval(tools[name]):
+            if name in tools and stated_effect(tools[name]) is None:
                 asks[name] = "its caller confirmed the call before"
         # What an earlier run declared stays in the report until a person settles it.
         judged = {each.tool: each for each in found}
@@ -431,6 +545,8 @@ def _state_effects(
         raw = _registered(package)
         proofs = ingest_proofs(package, found, asks)
         spoken = _stated_to_ask(repo, package, tools)
+        # A caller had to confirm these, so no proof lets them run without a question.
+        spoken |= {name: ["its confirm guard"] for name in move.unconfirmed}
         settled = _only_ingest(proofs, spoken, move)
         for name, proof in proofs.items():
             if name in settled:
@@ -481,7 +597,23 @@ def _state_effects(
                 )
         ingests = {name: "write" for name in settled if name not in own}
         _declare(repo, package, ingests, move, "tools only ingest")
+        reasons = {name: _ingest_reason(tools[name]) for name in settled}
+        contracts = repo / package / "connector_contracts.py"
+        text = contracts.read_text(encoding="utf-8")
+        text = verb_tables.set_entries(text, "PLAIN_WRITES", reasons)
+        _write(repo, contracts, text, "the reason of each ingest", move)
         move.settled = settled
+
+
+def _ingest_reason(tool: Any) -> dict[str, Any]:
+    """The reason of a proven ingest; it answers each doubt that the proof settles."""
+    from scion_sdk.mcp.plain_writes import weighable_doubts
+
+    words = [tool.name, (tool.description or "").partition(".")[0]]
+    return {
+        "why": "only stores its own records in the graph and sends nothing to the system",
+        "considered": weighable_doubts(words, tool.input_schema),
+    }
 
 
 def _known(tool: Any, why: str | None, found: verb_statements.Judgement | None) -> str:
@@ -519,8 +651,8 @@ def _name_confirmations(repo: Path, package: str, move: Move) -> None:
     from scion_sdk.mcp.self_approval import self_approvals
 
     with _attempt(move, "confirm arguments"):
-        _forget(package)
-        tools = _registered(package)
+        guard_removal.forget(package)
+        tools = guard_removal.tools_of(package)
         for each in self_approvals(tools.values()):
             name = each.partition(" ")[2].rpartition(".")[0]
             move.decide.append(
@@ -568,8 +700,11 @@ def _stated_to_ask(
         functions: list[Any] = [each.fn for each in forms if hasattr(each, "fn")]
         said = {
             "EFFECTS": table.get(name) == "destructive",
+            # The SDK sets the hint too, for a tool that nobody judged.
             "its destructive hint": any(
-                _hint(each, "destructive_hint") for each in forms
+                _hint(each, "destructive_hint")
+                and (each.meta or {}).get("effect_unresolved") is not True
+                for each in forms
             ),
             "its metadata": any(
                 meta.get("effect") == "destructive"
@@ -671,7 +806,7 @@ def _list_approvals(repo: Path, package: str, move: Move) -> None:
     from scion_sdk.mcp.declared_effects import declared_effects
 
     with _attempt(move, "prompts"):
-        _forget(package)
+        guard_removal.forget(package)
         asking = {tool.name for tool in _served(package) if needs_approval(tool)}
         stated = declared_effects(package)
         asking |= {
@@ -691,7 +826,7 @@ def _name_checks(package: str, move: Move) -> None:
     from scion_sdk.connector import resolve_connector
     from scion_sdk.testing.conformance import CHECKS
 
-    _forget(package)
+    guard_removal.forget(package)
     for check in (each for each in CHECKS if each.name != _IN_TESTS):
         with _attempt(move, f"check {check.name}"):
             check.run(resolve_connector(package))
@@ -743,7 +878,7 @@ def _declare_fields(repo: Path, package: str, tested: str, move: Move) -> None:
     if not named:
         return
     with _attempt(move, "fields"):
-        _forget(package)
+        guard_removal.forget(package)
         declared = load_declaration(package).schema_mappings
         new: dict[str, dict[str, str]] = {}
         for record_type, name in named:
@@ -779,7 +914,7 @@ def _map_records(repo: Path, package: str, move: Move) -> None:
     if not path.is_file():
         return
     with _attempt(move, "records"):
-        _forget(package)
+        guard_removal.forget(package)
         _served(package)
         declared = load_declaration(package).schema_mappings
         new: dict[str, Any] = {}

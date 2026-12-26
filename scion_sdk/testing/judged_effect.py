@@ -16,10 +16,12 @@ from scion_sdk.mcp.plain_writes import plain_writes, settled_write
 from scion_sdk.tool_labels import stated_effect
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
-__all__ = ["READ_UNPROVEN", "JudgedEffect", "judged_effect"]
+__all__ = ["READ_SENDS_MORE", "READ_UNPROVEN", "JudgedEffect", "judged_effect"]
 
 #: Only a hint of the tool says that it reads; the caller decides what that is worth.
 READ_UNPROVEN = "READ_EFFECT_UNPROVEN"
+#: The connector states a read, and its code sends a method that changes something.
+READ_SENDS_MORE = "READ_SENDS_MORE"
 
 
 class JudgedEffect(NamedTuple):
@@ -36,7 +38,8 @@ def judged_effect(
     """The effect of a served ``tool`` of the connector ``package``.
 
     ``sends`` are the HTTP methods that its code was seen to send. They count for a tool
-    written by hand that states ``write``; the server has weighed every other one.
+    written by hand; the server has weighed every other one. A stated read that sends
+    more keeps its effect and gets :data:`READ_SENDS_MORE`: its reason is for a person.
     """
     meta: Mapping[str, Any] = tool.meta or {}
     effect = stated_effect(tool)
@@ -48,6 +51,9 @@ def judged_effect(
             return JudgedEffect(effect, READ_UNPROVEN)
         return JudgedEffect(None, EFFECT_NOT_STATED, "only a hint says that it writes")
     weighed = OPERATION_TAG in (tool.tags or ()) or UPSTREAM_META_KEY in meta
+    more = sorted(set(sends) - {"GET", "HEAD", "OPTIONS"})
+    if effect == "read" and more and not weighed:
+        return JudgedEffect(effect, READ_SENDS_MORE, f"it sends {', '.join(more)}")
     if effect != "write" or weighed or not sends:
         return JudgedEffect(effect)
     return JudgedEffect(

@@ -15,7 +15,13 @@ from scion_sdk.contracts import ServerIdentity
 from scion_sdk.mcp.call_context import ToolContextMiddleware
 from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.method_tools import register_method_tools
-from scion_sdk.tool_labels import NOT_DECLARED, stated_effect, tool_labels
+from scion_sdk.mcp.plain_writes import write_doubt
+from scion_sdk.tool_labels import (
+    NOT_DECLARED,
+    PAYING_NAME_WORDS,
+    stated_effect,
+    tool_labels,
+)
 
 UNKNOWN = "SCION-CONNECTOR-CONTROL-R045.8.1"
 LABELS = "SCION-CONNECTOR-CONTROL-R974.1"
@@ -108,7 +114,8 @@ async def test_an_effect_that_nobody_stated_is_no_fact(listed: dict[str, Any]) -
     [
         ({"name": "t", "annotations": {"readOnlyHint": True}}, "read"),
         ({"name": "delete_t", "annotations": {"readOnlyHint": True}}, None),
-        ({"name": "t", "annotations": {"destructiveHint": False}}, "write"),
+        ({"name": "t", "annotations": {"destructiveHint": False}}, None),
+        ({"name": "t", "meta": {"effect": "write"}}, "write"),
         (
             {
                 "name": "t",
@@ -138,3 +145,11 @@ async def test_an_effect_that_nobody_stated_is_no_fact(listed: dict[str, Any]) -
 )
 def test_the_stated_effect(tool: dict[str, Any], effect: str | None) -> None:
     assert stated_effect(tool) == effect
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.15")
+def test_no_word_that_pays_names_a_plain_write_without_a_question() -> None:
+    assert {"buy", "pay"} <= PAYING_NAME_WORDS
+    schema = {"type": "object", "properties": {}}
+    for word in PAYING_NAME_WORDS:
+        assert write_doubt([f"shop_{word}_item"], schema), word

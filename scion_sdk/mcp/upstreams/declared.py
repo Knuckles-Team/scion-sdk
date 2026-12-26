@@ -41,7 +41,10 @@ __all__ = [
     "StatesTools",
     "declared_tools",
     "failure_code",
+    "open_prefixes",
     "state_tools",
+    "state_upstreams",
+    "upstream_provider",
 ]
 
 _NOT_SENT = "the call was not sent"
@@ -57,6 +60,31 @@ class StatesTools(Protocol):
 
 #: The declared tools of the upstreams of a server, by served name.
 _STATED: WeakKeyDictionary[Any, dict[str, Tool]] = WeakKeyDictionary()
+#: The one provider of all upstreams of a server, and the name prefixes that no
+#: declaration lists: ``True`` for an upstream that is switched on.
+_UPSTREAMS: WeakKeyDictionary[Any, tuple[Any, dict[str, bool]]] = WeakKeyDictionary()
+
+
+def state_upstreams(
+    server: Any, provider: Any, declarations: Iterable[UpstreamDecl]
+) -> None:
+    """Record ``provider``, which serves the upstreams ``declarations`` of ``server``."""
+    unlisted = {
+        f"{decl.effective_namespace}_": decl.enabled
+        for decl in declarations
+        if not decl.enabled or decl.declared_tools is None
+    }
+    _UPSTREAMS[server] = (provider, unlisted)
+
+
+def upstream_provider(server: Any) -> Any:
+    """The provider of the upstreams of ``server``; ``None`` without one."""
+    return _UPSTREAMS.get(server, (None, {}))[0]
+
+
+def open_prefixes(server: Any) -> dict[str, bool]:
+    """The prefix of each upstream whose tools no declaration lists; ``True`` when on."""
+    return dict(_UPSTREAMS.get(server, (None, {}))[1])
 
 
 def state_tools(server: Any, decl: UpstreamDecl, tools: Iterable[Tool]) -> None:

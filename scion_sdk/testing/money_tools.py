@@ -14,41 +14,11 @@ from collections.abc import Iterable
 from typing import Any
 
 from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
-from scion_sdk.tool_labels import stated_effect
+from scion_sdk.tool_labels import PAYING_NAME_WORDS, stated_effect
 
 __all__ = ["MONEY_NOT_DECLARED", "undeclared_payments"]
 
 MONEY_NOT_DECLARED = "MONEY_NOT_DECLARED"
-_PAYS = frozenset(
-    {
-        "buy",
-        "charge",
-        "checkout",
-        "donate",
-        "escrow",
-        "invoice",
-        "offer",
-        "order",
-        "orders",
-        "pay",
-        "payment",
-        "payments",
-        "payout",
-        "payouts",
-        "purchase",
-        "refund",
-        "refunds",
-        "sell",
-        "subscription",
-        "swap",
-        "trade",
-        "trades",
-        "wallet",
-        "withdraw",
-        "withdrawal",
-        "x402",
-    }
-)
 
 
 def undeclared_payments(tools: Iterable[Any]) -> list[str]:
@@ -58,5 +28,5 @@ def undeclared_payments(tools: Iterable[Any]) -> list[str]:
         for tool in tools
         if CONSEQUENCES_META_KEY not in (tool.meta or {})
         and stated_effect(tool) != "read"
-        and _PAYS & set(re.split(r"[_\-.]+", tool.name.casefold()))
+        and PAYING_NAME_WORDS & set(re.split(r"[_\-.]+", tool.name.casefold()))
     )

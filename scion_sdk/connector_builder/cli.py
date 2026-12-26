@@ -51,9 +51,11 @@ from . import (
     verb_tables,
 )
 from .api_surface import SurfaceError
+from .guard_removal import MoveUnsafe
 from .readme_tools import served_tools
 from .scaffold_catalog import CatalogError
 from .scaffold_overlap import OverlapError
+from .tool_requests import declared_sign_in
 
 _REFUSALS = (SurfaceError, CatalogError, OverlapError)
 
@@ -187,7 +189,7 @@ def _check(args: argparse.Namespace) -> int:
         print(f"  {code}: {tool}: {cure}")
     _tell_who_asks(package)
     print("\n".join(_link_lines(package)))
-    judged = verb_statements.judged_operations(package, sign_in=_sign_in(repo))
+    judged = verb_statements.judged_operations(package, sign_in=declared_sign_in(repo))
     unreviewed = _unreviewed(package, judged)
     print(f"reviewed reads: {'passed' if not unreviewed else 'FAILED'}")
     for each, code in unreviewed:
@@ -315,23 +317,11 @@ def _unproven_ingests(
     }
 
 
-def _sign_in(repo: Path) -> list[tuple[str, str]]:
-    """The token and session addresses of `[tool.scion-connector] sign_in`."""
-    project = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
-    declared = project.get("tool", {}).get("scion-connector", {}).get("sign_in", [])
-    try:
-        return [(str(verb), str(address)) for verb, address in declared]
-    except (TypeError, ValueError):
-        raise SurfaceError(
-            "SIGN_IN_ADDRESS_INVALID", "each sign_in entry is [method, address]"
-        ) from None
-
-
 def _verbs(args: argparse.Namespace) -> int:
     repo: Path = args.repo
     package = args.package or _package_of(repo)
     _importable(repo)
-    found = verb_statements.judged_operations(package, sign_in=_sign_in(repo))
+    found = verb_statements.judged_operations(package, sign_in=declared_sign_in(repo))
     if args.write:
         written = verb_statements.write_statements(repo, found)
         print(f"verbs: stated {len(written)} operation(s)")
@@ -385,7 +375,7 @@ def _move(args: argparse.Namespace) -> int:
     found = connector_move.move_connector(
         repo,
         package,
-        sign_in=_sign_in(repo),
+        sign_in=declared_sign_in(repo),
         render=lambda: _render(repo, package, args.catalog),
         tested=args.tested.read_text(encoding="utf-8") if args.tested else "",
     )
@@ -569,6 +559,9 @@ def main(argv: list[str] | None = None) -> int:
             return int(_PASSTHROUGH[argv[0]](argv[1:]))
         args = _parser().parse_args(argv)
         return int(args.run(args))
+    except MoveUnsafe as error:
+        print(f"MOVE_UNSAFE: nothing was changed: {error}", file=sys.stderr)
+        return 2
     except (*_REFUSALS, scaffold_brief.BriefError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2

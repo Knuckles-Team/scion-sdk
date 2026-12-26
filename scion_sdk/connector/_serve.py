@@ -117,6 +117,9 @@ def build_server(
     from scion_sdk.mcp.self_approval import check_self_approvals
 
     check_self_approvals(mcp)
+    from scion_sdk.mcp.declared_names import check_declared_names
+
+    check_declared_names(mcp)
     # Everything is registered: late tools count, and so does every failure.
     finish_seed(mcp)
     return args, mcp
@@ -138,8 +141,10 @@ def _serve_hooks(mcp: FastMCP[Any], args: Any, resolved: ResolvedConnector) -> N
     for register in connector.extra_registrations:
         register(context)
     # The pack and the checks read the registered tools, not the served list.
-    for tool in registered_tools(mcp).values():
-        tool.annotations = without_a_false_read(tool).annotations
+    tools = registered_tools(mcp).values()
+    for tool in tools:
+        settled = without_a_false_read(tool)
+        tool.annotations, tool.meta = settled.annotations, settled.meta
     serve_routes(mcp, connector.routes)
     registry = _attach_upstreams(mcp, connector, args)
     if connector.readiness is not None:

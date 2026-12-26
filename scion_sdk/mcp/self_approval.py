@@ -49,6 +49,11 @@ def self_approvals(tools: Iterable[Any]) -> list[str]:
         if stated_effect(tool) == "read":
             continue
         found |= {
+            f"{SELF_CONFIRMED} {tool.name}.{name}"
+            for name, _ in _properties(tool.parameters)
+            if name in CALLER_ANSWERS
+        }
+        found |= {
             f"{APPROVER_NAMED_BY_CALLER} {tool.name}.{name}"
             for name, _ in _properties(tool.parameters)
             if name in _NAMES
@@ -62,9 +67,9 @@ def check_self_approvals(server: Any) -> None:
     Raises:
         ValueError: every such argument, with its code.
     """
-    from scion_sdk.mcp.tool_surface import registered_tools
+    from scion_sdk.mcp.declared_names import own_tools
 
-    if found := self_approvals(registered_tools(server).values()):
+    if found := self_approvals(own_tools(server)):
         raise ValueError(
             f"{', '.join(found)}: the caller can write this argument itself; the gate "
             "asks for the approval, so take it out of the tool"

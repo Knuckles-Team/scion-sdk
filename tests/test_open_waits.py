@@ -41,7 +41,7 @@ async def test_each_wait_without_an_end_is_named() -> None:
     def demo_get_watch_data(kind: str) -> str:
         return ""
 
-    @mcp.tool(annotations=WRITE)
+    @mcp.tool(annotations=WRITE, meta={"effect": "write"})
     def demo_build(
         timeout_seconds: Annotated[int | None, Field(le=3600)] = None,
         max_wait: float | None = None,
@@ -68,7 +68,7 @@ async def test_a_read_ends_with_its_time_and_a_write_is_never_cut(
         await run_blocking(time.sleep, 3)
         return "late"
 
-    @mcp.tool(annotations=WRITE)
+    @mcp.tool(annotations=WRITE, meta={"effect": "write"})
     async def demo_change() -> str:
         await asyncio.sleep(1.5)
         return "done"

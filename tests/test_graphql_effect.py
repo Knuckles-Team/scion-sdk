@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from types import ModuleType
+from typing import Any, ClassVar
 
 import pytest
 from fastmcp import Client, FastMCP
@@ -11,10 +15,13 @@ from mcp.types import ToolAnnotations
 
 from scion_sdk.exceptions import RefusalError
 from scion_sdk.graphql_call import (
+    GRAPHQL_DOCUMENTS,
     GraphQLOperation,
+    graphql_documents,
     graphql_operation,
     graphql_scope,
     require_judged_operation,
+    stated_documents,
 )
 from scion_sdk.mcp.call_context import (
     APPROVAL_META_KEY,
@@ -219,6 +226,88 @@ def test_outside_a_served_call_nothing_is_refused():
         require_judged_operation(_CHANGE, None)
         with pytest.raises(RefusalError):
             require_judged_operation(_READ, None)
+
+
+def test_a_thread_without_its_call_sends_no_mutation():
+    client = _Sent()
+    with (
+        graphql_scope(reads=True),
+        ThreadPoolExecutor(max_workers=1) as pool,
+        pytest.raises(RefusalError) as refused,
+    ):
+        pool.submit(client.execute, _READ).result()
+        pool.submit(client.execute, _CHANGE).result()
+    assert refused.value.reason == "graphql_not_judged"
+    assert client.sent == [(_READ, None)]
+    client.execute(_CHANGE)
+    assert len(client.sent) == 2, "no served call runs"
+
+
+def test_a_plain_write_sends_only_the_documents_it_states():
+    client = _Sent()
+    declared = graphql_documents(_CHANGE)(lambda: None)
+    stated = stated_documents(declared)
+    assert getattr(declared, GRAPHQL_DOCUMENTS) == stated
+    other = "mutation { drop(id: 2) { ok } }"
+    with graphql_scope(reads=False):
+        client.execute(_READ)
+        with pytest.raises(RefusalError) as refused:
+            client.execute(_CHANGE)
+    assert refused.value.reason == "graphql_not_a_read"
+    with graphql_scope(reads=False, documents=stated):
+        client.execute(_CHANGE)
+        with pytest.raises(RefusalError) as refused:
+            client.execute(other)
+    assert refused.value.reason == "graphql_not_judged"
+    with graphql_scope(reads=False, approved=True):
+        client.execute(other)
+    assert [document for document, _ in client.sent] == [_READ, _CHANGE, other]
+    with pytest.raises(ValueError, match="one operation"):
+        graphql_documents("mutation {")
+    assert stated_documents(lambda: None) == frozenset()
+
+
+def test_a_long_document_is_not_parsed():
+    started = time.perf_counter()
+    assert graphql_operation('query { a(b: "' + "x" * 20_000_000 + '") }') is None
+    assert time.perf_counter() - started < 0.5
+
+
+class Writes:
+    """A client whose write states its document."""
+
+    sent: ClassVar[list[str]] = []
+
+    @graphql_documents(_CHANGE)
+    def add_color(self, other: bool = False) -> str:
+        """Add a color.
+
+        POST /colors
+        """
+        client = _Sent()
+        client.execute("mutation { other }" if other else _CHANGE)
+        self.sent.append("sent")
+        return "ok"
+
+
+async def test_a_served_plain_write_is_held_to_its_documents(monkeypatch):
+    package = ModuleType("gqlshop")
+    package.__path__ = []
+    contracts = ModuleType("gqlshop.connector_contracts")
+    vars(contracts)["EFFECTS"] = {"g_add_color": "write"}
+    vars(contracts)["PLAIN_WRITES"] = {"g_add_color": "it can be taken out again"}
+    monkeypatch.setitem(sys.modules, "gqlshop", package)
+    monkeypatch.setitem(sys.modules, "gqlshop.connector_contracts", contracts)
+    monkeypatch.setattr(Writes, "__module__", "gqlshop.api")
+    mcp: FastMCP[Any] = FastMCP("fixed")
+    mcp.add_middleware(_As(ALICE))
+    mcp.add_middleware(ToolContextMiddleware("fixed"))
+    register_method_tools(mcp, Writes, Writes, prefix="g")
+    async with Client(mcp) as client:
+        await client.call_tool("g_add_color", {})
+        with pytest.raises(Exception, match=r"graphql_not_judged|none of those"):
+            await client.call_tool("g_add_color", {"other": True})
+    assert Writes.sent == ["sent"]
 
 
 def test_a_tool_without_the_named_parameter_is_no_graphql_tool():

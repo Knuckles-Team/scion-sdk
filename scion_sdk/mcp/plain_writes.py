@@ -16,6 +16,7 @@ setting, argument, hint or command states a write.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ from typing import Any, Final
 
 from scion_sdk.mcp._method_introspect import VERB_PARAMETERS
 from scion_sdk.mcp.declared_effects import _declared_table
-from scion_sdk.tool_labels import DESTRUCTIVE_NAME_WORDS
+from scion_sdk.tool_labels import DESTRUCTIVE_NAME_WORDS, PAYING_NAME_WORDS
 
 __all__ = [
     "WRITE_CODES",
@@ -48,58 +49,71 @@ WRITE_DOUBTED: Final = "EFFECT_WRITE_DOUBTED"
 WRITE_CODES = frozenset({WRITE_NEEDS_REASON, WRITE_DOUBTED})
 
 #: Words that speak of more than a write; a longer word that begins with one counts too.
-_MORE = DESTRUCTIVE_NAME_WORDS | {
-    "approve",
-    "archive",
-    "assign",
-    "batch",
-    "block",
-    "broadcast",
-    "bulk",
-    "clear",
-    "close",
-    "command",
-    "deploy",
-    "email",
-    "empty",
-    "execute",
-    "finish",
-    "forward",
-    "grant",
-    "graphql",
-    "leave",
-    "lock",
-    "mail",
-    "merge",
-    "move",
-    "mutation",
-    "notify",
-    "override",
-    "overwrite",
-    "pay",
-    "payment",
-    "permission",
-    "purchase",
-    "query",
-    "quit",
-    "refund",
-    "reject",
-    "release",
-    "replace",
-    "reset",
-    "rotate",
-    "rpc",
-    "run",
-    "share",
-    "sms",
-    "sql",
-    "stop",
-    "submit",
-    "suspend",
-    "transfer",
-    "trigger",
-    "unpublish",
-}
+_MORE = (
+    DESTRUCTIVE_NAME_WORDS
+    | PAYING_NAME_WORDS
+    | {
+        "announce",
+        "eval",
+        "format",
+        "impersonate",
+        "message",
+        "reboot",
+        "shutdown",
+        "trash",
+        "tweet",
+        "approve",
+        "archive",
+        "assign",
+        "batch",
+        "block",
+        "broadcast",
+        "bulk",
+        "clear",
+        "close",
+        "command",
+        "deploy",
+        "email",
+        "empty",
+        "execute",
+        "finish",
+        "forward",
+        "grant",
+        "graphql",
+        "leave",
+        "lock",
+        "mail",
+        "merge",
+        "move",
+        "mutation",
+        "notify",
+        "override",
+        "overwrite",
+        "pay",
+        "payment",
+        "permission",
+        "purchase",
+        "query",
+        "quit",
+        "refund",
+        "reject",
+        "release",
+        "replace",
+        "reset",
+        "rotate",
+        "rpc",
+        "run",
+        "share",
+        "sms",
+        "sql",
+        "stop",
+        "submit",
+        "suspend",
+        "transfer",
+        "trigger",
+        "unpublish",
+    }
+)
 #: Arguments by which a caller ends, hides or chooses something.
 _CHOOSING = VERB_PARAMETERS | {
     "action",
@@ -180,10 +194,62 @@ def _forms(verb: str) -> set[str]:
 
 
 _ALWAYS = frozenset().union(*map(_forms, sorted(_ALWAYS_VERBS)))
+#: Words that settle it only in the name or the address of a tool: a sentence about it
+#: uses them for other things. They pay, give access, tell somebody, publish or end.
+_ALWAYS_NAMED = (PAYING_NAME_WORDS - {"invoice", "offer", "order", "orders"}) | {
+    "admin",
+    "announce",
+    "ban",
+    "credential",
+    "credentials",
+    "eval",
+    "impersonate",
+    "kick",
+    "member",
+    "members",
+    "message",
+    "messages",
+    "password",
+    "poweroff",
+    "public",
+    "reboot",
+    "reply",
+    "role",
+    "roles",
+    "secret",
+    "secrets",
+    "shutdown",
+    "sms",
+    "token",
+    "tokens",
+    "trash",
+    "tweet",
+}
+#: Words that need a reason only there: in a sentence, ``post`` is the HTTP method.
+_MORE_NAMED = frozenset({"post", "posts"})
+#: Two words that say it only together.
+_ALWAYS_PAIRS = frozenset({("api", "key"), ("access", "key"), ("api", "keys")})
+#: Arguments that give access or address other people, whatever the tool is called.
+_GIVING = frozenset(
+    {
+        "admin",
+        "is_admin",
+        "isadmin",
+        "permissions",
+        "recipient",
+        "recipients",
+        "role",
+        "roles",
+        "scopes",
+        "visibility",
+    }
+)
+#: Arguments that need a reason only under exactly this name.
+_NAMED_ALONE = frozenset({"amount", "code", "price", "to"})
 #: Arguments that carry another operation than the one the tool names.
 _CARRYING = VERB_PARAMETERS | {"header", "headers", "script", "statement"}
 _MANY = frozenset({"batch", "bulk"})
-_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+_WORD = re.compile(r"[xX]402|[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 
 
 @dataclass(frozen=True)
@@ -235,15 +301,27 @@ def plain_writes(package: str) -> dict[str, PlainWrite]:
     return {tool: _entry(tool, entry) for tool, entry in table.items()}
 
 
-def _spoken(text: str) -> Iterator[tuple[str, str]]:
-    """Each word of ``text`` that speaks of more than a write, with the word it is of."""
-    for word in map(str.lower, _WORD.findall(text)):
-        if word in _ALWAYS:
-            yield word, word
+def _spoken(text: str, *, named: bool) -> Iterator[tuple[str, str, bool]]:
+    """Each word of ``text`` that speaks of more than a write.
+
+    With the word it is of, and whether no entry settles it. ``named`` text is the name
+    or the address of the tool, and no sentence about it.
+    """
+    words = [word.lower() for word in _WORD.findall(text)]
+    if named:
+        for pair in itertools.pairwise(words):
+            if pair in _ALWAYS_PAIRS:
+                yield " ".join(pair), "", True
+    for word in words:
+        if word in _ALWAYS or (named and word in _ALWAYS_NAMED):
+            yield word, word, True
+            continue
+        if named and word in _MORE_NAMED:
+            yield word, word, False
             continue
         for more in sorted(_MORE):
             if word in (more, f"{more}s") or (len(more) > 3 and word.startswith(more)):
-                yield word, more
+                yield word, more, False
                 break
 
 
@@ -282,8 +360,14 @@ def _open_arguments(
         for name, field in fields.items():
             where = f"{at}.{name}" if at else str(name)
             words = {str(name).casefold(), *map(str.lower, _WORD.findall(str(name)))}
-            always = bool(words & (_CARRYING | _ALWAYS))
-            if always or words & _CHOOSING or any(_spoken(str(name))):
+            always = bool(words & (_CARRYING | _ALWAYS | _GIVING))
+            alone = str(name).casefold() in _NAMED_ALONE
+            if (
+                always
+                or alone
+                or words & _CHOOSING
+                or any(_spoken(str(name), named=False))
+            ):
                 yield _Doubt(where, f"argument {where}", always)
             yield from _open_arguments(field, defs, where, above)
     elif kind is None and "enum" not in schema and "const" not in schema:
@@ -342,9 +426,11 @@ def undeclared(schema: Any, value: Any, defs: Mapping[str, Any] | None = None) -
 def _doubts(words: Iterable[str], schema: Mapping[str, Any] | None) -> Iterator[_Doubt]:
     many = False
     for text in words:
-        for word, more in _spoken(text):
+        # A sentence has a space; a name and an address have none.
+        named = " " not in text.strip()
+        for word, more, always in _spoken(text, named=named):
             many = many or more in _MANY
-            yield _Doubt(word, f"speaks of {word!r}", word in _ALWAYS)
+            yield _Doubt(word, f"speaks of {word!r}", always)
     if schema is None:
         yield _Doubt("", "its arguments are not typed", True)
         return
@@ -375,6 +461,13 @@ def write_doubt(
         if each.always:
             return f"{each.text}, which always asks"
     return open_doubts[0].text if open_doubts else ""
+
+
+def weighable_doubts(
+    words: Iterable[str], schema: Mapping[str, Any] | None
+) -> list[str]:
+    """The words and arguments that an entry can answer, without what always asks."""
+    return sorted({each.name for each in _doubts(words, schema) if not each.always})
 
 
 def settled_write(

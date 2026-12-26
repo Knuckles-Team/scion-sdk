@@ -58,6 +58,7 @@ from scion_sdk.connector_builder._verb_sources import (
 
 __all__ = [
     "Trace",
+    "followed_tool",
     "followed_verbs",
     "proposed_verb",
 ]
@@ -183,6 +184,31 @@ _CAUGHT = _Value(name="caught")
 _REQUEST = _Value(name="request")
 #: What the class of a request builder declares: names and records of parameters.
 _DECLARED = _Value(name="declared")
+#: Methods of a text, and methods of a table or a list: neither can send a request. The
+#: worst that ``get`` does is a GET.
+_TEXT_ONLY = frozenset(
+    [
+        "casefold",
+        "decode",
+        "encode",
+        "endswith",
+        "isdigit",
+        "lower",
+        "lstrip",
+        "removeprefix",
+        "removesuffix",
+        "rstrip",
+        "split",
+        "splitlines",
+        "startswith",
+        "strip",
+        "title",
+        "upper",
+    ]
+)
+_TABLE_ONLY = frozenset(
+    ["append", "extend", "get", "items", "keys", "setdefault", "values"]
+)
 _ENTERS = frozenset({"__enter__", "__aenter__"})
 #: The address in the statement; the real one is a setting of the client.
 _GRAPHQL_ADDRESS = frozenset({"/graphql"})
@@ -491,8 +517,15 @@ def _file(function: Any) -> str:
 class _Tracer:
     """Follows functions of one connector and remembers each answer."""
 
-    def __init__(self, package: str) -> None:
+    def __init__(self, package: str, *, plain_methods: bool = False) -> None:
         self._package = package
+        #: Whether a method that only a text or a table has sends nothing, also of a value
+        #: that the trace does not know. The tools written by hand read many of these.
+        self.plain_methods = plain_methods
+        self.package = package
+        #: Each class of the connector that was made, with the depth of the call.
+        self.constructed: list[tuple[int, type]] = []
+        self._factories: dict[Any, _Value] = {}
         self._done: dict[Any, _Result] = {}
         self._open: set[Any] = set()
         #: Open functions that the function being read calls again.
@@ -510,7 +543,7 @@ class _Tracer:
         self._stop = 0
 
     def operation(
-        self, function: Any, owner: type, bound: Mapping[str, _Value]
+        self, function: Any, owner: type | None, bound: Mapping[str, _Value]
     ) -> _Result:
         """The requests of one operation, or unknown when it takes too many cases."""
         if function in self._answers:
@@ -539,6 +572,33 @@ class _Tracer:
             )
         self._answers[function] = answer
         return answer
+
+    def made_by(self, factory: Any) -> _Value:
+        """What a call of ``factory`` without arguments gives.
+
+        A factory that keeps its client gives back a value from a place that the trace
+        does not see. When it makes one class of the connector itself, it is that one.
+        """
+        if factory not in self._factories:
+            self._stop = min(self._cases + _MAX_CASES, _MAX_ALL_CASES)
+            before = len(self.constructed)
+            try:
+                made = self.follow(factory, None, {}, 1).returns
+            except _TraceLimitError:
+                self._open, self._cut, self._partial = set(), set(), {}
+                made = _UNKNOWN
+            if made.kind is _Kind.UNKNOWN:
+                new = self.constructed[before:]
+                nearest = min((depth for depth, _ in new), default=0)
+                classes = {
+                    klass
+                    for depth, klass in new
+                    if depth == nearest and _has_methods(klass)
+                }
+                if len(classes) == 1:
+                    made = _Value(_Kind.INSTANCE, of=classes.pop())
+            self._factories[factory] = made
+        return self._factories[factory]
 
     def readable(self, function: Any) -> bool:
         """Whether the trace may follow ``function``: the connector's or the SDK's."""
@@ -1584,6 +1644,14 @@ class _Frame:
             self._unknown(node, "LOCAL_CHANGE")
         if isinstance(node.func, ast.Attribute):
             held, name = self.value(node.func.value), node.func.attr
+            if (
+                self._tracer.plain_methods
+                and held.kind is _Kind.UNKNOWN
+                and (name in _TEXT_ONLY or name in _TABLE_ONLY)
+            ):
+                for given in (*node.args, *(each.value for each in node.keywords)):
+                    self.value(given)
+                return _DATA if name in _TEXT_ONLY else _UNKNOWN
             if held.kind is _Kind.DATA and held.texts and name in _TEXT_METHODS:
                 return self._changed_text(node, held.texts, name)
             if name == "get" and _is_error(held):
@@ -1761,6 +1829,8 @@ class _Frame:
             return self._send(node, "build_request", positional, named, lost)
         if holds_objects(klass):
             return _UNKNOWN
+        if top_package(klass) == self._tracer.package:
+            self._tracer.constructed.append((self._depth, klass))
         if is_harmless(klass) and not self._tracer.readable(klass):
             return self._local(node, positional, named, lost)
         # A dataclass gets its ``__init__`` from Python; only its own hook is code.
@@ -2073,6 +2143,45 @@ def followed_verbs(
         where = (code.co_filename, code.co_firstlineno, function.__qualname__)
         unresolved = (Unresolved("NO_REQUEST", *where),)
     return Trace(tuple(dict.fromkeys(others or answer.reached)), unresolved)
+
+
+def followed_tool(
+    function: Callable[..., Any],
+    package: str,
+    given: Mapping[str, tuple[Callable[..., Any], type | None]],
+    *,
+    owner: type | None = None,
+    sign_in: Iterable[tuple[str, str]] = (),
+) -> Trace:
+    """The requests that a tool of ``package`` can send that somebody wrote by hand.
+
+    ``given`` names each parameter that the server fills: the factory of its value, and
+    the class of that value when the connector declares it. ``owner`` is the class of a
+    tool that has a method in place of a function. A trace without a request and
+    without an open call has read the whole tool: it sends nothing.
+    """
+    tracer = _package_tracer(package)
+    bound = _self_of(function, owner) if owner is not None else {}
+    for name, (factory, made) in given.items():
+        if top_package(factory) == "fastmcp":
+            # The context of the call: it writes to the caller and to no other system.
+            bound[name] = _LOCAL
+        elif made is not None:
+            bound[name] = _Value(_Kind.INSTANCE, of=made)
+        else:
+            bound[name] = tracer.made_by(factory)
+    answer = tracer.operation(function, owner, bound)
+    declared = tuple(_entry(entry) for entry in sign_in)
+    others = [call for call in answer.reached if not _signs_in(call, declared)]
+    return Trace(
+        tuple(dict.fromkeys(others or answer.reached)),
+        tuple(dict.fromkeys(answer.unresolved)),
+    )
+
+
+@lru_cache(maxsize=8)
+def _package_tracer(package: str) -> _Tracer:
+    return _Tracer(package, plain_methods=True)
 
 
 def _signs_in(call: Reached, declared: Iterable[tuple[str, str]]) -> bool:

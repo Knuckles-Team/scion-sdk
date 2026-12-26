@@ -50,6 +50,7 @@ from scion_sdk.mcp.declared_effects import (
     calling_package,
     check_money_tools,
 )
+from scion_sdk.mcp.declared_names import check_declared_names
 from scion_sdk.mcp.exposure import NetworkExposureError
 from scion_sdk.mcp.middleware import build_middleware
 from scion_sdk.mcp.network import NetworkServingConfig, build_network_serving_config
@@ -125,6 +126,7 @@ def _finishing_start(
     @asynccontextmanager
     async def lifespan(server: Any) -> AsyncIterator[None]:
         check_money_tools(server)
+        check_declared_names(server)
         finish_seed(server)
         if inner is None:
             yield
@@ -254,7 +256,9 @@ def create_mcp_server(
     if content is None and package:
         _require_content(package)
     if package:
-        mcp.add_transform(DeclareToolEffects(package=package))
+        marks = DeclareToolEffects(package=package)
+        marks.serve(mcp)
+        mcp.add_transform(marks)
     middlewares = build_middleware(no_auth=no_auth, connector_id=name)
     if args.fixture_mode:
         middlewares.append(_fixture_middleware(mcp, content))

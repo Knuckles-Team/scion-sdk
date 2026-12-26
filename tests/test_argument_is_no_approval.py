@@ -15,6 +15,7 @@ from fastmcp import Client, Context, FastMCP
 from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
+from pydantic import BaseModel
 
 from scion_sdk.mcp.approval import approval_gated_tools, gate_scope
 from scion_sdk.mcp.call_context import APPROVAL_META_KEY, ToolContextMiddleware
@@ -44,6 +45,14 @@ from tests.test_effect_by_call import ALICE
 from tests.test_tool_context_served import _As
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R994")
+
+
+class _Options(BaseModel):
+    """What a caller can say about the call."""
+
+    confirm: bool = False
+
+
 _RAN: list[str] = []
 
 
@@ -73,13 +82,17 @@ def _server(gate: bool = True) -> FastMCP[Any]:
         _RAN.append("all")
         return "dropped"
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(
+        annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+    )
     @destructive_actions("purge")
     async def route(action: str, ctx: Context) -> str:
         _RAN.append(action)
         return "routed"
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(
+        annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+    )
     async def guarded(ctx: Context) -> Any:
         if refused := await guard_destructive(ctx, "guarded", {}):
             return refused
@@ -269,6 +282,23 @@ def test_a_server_with_a_tool_that_confirms_itself_does_not_start() -> None:
     def wipe(name: str, confirm: bool = False) -> str:
         """Remove one."""
         return "gone" if confirm else "pass confirm=true"
+
+    with pytest.raises(ValueError, match=f"{SELF_CONFIRMED} wipe.confirm"):
+        check_self_approvals(server)
+    outer: FastMCP[Any] = FastMCP("outer")
+    outer.mount(server, namespace="sub")
+    with pytest.raises(ValueError, match=f"{SELF_CONFIRMED} sub_wipe.confirm"):
+        check_self_approvals(outer)
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R994.4")
+def test_a_confirmation_inside_an_object_is_one_too() -> None:
+    server: FastMCP[Any] = FastMCP("own")
+
+    @server.tool(annotations={"destructiveHint": True})
+    def wipe(options: dict[str, bool] | _Options) -> str:
+        """Remove one."""
+        return "gone"
 
     with pytest.raises(ValueError, match=f"{SELF_CONFIRMED} wipe.confirm"):
         check_self_approvals(server)

@@ -45,7 +45,7 @@ from mcp.types import TextContent, ToolAnnotations
 from scion_sdk.approved_call import payment_scope
 from scion_sdk.config import setting
 from scion_sdk.error_text import client_text
-from scion_sdk.graphql_call import graphql_scope
+from scion_sdk.graphql_call import GraphQLOperation, graphql_scope, stated_documents
 from scion_sdk.identity import ANONYMOUS_ACTOR, ActorType, current_actor
 from scion_sdk.mcp.approval import (
     APPROVAL_CODES,
@@ -318,7 +318,13 @@ class ToolContextMiddleware(Middleware):
             covered_by_client_call() if covered else nullcontext(),
             _judged_below() if lowered and not covered else nullcontext(),
             _judged_as(judged.state),
-            graphql_scope(reads=judged.read_only or preview, judged=judged.state),
+            graphql_scope(
+                reads=judged.read_only or preview,
+                judged=judged.state,
+                # A call that has to be approved is here only when it was.
+                approved=judged.destructive,
+                documents=judged.documents,
+            ),
         ):
             try:
                 result = await self._serve(
@@ -667,6 +673,8 @@ class _Judgement(NamedTuple):
     #: By the declaration of the tool or the class of this call; true as well when
     #: one of them cannot be read.
     moves_money: bool = False
+    #: The GraphQL documents that the tool states to send.
+    documents: frozenset[GraphQLOperation] = frozenset()
 
 
 def _default_false(tool: Any, names: frozenset[str]) -> frozenset[str]:
@@ -738,6 +746,7 @@ async def _judge(fast_ctx: Any, message: Any) -> _Judgement:
         state,
         unstated=destructive and _unstated(tool, routed),
         moves_money=moves_money or _may_move_money(getattr(tool, "meta", None) or {}),
+        documents=stated_documents(getattr(tool, "fn", None)),
     )
 
 

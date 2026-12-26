@@ -366,7 +366,9 @@ async def test_a_host_can_ask_which_served_tools_need_an_approval() -> None:
 
     mcp, _ = _served()
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(
+        annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+    )
     async def peek() -> str:
         return "ok"
 
@@ -641,6 +643,7 @@ async def test_the_gate_judges_the_version_the_call_runs() -> None:
             name="tidy",
             version=version,
             annotations=ToolAnnotations(destructiveHint=destructive),
+            meta={} if destructive else {"effect": "write"},
         )
     async with Client(mcp) as client:
         assert "approval_required" in await _answer(client, "tidy", version="1")

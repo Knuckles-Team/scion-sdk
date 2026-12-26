@@ -18,6 +18,7 @@ __all__ = ["REVIEWS", "WHY", "reviewed_reads", "set_entries"]
 
 REVIEWS = "REVIEWED_READS"
 #: Why a tool reads although it is sent by POST, runs no request or names an action.
+#: ``write`` is for a stated write whose requests only a person could read in the code.
 WHY = frozenset(
     [
         "catalog",
@@ -30,6 +31,7 @@ WHY = frozenset(
         "search",
         "status",
         "validate",
+        "write",
     ]
 )
 

@@ -282,8 +282,9 @@ def _distribution_name(content: ConnectorContent) -> str:
     from importlib.metadata import (
         PackageNotFoundError,
         distribution,
-        packages_distributions,
     )
+
+    from scion_sdk.installed_packages import distributions_of
 
     package = content.package_root.name
     for name in (content.connector, package):
@@ -295,7 +296,7 @@ def _distribution_name(content: ConnectorContent) -> str:
             continue
         if any(file.parts[0] == package for file in files):
             return name
-    found = packages_distributions().get(package, [])
+    found = distributions_of(package)
     return found[0] if found else content.connector
 
 

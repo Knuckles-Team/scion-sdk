@@ -148,11 +148,11 @@ async def test_nothing_is_promised_after_an_inner_write(inner, promises) -> None
     def peek() -> str:
         return "seen"
 
-    @server.tool(annotations=_INNER)
+    @server.tool(annotations=_INNER, meta={"effect": "write"})
     def note() -> str:
         return "noted"
 
-    @server.tool(annotations=_INNER)
+    @server.tool(annotations=_INNER, meta={"effect": "write"})
     async def wrap(context: Context) -> str:
         await context.fastmcp.call_tool(inner, {})
         refuse_untouched()

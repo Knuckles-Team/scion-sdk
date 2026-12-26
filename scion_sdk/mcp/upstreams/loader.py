@@ -25,7 +25,11 @@ from scion_sdk.config import csv_values, setting
 from scion_sdk.credentials.resolver import EnvironmentCredentialResolver
 from scion_sdk.mcp.tool_surface import registered_tools
 from scion_sdk.mcp.upstreams.activation import attach_registry_tools
-from scion_sdk.mcp.upstreams.declared import DeclaredProvider, state_tools
+from scion_sdk.mcp.upstreams.declared import (
+    DeclaredProvider,
+    state_tools,
+    state_upstreams,
+)
 from scion_sdk.mcp.upstreams.elicitation import _elicitation_forwarder
 from scion_sdk.mcp.upstreams.gate import ActivationGate
 from scion_sdk.mcp.upstreams.health import (
@@ -281,6 +285,7 @@ def attach_upstreams(
             lazy_tags.add(f"ns:{decl.effective_namespace}")
 
     server.add_provider(aggregate)
+    state_upstreams(server, aggregate, merged)
     if lazy_tags:
         server.add_transform(Visibility(False, tags=lazy_tags))
 

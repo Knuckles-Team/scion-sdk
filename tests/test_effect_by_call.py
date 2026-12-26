@@ -98,7 +98,9 @@ def _server(ran: list[str]) -> FastMCP[Any]:
         await ctx.fastmcp.call_tool("run", {"command": command})
         return "done"
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(
+        annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+    )
     async def wrapper(ctx: Context, command: str) -> str:
         await ctx.fastmcp.call_tool("run", {"command": command})
         return "wrapped"
@@ -326,7 +328,9 @@ async def test_the_error_after_a_write_is_redacted_and_bounded(redacting):
 async def test_only_a_typed_refusal_passes_redaction_and_is_redacted():
     mcp: FastMCP[Any] = FastMCP("refusing")
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(
+        annotations=ToolAnnotations(destructiveHint=False), meta={"effect": "write"}
+    )
     async def refuse(reason: str) -> str:
         raise MCPError(
             -32000,

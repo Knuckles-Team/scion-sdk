@@ -65,12 +65,14 @@ __all__ = [
     "register_action_tools",
     "register_tool_surface",
     "registered_tools",
+    "switched_off_registrars",
 ]
 
 #: ``(tag, toggle_setting, register_fn)`` for one condensed tool registrar.
 CondensedEntry = tuple[str, str, Callable[[Any], Any]]
 
 _TOGGLES_ATTRIBUTE = "_condensed_tool_toggles"
+_SWITCHED_OFF = "_switched_off_registrars"
 _REGISTRAR_NAME = re.compile(r"register_(.+)_tools")
 
 
@@ -104,12 +106,25 @@ def _condensed_entries(
     ]
 
 
-def _register_condensed(mcp: Any, entries: list[CondensedEntry]) -> list[str]:
+def switched_off_registrars(
+    mcp: Any,
+) -> list[tuple[str, Callable[[Any], Any], Mapping[str, str]]]:
+    """Each registrar that a setting kept from running, with that setting and prefixes."""
+    return list(getattr(mcp, _SWITCHED_OFF, ()))
+
+
+def _register_condensed(
+    mcp: Any,
+    entries: list[CondensedEntry],
+    prefixes: Mapping[str, str] | None = None,
+) -> list[str]:
     toggles: dict[str, str] = getattr(mcp, _TOGGLES_ATTRIBUTE, {})
     gated: set[str] = getattr(mcp, GATED_TOOLS_ATTRIBUTE, set())
     registered_tags: list[str] = []
     for tag, toggle, register_fn in entries:
         if not setting(toggle, True):
+            off = (toggle, register_fn, prefixes or {})
+            setattr(mcp, _SWITCHED_OFF, [*switched_off_registrars(mcp), off])
             continue
         before = set(registered_tools(mcp))
         register_fn(mcp)
@@ -305,7 +320,7 @@ def register_action_tools(
         The tags that registered.
     """
     before = set(registered_tools(mcp))
-    tags = _register_condensed(mcp, list(entries))
+    tags = _register_condensed(mcp, list(entries), prefixes)
     for name, tool in list(registered_tools(mcp).items()):
         if name in before or not _is_action_dispatch(tool):
             continue
