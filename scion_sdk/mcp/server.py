@@ -31,6 +31,7 @@ from scion_sdk.access_notice import access_status
 from scion_sdk.config import setting
 from scion_sdk.connector_identity import ConnectorIdentityError, connector_point
 from scion_sdk.credentials.resolver import CredentialResolver
+from scion_sdk.mcp import declared_names
 from scion_sdk.mcp.approval_redeem import install_configured_verifier
 from scion_sdk.mcp.approval_voucher import _take_voucher_key
 from scion_sdk.mcp.argument_errors import SafeArgumentErrors
@@ -50,7 +51,6 @@ from scion_sdk.mcp.declared_effects import (
     calling_package,
     check_money_tools,
 )
-from scion_sdk.mcp.declared_names import check_declared_names
 from scion_sdk.mcp.exposure import NetworkExposureError
 from scion_sdk.mcp.middleware import build_middleware
 from scion_sdk.mcp.network import NetworkServingConfig, build_network_serving_config
@@ -126,7 +126,7 @@ def _finishing_start(
     @asynccontextmanager
     async def lifespan(server: Any) -> AsyncIterator[None]:
         check_money_tools(server)
-        check_declared_names(server)
+        declared_names.check_declared_names(server)
         finish_seed(server)
         if inner is None:
             yield
