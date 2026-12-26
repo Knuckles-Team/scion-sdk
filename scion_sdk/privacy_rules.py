@@ -12,6 +12,11 @@ from typing import Any, Final
 
 from scion_sdk.config import setting
 from scion_sdk.credentials.resolution import resolve_secret_reference
+from scion_sdk.secret_names import (
+    is_certain_secret,
+    is_secret_field,
+    is_secret_list,
+)
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
@@ -80,60 +85,49 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("iban", re.compile(r"(?i)\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b")),
 )
 
-_SECRET_NAME = re.compile(
-    r"(?:^|_)(?:token|secret|password|passwd|passphrase|api_key|apikey|private_key"
-    r"|access_key|secret_key|client_secret|credentials|connection_string|dsn"
-    r"|auth_header|authorization|cookie|session_key|secret_data)(?:_(?:value|plaintext|raw))?$"
-)
-# A cursor or coordination token, and a flag about a secret, hold no secret value.
-_NOT_SECRET_NAME = re.compile(
-    r"(?:^|_)(?:continuation|page|fencing|cancellation|next|sync|cursor)_token$"
-    r"|^(?:has|is)_"
-)
-
-
-#: Names compared without their separators, also as an ending
-#: (``discord_webhook_url``, ``wifi_psk``).
-_SECRET_ENDING = re.compile(
-    r"(?:webhook|webhookurl|streamkeys?|registrationkey|licen[sc]ekey|encryptionkey"
-    r"|privatekey|psk|passphrase|totp|otpseed|recoverycodes?)$"
-)
-#: The fields that name what a sibling ``value`` holds.
+#: The fields that name what a sibling holds, and the siblings that can hold it.
 _NAMING_FIELDS = frozenset({"field", "id", "key", "kind", "label", "name", "type"})
+_NAMED_FIELDS = frozenset({"content", "data", "text"})
+#: One name, and no title of a document such as "How to change a password".
+_ONE_NAME = re.compile(r"\s*[\w.:/-]+\s*")
 
 
-def is_secret_field(field: str) -> bool:
-    """Whether a normalized field name ends in a credential word (R025.7.2)."""
-    if _NOT_SECRET_NAME.search(field):
-        return False
-    return bool(
-        _SECRET_NAME.search(field)
-        or _SECRET_ENDING.search(field.replace("_", ""))
-        # ``pass`` only as a whole word: not ``passed``, ``passes``, ``bypass``.
-        or field.split("_")[-1] == "pass"
+def _names_a_secret(record: Mapping[Any, Any], one_name: bool) -> bool:
+    return any(
+        isinstance(named, str)
+        and (not one_name or _ONE_NAME.fullmatch(named))
+        and is_secret_field(field_name(named))
+        for key, named in record.items()
+        if field_name(key) in _NAMING_FIELDS
     )
 
 
-def holds_secret(field: str, item: Any, record: Mapping[Any, Any]) -> bool:
+def holds_secret(
+    field: str, item: Any, record: Mapping[Any, Any], within: str = ""
+) -> bool:
     """Whether ``item`` under ``field`` of ``record`` is redacted by name.
 
-    A ``value`` is secret when a sibling names a secret one. A flag, a number
-    under a name that is not clearly a credential, and an object stay: the
-    fields of an object are judged by their own names.
+    A ``value`` is secret when a sibling names a secret one, and so are ``data``,
+    ``content`` and ``text``. In a list of secrets (``within``) it is the ``key`` or the
+    ``value`` of an entry. A flag, a number under a name that is not clearly a
+    credential, and an object stay: the fields of an object are judged by their own names.
     """
-    if field == "value" and any(
-        isinstance(named, str) and is_secret_field(field_name(named))
-        for key, named in record.items()
-        if field_name(key) in _NAMING_FIELDS
-    ):
+    if field == "value" and _names_a_secret(record, False):
         return populated(item)
+    if field in _NAMED_FIELDS and _names_a_secret(record, True):
+        return populated(item) and not isinstance(item, bool)
+    if field in {"key", "value"} and is_secret_list(within):
+        return isinstance(item, str) and bool(item)
+    if field == "auth" and any(field_name(key) == "p256dh" for key in record):
+        # The two keys of a push subscription.
+        return isinstance(item, str) and bool(item)
     if not is_secret_field(field) or item in (None, ""):
         return False
-    if _SECRET_NAME.search(field):
+    if is_certain_secret(field):
         return True
     if isinstance(item, list | tuple):
-        webhooks = field.replace("_", "").endswith("webhook")
-        return not (webhooks and any(isinstance(entry, dict) for entry in item))
+        objects = is_secret_list(field) or field.endswith("webhook")
+        return not (objects and any(isinstance(entry, dict) for entry in item))
     return isinstance(item, str)
 
 
@@ -469,7 +463,7 @@ def field_redaction(
 ) -> tuple[str, str] | None:
     if not populated(item):
         return None
-    if holds_secret(field, item, record or {}):
+    if holds_secret(field, item, record or {}, context[-1] if context else ""):
         return "secret_field", "[REDACTED_SECRET]"
     if infrastructure_value_field(field, context, record, declared):
         return None

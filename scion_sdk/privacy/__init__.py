@@ -196,7 +196,7 @@ def sanitize_for_persistence(
     return PersistencePrivacyGuard(deny_terms=deny_terms).sanitize(value)
 
 
-def sanitize_tool_response(value: Any) -> Any:
+def sanitize_tool_response(value: Any, *, _within: str = "") -> Any:
     """Redact only secrets from a tool response or tool error; keep the cause visible.
 
     A tool result goes back to the caller that asked for it, not into a store,
@@ -205,8 +205,9 @@ def sanitize_tool_response(value: Any) -> Any:
     they are usually the cause the caller needs (SCION-CONNECTOR-CONTROL-R025.7).
     Removed: values under secret-named fields (``password``, ``token``,
     ``api_key``, ...), scheme credentials (``Bearer ...``), credentials embedded
-    in URLs, well-known token shapes, ``key=value`` secret assignments and the
-    value of a command-line option with a secret name.
+    in URLs, well-known token shapes, ``key=value`` secret assignments, the pair of a
+    header and the value of a command-line option with a secret name.
+    ``_within`` is the field that holds the value.
     """
     if isinstance(value, str):
         text = _USER_IN_TEXT.sub(r"\1[REDACTED_SECRET]", redact_text(value))
@@ -214,20 +215,32 @@ def sanitize_tool_response(value: Any) -> Any:
     if isinstance(value, dict):
         return {
             key: "[REDACTED_SECRET]"
-            if holds_secret(field_name(str(key)), item, value)
-            else sanitize_tool_response(item)
+            if holds_secret(field_name(str(key)), item, value, _within)
+            else sanitize_tool_response(item, _within=field_name(str(key)))
             for key, item in value.items()
         }
     if isinstance(value, list | tuple):
+        if _is_header_pair(value):
+            return [value[0], "[REDACTED_SECRET]"]
         # An argument list names the secret in the entry before the value.
         named = [False, *(_names_secret(item) for item in value)]
         return [
             "[REDACTED_SECRET]"
             if after and isinstance(item, str) and not item.startswith("-")
-            else sanitize_tool_response(item)
+            else sanitize_tool_response(item, _within=_within)
             for after, item in zip(named, value, strict=False)
         ]
     return value
+
+
+def _is_header_pair(value: list[Any] | tuple[Any, ...]) -> bool:
+    """Whether a list is the name and the value of one header with a credential."""
+    if len(value) != 2 or not all(isinstance(each, str) and each for each in value):
+        return False
+    name = value[0].casefold()
+    # Two field names in a list, ``["token", "name"]``, are no header.
+    known = name in {"authorization", "cookie"} or re.fullmatch(r"\w+(?:-\w+)+", name)
+    return bool(known) and is_secret_field(field_name(name))
 
 
 def _names_secret(item: Any) -> bool:

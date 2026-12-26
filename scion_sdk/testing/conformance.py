@@ -254,6 +254,25 @@ def check_log_tools(resolved: ResolvedConnector) -> None:
     )
 
 
+def check_secret_answers(resolved: ResolvedConnector) -> None:
+    """No tool that runs without a question shows the field of a secret."""
+    from scion_sdk.connector_builder.verb_statements import judged_operations
+    from scion_sdk.testing.secret_answers import published_answers, secret_answers
+
+    mcp = _server(resolved, "--transport", "stdio")
+    published = published_answers(resolved.dirs.root)
+    judged = judged_operations(resolved.package) if published else []
+    found = secret_answers(
+        asyncio.run(mcp.list_tools(run_middleware=False)),
+        {each.tool: each.requests for each in judged},
+        published,
+    )
+    _require(
+        not found,
+        "let the tool ask, or return named fields: " + ", ".join(found),
+    )
+
+
 def check_open_waits(resolved: ResolvedConnector) -> None:
     """No tool waits for as long as its caller likes."""
     from scion_sdk.testing.open_waits import open_waits
@@ -339,6 +358,7 @@ CHECKS: tuple[Check, ...] = (
     Check("money_declared", "SCION-CONNECTOR-CONTROL-R994.1", check_money_declared),
     Check("returned_errors", "SCION-CONNECTOR-CONTROL-R967.1", check_returned_errors),
     Check("open_waits", "SCION-CONNECTOR-CONTROL-R984.2", check_open_waits),
+    Check("secret_answers", "SCION-CONNECTOR-CONTROL-R960.26", check_secret_answers),
     Check("log_tools", "SCION-CONNECTOR-CONTROL-R995.4", check_log_tools),
     Check("passing_writes", "SCION-CONNECTOR-CONTROL-R978.1", check_passing_writes),
     Check(

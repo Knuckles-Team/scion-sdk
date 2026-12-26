@@ -571,3 +571,16 @@ async def test_a_stated_read_that_sends_more_is_named(shop: ModuleType) -> None:
     assert (judged.effect, judged.code) == ("read", READ_SENDS_MORE)
     assert "DELETE" in judged.why
     assert judged_effect(tool, package="plainshop", sends=["GET"]).code == ""
+
+
+def test_a_write_whose_function_nobody_finds_is_left_open() -> None:
+    from fastmcp.tools.base import Tool
+
+    from scion_sdk.mcp.declared_effects import _write_by_hand
+    from scion_sdk.tool_labels import functions_behind, needs_approval
+
+    tool = Tool(name="demo_note", parameters={}, meta={"effect": "write"})
+    assert not [*functions_behind(tool)]
+    left = _write_by_hand(tool)
+    assert left.meta["effect_unresolved_reason"] == WRITE_NOT_STATED
+    assert needs_approval(left)

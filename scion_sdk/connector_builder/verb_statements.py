@@ -32,6 +32,8 @@ from unittest.mock import patch
 
 from pydantic import BaseModel
 
+from scion_sdk.secret_names import KEY_HOLDERS, KEY_KINDS
+
 from ._verb_sources import GRAPHQL_QUERY, WRITE_VERBS
 from .verb_trace import NEXT_PAGE, Trace, followed_verbs, proposed_verb
 
@@ -416,6 +418,9 @@ _READING = frozenset(
         "view",
     ]
 )
+#: Words that are an action wherever they are a whole part of an address. A run and a
+#: commit are also things that a system lists: ``/run/{id}``.
+_PURE_ACTIONS = ACTION_WORDS - _THINGS - (_DEEDS & {"commit", "run"})
 #: Words of a credential or of a payload that is not only read. They ask at any place.
 _GUARDED_WORDS = frozenset(
     [
@@ -506,8 +511,8 @@ _SHARED_FROM = 5
 _PAGING = frozenset({"format", "order", "skip", "start", "step"})
 #: ``api_key`` is a credential; the ``key`` of a process definition is its name.
 _GUARDED_KEY = re.compile(
-    r"(?:access|api|auth|deploy|encryption|gpg|license|private|public|recovery|secret"
-    r"|security|signing|ssh|user)[_\-/ ]?keys?(?![a-z])",
+    rf"(?:(?:{'|'.join(KEY_KINDS)}|gpg|public|security|ssh|user)[_\-/ ]?keys?"
+    rf"|{'|'.join(KEY_HOLDERS)})(?![a-z])",
     re.IGNORECASE,
 )
 #: Before ``keys``, these say that a key is the name of an entry and opens nothing.
@@ -554,23 +559,31 @@ class Judgement:
     #: The client method carries its own declaration that it changes something.
     declared: bool = False
 
+    @property
+    def requests(self) -> tuple[tuple[str, str], ...]:
+        """The method and the address of each request."""
+        return tuple((self.verb or "", each) for each in self.addresses)
+
 
 def _words(text: str) -> set[str]:
     return {word.casefold() for word in _WORD.findall(text)}
 
 
-def named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
+def named_action(
+    name: str, paths: Iterable[str], values: Iterable[str], *, tool: str = ""
+) -> str:
     """The word by which an operation does more than read, or an empty text.
 
     A word of a secret counts at any place. The word of an action counts where it says
     what the operation does: at its place in the name, or at the end of an address. A
-    value of the request counts only as a whole. Every other word names an object
+    value of the request counts only as a whole. The name of the ``tool`` can say more
+    than the name of its method. Every other word names an object
     (SCION-CONNECTOR-CONTROL-R960.12).
     """
     paths = [_TERMS.sub("term", _BRACES.sub("{}", path)) for path in paths]
     queries = [query for path in paths for query in _query_words(path)]
     values = [value.casefold() for value in (*values, *queries)]
-    guarded = _guarded_word([name, *paths], values)
+    guarded = _guarded_word([name, tool, *paths], values)
     paths = [path.partition("?")[0] for path in paths]
     spoken = [each.casefold() for each in _WORD.findall(_TERMS.sub("term", name))]
     reads = _begins_to_read(spoken) or bool({"get", "list", "retrieve"} & {*spoken})
@@ -585,7 +598,7 @@ def named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
 
 #: Terms of a trade in which the word of an action is part of a noun.
 _TERMS = re.compile(
-    r"cron[_\- ]?jobs?|cron(?=[_\- ](?:get|list|status))|kill[_\- ]?chains?|merge[_\- ]?requests?|push[_\- ]?subscriptions?"
+    r"cron[_\- ]?jobs?|cron(?=[_\- ](?:get|list|status))|kill[_\- ]?chains?|merge[_\- ]?requests?"
     r"|(?:replica|data)[_\- ]?sets?",
     re.IGNORECASE,
 )
@@ -690,6 +703,9 @@ def _last_word(path: str, spoken: Sequence[str]) -> str:
     parts = [part for part in path.casefold().split("/") if part]
     if found := sorted({*parts} & _STATIONS):
         return found[0]
+    # ``/restart/{name}``, ``/stats/reset/all``: a whole part is the action itself.
+    if found := [part for part in parts if part in _PURE_ACTIONS]:
+        return found[-1]
     reads = _begins_to_read(spoken)
     ends = path.rstrip("/").rpartition("/")[2]
     words: list[str] = [each.casefold() for each in _WORD.findall(ends)]
@@ -710,11 +726,7 @@ def _last_word(path: str, spoken: Sequence[str]) -> str:
         nouns = reads or bool({"get", "list"} & {*spoken})
         return "" if first in _THINGS | _DEEDS and nouns else first
     literal = next((part for part in reversed(parts) if part != "{}"), "")
-    if literal == "keys":
-        return literal
-    # ``/items/delete/{id}``
-    verbs = ACTION_WORDS - _THINGS - _DEEDS
-    return literal if literal in verbs and not _belongs(literal, spoken) else ""
+    return literal if literal == "keys" else ""
 
 
 def _belongs(word: str, spoken: Sequence[str]) -> bool:
@@ -972,7 +984,7 @@ def judge(
     parameters = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
     paths = [_START.sub("", each) for each in addresses]
     words = _own_words(inner)
-    word = named_action(name, paths, _fixed_words(inner))
+    word = named_action(name, paths, _fixed_words(inner), tool=tool)
     described = described_action(inspect.getdoc(inner) or "")
     if not _FOREIGN & {part for each in (*parameters, *words) for part in _words(each)}:
         # The answer is a file that the system holds.
@@ -1112,8 +1124,7 @@ def unreviewed_reads(
 _SECRET = re.compile(
     r"(?:^|[^a-z])(?:passwords?|passwd|passcodes?|passphrases?|secrets?|credentials?|otp"
     r"|recovery[^a-z]?codes?|(?:api|access|auth|bearer|refresh)[^a-z]?tokens?"
-    r"|(?:api|access|auth|deploy|encryption|license|private|recovery|secret|signing|ssh)"
-    r"[^a-z]?keys?)(?![a-z])"
+    rf"|(?:{'|'.join(KEY_KINDS)}|ssh)[^a-z]?keys?)(?![a-z])"
 )
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 

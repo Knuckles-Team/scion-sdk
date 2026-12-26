@@ -25,6 +25,8 @@ import logging
 import re
 from collections.abc import Callable, Iterable
 
+from scion_sdk.secret_names import joined_names, spelled_names
+
 __all__ = ["REDACTED", "LogRedactor", "contains_secret", "redact_text"]
 
 REDACTED = "***REDACTED***"
@@ -56,8 +58,9 @@ _WEBHOOK_PATH_RE = re.compile(
 
 #: A query value whose name says that it is a credential.
 _SECRET_QUERY_RE = re.compile(
-    r"([?&](?:[a-z0-9]+[_-])*(?<!page_)(?<!sync_)(?:token|apikey|api_key|secret"
-    r"|password|passwd|pass|psk|sig|signature|auth|jwt|hmac|policy)=)[^&#\s\"'<>]+",
+    r"([?&](?:[a-z0-9]+[_-])*(?<!page_)(?<!sync_)(?:"
+    rf"{spelled_names('[_-]?')}"
+    r"|pass|sig|sign|signature|auth|tempauth|sas|jwt|hmac|policy|hdnea|hdnts)=)[^&#\s\"'<>]+",
     re.IGNORECASE,
 )
 
@@ -96,15 +99,16 @@ _ASSIGNED_VALUE = (
     r"(?:[^\s'\",;&\\]|\\(?!\\{0,7}['\"])){6,})"
 )
 
+#: ``tokens`` is also a number of words, and a plural with a number is no secret.
+_NO_NUMBER = r"(?!(?:\\{0,7}['\"])?\s*[:=]\s*\d+\b)"
+
 #: The same names written together, ``accessToken`` or ``dbPassword``. The case tells
 #: where a word begins, so this pattern minds it.
 _JOINED_NAME_ASSIGNMENT_RE = re.compile(
     r"(?P<key>\b(?![A-Za-z0-9]*(?:[Cc]ontinuation|[Pp]age|[Ff]encing|[Cc]ancellation"
     r"|[Nn]ext|[Ss]ync|[Cc]ursor)Token\b)"
-    r"[A-Za-z][A-Za-z0-9]*(?:Token|Secret|Password|Passwd|Passphrase|Psk"
-    r"|Authorization|WebhookUrl"
-    r"|(?:Api|Access|Secret|Private|Account|Encryption|Signing|Master)Key)\b"
-    + _ASSIGNED_VALUE
+    rf"[A-Za-z][A-Za-z0-9]*(?:{joined_names()}|Authorization|AuthorizationHeader"
+    rf"|WebhookUrl|(?:{joined_names()})s{_NO_NUMBER})\b" + _ASSIGNED_VALUE
 )
 
 #: ``token=...`` / ``"api_key": "..."`` style assignments. A scheme keyword
@@ -118,10 +122,9 @@ _SECRET_ASSIGNMENT_RE = re.compile(
     # only as the end of one, so that a test report stays readable.
     # A key is a secret by the word before it: ``primary_key`` and
     # ``access_key_id`` are none.
-    r"(?:(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|token|secret|password|passwd"
-    r"|authorization|webhook[_-]?url|passphrase|psk|pgpassword"
-    r"|(?:secret[_-]?access|secret|private|account|encryption|signing|master)"
-    r"[_-]?key)"
+    rf"(?:(?:[A-Za-z0-9]+[_-])*(?:{spelled_names('[_-]?')}"
+    r"|authorization(?:[_-]?header)?|webhook[_-]?url"
+    rf"|(?:{spelled_names('[_-]?')})s{_NO_NUMBER})"
     r"|(?:[A-Za-z0-9]+[_-])+pass)\b" + _ASSIGNED_VALUE,
     re.IGNORECASE,
 )

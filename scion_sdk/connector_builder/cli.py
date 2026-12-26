@@ -25,7 +25,7 @@ import os
 import sys
 import sysconfig
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from . import (
@@ -201,6 +201,7 @@ def _check(args: argparse.Namespace) -> int:
             f"  {code}: {each.tool}: {said} ({each.file}:{each.line}); "
             f'when it only reads: {verb_tables.REVIEWS} (why, "{each.digest}")'
         )
+    shown = _tell_secrets(package, judged)
     unproven = _unproven_ingests(package, judged)
     print(f"ingest tools: {'passed' if not unproven else 'FAILED'}")
     for tool, doubt in unproven.items():
@@ -215,7 +216,7 @@ def _check(args: argparse.Namespace) -> int:
     for name in ("tests", "effects"):
         output = dict(failed).get(name)
         print(f"{name}: passed" if output is None else f"{name}: FAILED\n{output}")
-    return 1 if failed or misstated or unreviewed or unproven or wrong else 0
+    return 1 if failed or misstated or unreviewed or shown or unproven or wrong else 0
 
 
 def _tell_who_asks(package: str) -> None:
@@ -227,6 +228,30 @@ def _tell_who_asks(package: str) -> None:
         if reason == "unstated":
             for name in names:
                 print(f"  {name}")
+
+
+def _tell_secrets(
+    package: str, judged: Iterable[verb_statements.Judgement]
+) -> list[str]:
+    """Each secret that a tool shows without asking, and how many answers are unknown."""
+    from scion_sdk.connector import resolve_connector
+    from scion_sdk.testing import secret_answers
+
+    known = (
+        served_tools(package),
+        {each.tool: each.requests for each in judged},
+        secret_answers.published_answers(resolve_connector(package).dirs.root),
+    )
+    shown = secret_answers.secret_answers(*known)
+    print(f"secret answers: {'passed' if not shown else 'FAILED'}")
+    for each in shown:
+        print(f"  {each}: let the tool ask, or return named fields")
+    unknown = secret_answers.unknown_answers(*known)
+    print(f"answers with unknown fields: {len(unknown)}")
+    for tool, record in secret_answers.open_answers(*known).items():
+        if record != "system":
+            print(f"  OPEN_ANSWER: {tool}: the system holds a secret in {record}")
+    return shown
 
 
 def _link_lines(package: str) -> list[str]:

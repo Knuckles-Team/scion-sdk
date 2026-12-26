@@ -205,9 +205,11 @@ def _write_by_hand(tool: Any) -> Any:
     meta = tool.meta or {}
     if meta.get("effect") != "write" or OPERATION_TAG in (tool.tags or ()):
         return tool
-    if all(
+    functions = [*functions_behind(tool)]
+    # A tool whose function nobody finds was not proven to be one of the SDK.
+    if functions and all(
         str(getattr(function, "__module__", "")).startswith("scion_sdk.")
-        for function in functions_behind(tool)
+        for function in functions
     ):
         return tool
     reason = {"effect_unresolved_reason": WRITE_NOT_STATED}

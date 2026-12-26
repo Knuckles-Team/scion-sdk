@@ -352,6 +352,9 @@
 
 ### Fixed
 
+- One list of secret names (`scion_sdk/secret_names.py`) serves the fields of an answer, the texts and the checks. Newly masked: signing, master, encryption, account, deploy and host config keys, `authorization_header`, `passcode`, plurals such as `api_keys`, `data`, `content` and `text` beside a field that names a secret, header pairs, the keys of a push subscription and signed links with `tempauth` or `sign`.
+- A tool that runs without a question and shows the field of a secret, or an open record that holds keys, fails the release check `secret_answers`.
+- A whole part of an address that is an action asks wherever it stands, and the name of a tool counts for secrets like the name of its method.
 - A connector with a tool list (`MCP_ENABLED_TOOLS` and the like) can be onboarded. The list hid the release and the
   description of the connector, too (SCION-CONNECTOR-CONTROL-R650.1.7).
 - The census of environment reads, which each start of a host runs, takes half the time (SCION-CONNECTOR-CONTROL-R053.2).
