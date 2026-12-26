@@ -3,8 +3,8 @@
 ``scion-connector verbs [repo]`` builds the connector's server without a network,
 follows each client method (:mod:`.verb_trace`) and judges it:
 
-- *reads*: it sends only GET or HEAD, and neither its name, its own words nor an
-  address names an action;
+- *reads*: it sends only GET or HEAD, and neither its name, the end of an address nor
+  a value that it sends says an action;
 - *changes*: it can send a write, or a GET names an action;
 - *asks*: the trace cannot follow it, or a caller chooses the address.
 
@@ -25,6 +25,7 @@ import tokenize
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -285,8 +286,8 @@ ACTION_WORDS = frozenset(
         "write",
     ]
 )
-#: Action words that also name a thing. An operation whose own name starts with a word
-#: of ``_READING`` reads that thing: ``list_queue`` reads the queue.
+#: Action words that also name a thing: ``insight_transfer_category`` reads transfers. In
+#: the middle of a name they are no action, and ``list_queue`` of ``/queue`` reads it.
 _THINGS = frozenset(
     [
         "archive",
@@ -297,6 +298,7 @@ _THINGS = frozenset(
         "call",
         "change",
         "charge",
+        "compact",
         "connect",
         "copy",
         "draft",
@@ -363,13 +365,13 @@ _THINGS = frozenset(
     ]
 )
 #: The same for these, unless one of them alone ends the address: ``list_runs`` of
-#: ``/runs/{id}/jobs`` reads, and a GET of ``/jobs/{id}/run`` may start the job.
+#: ``/runs/{id}/jobs`` reads, and a GET of ``/jobs/{id}/run`` may start the job. In
+#: ``get_resume_items`` of ``/items/resume`` the word belongs to the next one.
 _DEEDS = frozenset(
     [
         "clean",
         "cleanup",
         "commit",
-        "compact",
         "deploy",
         "duplicate",
         "empty",
@@ -378,11 +380,10 @@ _DEEDS = frozenset(
         "resume",
         "run",
         "save",
+        "start",
         "sync",
     ]
 )
-#: These say it at any place of a name: ``survey_poll_get`` and ``risk_sync_retrieve``.
-_READS_THAT = frozenset({"get", "retrieve"})
 _READING = frozenset(
     [
         "browse",
@@ -395,6 +396,7 @@ _READING = frozenset(
         "get",
         "has",
         "head",
+        "inspect",
         "is",
         "list",
         "lookup",
@@ -406,7 +408,7 @@ _READING = frozenset(
         "view",
     ]
 )
-#: Words of a credential or of a payload that is not only read.
+#: Words of a credential or of a payload that is not only read. They ask at any place.
 _GUARDED_WORDS = frozenset(
     [
         "apikey",
@@ -415,7 +417,8 @@ _GUARDED_WORDS = frozenset(
         "credentials",
         "handoff",
         "impersonation",
-        "keys",
+        "login",
+        "logins",
         "oauth",
         "otp",
         "passcode",
@@ -432,6 +435,12 @@ _GUARDED_WORDS = frozenset(
         "webhooks",
     ]
 )
+#: The same inside words that are written together: ``validateservicecredentials``.
+_GUARDED_PART = re.compile(r"credential|oauth|password|secret|webhook")
+#: A whole part of an address where a person signs in, agrees or switches something on.
+_STATIONS = frozenset({"activate", "authorize", "callback", "redirect"})
+#: A download that takes one of these makes the system itself fetch something.
+_FOREIGN = frozenset({"link", "magnet", "source", "uri", "url"})
 #: A caller who fills one of these in an address chooses the resource.
 _PLACES = frozenset(
     [
@@ -487,8 +496,8 @@ _SHARED_FROM = 5
 _PAGING = frozenset({"format", "order", "skip", "start", "step"})
 #: ``api_key`` is a credential; the ``key`` of a process definition is its name.
 _GUARDED_KEY = re.compile(
-    r"(?:access|api|auth|deploy|encryption|gpg|license|private|recovery|secret|security"
-    r"|signing|ssh)[_\-/ ]?key(?![a-z])",
+    r"(?:access|api|auth|deploy|encryption|gpg|license|private|public|recovery|secret"
+    r"|security|signing|ssh|user)[_\-/ ]?keys?(?![a-z])",
     re.IGNORECASE,
 )
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
@@ -524,27 +533,154 @@ def _words(text: str) -> set[str]:
 
 
 def named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
-    """The first word of an action or a credential in a name, a path or a value.
+    """The word by which an operation does more than read, or an empty text.
 
-    A value of the request counts only as a whole: ``restart`` is an action,
-    ``restart-count`` is a field.
+    A word of a secret counts at any place. The word of an action counts where it says
+    what the operation does: at its place in the name, or at the end of an address. A
+    value of the request counts only as a whole. Every other word names an object
+    (SCION-CONNECTOR-CONTROL-R960.12).
     """
-    actions = ACTION_WORDS | _GUARDED_WORDS
-    spoken = [each.casefold() for each in _WORD.findall(name)]
-    if {*spoken[:1]} & _READING or {*spoken} & _READS_THAT:
-        actions -= _THINGS | _DEEDS
-    for text in (name, *paths):
+    paths = [_TERMS.sub("term", _BRACES.sub("{}", path)) for path in paths]
+    queries = [query for path in paths for query in _query_words(path)]
+    values = [value.casefold() for value in (*values, *queries)]
+    guarded = _guarded_word([name, *paths], values)
+    paths = [path.partition("?")[0] for path in paths]
+    spoken = [each.casefold() for each in _WORD.findall(_TERMS.sub("term", name))]
+    reads = _begins_to_read(spoken) or bool({"get", "list", "retrieve"} & {*spoken})
+    actions = ACTION_WORDS - _THINGS if reads else ACTION_WORDS
+    return (
+        guarded
+        or _spoken_word(spoken)
+        or next(filter(None, (_last_word(path, spoken) for path in paths)), "")
+        or next(iter(sorted({*values} & actions)), "")
+    )
+
+
+#: Terms of a trade in which the word of an action is part of a noun.
+_TERMS = re.compile(
+    r"kill[_\- ]?chains?|merge[_\- ]?requests?|push[_\- ]?subscriptions?"
+    r"|(?:replica|data)[_\- ]?sets?",
+    re.IGNORECASE,
+)
+
+
+def _query_words(path: str) -> list[str]:
+    """The fixed values of a query, and the fields that may switch an action on."""
+    found = []
+    for pair in filter(None, path.partition("?")[2].split("&")):
+        field, _, value = pair.partition("=")
+        if "{" not in value:
+            found += [field, value]
+        elif field.casefold() not in _THINGS:
+            found.append(field)
+    return [each for each in found if each not in _PAGING]
+
+
+def _guarded_word(texts: Sequence[str], values: Sequence[str]) -> str:
+    for text in texts:
         if _GUARDED_KEY.search(text):
             return "key"
-        last = text.partition("?")[0].rstrip("/").rpartition("/")[2].casefold()
-        found = sorted((_words(text) & actions) | ({last} & _DEEDS))
-        if found:
+        if found := sorted(_words(text) & _GUARDED_WORDS):
             return found[0]
-    for value in values:
-        found = sorted({value.casefold()} & actions)
-        if found:
-            return found[0]
+        if part := _GUARDED_PART.search(text.casefold()):
+            return str(part.group(0))
+        if {"backup", "download"} <= _words(text):
+            return "backup"
+    return next(iter(sorted({*values} & _GUARDED_WORDS)), "")
+
+
+#: What follows an action word that is part of a noun: ``installment``, ``testing``.
+_NOUN = re.compile(r"(?:l?ations?|ments?|e?rs?|ors?|able|ances?|ings?|ed|e?s)$")
+#: Words that begin with an action and name a thing: ``address``, ``health``.
+_NOT_JOINED = re.compile(
+    r"add(?:ress|on|ition)|executi|health|run(?:time|n|book)|set(?:t|up)"
+)
+_SHORT = ("add", "run", "set")
+
+
+def _joined_action(word: str) -> str:
+    """The action at the start of words that are written together: ``createcategory``."""
+    if _NOT_JOINED.match(word):
+        return ""
+    whole = sorted(ACTION_WORDS - _THINGS - _DEEDS, key=len, reverse=True)
+    for action in (*(each for each in whole if len(each) > 3), *_SHORT):
+        rest = word.removeprefix(action)
+        if rest != word and len(rest) > 2 and not _NOUN.fullmatch(rest):
+            return action
     return ""
+
+
+def _begins_to_read(spoken: Sequence[str]) -> bool:
+    first = next(iter(spoken), "")
+    joined = re.match(r"(?:get|list(?!en)|find|fetch|search|retrieve)(\w{3,})", first)
+    return first in _READING or bool(joined and not _NOUN.fullmatch(joined[1]))
+
+
+def _spoken_word(spoken: Sequence[str]) -> str:
+    """The action that a name speaks of, before any word of reading."""
+    if _begins_to_read(spoken):
+        # ``get_and_reset_count``, ``get_or_create_room``
+        after = [then for word, then in pairwise(spoken) if word in {"and", "or"}]
+        return next((word for word in after if word in ACTION_WORDS), "")
+    verbs = ACTION_WORDS - _THINGS - _DEEDS
+    for place, word in enumerate(spoken):
+        if word in _READING:
+            return ""
+        if word in verbs:
+            return word
+        # ``report_check_retrieve`` retrieves the check of a report.
+        named = word in _THINGS | _DEEDS and {"get", "retrieve"} & {*spoken}
+        if word in ACTION_WORDS and place in (0, len(spoken) - 1) and not named:
+            return word
+        if joined := _joined_action(word):
+            return joined
+    return ""
+
+
+#: At the end of an address these are the list itself: ``/queue``.
+_LISTS = frozenset({"backup", "index", "queue", "record", "release", "report"})
+#: What a system tells about an action: ``/sync_preview``.
+_ABOUT = frozenset({"history", "log", "logs", "preview", "status"})
+
+
+def _last_word(path: str, spoken: Sequence[str]) -> str:
+    """The action that an address ends with, or a place where a person signs in."""
+    parts = [part for part in path.casefold().split("/") if part]
+    if found := sorted({*parts} & _STATIONS):
+        return found[0]
+    reads = _begins_to_read(spoken)
+    ends = path.rstrip("/").rpartition("/")[2]
+    words: list[str] = [each.casefold() for each in _WORD.findall(ends)]
+    if ends and words:
+        first = words[0]
+        if len(words) == 1:
+            if first == "keys" or (first == "backup" and "backups" not in spoken):
+                return first
+            if first not in ACTION_WORDS or _belongs(first, spoken):
+                return ""
+            # ``get_lock`` of ``/lock`` names what it reads.
+            named = first in _THINGS and any(each.startswith(first) for each in spoken)
+            named = named or (reads and first in _LISTS)
+            return "" if named else first
+        if first not in ACTION_WORDS or words[-1] in _ABOUT:
+            return ""
+        # ``/test_connection`` asks; ``/run-items`` of ``get_run_items`` is a noun.
+        nouns = reads or bool({"get", "list"} & {*spoken})
+        return "" if first in _THINGS | _DEEDS and nouns else first
+    literal = next((part for part in reversed(parts) if part != "{}"), "")
+    if literal == "keys":
+        return literal
+    # ``/items/delete/{id}``
+    verbs = ACTION_WORDS - _THINGS - _DEEDS
+    return literal if literal in verbs and not _belongs(literal, spoken) else ""
+
+
+def _belongs(word: str, spoken: Sequence[str]) -> bool:
+    """Whether the name of a reading operation uses ``word`` for the word after it."""
+    return _begins_to_read(spoken) and any(
+        each == word and after not in {"by", "for", "using", "v"}
+        for each, after in pairwise(spoken)
+    )
 
 
 def _open_address(address: str) -> bool:
@@ -637,24 +773,124 @@ def _own_words(function: Any) -> list[str]:
     except (OSError, TypeError, SyntaxError):
         return []
     body = _written_function(tree)
-    keys = {
-        id(key)
-        for node in ast.walk(body)
-        if isinstance(node, ast.Dict)
-        for key in node.keys
-    } | {
-        id(node.slice)
-        for node in ast.walk(body)
-        if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store)
-    }
     return [
         node.value
         for node in ast.walk(body)
         if isinstance(node, ast.Constant)
         and isinstance(node.value, str)
         and re.fullmatch(r"[\w.\-]+", node.value)
-        and not (id(node) in keys and node.value in _PAGING)
     ]
+
+
+#: Calls that look a field up by its name.
+_LOOKS_UP = {"get": 1, "getattr": 2, "hasattr": 2, "pop": 1, "setdefault": 1}
+
+
+def _fixed_words(function: Any) -> list[str]:
+    """The words that the source itself sends, without the names of fields.
+
+    ``{"do": "restart"}`` sends an action. The name of a field is one only where the
+    caller switches it on (a ``bool``) or the source fills it: ``{"refresh": refresh}``.
+    """
+    try:
+        tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
+    except (OSError, TypeError, SyntaxError):
+        return []
+    body = _written_function(tree)
+    switches, loose = _switches(body)
+    pairs: list[tuple[ast.expr | None, ast.expr]] = []
+    fields: set[int] = set()
+    found: list[str] = []
+    for node in ast.walk(body):
+        if isinstance(node, ast.Dict):
+            pairs += zip(node.keys, node.values, strict=True)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript):
+                    pairs.append((target.slice, node.value))
+        elif isinstance(node, ast.Subscript):
+            fields.add(id(node.slice))
+        elif isinstance(node, ast.Compare):
+            fields |= {id(each) for each in (node.left, *node.comparators)}
+        elif isinstance(node, ast.Call):
+            called = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            fields |= {id(each) for each in node.args[: _LOOKS_UP.get(called, 0)]}
+            for each in node.keywords:
+                word = each.arg or ""
+                if word.endswith("_params") and isinstance(each.value, ast.List):
+                    # The caller fills these; ``path_params`` are parts of the address.
+                    names = [
+                        str(one.value)
+                        for one in each.value.elts
+                        if isinstance(one, ast.Constant)
+                    ]
+                    fields |= {id(one) for one in each.value.elts}
+                    if word != "path_params":
+                        found += [one for one in names if one.casefold() not in _THINGS]
+                elif _names(each.value) & switches or (
+                    isinstance(each.value, ast.Constant)
+                    and each.value.value is True
+                    and isinstance(node.func, ast.Attribute)
+                    and ast.unparse(node.func.value) == "self"
+                ):
+                    found.append(word)
+    for key, value in pairs:
+        fields.add(id(key))
+        filled = isinstance(value, ast.Constant) and value.value not in (None, False)
+        if not isinstance(key, ast.Constant):
+            continue
+        switched = _names(value) & switches
+        # Without a type nobody knows whether the caller only filters.
+        open_ = _names(value) & loose and str(key.value).casefold() not in _THINGS
+        if filled or switched or open_:
+            found.append(str(key.value))
+    found = [each for each in found if each not in _PAGING]
+    return (
+        found
+        + [
+            node.value
+            for part in getattr(body, "body", [body])
+            for node in ast.walk(part)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in fields
+            and re.fullmatch(r"[\w.\-]+", node.value)
+        ]
+        + [each for each in _own_words(function) if each.casefold() in _GUARDED_WORDS]
+    )
+
+
+def _names(node: ast.AST) -> set[str]:
+    return {each.id for each in ast.walk(node) if isinstance(each, ast.Name)}
+
+
+def _switches(body: ast.AST) -> tuple[set[str], set[str]]:
+    """The parameters that only say yes or no, and those that can say it as well."""
+    if not isinstance(body, ast.FunctionDef | ast.AsyncFunctionDef):
+        return set(), set()
+    switches, loose = set(), set()
+    for each in (*body.args.posonlyargs, *body.args.args, *body.args.kwonlyargs):
+        kinds = _names(each.annotation) if each.annotation else {"Any"}
+        if "bool" in kinds and not kinds & {"int", "str"}:
+            switches.add(each.arg)
+        elif kinds & {"Any", "bool", "str"}:
+            loose.add(each.arg)
+    return switches, loose
+
+
+def _beside_download(
+    word: str, name: str, paths: Sequence[str], values: Sequence[str]
+) -> str:
+    """The word that stays when a download only hands out a file."""
+    if word != "download":
+        return word
+
+    def without(text: str) -> str:
+        return re.sub(r"downloads?", "file", text, flags=re.IGNORECASE)
+
+    # ``download_report`` reads a report.
+    name = re.sub(r"^download(?=_|$|[A-Z])", "read", name)
+    return named_action(without(name), [*map(without, paths)], [*map(without, values)])
 
 
 def judge(
@@ -672,9 +908,14 @@ def judge(
     )
     verb = proposed_verb(trace)
     parameters = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
-    paths = [_BRACES.sub("", _START.sub("", each)) for each in addresses]
+    paths = [_START.sub("", each) for each in addresses]
     words = _own_words(inner)
-    word = named_action(name, paths, words)
+    word = named_action(name, paths, _fixed_words(inner))
+    described = described_action(inspect.getdoc(inner) or "")
+    if not _FOREIGN & {part for each in (*parameters, *words) for part in _words(each)}:
+        # The answer is a file that the system holds.
+        word = _beside_download(word, name, paths, _fixed_words(inner))
+        described = "" if described == "download" else described
     if verb in WRITE_VERBS:
         effect, reason = CHANGES, ""
     elif word and stated is not None and stated not in WRITE_VERBS:
@@ -701,7 +942,7 @@ def judge(
         code.co_filename,
         code.co_firstlineno,
         stated,
-        described_action(inspect.getdoc(inner) or ""),
+        described,
         review_digest(inner, trace),
     )
 

@@ -266,7 +266,7 @@ the method in the docstring. One rule decides:
 
 | What the operation does | Answer |
 |---|---|
-| sends only GET or HEAD, and no name, address or word of its own names an action | reads |
+| sends only GET or HEAD, and neither the name, the end of the address nor a value that it sends says an action | reads |
 | can send another method, or names an action in a GET | asks |
 | cannot be followed, or a caller chooses the address | asks |
 

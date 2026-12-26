@@ -7,11 +7,12 @@ import shutil
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import httpx
 import pytest
 from connector_dist import CLIENT, build
+from pydantic import Field
 
 from scion_sdk.connector_builder.cli import main
 from scion_sdk.connector_builder.verb_statements import (
@@ -490,6 +491,84 @@ def test_the_word_of_an_action_is_found_in_a_name_and_not_in_a_field() -> None:
         ("job_run_get", "/jobs/{id}/run", "run"),
         ("get_node", "/nodes/{id}/restart", "restart"),
         ("get_item", "/items/{id}/delete", "delete"),
+        # The first word is the action, also after the name of a group.
+        ("remove_item", "/items/{id}", "remove"),
+        ("series_add_rule", "/rules", "add"),
+        ("batch_rollback", "/batches/{id}", "rollback"),
+        ("clear_queue", "/queue", "clear"),
+        ("send_test_notification", "/notifications", "send"),
+        ("get_and_reset_count", "/count", "reset"),
+        # An object has the name of an action.
+        ("get_start_form", "/definitions/{key}/startForm", ""),
+        ("get_form_start_by_key", "/definitions/{key}/startForm", ""),
+        ("insight_transfer_category", "/insight/transfer/category", ""),
+        ("dataset_run_items", "/dataset-run-items", ""),
+        ("get_save_path", "/app/savePath", ""),
+        ("kill_chains_list", "/kill-chains/", ""),
+        ("ebios_kill_chains_object_retrieve", "/kill-chains/{id}/object/", ""),
+        ("get_k_index", "/k-index", ""),
+        ("describe_replica_set", "/replicasets/{name}", ""),
+        ("get_resume_items", "/UserItems/Resume", ""),
+        ("get_issue_property_keys", "/issue/{id}/properties", ""),
+        ("get_merge_request_level_approvals", "/merge_requests/{id}/approvals", ""),
+        ("inspect_exec", "/exec/{id}/json", ""),
+        ("get_import_set", "/import/{table}/{id}", ""),
+        # The address ends with the action.
+        ("get_logout", "/logout", "logout"),
+        ("get_library_state", "/library/reset", "reset"),
+        ("get_settings_plex_sync", "/settings/plex/sync", "sync"),
+        ("get_mail", "/mail/test_connection", "test"),
+        ("get_start", "/start", "start"),
+        ("get_rules", "/rules/apply", "apply"),
+        ("get_item_by_id", "/items/delete/{id}", "delete"),
+        ("risk_run_simulation_retrieve", "/risks/{id}/run-simulation/", "run"),
+        ("risk_sync_to_actions_retrieve", "/risks/{id}/syncToActions/", "sync"),
+        ("report_check_retrieve", "/reports/{id}/validate_report/", "validate"),
+        # A person signs in or out there.
+        ("handle_auth_redirect", "/auth/indieauth/callback", "callback"),
+        ("get_link", "/oidc/authorize/{id}", "authorize"),
+        ("get_user", "/users/{id}/activate/now", "activate"),
+        # A secret asks wherever it stands.
+        ("get_user_access_tokens", "/users/tokens", "tokens"),
+        ("get_deploy_key", "/projects/{id}/deploy", "key"),
+        ("get_api_keys_by_org", "/orgs/{id}", "key"),
+        ("get_key_for_repo", "/repos/{id}/public-key", "key"),
+        ("list_sessions", "/users/{id}", "sessions"),
+        ("list_hooks", "/admission/mutatingwebhookconfigurations", "webhook"),
+        ("get_settings_backup", "/settings/backup", "backup"),
+        ("get_backups", "/backups", ""),
+        # In doubt it asks.
+        ("delete_list", "/lists/{id}", "delete"),
+        ("tasks_clear_list", "/tasks", "clear"),
+        ("get_or_create_room", "/rooms/{id}", "create"),
+        ("get_device", "/devices/{id}/pause", "pause"),
+        ("get_lock", "/devices/{id}/lock", ""),
+        ("simulate", "/risks/{id}/run-simulation", "run"),
+        ("get_node", "/api?do=restart", "restart"),
+        ("get_node", "/api?refresh={refresh}", "refresh"),
+        ("get_nodes", "/api?skip={skip}&release={release}", ""),
+        ("get_node", "/api?session={sid}", "session"),
+        ("get_plex_test_connection", "/plex/test-connection", "test"),
+        ("search_download_torrent", "/search/downloadTorrent", "download"),
+        # Nouns that begin with an action.
+        ("healthcheck", "/healthcheck", ""),
+        ("studies_executive_summary_retrieve", "/studies/{id}/executive-summary/", ""),
+        ("merge_request_level_approvals", "/merge_requests/{id}/approvals", ""),
+        ("merge_branch", "/branches/{id}", "merge"),
+        ("sync_play_get_group", "/SyncPlay/{id}", ""),
+        ("list_backups", "/Backup", ""),
+        ("get_user_push_subscriptions", "/user/{id}/pushSubscriptions", ""),
+        ("get_album_progress", "/api/v1/queue", ""),
+        # The words of a name are written together.
+        ("signavio_createcategory", "/metadata/categories", "create"),
+        ("servicenow_sendpromptv2", "/smart-fields-v2", "send"),
+        ("servicenow_validateaccount", "/validations", "validate"),
+        ("createCategory", "/metadata/categories", "create"),
+        ("addcomment", "/comments", "add"),
+        ("getlatestrecommendationrun", "/source/{name}/recommendation-run", ""),
+        ("address_list", "/addresses", ""),
+        ("settings", "/settings", ""),
+        ("notification_settings", "/settings", ""),
     ],
 )
 def test_a_word_that_names_a_thing_is_no_action(
@@ -513,13 +592,90 @@ class Pages:
         params["restart"] = "1"
         return self.http.get("/jobs", params=params).json()
 
+    def get_blocked(self, skip: int | None = None, release: str = "") -> Any:
+        params = {"skip": skip, "release": release}
+        return self.http.get("/blocked", params=params).json()
 
-def test_a_field_that_says_where_a_list_begins_is_no_action() -> None:
-    found = [
-        judge(name, getattr(Pages, name), followed_verbs(getattr(Pages, name), Pages))
-        for name in ("get_calendar", "get_job")
-    ]
-    assert [(each.effect, each.reason) for each in found] == [
-        (READS, ""),
-        (CHANGES, "word: restart"),
-    ]
+    def get_cron(self, name: str) -> Any:
+        job = self.http.get(f"/cron/{name}").json()
+        return {"name": name, "suspend": job.get("suspend"), "restart": job["restart"]}
+
+    def get_library(self, refresh: bool = False) -> Any:
+        return self.http.get("/library", params={"refresh": refresh}).json()
+
+    def get_page(self, session: str = "") -> Any:
+        return self.http.get("/page", params={"session": session}).json()
+
+    def get_state(self) -> Any:
+        return self.http.get("/state", params={"do": "restart"}).json()
+
+    def get_cache(self, refresh: Any = None, release: Any = None) -> Any:
+        params = {"refresh": refresh, "release": release}
+        return self.http.get("/cache", params=params).json()
+
+    def get_ages(self, refresh: int = 5) -> Any:
+        return self.http.get("/ages", params={"refresh": refresh}).json()
+
+    def prompts_get(self, resolve: bool | None = None) -> Any:
+        return self.http.get("/prompts", params={"resolve": resolve}).json()
+
+    def get_items(
+        self, take: Annotated[float | None, Field(description="skip")] = None
+    ) -> Any:
+        return self.http.get("/items", params={"take": take}).json()
+
+    def get_days(self, **kwargs: Any) -> Any:
+        return self._call("/days/{start}", path_params=["start"], kwargs=kwargs)
+
+    def get_plan(self, **kwargs: Any) -> Any:
+        return self._call("/plan", query_params=["restart"], kwargs=kwargs)
+
+    def _call(self, path: str, **kwargs: Any) -> Any:
+        return self.http.get(path).json()
+
+    def download_compliance_report(self, report_id: str) -> Any:
+        return self.http.get(f"/reports/{report_id}/download").json()
+
+    def download_log(self, file_name: str) -> Any:
+        """Download one log file."""
+        return self.http.get("/logs/download", params={"file": file_name}).text
+
+    def get_release_download(self, link: str) -> Any:
+        """Get a release."""
+        return self.http.get("/releases/download", params={"link": link}).json()
+
+    def download_torrent(self, torrent_url: str) -> Any:
+        return self.http.get("/torrents", params={"torrentUrl": torrent_url}).json()
+
+
+@pytest.mark.parametrize(
+    ("name", "said"),
+    [
+        ("get_calendar", ""),
+        ("get_blocked", ""),
+        ("get_cron", ""),
+        ("get_job", "word: restart"),
+        ("get_library", "word: refresh"),
+        ("get_cache", "word: refresh"),
+        ("get_ages", ""),
+        ("prompts_get", ""),
+        ("get_items", ""),
+        ("get_days", ""),
+        ("get_plan", "word: restart"),
+        ("download_compliance_report", ""),
+        ("get_page", "word: session"),
+        ("get_state", "word: restart"),
+        # The answer is the file; with an address the system itself fetches one.
+        ("download_log", ""),
+        ("get_release_download", "word: download"),
+        ("download_torrent", "word: download"),
+    ],
+)
+def test_a_field_is_no_action_and_a_switch_or_a_fixed_word_is(
+    name: str, said: str
+) -> None:
+    found = judge(
+        name, getattr(Pages, name), followed_verbs(getattr(Pages, name), Pages)
+    )
+    assert (found.effect, found.reason) == (CHANGES if said else READS, said)
+    assert not found.described
