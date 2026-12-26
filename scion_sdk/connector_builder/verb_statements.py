@@ -568,7 +568,7 @@ def named_action(name: str, paths: Iterable[str], values: Iterable[str]) -> str:
 
 #: Terms of a trade in which the word of an action is part of a noun.
 _TERMS = re.compile(
-    r"cron[_\- ]?jobs?|kill[_\- ]?chains?|merge[_\- ]?requests?|push[_\- ]?subscriptions?"
+    r"cron[_\- ]?jobs?|cron(?=[_\- ](?:get|list|status))|kill[_\- ]?chains?|merge[_\- ]?requests?|push[_\- ]?subscriptions?"
     r"|(?:replica|data)[_\- ]?sets?",
     re.IGNORECASE,
 )
@@ -603,7 +603,7 @@ def _guarded_word(texts: Sequence[str], values: Sequence[str]) -> str:
 _NOUN = re.compile(r"(?:l?ations?|ments?|e?rs?|ors?|able|ances?|ings?|ed|e?s)$")
 #: Words that begin with an action and name a thing: ``address``, ``health``.
 _NOT_JOINED = re.compile(
-    r"add(?:ress|on|ition)|executi|health|run(?:time|n|book)|set(?:t|up)"
+    r"add(?:ress|on|ition)|executi|firewall|health|run(?:time|n|book)|set(?:t|up)"
 )
 _SHORT = ("add", "run", "set")
 

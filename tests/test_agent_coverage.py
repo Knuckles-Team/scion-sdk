@@ -87,6 +87,16 @@ def test_each_name_that_is_not_served_is_a_finding() -> None:
     ]
 
 
+@FINDINGS
+def test_an_agent_may_name_the_registry_tools_of_a_server_with_upstreams() -> None:
+    agents = {"all": _agent(*TOOLS, "registry_activate")}
+    assert _codes(agent_coverage(_surface(agents))) == [
+        ("AGENT_TOOL_UNSERVED", "registry_activate", "all")
+    ]
+    added = frozenset({"registry_activate", "registry_status"})
+    assert _codes(agent_coverage(_surface(agents, registry=added))) == []
+
+
 def test_shuffled_input_gives_the_same_result() -> None:
     names = [f"t_{n}" for n in range(50)]
     want = None

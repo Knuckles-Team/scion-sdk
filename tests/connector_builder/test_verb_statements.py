@@ -685,3 +685,20 @@ def test_a_field_is_no_action_and_a_switch_or_a_fixed_word_is(
     )
     assert (found.effect, found.reason) == (CHANGES if said else READS, said)
     assert not found.described
+
+
+@pytest.mark.parametrize(
+    ("name", "path", "word"),
+    [
+        ("sm_cron_list_cron_jobs", "", ""),
+        ("sm_firewall_get_firewall_status", "", ""),
+        ("get_cron", "/v1/cron/{token}", "cron"),
+        ("run_cron", "", "run"),
+        ("cron_trigger", "", "cron"),
+        ("cron_remove_job", "", "cron"),
+        ("firealarm", "", "fire"),
+    ],
+)
+def test_a_topic_in_front_of_a_reading_word_is_no_action(name, path, word) -> None:
+    paths = [path] if path else []
+    assert named_action(name, paths, ()) == word

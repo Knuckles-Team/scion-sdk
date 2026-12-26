@@ -70,6 +70,8 @@ class ConnectorSurface:
     development: frozenset[str] = frozenset()
     #: The tools whose call needs a person: destructive, or with no declared effect.
     asks: frozenset[str] = frozenset()
+    #: Tools that the SDK adds for upstream servers. An agent may name them; it needs none.
+    registry: frozenset[str] = frozenset()
     #: The document of each prompt; its ``agent`` member is the agent.
     prompts: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
@@ -272,7 +274,8 @@ class _Walk:
 
     def _names(self, agent: str, kind: str, said: list[str]) -> None:
         served = self.surface.names(kind)
-        for name in sorted(set(said) - served):
+        added = self.surface.registry if kind == "tool" else frozenset()
+        for name in sorted(set(said) - served - added):
             repair = f"the connector serves no such {kind}; correct or remove the name"
             self.add(f"AGENT_{kind.upper()}_UNSERVED", name, agent, repair)
         self.held[kind] |= served & set(said)

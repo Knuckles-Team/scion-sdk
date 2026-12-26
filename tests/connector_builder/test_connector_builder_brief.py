@@ -232,7 +232,7 @@ def _cli_brief() -> dict[str, object]:
                     "summary": "List the available model cards",
                     "arguments": [],
                     "args": ["--help"],
-                    "record": {"class": "ModelCard", "parent": "Document"},
+                    "record": {"class": "ModelCard", "parent": "Artifact"},
                 },
             ],
         },

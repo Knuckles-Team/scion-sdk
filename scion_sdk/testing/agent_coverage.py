@@ -74,6 +74,7 @@ def pack_surface(pack: CapturedConnectorPack) -> ConnectorSurface:
     """What the pack holds, without the tools and resources that the SDK registers."""
     named: dict[str, set[str]] = {"tool": set(), "skill": set(), "resource": set()}
     asks, development, prompts = set(), set(), {}
+    registry = False
     for entry in pack.archive.entries:
         kind, name = str(entry.kind.value), str(entry.name)
         if kind == "prompt" and name not in PLATFORM_PROMPTS:
@@ -84,7 +85,10 @@ def pack_surface(pack: CapturedConnectorPack) -> ConnectorSurface:
                 development.add(name)
         elif kind == "resource" and entry.uri != _DECLARATION:
             named[kind].add(str(entry.uri))
-        elif kind == "tool" and name not in REGISTRY_TOOL_NAMES:
+        elif kind == "tool" and name in REGISTRY_TOOL_NAMES:
+            # One of them stands in the pack: the settings decide about the others.
+            registry = True
+        elif kind == "tool":
             named[kind].add(name)
             if asks_a_person(entry.annotations):
                 asks.add(name)
@@ -95,6 +99,7 @@ def pack_surface(pack: CapturedConnectorPack) -> ConnectorSurface:
         resources=frozenset(named["resource"]),
         development=frozenset(development),
         asks=frozenset(asks),
+        registry=frozenset(REGISTRY_TOOL_NAMES if registry else ()),
         prompts=prompts,
     )
 
