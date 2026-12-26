@@ -45,7 +45,7 @@ def test_requests_session_default_timeout_verify_and_override() -> None:
         session.mount("https://", adapter)
         assert session.trust_env is False
         assert session.get("https://example.com/").status_code == 200
-        assert adapter.calls[0]["timeout"] == 30.0
+        assert adapter.calls[0]["timeout"] == (5.0, 30.0)
         assert adapter.calls[0]["verify"] is True
         assert session.headers["User-Agent"] == "consumer/1"
         with pytest.raises(ValueError, match="TLS verification"):

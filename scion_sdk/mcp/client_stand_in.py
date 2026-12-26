@@ -21,7 +21,7 @@ __all__ = ["replaced_clients"]
 def replaced_clients(stand_in: Callable[[], Any]) -> Iterator[None]:
     """Give every operation tool ``stand_in()`` for its client."""
 
-    async def resolve(_get_client: Any) -> Any:
+    async def resolve(_get_client: Any, **_key: Any) -> Any:
         return stand_in()
 
     with (

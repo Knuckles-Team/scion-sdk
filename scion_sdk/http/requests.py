@@ -20,7 +20,7 @@ from requests.utils import should_bypass_proxies
 
 from scion_sdk.exceptions import RefusalError
 from scion_sdk.http.client import _check_airgap
-from scion_sdk.http.options import DEFAULT_TIMEOUT_SECONDS
+from scion_sdk.http.options import CONNECT_TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS
 from scion_sdk.http.paths import check_session_paths
 from scion_sdk.http.redaction import is_sensitive_name
 from scion_sdk.tls.profile import ResolvedTLSProfile
@@ -85,6 +85,8 @@ class _RequestsSession(requests.Session):
         if not checked and not self.unverified_setting:
             raise ValueError("TLS verification cannot be disabled")
         timeout = _checked_timeout(kwargs.get("timeout"))
+        if not isinstance(timeout, tuple):
+            timeout = (min(timeout, CONNECT_TIMEOUT_SECONDS), timeout)
         kwargs["timeout"] = timeout
         if self.environment is not None and not self.proxies:
             kwargs["proxies"] = self._environment_proxies(request.url or "")

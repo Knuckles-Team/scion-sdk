@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import inspect
 import logging
 import typing
@@ -13,8 +14,10 @@ from mcp.types import InputRequiredResult
 from pydantic import Field
 from pydantic_core import to_jsonable_python
 
+from scion_sdk.client_building import build_client
 from scion_sdk.entitlements import require_entitled
 from scion_sdk.exceptions import ApiError, AuthError, RefusalError
+from scion_sdk.graphql_call import GRAPHQL_DOCUMENTS, stated_documents
 from scion_sdk.mcp._method_introspect import VERB_PARAMETERS
 from scion_sdk.mcp._method_params import _ParamShape
 from scion_sdk.mcp.action_dispatch import parse_json_object
@@ -84,6 +87,8 @@ def jsonable_result(result: Any) -> Any:
 
 
 _logger = logging.getLogger(__name__)
+#: The conformance kit puts its stand-in here.
+_resolve_client = build_client
 
 #: The answer of a call that ran when its result could not be shaped.
 _UNSHAPED = {
@@ -142,13 +147,6 @@ async def _answer(
         return dict(_UNSHAPED)
 
 
-async def _resolve_client(get_client: Any) -> Any:
-    client = get_client()
-    if inspect.isawaitable(client):
-        return await client
-    return client
-
-
 def _context_name(params: list[inspect.Parameter]) -> str:
     taken = {p.name for p in params}
     return "ctx" if "ctx" not in taken else "mcp_ctx"
@@ -201,7 +199,9 @@ async def _invoke(
         # The caller's entitlement check applies per instance, before any
         # instance client is built (SCION-CENTRALIZED-CAPABILITIES-R050).
         require_entitled(instances.namespace, instance)
-        client = instances.client_for(instance)
+        client = await _resolve_client(
+            functools.partial(instances.client_for, instance), key=(instances, instance)
+        )
     else:
         client = await _resolve_client(get_client)
     method = getattr(client, method_name)
@@ -313,6 +313,8 @@ def _typed_tool(
         _carry_honours(_tool)
     if method is not None and (classify := _declared_by_call(method)) is not None:
         effect_by_call(classify)(_tool)
+    if documents := stated_documents(method):
+        setattr(_tool, GRAPHQL_DOCUMENTS, documents)
     # The conformance kit calls the connector's own method tools.
     _tool.__dict__["__scion_method__"] = method_name
     answers = _served_returns(returns, writes)

@@ -32,7 +32,7 @@ from scion_sdk.exceptions import (
     ParameterError,
     UnauthorizedError,
 )
-from scion_sdk.http.options import _route_host_problem
+from scion_sdk.http.options import _route_host_problem, connect_limited
 from scion_sdk.http.paths import PathCheckedClient
 from scion_sdk.httpsupport.api_client_mixins import _ResponseDecoding, _VerbMethods
 from scion_sdk.httpsupport.api_client_rate import (
@@ -249,7 +249,9 @@ class BaseApiClient(_ResponseDecoding, _VerbMethods):
                 data=data,
                 content=content,
                 headers=self._merged_headers(headers, content_type, accept),
-                timeout=timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT,
+                timeout=connect_limited(timeout)
+                if timeout is not None
+                else httpx.USE_CLIENT_DEFAULT,
             )
             snapshot = _rate_limit(response.headers)
             if snapshot is not None:

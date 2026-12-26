@@ -17,10 +17,25 @@ from scion_sdk.http.redaction import is_sensitive_name
 from scion_sdk.http.retry import RetryPolicy
 from scion_sdk.tls.profile import ResolvedTLSProfile
 
-__all__ = ["DEFAULT_TIMEOUT_SECONDS", "HttpClientOptions"]
+__all__ = [
+    "CONNECT_TIMEOUT_SECONDS",
+    "DEFAULT_TIMEOUT_SECONDS",
+    "HttpClientOptions",
+    "connect_limited",
+]
 
+#: The longest a client waits for the connection alone: a system that does not take it
+#: is not there, however long its answers may take.
+CONNECT_TIMEOUT_SECONDS = 5.0
 #: Default request timeout in seconds.
 DEFAULT_TIMEOUT_SECONDS = 30.0
+
+
+def connect_limited(timeout: float | httpx.Timeout) -> httpx.Timeout:
+    """``timeout`` with at most :data:`CONNECT_TIMEOUT_SECONDS` of it for connecting."""
+    if isinstance(timeout, httpx.Timeout):
+        return timeout
+    return httpx.Timeout(timeout, connect=min(timeout, CONNECT_TIMEOUT_SECONDS))
 
 
 def _is_loopback(host: str) -> bool:
@@ -89,6 +104,7 @@ class HttpClientOptions:
             client dials, pins and verifies the ``base_url`` host. A bare host
             name with an optional port; ``None`` keeps the base host.
         timeout: Seconds, or an ``httpx.Timeout`` whose four values are all finite.
+            Of plain seconds, at most :data:`CONNECT_TIMEOUT_SECONDS` go to connecting.
         retry: The retry policy.
         tls: The TLS profile; the platform trust store when omitted.
         auth: Outbound credentials (see :mod:`scion_sdk.auth`).

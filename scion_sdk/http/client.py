@@ -41,7 +41,7 @@ from scion_sdk.http.egress import (
     EgressOptions,
 )
 from scion_sdk.http.egress_resolution import _check_pinned_base_host
-from scion_sdk.http.options import HttpClientOptions
+from scion_sdk.http.options import HttpClientOptions, connect_limited
 from scion_sdk.http.paths import AsyncPathCheckedClient, PathCheckedClient
 from scion_sdk.http.payments import AsyncPaymentTransport, PaymentTransport
 from scion_sdk.http.redaction import redact_origin
@@ -230,7 +230,7 @@ def _client_kwargs(options: HttpClientOptions) -> dict[str, Any]:
         headers["Host"] = options.route_host
     return {
         "base_url": options.base_url,
-        "timeout": options.timeout,
+        "timeout": connect_limited(options.timeout),
         "auth": options.auth,
         "headers": headers,
         "trust_env": False,

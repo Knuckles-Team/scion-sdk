@@ -14,6 +14,8 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
+from scion_sdk.client_building import build_client
+
 from ._stream_paging import FetchPage, _StreamPaging
 
 __all__ = ["FetchPage", "SourceStream", "open_client"]
@@ -36,9 +38,7 @@ async def open_client(get_client: Callable[..., Any]) -> AsyncIterator[Any]:
     The factory may be sync or async; ``aclose`` or ``close`` is called when
     the client has one.
     """
-    client = get_client()
-    if inspect.isawaitable(client):
-        client = await client
+    client = await build_client(get_client)
     try:
         yield client
     finally:

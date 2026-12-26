@@ -126,6 +126,7 @@ def build_server(
 
 
 def _serve_hooks(mcp: FastMCP[Any], args: Any, resolved: ResolvedConnector) -> None:
+    from scion_sdk.client_building import build_dependencies_beside_the_loop
     from scion_sdk.mcp.declared_effects import without_a_false_read
     from scion_sdk.mcp.tool_surface import registered_tools
 
@@ -145,6 +146,7 @@ def _serve_hooks(mcp: FastMCP[Any], args: Any, resolved: ResolvedConnector) -> N
     for tool in tools:
         settled = without_a_false_read(tool)
         tool.annotations, tool.meta = settled.annotations, settled.meta
+    build_dependencies_beside_the_loop(tools, resolved.package)
     serve_routes(mcp, connector.routes)
     registry = _attach_upstreams(mcp, connector, args)
     if connector.readiness is not None:
