@@ -54,6 +54,8 @@ _OPTION = re.compile(r"--?([A-Za-z][\w-]*)")
 _OPTION_IN_TEXT = re.compile(
     r"((?<!\S)--?([A-Za-z][\w-]*)[ \t]+)(?![-<$\[{*])(?![A-Za-z]+(?:\s|$))\S+"
 )
+#: ``-u name:secret`` of a command line, as ``curl`` takes it.
+_USER_IN_TEXT = re.compile(r"((?<!\S)(?:-u|--user)[ \t=]*['\"]?[^\s:'\"]+:)[^\s'\"]+")
 
 
 @dataclass(frozen=True)
@@ -207,7 +209,8 @@ def sanitize_tool_response(value: Any) -> Any:
     value of a command-line option with a secret name.
     """
     if isinstance(value, str):
-        return _OPTION_IN_TEXT.sub(_masked_option, redact_text(value))
+        text = _USER_IN_TEXT.sub(r"\1[REDACTED_SECRET]", redact_text(value))
+        return _OPTION_IN_TEXT.sub(_masked_option, text)
     if isinstance(value, dict):
         return {
             key: "[REDACTED_SECRET]"

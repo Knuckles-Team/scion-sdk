@@ -271,3 +271,32 @@ def test_the_value_of_a_secret_option_is_removed_from_a_command() -> None:
         "flag": ["--token", "--verbose"],
         "help": "use --token to sign in, or --password <value>",
     }
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "curl -u me:hunterword https://a.example",
+        "curl -ume:hunterword https://a.example",
+        "curl --user 'me:hunterword' https://a.example",
+        "curl --user=me:hunterword https://a.example",
+    ],
+)
+def test_the_secret_of_a_sign_in_on_a_command_line_goes(command: str) -> None:
+    shown = sanitize_tool_response(command)
+    assert "hunterword" not in shown and "me:" in shown
+    assert sanitize_tool_response("sort -u names") == "sort -u names"
+
+
+@pytest.mark.parametrize(
+    "parameter",
+    ["X-Amz-Signature", "X-Amz-Security-Token", "X-Goog-Signature", "sig", "jwt"],
+)
+def test_the_key_of_a_signed_address_goes_and_the_address_stays(parameter: str) -> None:
+    address = f"https://files.example/a/b?expires=1&{parameter}=abcdef0123&v=4"
+    record = {"temp_clone_token": "ABCDEF", "download_url": address, "size": 3}
+    shown = sanitize_tool_response(record)
+    assert shown["temp_clone_token"] == "[REDACTED_SECRET]"
+    assert "abcdef0123" not in shown["download_url"]
+    assert shown["download_url"].startswith("https://files.example/a/b?expires=1")
+    assert shown["download_url"].endswith("&v=4") and shown["size"] == 3

@@ -23,6 +23,18 @@ from mcp import types as mt
 from pydantic import Field, PlainSerializer
 
 from scion_sdk.connector_hooks import MAX_ANSWER_BYTES
+from scion_sdk.error_text import client_text
+from scion_sdk.exceptions import RefusalError
+from scion_sdk.mcp.answer_bound import (
+    OfferAnswerParts,
+    Wish,
+    answer_characters,
+    chooses_a_part,
+    own_page,
+    part_of,
+    text_part,
+    wish_of,
+)
 from scion_sdk.mcp.call_context import _refusal_of
 from scion_sdk.mcp.dispatch_lookup import dispatched_tool
 from scion_sdk.mcp.secret_arguments import (
@@ -168,12 +180,19 @@ class SecretRedactionMiddleware(Middleware):
         meta = getattr(tool, "meta", None) or {}
         paths = meta.get(SECRET_ARGUMENTS_META_KEY) or ()
         secrets = secret_values(arguments, paths)
+        try:
+            wish, given = wish_of(tool, arguments)
+        except RefusalError as error:
+            raise ToolError(client_text(error)) from None
+        if len(given) < len(arguments):
+            message = context.message.model_copy(update={"arguments": given})
+            context = context.copy(message=message)
         shown = mask_arguments(arguments, paths, secrets)
         try:
             with masking(secrets):
                 result = await call_next(context)
         except Exception as error:
-            message = sanitize_tool_response(mask_values(str(error), secrets))
+            message = sanitize_tool_response(mask_values(_said(error), secrets))
             refused = _refusal_of(error)
             _logger.warning(
                 "tool_call_failed",
@@ -209,10 +228,16 @@ class SecretRedactionMiddleware(Middleware):
             else block
             for block in result.content
         ]
+        cut = None
+        if not result.is_error and not own_page(tool):
+            structured, content, cut = _parted(
+                structured, content, fields, min(answer_characters(), self._limit), wish
+            )
         if not result.is_error:
             vendor = meta.get(VENDOR_OUTPUT_META_KEY) == "vendor"
             limit = min(self._limit, _VENDOR_LIMIT) if vendor else self._limit
-            clean = _bounded(content, structured, fields, limit, tool)
+            clean = cut and _too_long(cut, tool)
+            clean = clean or _bounded(content, structured, fields, limit, tool)
             if clean is not None:
                 _logger.info(
                     "tool_call",
@@ -245,13 +270,82 @@ class SecretRedactionMiddleware(Middleware):
         )
 
 
+def _said(error: Exception) -> str:
+    """The words of an error; a client that was not built says why it was refused."""
+    if "Failed to resolve dependency" in str(error):
+        cause: BaseException | None = error
+        while cause is not None:
+            if isinstance(cause, RefusalError):
+                return f"{cause.reason}: {cause}"
+            cause = cause.__cause__ or cause.__context__
+    return str(error)
+
+
+def _parted(
+    structured: Any, content: list[Any], fields: tuple[str, ...], limit: int, wish: Wish
+) -> tuple[Any, list[Any], tuple[int, int] | None]:
+    """The answer within ``limit`` characters; at the end its size when nothing fits."""
+    texts = [block for block in content if isinstance(block, mt.TextContent)]
+    rest = [block for block in content if not isinstance(block, mt.TextContent)]
+    size = sum(len(block.text) for block in texts)
+    if structured is not None:
+        value = _keep(structured, fields)
+        size = max(size, len(json.dumps(value, ensure_ascii=False)))
+    if size <= limit and not wish.stated:
+        return structured, content, None
+    if structured is not None:
+        plain = value.get("result") if set(value) == {"result"} else None
+        if isinstance(plain, str):
+            # A tool that answers with a text: both forms hold it.
+            said = text_part(plain, limit, wish)
+            if said is None:
+                return structured, content, (size, limit)
+            return (
+                {"result": said},
+                [mt.TextContent(type="text", text=said), *rest],
+                None,
+            )
+        part = part_of(value, limit, wish)
+        if part is None:
+            return structured, content, (size, limit)
+        if part is value and size <= limit:
+            return structured, content, None
+        text = json.dumps(part, ensure_ascii=False, separators=(",", ":"))
+        return part, [mt.TextContent(type="text", text=text), *rest], None
+    said = None
+    if len(texts) == 1:
+        try:
+            document = json.loads(texts[0].text)
+        except ValueError:
+            said = text_part(texts[0].text, limit, wish)
+        else:
+            part = part_of(document, limit, wish)
+            if part is not None:
+                said = json.dumps(part, ensure_ascii=False, separators=(",", ":"))
+    if said is None:
+        return structured, content, (size, limit)
+    return structured, [mt.TextContent(type="text", text=said), *rest], None
+
+
+def _too_long(cut: tuple[int, int], tool: Any) -> str:
+    """What the caller reads of an answer that no cut between two records makes fit."""
+    said = (
+        f"the call ran; its answer of {cut[0]} characters is over the limit of "
+        f"{cut[1]} and holds no list of records that can be cut; "
+    )
+    if getattr(getattr(tool, "annotations", None), "read_only_hint", False):
+        return said + _smaller(tool)
+    return said + "do not repeat it"
+
+
 def _smaller(tool: Any) -> str:
     """How the caller of a read asks for less, from the arguments of the tool."""
     schema = getattr(tool, "parameters", None) or {}
     names = [
         name
-        for name in schema.get("properties") or {}
-        if _ASKS_FOR_LESS & set(name.lower().split("_"))
+        for name, form in (schema.get("properties") or {}).items()
+        if not chooses_a_part(name, form)
+        and _ASKS_FOR_LESS & set(name.lower().split("_"))
     ]
     if not names:
         return "the tool has no argument that asks for less"
@@ -309,6 +403,7 @@ def install(mcp: Any, *, max_answer_bytes: int = MAX_ANSWER_BYTES) -> None:
     with ThreadPoolExecutor(max_workers=1) as pool:
         tools = pool.submit(asyncio.run, _list_tools(mcp)).result()
     stamp_secret_bearing(tools)
+    mcp.add_transform(OfferAnswerParts())
     mcp.add_middleware(SecretRedactionMiddleware(max_answer_bytes))
 
 

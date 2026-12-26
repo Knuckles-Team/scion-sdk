@@ -106,7 +106,7 @@ async def test_the_answer_is_filtered_and_bounded() -> None:
     assert "hunter2" not in small.content[0].text
     assert large.is_error
     assert "the call ran; its answer of" in large.content[0].text
-    assert "over the limit of 1048576; ask for less with size" in large.content[0].text
+    assert large.content[0].text.endswith("ask for less with size")
     assert large.meta is not None and large.meta["reason"] == "answer_over_limit"
 
 

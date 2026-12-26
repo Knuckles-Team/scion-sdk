@@ -57,7 +57,7 @@ _WEBHOOK_PATH_RE = re.compile(
 #: A query value whose name says that it is a credential.
 _SECRET_QUERY_RE = re.compile(
     r"([?&](?:[a-z0-9]+[_-])*(?<!page_)(?<!sync_)(?:token|apikey|api_key|secret"
-    r"|password|passwd|pass|psk|sig|signature|auth)=)[^&#\s\"'<>]+",
+    r"|password|passwd|pass|psk|sig|signature|auth|jwt|hmac|policy)=)[^&#\s\"'<>]+",
     re.IGNORECASE,
 )
 
