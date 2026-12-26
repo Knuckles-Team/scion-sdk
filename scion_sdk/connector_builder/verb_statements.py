@@ -510,6 +510,23 @@ _GUARDED_KEY = re.compile(
     r"|security|signing|ssh|user)[_\-/ ]?keys?(?![a-z])",
     re.IGNORECASE,
 )
+#: Before ``keys``, these say that a key is the name of an entry and opens nothing.
+_ENTRY_KEYS = frozenset(
+    [
+        "business",
+        "cache",
+        "field",
+        "foreign",
+        "issue",
+        "object",
+        "partition",
+        "primary",
+        "project",
+        "property",
+        "sort",
+        "translation",
+    ]
+)
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 _BRACES = re.compile(r"\{([^{}]*)\}")
 _START = re.compile(r"^(?:[a-z]+://[^/{]*|\{[^{}]*\})+", re.IGNORECASE)
@@ -586,9 +603,24 @@ def _query_words(path: str) -> list[str]:
     return [each for each in found if each not in _PAGING]
 
 
+def _opens_something(text: str) -> bool:
+    """Whether a part of ``text`` ends with a key that is not known to be a mere name.
+
+    ``beta_keys`` may be the keys themselves. ``by_key`` chooses, and the key of
+    ``key_metrics`` belongs to the next word.
+    """
+    for part in text.split("/"):
+        words = [each.casefold() for each in _WORD.findall(part)]
+        for before, word in pairwise(words):
+            last = word == "key" and words[-1] == word and "by" not in words
+            if (word == "keys" or last) and before not in _ENTRY_KEYS:
+                return True
+    return False
+
+
 def _guarded_word(texts: Sequence[str], values: Sequence[str]) -> str:
     for text in texts:
-        if _GUARDED_KEY.search(text):
+        if _GUARDED_KEY.search(text) or _opens_something(text):
             return "key"
         if found := sorted(_words(text) & _GUARDED_WORDS):
             return found[0]

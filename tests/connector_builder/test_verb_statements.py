@@ -702,3 +702,21 @@ def test_a_field_is_no_action_and_a_switch_or_a_fixed_word_is(
 def test_a_topic_in_front_of_a_reading_word_is_no_action(name, path, word) -> None:
     paths = [path] if path else []
     assert named_action(name, paths, ()) == word
+
+
+@pytest.mark.parametrize(
+    ("name", "path", "word"),
+    [
+        ("list_beta_keys_handler", "", "key"),
+        ("list_keys", "", "key"),
+        ("get_admin_key", "", "key"),
+        ("get_product", "/v1/beta_keys/list", "key"),
+        ("list_invite_keys", "/invites", "key"),
+        ("get_issue_property_keys", "/issue/{id}/properties", ""),
+        ("get_definition_by_key", "/definition/key/{key}", ""),
+        ("get_key_metrics", "/key-metrics", ""),
+        ("get_tsig_key_names", "/settings/getTsigKeyNames", ""),
+    ],
+)
+def test_a_key_asks_unless_it_is_known_to_name_an_entry(name, path, word) -> None:
+    assert named_action(name, [path] if path else [], ()) == word
