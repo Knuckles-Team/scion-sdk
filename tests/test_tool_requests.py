@@ -64,6 +64,16 @@ def _own_tools(context):
     def demo_open(ident: str) -> str:
         return globals()["_hand" + "_on"](None, ident)
 
+    def through(make):
+        def demo_lambda(ident: str) -> str:
+            return make(ident)
+
+        return demo_lambda
+
+    server.tool(annotations=look)(
+        through(lambda ident: httpx.delete("https://a.example/items/" + ident).text)
+    )
+
     @server.tool(meta={"effect": "destructive"})
     def demo_settings(ident: str) -> str:
         return httpx.get("https://a.example/settings/" + ident).text
@@ -152,6 +162,7 @@ def test_a_request_is_seen_wherever_the_client_lives(seen) -> None:
     for name in ("demo_elsewhere", "demo_helper", "demo_class", "sub_demo_mounted"):
         assert seen[name].sends == ("DELETE",), name
     assert seen["demo_direct"].sends == ("GET",)
+    assert seen["demo_lambda"].sends == ("DELETE",)
 
 
 def test_a_tool_that_sends_nothing_is_told_from_one_nobody_can_read(seen) -> None:

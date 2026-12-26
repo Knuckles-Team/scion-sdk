@@ -595,6 +595,12 @@ def spoken_action(package: str, name: str, text: str) -> str:
     return described_action(text) or named_action("_".join(words), (), ())
 
 
+def _written_function(tree: ast.Module) -> Any:
+    """The function in its own source; a ``lambda`` has only the lines around it."""
+    kinds = ast.FunctionDef | ast.AsyncFunctionDef
+    return next((node for node in ast.walk(tree) if isinstance(node, kinds)), tree)
+
+
 def review_digest(function: Callable[..., Any], trace: Trace) -> str:
     """Twelve characters over the code and the calls it reaches.
 
@@ -607,12 +613,11 @@ def review_digest(function: Callable[..., Any], trace: Trace) -> str:
         tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
     except (OSError, TypeError, SyntaxError, tokenize.TokenError):
         return ""
-    body = next(
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+    body = _written_function(tree)
+    words = isinstance(body, ast.FunctionDef | ast.AsyncFunctionDef) and (
+        ast.get_docstring(body, clean=False) is not None
     )
-    said = body.body[0] if ast.get_docstring(body, clean=False) is not None else None
+    said = body.body[0] if words else None
     lines = range(said.lineno, (said.end_lineno or 0) + 1) if said else range(0)
     code = [
         token.string
@@ -631,11 +636,7 @@ def _own_words(function: Any) -> list[str]:
         tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
     except (OSError, TypeError, SyntaxError):
         return []
-    body = next(
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-    )
+    body = _written_function(tree)
     keys = {
         id(key)
         for node in ast.walk(body)
