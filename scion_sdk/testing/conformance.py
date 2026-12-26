@@ -256,16 +256,16 @@ def check_log_tools(resolved: ResolvedConnector) -> None:
 
 def check_secret_answers(resolved: ResolvedConnector) -> None:
     """No tool that runs without a question shows the field of a secret."""
-    from scion_sdk.connector_builder.verb_statements import judged_operations
-    from scion_sdk.testing.secret_answers import published_answers, secret_answers
+    from scion_sdk.testing.secret_answers import (
+        published_answers,
+        secret_answers,
+        stated_requests,
+    )
 
     mcp = _server(resolved, "--transport", "stdio")
-    published = published_answers(resolved.dirs.root)
-    judged = judged_operations(resolved.package) if published else []
+    tools = asyncio.run(mcp.list_tools(run_middleware=False))
     found = secret_answers(
-        asyncio.run(mcp.list_tools(run_middleware=False)),
-        {each.tool: each.requests for each in judged},
-        published,
+        tools, stated_requests(tools), published_answers(resolved.dirs.root)
     )
     _require(
         not found,

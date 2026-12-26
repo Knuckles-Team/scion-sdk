@@ -26,6 +26,7 @@ __all__ = [
     "open_answers",
     "published_answers",
     "secret_answers",
+    "stated_requests",
     "unknown_answers",
 ]
 
@@ -37,6 +38,7 @@ _HOLDS_NONE = frozenset({"boolean", "integer", "null", "number", "object"})
 _HOLE = re.compile(r"\{[^{}]*\}")
 #: Stands for the method in the key of an answer that is found by its operation.
 _BY_NAME = "operationId"
+_STATED = re.compile(r"\b(GET|HEAD|POST|PUT|PATCH|DELETE):? (/[^\s:,`)]+)")
 _METHODS = frozenset({"get", "head", "post", "put", "patch", "delete"})
 
 #: The fields of an answer, by the method and the address of its request.
@@ -210,6 +212,13 @@ def _fields(tool: Any, requests: Requests, published: Answers) -> dict[str, bool
     if not _is_open(tool):
         return found  # The tool gives named fields only, whatever its system sends.
     return _described(tool, requests, published) | found
+
+
+def stated_requests(tools: Iterable[Any]) -> dict[str, list[tuple[str, str]]]:
+    """The method and the address that the text of a tool states."""
+    return {
+        str(tool.name): _STATED.findall(str(tool.description or "")) for tool in tools
+    }
 
 
 def _runs(tools: Iterable[Any]) -> list[Any]:

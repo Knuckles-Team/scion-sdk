@@ -206,8 +206,10 @@ def _write_by_hand(tool: Any) -> Any:
     if meta.get("effect") != "write" or OPERATION_TAG in (tool.tags or ()):
         return tool
     functions = [*functions_behind(tool)]
-    # A tool whose function nobody finds was not proven to be one of the SDK.
-    if functions and all(
+    # A tool whose function nobody finds was not proven to be one of the SDK. Only a
+    # recorded answer has none and runs nothing.
+    recorded = type(tool).__module__.startswith("scion_sdk.fixtures.")
+    if (functions or recorded) and all(
         str(getattr(function, "__module__", "")).startswith("scion_sdk.")
         for function in functions
     ):

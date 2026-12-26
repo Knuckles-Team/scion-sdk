@@ -851,6 +851,7 @@ units = [
     "schema_contract",
     "schema_drift",
     "schema_repair",
+    "secret_names",
     "signing",
     "skills",
     "tls",

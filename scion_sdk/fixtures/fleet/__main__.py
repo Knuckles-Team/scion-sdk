@@ -27,8 +27,8 @@ def _annotations(effect: str | None) -> Any:
 
 def build_server(role: str, port: int) -> tuple[Any, Any]:
     """The fixture-mode server of one profile, bound to loopback."""
-    from fastmcp.tools import Tool, ToolResult
 
+    from scion_sdk.fixtures.fleet._recorded import RecordedTool
     from scion_sdk.mcp.content import ConnectorContent
     from scion_sdk.mcp.fixture_mode import EVENTS_TOOL, FIXTURE_DIRECTORY, FixtureStore
     from scion_sdk.mcp.server import create_mcp_server
@@ -59,17 +59,11 @@ def build_server(role: str, port: int) -> tuple[Any, Any]:
         content=content,
     )
 
-    class _Recorded(Tool):
-        """A declared tool whose answer comes from the fixture dispatcher."""
-
-        async def run(self, arguments: dict[str, Any]) -> ToolResult:
-            raise RuntimeError("fixture tools are answered by the dispatcher")
-
     store = FixtureStore.load(root / FIXTURE_DIRECTORY)
     names = sorted({tool for tool, _digest in store.recorded()} - {EVENTS_TOOL})
     for name in names:
         mcp.add_tool(
-            _Recorded(
+            RecordedTool(
                 name=name,
                 description=f"Recorded answer of {name} for the {role} profile.",
                 parameters={"type": "object", "additionalProperties": True},

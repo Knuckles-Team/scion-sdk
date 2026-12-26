@@ -584,3 +584,11 @@ def test_a_write_whose_function_nobody_finds_is_left_open() -> None:
     left = _write_by_hand(tool)
     assert left.meta["effect_unresolved_reason"] == WRITE_NOT_STATED
     assert needs_approval(left)
+
+
+def test_a_recorded_tool_runs_nothing_and_keeps_its_effect() -> None:
+    from scion_sdk.fixtures.fleet._recorded import RecordedTool
+    from scion_sdk.mcp.declared_effects import _write_by_hand
+
+    tool = RecordedTool(name="demo_note", parameters={}, meta={"effect": "write"})
+    assert _write_by_hand(tool) is tool

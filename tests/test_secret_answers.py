@@ -19,6 +19,7 @@ from scion_sdk.testing.secret_answers import (
     open_answers,
     published_answers,
     secret_answers,
+    stated_requests,
     unknown_answers,
 )
 
@@ -230,3 +231,15 @@ async def test_the_description_is_found_by_the_name_of_the_operation(
         "SECRET_IN_READ demo_get_trial_by_id: client_secret"
     ]
     assert unknown_answers(tools, requests, published) == []
+
+
+async def test_the_text_of_a_tool_states_its_request() -> None:
+    def read_one() -> dict[str, Any]:
+        """Read one. ``GET /v1/trials/{id}``: it sends nothing else."""
+        raise NotImplementedError
+
+    tools = await _served(read_one=(read_one, READ), other=(_raw, READ))
+    assert stated_requests(tools) == {
+        "read_one": [("GET", "/v1/trials/{id}")],
+        "other": [],
+    }

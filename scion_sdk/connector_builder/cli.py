@@ -201,7 +201,7 @@ def _check(args: argparse.Namespace) -> int:
             f"  {code}: {each.tool}: {said} ({each.file}:{each.line}); "
             f'when it only reads: {verb_tables.REVIEWS} (why, "{each.digest}")'
         )
-    shown = _tell_secrets(package, judged)
+    shown = _tell_secrets(repo, package, judged)
     unproven = _unproven_ingests(package, judged)
     print(f"ingest tools: {'passed' if not unproven else 'FAILED'}")
     for tool, doubt in unproven.items():
@@ -231,16 +231,15 @@ def _tell_who_asks(package: str) -> None:
 
 
 def _tell_secrets(
-    package: str, judged: Iterable[verb_statements.Judgement]
+    repo: Path, package: str, judged: Iterable[verb_statements.Judgement]
 ) -> list[str]:
     """Each secret that a tool shows without asking, and how many answers are unknown."""
-    from scion_sdk.connector import resolve_connector
     from scion_sdk.testing import secret_answers
 
     known = (
         served_tools(package),
         {each.tool: each.requests for each in judged},
-        secret_answers.published_answers(resolve_connector(package).dirs.root),
+        secret_answers.published_answers(repo / package),
     )
     shown = secret_answers.secret_answers(*known)
     print(f"secret answers: {'passed' if not shown else 'FAILED'}")
