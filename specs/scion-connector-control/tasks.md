@@ -918,3 +918,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T588 [US1] SCION-CONNECTOR-CONTROL-R025.7.8 A stated identifier passes the mask and the check, and a known secret does not.
 - [ ] T589 [US1] SCION-CONNECTOR-CONTROL-R025.11 A broken server package gives nobody the rights of the system.
 - [ ] T590 [US1] SCION-CONNECTOR-CONTROL-R960.27 A plain write states that it has no known consequence.
+- [ ] T591 [US1] SCION-CONNECTOR-CONTROL-R025.12 Only an id of the token gives a configured right.

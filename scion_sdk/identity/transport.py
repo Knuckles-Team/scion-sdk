@@ -7,6 +7,7 @@ it). This module needs the ``[mcp]`` extra.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -22,20 +23,26 @@ from scion_sdk.identity import (
 
 __all__ = [
     "PRINCIPAL_GRANTS_SETTING",
+    "announce_principal_grants",
     "request_actor",
     "token_actor",
 ]
 
 #: Operator config granting capabilities to token principals, for example
 #: ``arbora=ssh:*;backup-bot=ssh:nas,ssh:lab``. A principal matches the token's
-#: ``sub``, ``client_id``, ``azp`` or ``preferred_username``.
+#: ``sub``, ``client_id`` or ``azp``. A user name, a mail address and a name can change
+#: hands, so they never give a right (SCION-CONNECTOR-CONTROL-R025.12).
 PRINCIPAL_GRANTS_SETTING = "CONNECTOR_PRINCIPAL_GRANTS"
 
 _ROLE_KEYS = ("roles", "role")
 _GROUP_KEYS = ("groups", "group")
 _TENANT_KEYS = ("tenant_id", "tenant", "org_id", "tid", "org")
 _SUBJECT_KEYS = ("sub", "client_id", "azp")
-_PRINCIPAL_KEYS = (*_SUBJECT_KEYS, "preferred_username")
+#: Claims that an old setting may name; they are compared only to say so.
+_CHANGEABLE_KEYS = ("preferred_username", "email", "name", "username", "upn")
+_ACTION = "Action needed: write the id instead of the user name"
+_logger = logging.getLogger(__name__)
+_told: set[str] = set()
 
 
 def _strings(value: object) -> list[str]:
@@ -62,14 +69,44 @@ def _roles(claims: Mapping[str, Any]) -> list[str]:
 def _configured_grants(claims: Mapping[str, Any], client_id: object) -> list[str]:
     """Capabilities ``CONNECTOR_PRINCIPAL_GRANTS`` gives the token's principal."""
     names = {str(client_id or "").strip()}
-    names.update(name for key in _PRINCIPAL_KEYS for name in _strings(claims.get(key)))
+    names.update(name for key in _SUBJECT_KEYS for name in _strings(claims.get(key)))
     names.discard("")
+    changeable = {
+        name for key in _CHANGEABLE_KEYS for name in _strings(claims.get(key))
+    }
     grants: list[str] = []
-    for entry in str(setting(PRINCIPAL_GRANTS_SETTING, "") or "").split(";"):
-        principal, _, capabilities = entry.partition("=")
-        if principal.strip() in names:
+    for principal, capabilities in _grant_entries():
+        if principal in names:
             grants.extend(csv_values(capabilities))
+        elif principal in changeable and principal not in _told:
+            _told.add(principal)
+            _logger.warning(
+                "%s: the entry %r is the user name, mail or name of a caller and gives "
+                "nothing. %s",
+                PRINCIPAL_GRANTS_SETTING,
+                principal,
+                _ACTION,
+            )
     return grants
+
+
+def _grant_entries() -> list[tuple[str, str]]:
+    """The principal and the capabilities of each entry of the setting."""
+    entries = str(setting(PRINCIPAL_GRANTS_SETTING, "") or "").split(";")
+    pairs = [entry.partition("=") for entry in entries]
+    return [(name.strip(), given) for name, _, given in pairs if name.strip()]
+
+
+def announce_principal_grants() -> None:
+    """Warn once for each entry that no caller has matched, as at every start."""
+    for principal, _ in _grant_entries():
+        _logger.warning(
+            "%s: the entry %r has matched no caller yet; it matches only the sub, "
+            "client_id or azp of a token. %s",
+            PRINCIPAL_GRANTS_SETTING,
+            principal,
+            _ACTION,
+        )
 
 
 def token_actor(token: Any) -> ActorContext:

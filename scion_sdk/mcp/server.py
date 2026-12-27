@@ -31,6 +31,7 @@ from scion_sdk.access_notice import access_status
 from scion_sdk.config import setting
 from scion_sdk.connector_identity import ConnectorIdentityError, connector_point
 from scion_sdk.credentials.resolver import CredentialResolver
+from scion_sdk.identity.transport import announce_principal_grants
 from scion_sdk.mcp import declared_names
 from scion_sdk.mcp.approval_redeem import install_configured_verifier
 from scion_sdk.mcp.approval_voucher import _take_voucher_key
@@ -230,6 +231,8 @@ def create_mcp_server(
     except ServedSecurityError as exc:
         _logger.error("Refusing to build MCP server: %s", exc)
         raise SystemExit(1) from exc
+    if mcp.auth is not None:
+        announce_principal_grants()
     mcp.custom_route("/health", methods=["GET"])(_health_for(bool(args.fixture_mode)))
     mcp.add_transform(
         VisibilityTransform(

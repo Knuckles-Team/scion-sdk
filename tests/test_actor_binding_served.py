@@ -431,3 +431,48 @@ def test_a_broken_server_package_gives_no_system_actor(
     # Without any server package there is no served transport.
     monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
     assert current_actor() is SYSTEM_ACTOR
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.12")
+def test_a_user_name_gives_no_configured_right(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from types import SimpleNamespace
+
+    from scion_sdk.identity.transport import token_actor
+
+    monkeypatch.setenv(PRINCIPAL_GRANTS_SETTING, "kim=ssh:*;id-9=ssh:lab")
+
+    def roles(subject: str, **claims: str) -> tuple[str, ...]:
+        said = {"sub": subject, "azp": "web", **claims}
+        return token_actor(SimpleNamespace(claims=said, client_id="web")).roles
+
+    # Two people with the same name, and one who took it as mail or display name.
+    assert roles("id-1", preferred_username="kim") == ()
+    assert roles("id-2", preferred_username="kim") == ()
+    assert roles("id-3", email="kim", name="kim") == ()
+    # The id keeps its right under any user name.
+    assert roles("id-9", preferred_username="lee") == ("ssh:lab",)
+    assert roles("id-9", preferred_username="kim") == ("ssh:lab",)
+    warned = [r.getMessage() for r in caplog.records if "'kim'" in r.getMessage()]
+    assert len(warned) == 1 and "write the id instead of the user name" in warned[0]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.12")
+def test_the_start_names_each_configured_grant(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from scion_sdk.identity.transport import announce_principal_grants
+
+    monkeypatch.setenv(PRINCIPAL_GRANTS_SETTING, "kim=ssh:*; id-9=ssh:lab;")
+    announce_principal_grants()
+    said = [record.getMessage() for record in caplog.records]
+    assert len(said) == 2
+    assert "'kim'" in said[0] and "'id-9'" in said[1]
+    # A server that reads tokens says it when it is built.
+    seen: list[bool] = []
+    monkeypatch.setattr(
+        "scion_sdk.mcp.server.announce_principal_grants", lambda: seen.append(True)
+    )
+    _jwt_server(RSAKeyPair.generate())
+    assert seen == [True]

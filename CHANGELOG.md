@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **Action needed: write the id instead of the user name** in `CONNECTOR_PRINCIPAL_GRANTS`. An entry matches only the `sub`, `client_id` or `azp` of a token; `preferred_username` no longer gives a right. The start logs a warning for each entry (SCION-CONNECTOR-CONTROL-R025.12).
 - A connector states in `PLAIN_FIELDS` which field named like a secret holds a harmless identifier, with the reason; the mask and the check of answers read this one table. A known secret stays masked there too (SCION-CONNECTOR-CONTROL-R025.7.8).
 - A broken server package refuses to name the caller with `actor_unknown`; it returned the system actor (SCION-CONNECTOR-CONTROL-R025.11).
 - A connector whose composed ontology is over 2 MiB does not build its pack (`PACK_SCHEMA_TOO_LARGE`); the build only warned (SCION-CONNECTOR-CONTROL-R999.4).
@@ -356,6 +357,7 @@
 
 ### Fixed
 
+- The documentation names the known limit of file access on Windows: a file is checked and opened in two steps (SCION-CONNECTOR-CONTROL-R034.1).
 - One list of secret names (`scion_sdk/secret_names.py`) serves the fields of an answer, the texts and the checks. Newly masked: signing, master, encryption, account, deploy and host config keys, `authorization_header`, `passcode`, plurals such as `api_keys`, `data`, `content` and `text` beside a field that names a secret, header pairs, the keys of a push subscription and signed links with `tempauth` or `sign`.
 - A tool that runs without a question and shows the field of a secret, or an open record that holds keys, fails the release check `secret_answers`.
 - A whole part of an address that is an action asks wherever it stands, and the name of a tool counts for secrets like the name of its method.

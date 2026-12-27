@@ -371,7 +371,14 @@ issuer's tenant.
 
 Grant a principal capabilities through config, not code: its IdP roles and groups, or
 `CONNECTOR_PRINCIPAL_GRANTS`, for example `arbora=ssh:*;backup-bot=ssh:nas`. A
-principal matches the token's `sub`, `client_id`, `azp` or `preferred_username`.
+principal matches only the token's `sub`, `client_id` or `azp`. A user name, a mail
+address and a name can change hands, so they give no right. The start logs one warning for
+each entry, and one more when an entry equals the user name of a caller.
+
+On Windows, a file inside a configured directory is checked and then opened in two steps,
+because the platform has no open relative to a directory handle. Who can write to that
+directory can exchange the file between the two steps. This is a known limit: give nobody
+else write access to these directories, or run the connector on Linux or macOS.
 
 ### Entitlements
 
