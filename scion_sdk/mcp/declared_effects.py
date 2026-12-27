@@ -23,8 +23,8 @@ from fastmcp.server.transforms import Transform
 from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 
-from scion_sdk.mcp._own_tools import is_own_tool
 from scion_sdk.mcp.listing_memo import ListingMemo
+from scion_sdk.own_tools import is_own_tool
 from scion_sdk.tool_labels import (
     NOT_STATED,
     declares_destructive,

@@ -13,7 +13,6 @@ from typing import Any
 
 from fastmcp.server.context import Context
 
-from scion_sdk.mcp._own_tools import record_own_tool
 from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
 from scion_sdk.mcp.upstreams.gate import session_active_namespaces
 from scion_sdk.mcp.upstreams.model import (
@@ -22,6 +21,7 @@ from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_NAMESPACE_UNKNOWN,
     UpstreamError,
 )
+from scion_sdk.own_tools import record_own_tool
 from scion_sdk.surface_contracts import REGISTRY_TOOL_NAMES
 
 __all__ = ["attach_registry_tools"]

@@ -13,19 +13,35 @@ from collections.abc import Callable
 from pathlib import Path
 from types import FunctionType
 from typing import Any
-from weakref import WeakKeyDictionary
+from weakref import WeakKeyDictionary, WeakSet
 
 from scion_sdk.tool_labels import functions_behind
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
-_ROOT = str(Path(__file__).resolve().parents[1]) + "/"
+__all__ = [
+    "is_own_tool",
+    "is_sdk_function",
+    "is_upstream_tool",
+    "record_own_tool",
+    "record_passing_class",
+    "record_silent_class",
+]
+
+_ROOT = str(Path(__file__).resolve().parent) + "/"
 _REGISTERED: WeakKeyDictionary[Callable[..., Any], str | None] = WeakKeyDictionary()
+_SILENT: WeakSet[type] = WeakSet()
+_PASSING: WeakSet[type] = WeakSet()
 #: From the effect that asks least to the one that asks most; an open effect asks too.
 _RANK = {"read": 0, "write": 1, "destructive": 2, None: 2}
 
 
 def _in_sdk(code: Any) -> bool:
     return str(Path(code.co_filename).resolve()).startswith(_ROOT)
+
+
+def _require_sdk_caller() -> None:
+    if not _in_sdk(sys._getframe(2).f_code):
+        raise PermissionError("only the SDK records its own tools")
 
 
 def is_sdk_function(function: Any) -> bool:
@@ -42,20 +58,38 @@ def record_own_tool(function: Callable[..., Any], effect: str | None) -> None:
     Raises:
         PermissionError: the caller is no code of this SDK.
     """
-    if not _in_sdk(sys._getframe(1).f_code):
-        raise PermissionError("only the SDK records its own tools")
+    _require_sdk_caller()
     _REGISTERED[function] = effect
+
+
+def record_silent_class[T: type](made: T) -> T:
+    """Record a class of tools of the SDK that run nothing, such as a recorded answer.
+
+    Raises:
+        PermissionError: the caller is no code of this SDK.
+    """
+    _require_sdk_caller()
+    _SILENT.add(made)
+    return made
+
+
+def record_passing_class[T: type](made: T) -> T:
+    """Record a class of tools of the SDK that only pass a call to an upstream.
+
+    Raises:
+        PermissionError: the caller is no code of this SDK.
+    """
+    _require_sdk_caller()
+    _PASSING.add(made)
+    return made
 
 
 def is_own_tool(tool: Any) -> bool:
     """Whether the SDK registered ``tool`` and nobody lowered its effect since.
 
-    Every function that a call can run must be in the record. A tool of a recording runs
-    nothing, so its class stands for it.
+    Every function that a call can run must be in the record.
     """
-    from scion_sdk.fixtures.fleet._recorded import RecordedTool
-
-    if type(tool) is RecordedTool:
+    if type(tool) in _SILENT:
         return True
     functions = [*functions_behind(tool)]
     if not functions or any(each not in _REGISTERED for each in functions):
@@ -69,10 +103,7 @@ def is_upstream_tool(tool: Any) -> bool:
     """Whether ``tool`` only passes its call on to an upstream server."""
     from fastmcp.tools.base import Tool
 
-    from scion_sdk.mcp.upstreams.elicitation import ForwardingProxyTool
-    from scion_sdk.mcp.upstreams.exchange import ExchangeProxyTool
-
     if UPSTREAM_META_KEY not in (getattr(tool, "meta", None) or {}):
         return False
     # The bare class stands for a declared tool and can run nothing.
-    return type(tool) in (ForwardingProxyTool, ExchangeProxyTool, Tool)
+    return type(tool) is Tool or type(tool) in _PASSING

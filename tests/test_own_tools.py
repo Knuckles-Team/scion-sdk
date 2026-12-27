@@ -9,11 +9,12 @@ from typing import Any
 import pytest
 import requests
 from fastmcp import FastMCP
+from fastmcp.tools.base import Tool
 
 import scion_sdk.graphql_call as sdk_module
+from scion_sdk import own_tools
 from scion_sdk.connector_builder import _verb_sources, ingest_proof
 from scion_sdk.connector_builder.verb_trace import followed_tool
-from scion_sdk.mcp import _own_tools
 from scion_sdk.mcp.answer_bound import own_page
 from scion_sdk.mcp.declared_effects import DeclareToolEffects
 from scion_sdk.mcp.method_tools import WRITE_NOT_STATED, register_method_tools
@@ -106,25 +107,28 @@ async def test_the_tools_of_the_sdk_are_in_its_record() -> None:
     server: FastMCP[Any] = FastMCP("shop")
     register_method_tools(server, Shop, get_client=Shop, prefix="shop")
     (tool,) = await server.list_tools()
-    assert _own_tools.is_own_tool(tool)
+    assert own_tools.is_own_tool(tool)
     # A copy is the same function; one that lowers the effect is not taken.
     copy = tool.model_copy(update={"name": "other"})
-    assert _own_tools.is_own_tool(copy)
+    assert own_tools.is_own_tool(copy)
 
 
 async def test_an_effect_that_was_lowered_later_is_weighed_again() -> None:
     tool = await _served(_claimed(__name__), meta={"effect": "destructive"})
-    _own_tools._REGISTERED[tool.fn] = "destructive"
-    assert _own_tools.is_own_tool(tool)
-    assert not _own_tools.is_own_tool(tool.model_copy(update={"meta": WRITE}))
+    own_tools._REGISTERED[tool.fn] = "destructive"
+    assert own_tools.is_own_tool(tool)
+    assert not own_tools.is_own_tool(tool.model_copy(update={"meta": WRITE}))
 
 
 async def test_only_code_of_the_sdk_writes_into_the_record() -> None:
     with pytest.raises(PermissionError):
-        _own_tools.record_own_tool(drop_all, "write")
+        own_tools.record_own_tool(drop_all, "write")
+    with pytest.raises(PermissionError):
+        own_tools.record_silent_class(type("Silent", (Tool,), {}))
+    with pytest.raises(PermissionError):
+        own_tools.record_passing_class(type("Passing", (Tool,), {}))
     tool = await _served(drop_all, meta=WRITE)
-    assert not _own_tools.is_own_tool(tool)
-    assert not hasattr(sys.modules["scion_sdk.mcp"], "record_own_tool")
+    assert not own_tools.is_own_tool(tool)
 
 
 async def test_the_page_of_the_sdk_is_known_by_its_code() -> None:
@@ -132,8 +136,8 @@ async def test_the_page_of_the_sdk_is_known_by_its_code() -> None:
     assert not own_page(claimed)
     page = SimpleNamespace(fn=sdk_module.graphql_operation, tags=set())
     assert own_page(page)
-    assert _own_tools.is_sdk_function(sdk_module.graphql_operation)
-    assert not _own_tools.is_upstream_tool(await _served(drop_all, meta=UPSTREAM))
+    assert own_tools.is_sdk_function(sdk_module.graphql_operation)
+    assert not own_tools.is_upstream_tool(await _served(drop_all, meta=UPSTREAM))
 
 
 def test_an_ingest_tool_is_known_by_its_code() -> None:

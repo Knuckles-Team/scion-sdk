@@ -68,7 +68,6 @@ from scion_sdk.mcp._method_params import (
     _method_parameters,
     _ParamShape,
 )
-from scion_sdk.mcp._own_tools import record_own_tool
 from scion_sdk.mcp.consequences import stated_row
 from scion_sdk.mcp.declared_effects import (
     CONSEQUENCES_META_KEY,
@@ -88,6 +87,7 @@ from scion_sdk.mcp.plain_writes import (
 )
 from scion_sdk.mcp.secret_arguments import plain_arguments_meta, secret_arguments_meta
 from scion_sdk.mcp.secret_redaction import VENDOR_OUTPUT_META_KEY
+from scion_sdk.own_tools import record_own_tool
 
 __all__ = [
     "APPROVAL_FLAG_MISSING",

@@ -151,7 +151,7 @@ def _followed(
     from fastmcp.server.dependencies import get_context
     from uncalled_for import get_dependency_parameters
 
-    from scion_sdk.mcp._own_tools import is_own_tool, is_upstream_tool
+    from scion_sdk.own_tools import is_own_tool, is_upstream_tool
 
     from ._verb_sources import GRAPHQL_QUERY, top_package
     from .guard_removal import functions_of

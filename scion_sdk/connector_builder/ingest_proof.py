@@ -184,8 +184,8 @@ def ingest_proofs(
     The tools ``asking`` are no reads, whatever they are served as until now.
     """
     from scion_sdk.connector import build_server, resolve_connector
-    from scion_sdk.mcp._own_tools import is_own_tool
     from scion_sdk.mcp.tool_surface import registered_tools
+    from scion_sdk.own_tools import is_own_tool
 
     name = resolve_connector(package).name
     _, server = build_server(package, command_args=[])

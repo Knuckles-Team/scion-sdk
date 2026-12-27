@@ -18,8 +18,8 @@ from fastmcp.server.transforms import Transform
 from scion_sdk.config import setting
 from scion_sdk.exceptions import RefusalError
 from scion_sdk.mcp._method_introspect import OPERATION_TAG
-from scion_sdk.mcp._own_tools import is_sdk_function
 from scion_sdk.mcp.listing_memo import ListingMemo
+from scion_sdk.own_tools import is_sdk_function
 from scion_sdk.tool_labels import stated_effect
 
 __all__ = [

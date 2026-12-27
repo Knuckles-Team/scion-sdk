@@ -33,6 +33,7 @@ from scion_sdk.mcp.upstreams.model import (
     UpstreamDecl,
     UpstreamDeclError,
 )
+from scion_sdk.own_tools import record_passing_class
 
 __all__ = [
     "ExchangeProxyTool",
@@ -127,6 +128,7 @@ def _caller() -> str:
         return "anonymous"
 
 
+@record_passing_class
 class ExchangeProxyTool(ForwardingProxyTool):
     """A proxied tool whose calls stage inputs and publish outputs."""
 

@@ -7,7 +7,10 @@ from typing import Any
 from fastmcp.tools import Tool
 from fastmcp.tools.base import ToolResult
 
+from scion_sdk.own_tools import record_silent_class
 
+
+@record_silent_class
 class RecordedTool(Tool):
     """A declared tool whose answer comes from the fixture dispatcher."""
 

@@ -77,10 +77,10 @@ def build_release_pack(package: str) -> bytes:
             agents has, or shows a secret in the answer of a tool that does not ask.
     """
     whole, chosen, given = _whole(package)
-    require_no_secret_answers(package, chosen)
     require_current_addresses(whole.pack)
     require_safe_addresses(whole.pack)
     require_agent_coverage(whole.pack)
+    require_no_secret_answers(package, chosen)
     conditions = _conditions(package, whole, chosen, given)
     return pack_document(DeliveredPack(whole.pack, conditions, made_with()))
 

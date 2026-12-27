@@ -11,9 +11,9 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from typing import Any, NamedTuple
 
-from scion_sdk.mcp._own_tools import is_own_tool, is_upstream_tool
 from scion_sdk.mcp.method_tools import EFFECT_NOT_STATED
 from scion_sdk.mcp.plain_writes import plain_writes, settled_write
+from scion_sdk.own_tools import is_own_tool, is_upstream_tool
 from scion_sdk.tool_labels import stated_effect
 
 __all__ = ["READ_SENDS_MORE", "READ_UNPROVEN", "JudgedEffect", "judged_effect"]

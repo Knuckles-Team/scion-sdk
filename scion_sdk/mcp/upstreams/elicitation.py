@@ -42,6 +42,7 @@ from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_ELICITATION_UNAVAILABLE,
     UpstreamError,
 )
+from scion_sdk.own_tools import record_passing_class
 
 __all__ = ["ELICITATION_META_KEY", "ForwardingProxyTool"]
 
@@ -124,6 +125,7 @@ def _elicitation_forwarder(namespace: str) -> ElicitationHandler[Any]:
     return forwarder
 
 
+@record_passing_class
 class ForwardingProxyTool(ProxyTool):
     """A proxy tool that tags its result when the client cannot elicit.
 

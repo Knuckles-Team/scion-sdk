@@ -21,8 +21,8 @@ from typing import Any
 
 from scion_sdk.connector import ResolvedConnector, build_server
 from scion_sdk.ingest import KnowledgeIngest, SourceStream
-from scion_sdk.mcp._own_tools import is_own_tool
 from scion_sdk.mcp.tool_surface import registered_tools
+from scion_sdk.own_tools import is_own_tool
 from scion_sdk.tool_labels import stated_effect
 
 __all__ = ["INGEST_IN_PASSING", "INGEST_SAYS_READ", "graph_writes", "passing_writes"]
