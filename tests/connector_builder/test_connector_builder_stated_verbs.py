@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 
-from scion_sdk.connector_builder import cli
+from scion_sdk.connector_builder import cli, readme_tools
+from scion_sdk.mcp.plain_types import PlainTable
 
 
 # spec: SCION-CONNECTOR-CONTROL-R960.6
@@ -49,6 +50,8 @@ def test_the_check_refuses_two_statements_that_differ(
         name="demo_look", annotations=None, meta={"effect_unresolved_reason": reason}
     )
     monkeypatch.setattr(cli, "served_tools", lambda _: [tool])
+    # The identifiers of a real server are judged in test_plain_types_served.py.
+    monkeypatch.setattr(readme_tools, "stated_identifiers", lambda _: PlainTable())
     args = argparse.Namespace(repo=tmp_path, package="demo", catalog=None)
     assert cli._check(args) == status
     assert (f"{reason}: demo_look" in capsys.readouterr().out) == bool(status)
