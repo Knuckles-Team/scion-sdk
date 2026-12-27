@@ -14,6 +14,9 @@ from fastmcp.server.providers.openapi import OpenAPIProvider
 from pydantic import BaseModel, Field
 
 from scion_sdk.mcp.plain_types import (
+    PLAIN_FIELD_MASKED,
+    PLAIN_FIELD_TYPED,
+    PLAIN_FIELD_UNKNOWN,
     PLAIN_TYPE_MASKED,
     PLAIN_TYPE_UNKNOWN,
     PlainTable,
@@ -266,15 +269,96 @@ async def test_the_check_reads_the_places_of_the_mask() -> None:
     assert await found(server(both)) == ["SECRET_IN_READ get_user: token"]
 
 
-async def test_a_field_without_a_type_can_be_stated_by_hand() -> None:
-    answer = _record(token=_ref("UserToken"), entity_token={"type": "string"})
-    server = _server(_described(answer), {}, {}, mounted=False)
+async def _by_hand(answer: dict[str, Any], *paths: str) -> PlainTable:
+    server = _server(_described(answer), {}, {})
     tools = await server.list_tools(run_middleware=False)
-    fields = {"get_user": {"entity_token": REASON}}
-    places = (await plain_table(tools, fields, STATED)).of("get_user")
-    value = {"token": "user-1", "entity_token": "file-1", "page": [{"token": "bare"}]}
+    fields = {"demo_get_user": dict.fromkeys(paths, REASON)}
+    return await plain_table(tools, fields, STATED)
+
+
+async def test_a_text_without_a_type_is_stated_by_its_full_path() -> None:
+    text = {"type": ["string", "null"]}
+    result = _record(entity_token=text, file_tokens={"type": "array", "items": text})
+    answer = _record(
+        user=_record(token=_ref("UserToken")),
+        jobs={"type": "array", "items": _record(result=result, entity_token=text)},
+    )
+    table = await _by_hand(
+        answer, "jobs[].result.entity_token", "jobs[].result.file_tokens[]"
+    )
+    assert table.faults == ()
+    places = table.of("demo_get_user")
+    value = {
+        "user": {"token": "user-1"},
+        "jobs": [
+            {
+                "result": {"entity_token": "file-1", "file_tokens": ["file-2"]},
+                "entity_token": "another-place",
+            },
+            {"result": {"entity_token": KNOWN}},
+        ],
+        "result": {"entity_token": "another-place"},
+    }
     shown = sanitize_tool_response(value, plain=places)
-    assert shown == {**value, "page": [{"token": MASKED}]}
+    assert shown["user"] == value["user"]
+    assert shown["jobs"][0]["result"] == value["jobs"][0]["result"]  # type: ignore[index]
+    assert shown["jobs"][0]["entity_token"] == MASKED
+    assert KNOWN not in str(shown)
+    assert shown["result"] == {"entity_token": MASKED}
+    assert ("jobs[].result.entity_token", "stated by hand") in list(places.paths())
+
+
+@pytest.mark.parametrize(
+    ("path", "field", "code"),
+    [
+        ("entity_token", _ref("SessionPrivateToken"), PLAIN_FIELD_TYPED),
+        ("entity_token", _ref("UserKeyToken"), PLAIN_FIELD_TYPED),
+        ("token", {"type": "string"}, PLAIN_FIELD_UNKNOWN),
+        ("jobs[].entity_token", {"type": "string"}, PLAIN_FIELD_UNKNOWN),
+        ("entity_token", {"type": "object"}, PLAIN_FIELD_MASKED),
+        ("entity_token", {}, PLAIN_FIELD_MASKED),
+        (
+            "entity_token",
+            {"type": "string", "description": "The credential."},
+            PLAIN_FIELD_MASKED,
+        ),
+        (
+            "entity_token",
+            {"oneOf": [{"type": "string"}, _ref("RowToken")]},
+            PLAIN_FIELD_TYPED,
+        ),
+    ],
+)
+async def test_an_entry_by_hand_never_outweighs_the_schema(
+    path: str, field: dict[str, Any], code: str
+) -> None:
+    renamed = {"UserKeyToken": TYPES["UserToken"]}
+    server = _server(_described(_record(entity_token=field), **renamed), {}, {})
+    tools = await server.list_tools(run_middleware=False)
+    table = await plain_table(tools, {"demo_get_user": {path: REASON}}, {})
+    (fault,) = table.faults
+    assert fault.startswith(f"{code} demo_get_user: {path}")
+    shown = sanitize_tool_response(
+        {"entity_token": "x"}, plain=table.of("demo_get_user")
+    )
+    assert shown == {"entity_token": MASKED}
+
+
+async def test_a_path_in_an_answer_without_a_schema_is_named() -> None:
+    server: FastMCP[Any] = FastMCP("demo")
+
+    @server.tool
+    def get_user() -> dict[str, Any]:
+        """Read a user."""
+        return {"jobs": [{"file_token": "file-1"}]}
+
+    tools = await server.list_tools(run_middleware=False)
+    entries = {"get_user": {"jobs[].file_token": REASON}}
+    (fault,) = (await plain_table(tools, entries, {})).faults
+    assert fault.startswith(f"{PLAIN_FIELD_UNKNOWN} get_user: jobs[].file_token")
+    by_name = await plain_table(tools, {"get_user": {"fileToken": REASON}}, {})
+    assert by_name.faults == ()
+    assert by_name.of("get_user").names == {"file_token"}
 
 
 async def test_an_upstream_states_no_type(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -291,6 +375,9 @@ async def test_a_mount_that_changes_the_answer_leaves_it_masked() -> None:
     assert (await plain_table([tool], {}, STATED)).places
     tool.output_schema = _record(token={"type": "string"})
     assert not (await plain_table([tool], {}, STATED)).places
+    entry = {tool.name: {"file_token": REASON}}
+    (fault, _) = sorted((await plain_table([tool], entry, STATED)).faults)
+    assert fault.startswith(f"{PLAIN_FIELD_MASKED} demo_get_user")
 
 
 def test_a_statement_has_its_reason(monkeypatch: pytest.MonkeyPatch) -> None:

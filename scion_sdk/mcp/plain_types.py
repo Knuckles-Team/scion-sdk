@@ -16,8 +16,12 @@ from typing import Any, Final
 from scion_sdk.mcp.declared_effects import _declared_table
 from scion_sdk.own_tools import is_upstream_tool
 from scion_sdk.plain_places import PlainPlaces
+from scion_sdk.privacy_rules import field_name
 
 __all__ = [
+    "PLAIN_FIELD_MASKED",
+    "PLAIN_FIELD_TYPED",
+    "PLAIN_FIELD_UNKNOWN",
     "PLAIN_TYPE_MASKED",
     "PLAIN_TYPE_UNKNOWN",
     "PlainTable",
@@ -29,6 +33,12 @@ __all__ = [
 PLAIN_TYPE_UNKNOWN: Final = "PLAIN_TYPE_UNKNOWN"
 #: A stated type that can be a credential, or that is no single value.
 PLAIN_TYPE_MASKED: Final = "PLAIN_TYPE_MASKED"
+#: An entry of ``PLAIN_FIELDS`` whose path the answer does not have.
+PLAIN_FIELD_UNKNOWN: Final = "PLAIN_FIELD_UNKNOWN"
+#: One whose path has a type of its own.
+PLAIN_FIELD_TYPED: Final = "PLAIN_FIELD_TYPED"
+#: One whose path is no single text, or whose own text speaks of a credential.
+PLAIN_FIELD_MASKED: Final = "PLAIN_FIELD_MASKED"
 
 
 @dataclass(frozen=True)
@@ -36,7 +46,7 @@ class PlainTable:
     """The harmless identifiers in the answers of a server, by tool."""
 
     places: Mapping[str, PlainPlaces] = field(default_factory=dict)
-    #: What is wrong with a stated type; its fields stay masked.
+    #: What is wrong with a stated type or path; its fields stay masked.
     faults: tuple[str, ...] = ()
 
     def of(self, tool: str) -> PlainPlaces:
@@ -64,26 +74,67 @@ async def plain_table(
     fields: Mapping[str, Collection[str]],
     types: Mapping[str, str],
 ) -> PlainTable:
-    """The stated ``fields``, and each place that refers to one of ``types``."""
-    places = {tool: PlainPlaces(names) for tool, names in fields.items()}
-    if not types:
-        return PlainTable(places)
+    """The stated ``fields``, and each place that refers to one of ``types``.
+
+    Where the answer schema of a tool names its fields, an entry of ``fields`` is a full
+    path to a text without a type. In an answer without a schema it is a name.
+    """
+    places = {
+        tool: PlainPlaces({*map(field_name, names)}) for tool, names in fields.items()
+    }
+    if not types and not fields:
+        return PlainTable()
     met: set[str] = set()
     plain: set[str] = set()
+    faults: list[str] = []
     listed: dict[int, dict[str, Any]] = {}
     for tool in tools:
-        if is_upstream_tool(tool):
-            continue  # An upstream states no field of its answer as readable.
+        name, by_hand = str(tool.name), fields.get(str(tool.name), ())
+        # An upstream states no field of its answer as readable.
+        stated = () if is_upstream_tool(tool) else types
+        if not stated and not by_hand:
+            continue
         schema = await _with_types(tool, listed)
         if schema is None:
+            if by_hand and getattr(tool, "output_schema", None):
+                places[name] = PlainPlaces()
+                faults.append(
+                    f"{PLAIN_FIELD_MASKED} {name}: the tool behind has another answer, so "
+                    "nobody knows the types; its fields stay masked"
+                )
             continue
-        name = str(tool.name)
-        found = PlainPlaces.in_answer(schema, types, fields.get(name, ()))
-        met |= found.types()
-        if found.shows_any:
-            places[name] = found
-            plain |= found.plain_types()
-    return PlainTable(places, tuple(_faults(types, met, plain)))
+        found = PlainPlaces.in_answer(schema, stated, by_hand)
+        met |= found.types() if stated else set()
+        plain |= found.plain_types()
+        if found.names_fields:
+            places[name] = found if found.shows_any else PlainPlaces()
+            faults += _path_faults(name, by_hand, found)
+        else:
+            faults += (
+                f"{PLAIN_FIELD_UNKNOWN} {name}: {path}: the answer names no field, so "
+                "write the name alone"
+                for path in sorted(by_hand)
+                if "." in path or "[]" in path
+            )
+    return PlainTable(places, (*_faults(types, met, plain), *faults))
+
+
+def _path_faults(
+    tool: str, by_hand: Iterable[str], found: PlainPlaces
+) -> Iterable[str]:
+    for path in sorted(by_hand):
+        place = found.at(path)
+        if place.is_by_hand:
+            continue
+        if not place.is_known:
+            why = f"{PLAIN_FIELD_UNKNOWN} {tool}: {path}: the answer has no such path"
+        elif place.types():
+            why = (
+                f"{PLAIN_FIELD_TYPED} {tool}: {path}: its type decides, not this entry"
+            )
+        else:
+            why = f"{PLAIN_FIELD_MASKED} {tool}: {path}: it can hold more than an identifier"
+        yield f"{why}; it stays as it was, so correct it, or take it out"
 
 
 def _faults(types: Iterable[str], met: set[str], plain: set[str]) -> Iterable[str]:
@@ -114,17 +165,13 @@ async def _with_types(
     if not isinstance(served, dict):
         return None
     each = tool
-    while each is not None:
+    schema: Any = served
+    while "$defs" not in schema and (each := await _behind(each, listed)) is not None:
         schema = getattr(each, "output_schema", None)
         if not isinstance(schema, dict):
             return None
-        if "$defs" in schema:
-            same = schema is served or dereference_refs(schema) == dereference_refs(
-                served
-            )
-            return schema if same else None
-        each = await _behind(each, listed)
-    return None
+    same = schema is served or dereference_refs(schema) == dereference_refs(served)
+    return schema if same else None
 
 
 async def _behind(tool: Any, listed: dict[int, dict[str, Any]]) -> Any:

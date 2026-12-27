@@ -262,7 +262,14 @@ refers to a stated type; an unknown field, a text without a type and every other
 masked. A type whose name or description speaks of a credential, a session or a key does not
 count. The check prints each place, and it fails for a type that no answer refers to, such
 as one that the service has renamed. Use `PLAIN_FIELDS` only for an identifier that the
-description leaves without a type.
+description leaves without a type, with the full path to it:
+
+```python
+PLAIN_FIELDS = {"get_job": {"jobs[].result.file_token": "the file that the job made"}}
+```
+
+Whenever the answer schema of a tool names its fields, an entry is such a path. The check
+names a path that the answer does not have or that has a type, and counts the entries.
 
 The release of a connector stops when a tool that runs without a question shows a secret.
 Let the tool ask, or return named fields.

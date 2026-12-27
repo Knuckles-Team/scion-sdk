@@ -44,6 +44,18 @@ _MOST_FORMS = 256
 _ENTRY: Final = "[]"
 
 type _Key = tuple[tuple[tuple[int, ...], tuple[str, ...], bool], ...]
+type _Path = tuple[str, ...]
+_NO_PATHS: Final[frozenset[_Path]] = frozenset()
+
+
+def _steps_of(path: str) -> _Path:
+    """``files[].token`` as its steps, with one for each entry of a list."""
+    return tuple(
+        step
+        for name in path.split(".")
+        for step in (name.replace(_ENTRY, ""), *[_ENTRY] * name.count(_ENTRY))
+        if step
+    )
 
 
 def _says_it_opens(schema: Mapping[str, Any]) -> bool:
@@ -117,13 +129,10 @@ _UNKNOWN = _Form(known=False)
 class _Schema:
     """An answer schema and the types that the connector states."""
 
-    def __init__(
-        self, root: Mapping[str, Any], stated: Collection[str], names: Collection[str]
-    ) -> None:
+    def __init__(self, root: Mapping[str, Any], stated: Collection[str]) -> None:
         self.root = root
         self.stated = frozenset(stated)
-        self.names = names
-        self.places: dict[_Key, PlainPlaces] = {}
+        self.places: dict[tuple[_Key, frozenset[_Path]], PlainPlaces] = {}
         self._opening: dict[str, bool] = {}
 
     def forms(
@@ -165,11 +174,17 @@ class _Schema:
         own = _Form(types=(name,) if name else ())
         return tuple(own.also(f) for f in self.forms(target, met | {reference}))
 
-    def place(self, forms: tuple[_Form, ...]) -> PlainPlaces:
-        """The place with ``forms``; the same one when a schema comes back to it."""
-        key = tuple((tuple(map(id, f.parts)), f.types, f.known) for f in forms)
+    def place(
+        self, forms: tuple[_Form, ...], paths: frozenset[_Path] = _NO_PATHS
+    ) -> PlainPlaces:
+        """The place with ``forms``; the same one when a schema comes back to it.
+
+        ``paths`` are the places stated by hand, from here on.
+        """
+        same = tuple((tuple(map(id, f.parts)), f.types, f.known) for f in forms)
+        key = same, paths
         if key not in self.places:
-            self.places[key] = PlainPlaces(self.names, schema=self, forms=forms)
+            self.places[key] = PlainPlaces(schema=self, forms=forms, paths=paths)
         return self.places[key]
 
     def is_identifier(self, form: _Form) -> bool:
@@ -184,6 +199,17 @@ class _Schema:
         )
 
 
+def _is_bare_text(form: _Form) -> bool:
+    """Whether ``form`` is a text without a type of its own, and nothing speaks against."""
+    return (
+        form.known
+        and "string" in form.said
+        and form.said <= {"null", "string"}
+        and not form.types
+        and not any(map(_says_it_opens, form.parts))
+    )
+
+
 def _both(some: tuple[_Form, ...], others: tuple[_Form, ...]) -> tuple[_Form, ...]:
     if len(some) * len(others) > _MOST_FORMS:
         return (_UNKNOWN,)
@@ -193,8 +219,8 @@ def _both(some: tuple[_Form, ...], others: tuple[_Form, ...]) -> tuple[_Form, ..
 class PlainPlaces:
     """What is stated as plain at one place of an answer and below it.
 
-    ``names`` are fields that a person stated by hand for the whole answer. The rest
-    comes from the answer schema: :meth:`field` and :meth:`entry` go one step down it.
+    ``names`` are fields that a person stated by hand for an answer without a schema. The
+    rest comes from the answer schema: :meth:`field` and :meth:`entry` go one step down it.
     """
 
     def __init__(
@@ -203,10 +229,12 @@ class PlainPlaces:
         *,
         schema: _Schema | None = None,
         forms: tuple[_Form, ...] = (),
+        paths: frozenset[_Path] = _NO_PATHS,
     ) -> None:
         self.names = frozenset(names)
         self._schema = schema
         self._forms = forms
+        self._paths_below = paths
         self._below: dict[str, PlainPlaces] = {}
 
     @classmethod
@@ -219,21 +247,50 @@ class PlainPlaces:
         cls,
         schema: Mapping[str, Any],
         types: Collection[str],
-        names: Collection[str] = (),
+        by_hand: Collection[str] = (),
     ) -> PlainPlaces:
-        """The places of an answer schema that refer to one of ``types``."""
-        read = _Schema(schema, types, names)
-        return read.place(read.forms(schema))
+        """The places of an answer schema that refer to one of ``types``.
+
+        ``by_hand`` holds full paths, as ``files[].token``. One counts only where the
+        schema has a text without a type: where a type stands, the type alone decides.
+        """
+        read = _Schema(schema, types)
+        return read.place(read.forms(schema), frozenset(map(_steps_of, by_hand)))
 
     @cached_property
     def is_plain(self) -> bool:
         """Whether every form of the value here is an identifier, or nothing."""
-        held = [form for form in self._forms if form.said != {"null"}]
-        return (
+        return self.is_by_hand or (
             self._schema is not None
-            and bool(held)
-            and all(map(self._schema.is_identifier, held))
+            and bool(self._held)
+            and all(map(self._schema.is_identifier, self._held))
         )
+
+    @cached_property
+    def is_by_hand(self) -> bool:
+        """Whether a person stated this place, and it is a text without a type."""
+        return () in self._paths_below and self.is_bare_text
+
+    @property
+    def is_bare_text(self) -> bool:
+        """Whether every form of the value here is a text without a type of its own."""
+        return bool(self._held) and all(map(_is_bare_text, self._held))
+
+    @property
+    def is_known(self) -> bool:
+        """Whether the schema says anything about this place."""
+        return any(form.known for form in self._forms)
+
+    @property
+    def _held(self) -> list[_Form]:
+        return [form for form in self._forms if form.said != {"null"}]
+
+    def at(self, path: str) -> PlainPlaces:
+        """The place at ``path`` below this one."""
+        place = self
+        for step in _steps_of(path):
+            place = place.entry() if step == _ENTRY else place.field(step)
+        return place
 
     def field(self, key: str) -> PlainPlaces:
         """The place of the field ``key`` of a record that stands here."""
@@ -252,7 +309,8 @@ class PlainPlaces:
         found: tuple[_Form, ...] = ()
         for form in self._forms:
             found += self._forms_below(form, key, holder)
-        place = self._schema.place(found)
+        paths = frozenset(path[1:] for path in self._paths_below if path[:1] == (key,))
+        place = self._schema.place(found, paths)
         if holder == "array" or any(form.children(key) for form in self._forms):
             # The keys of a map have no end, so only a known field is kept.
             self._below[index] = place
@@ -347,7 +405,7 @@ class PlainPlaces:
             step = key if key == _ENTRY else f".{key}" if before else key
             path = before + step
             if place.is_plain:
-                yield path, " or ".join(sorted(place._stated))
+                yield path, " or ".join(sorted(place._stated)) or "stated by hand"
             yield from place._paths(path, (*above, self))
 
     @property
@@ -362,3 +420,12 @@ class PlainPlaces:
     def plain_types(self) -> set[str]:
         """The stated types of the plain places."""
         return {t for place in self._all() if place.is_plain for t in place._stated}
+
+    @property
+    def names_fields(self) -> bool:
+        """Whether the schema names any field, except the one that wraps an answer."""
+        wrapped = any(
+            p.get("x-fastmcp-wrap-result") for f in self._forms for p in f.parts
+        )
+        start = self.field("result") if wrapped else self
+        return any(key != _ENTRY for each in start._all() for key, _ in each._steps())

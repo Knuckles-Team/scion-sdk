@@ -249,7 +249,9 @@ def _tell_secrets(
         secret_answers.published_answers(repo / package),
     )
     plain, types = stated_identifiers(package), declared_plain_types(package)
-    for tool, fields in sorted(declared_plain_fields(package).items()):
+    by_hand = declared_plain_fields(package)
+    print(f"plain fields stated by hand: {sum(map(len, by_hand.values()))}")
+    for tool, fields in sorted(by_hand.items()):
         for field, reason in sorted(fields.items()):
             print(f"plain field: {tool}: {field}: {reason}")
     for name, reason in sorted(types.items()):

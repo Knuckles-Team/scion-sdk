@@ -93,6 +93,7 @@ def test_the_check_and_the_command_accept_and_print_it(
     check_secret_answers(resolve_connector("democonn"))
     assert _tell_secrets(repo, "democonn", []) == []
     said = capsys.readouterr().out
+    assert "plain fields stated by hand: 0" in said
     assert f"plain type: UserToken: {_REASON}" in said
     assert "  get_owner: token: UserToken" in said
 

@@ -99,6 +99,8 @@ async def test_the_check_reads_the_same_table(monkeypatch: pytest.MonkeyPatch) -
         ({"session_token": REASON}, "can open something"),
         ({"token": REASON}, "can open something"),
         ({"private_token": REASON}, "can open something"),
+        ({"files[].token": REASON}, "can open something"),
+        ({"credentials.file_token": REASON}, "can open something"),
         ({"job_token": REASON}, "can open something"),
         ({"CI_JOB_TOKEN": REASON}, "can open something"),
         ({"admin_token": REASON}, "can open something"),
