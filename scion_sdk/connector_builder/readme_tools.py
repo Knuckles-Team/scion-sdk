@@ -11,13 +11,17 @@ import ast
 import asyncio
 import re
 from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .readme_render import ToolRecord
+
+if TYPE_CHECKING:
+    from scion_sdk.mcp.plain_types import PlainTable
 
 __all__ = [
     "live_tools",
     "served_tools",
+    "stated_identifiers",
     "static_api_tools",
     "static_operation_tool",
 ]
@@ -107,6 +111,15 @@ def served_tools(package: str) -> list[Any]:
             return list(await client.list_tools())
 
     return asyncio.run(listing())
+
+
+def stated_identifiers(package: str) -> PlainTable:
+    """The harmless identifiers by which the connector's own server masks its answers."""
+    from scion_sdk.connector import build_server
+    from scion_sdk.mcp.secret_redaction import plain_table_of
+
+    _, server = build_server(package, command_args=[])
+    return plain_table_of(server)
 
 
 def live_tools(package: str) -> list[ToolRecord]:

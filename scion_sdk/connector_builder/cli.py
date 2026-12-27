@@ -238,21 +238,32 @@ def _tell_secrets(
 ) -> list[str]:
     """Each secret that a tool shows without asking, and how many answers are unknown."""
     from scion_sdk.mcp.plain_fields import declared_plain_fields
+    from scion_sdk.mcp.plain_types import declared_plain_types
     from scion_sdk.testing import secret_answers
+
+    from .readme_tools import stated_identifiers
 
     known = (
         served_tools(package),
         {each.tool: each.requests for each in judged},
         secret_answers.published_answers(repo / package),
     )
-    plain = declared_plain_fields(package)
-    for tool, fields in sorted(plain.items()):
+    plain, types = stated_identifiers(package), declared_plain_types(package)
+    for tool, fields in sorted(declared_plain_fields(package).items()):
         for field, reason in sorted(fields.items()):
             print(f"plain field: {tool}: {field}: {reason}")
-    shown = secret_answers.secret_answers(*known, plain)
+    for name, reason in sorted(types.items()):
+        print(f"plain type: {name}: {reason}")
+    for tool, places in sorted(plain.places.items()):
+        for path, name in places.paths():
+            print(f"  {tool}: {path}: {name}")
+    shown = [*plain.faults, *secret_answers.secret_answers(*known, plain.places)]
     print(f"secret answers: {'passed' if not shown else 'FAILED'}")
     for each in shown:
-        print(f"  {each}: let the tool ask, or return named fields")
+        advice = (
+            "" if each in plain.faults else ": let the tool ask, or return named fields"
+        )
+        print(f"  {each}{advice}")
     unknown = secret_answers.unknown_answers(*known)
     print(f"answers with unknown fields: {len(unknown)}")
     for tool, record in secret_answers.open_answers(*known).items():

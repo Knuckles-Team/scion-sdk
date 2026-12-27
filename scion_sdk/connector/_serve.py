@@ -108,12 +108,14 @@ def build_server(
     for middleware in middlewares:
         mcp.add_middleware(middleware)
     from scion_sdk.mcp.plain_fields import declared_plain_fields
+    from scion_sdk.mcp.plain_types import declared_plain_types
     from scion_sdk.mcp.secret_redaction import install as install_secret_redaction
 
     install_secret_redaction(
         mcp,
         max_answer_bytes=connector.max_answer_bytes,
         plain_fields=declared_plain_fields(resolved.package),
+        plain_types=declared_plain_types(resolved.package),
     )
     from scion_sdk.mcp.content import finish_seed
     from scion_sdk.mcp.declared_effects import check_money_tools

@@ -16,12 +16,13 @@ secret behind ``PERSISTENCE_IDENTITY_HMAC_KEY_REF`` when set.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
 from scion_sdk.httpsupport.redaction import redact_text
+from scion_sdk.plain_places import PlainPlaces
 from scion_sdk.privacy._urls import _public_hostname, _split_http_url
 from scion_sdk.privacy_reference import persistence_reference
 from scion_sdk.privacy_rules import (
@@ -205,7 +206,9 @@ def sanitize_for_persistence(
     return PersistencePrivacyGuard(deny_terms=deny_terms).sanitize(value)
 
 
-def sanitize_tool_response(value: Any, *, plain: Collection[str] = ()) -> Any:
+def sanitize_tool_response(
+    value: Any, *, plain: Collection[str] | PlainPlaces = ()
+) -> Any:
     """Redact only secrets from a tool response or tool error; keep the cause visible.
 
     A tool result goes back to the caller that asked for it, not into a store,
@@ -216,16 +219,19 @@ def sanitize_tool_response(value: Any, *, plain: Collection[str] = ()) -> Any:
     ``api_key``, ...), scheme credentials (``Bearer ...``), credentials embedded
     in URLs, well-known token shapes, ``key=value`` secret assignments, the pair of a
     header and the value of a command-line option with a secret name.
-    ``plain`` holds the fields that the connector states as harmless identifiers; a
-    value in the form of a known secret is removed there too.
+    ``plain`` holds the fields, or the places in the answer, that the connector states as
+    harmless identifiers; a value in the form of a known secret is removed there too.
     """
+    return _sanitized(value, PlainPlaces.of(plain))
+
+
+def _sanitized(value: Any, plain: PlainPlaces) -> Any:
     if isinstance(value, str):
         text = _USER_IN_TEXT.sub(r"\1[REDACTED_SECRET]", redact_text(value))
         return _OPTION_IN_TEXT.sub(_masked_option, text)
     if isinstance(value, dict):
-        clean = partial(sanitize_tool_response, plain=plain)
         return {
-            key: _shown_field(field_name(str(key)), item, value, clean, plain)
+            key: _shown_field(field_name(str(key)), item, value, plain.field(str(key)))
             for key, item in value.items()
         }
     if isinstance(value, list | tuple):
@@ -236,27 +242,32 @@ def sanitize_tool_response(value: Any, *, plain: Collection[str] = ()) -> Any:
         return [
             "[REDACTED_SECRET]"
             if after and isinstance(item, str) and not item.startswith("-")
-            else sanitize_tool_response(item, plain=plain)
+            else _sanitized(item, plain.entry())
             for after, item in zip(named, value, strict=False)
         ]
     return value
 
 
 def _shown_field(
-    field: str,
-    item: Any,
-    record: dict[Any, Any],
-    clean: Callable[[Any], Any],
-    plain: Collection[str],
+    field: str, item: Any, record: dict[Any, Any], plain: PlainPlaces
 ) -> Any:
     """One field of a record without the secrets that its name tells of."""
-    if field in plain:
-        return clean(item)
+    if field in plain.names or (plain.is_plain and isinstance(item, str | int)):
+        return _sanitized(item, plain)
+    if isinstance(item, list | tuple) and plain.entry().is_plain:
+        return [
+            each
+            if each is None
+            else _sanitized(each, plain)
+            if isinstance(each, str)
+            else HIDDEN_SECRET
+            for each in item
+        ]
     if holds_secret(field, item, record):
         return HIDDEN_SECRET
     if is_secret_list(field) and isinstance(item, dict | list | tuple):
-        return masked_secrets(field, item, clean, plain)
-    return clean(item)
+        return masked_secrets(field, item, partial(_sanitized, plain=plain), plain)
+    return _sanitized(item, plain)
 
 
 def _is_header_pair(value: list[Any] | tuple[Any, ...]) -> bool:

@@ -250,6 +250,20 @@ Only the token of a record can be stated, such as a file, an item or an order. A
 the token of a user or a job, a password, a key, credentials and a webhook cannot, and a value in the
 form of a known secret is masked all the same. `scion-connector check` prints each entry.
 
+When the tools are generated from a published API description, state no fields. The
+description gives an identifier and a credential different types, so state the types:
+
+```python
+PLAIN_TYPES = {"FileToken": "the primary key of a file; it opens nothing"}
+```
+
+The server finds the fields. A field is readable only where the answer schema of the tool
+refers to a stated type; an unknown field, a text without a type and every other type stay
+masked. A type whose name or description speaks of a credential, a session or a key does not
+count. The check prints each place, and it fails for a type that no answer refers to, such
+as one that the service has renamed. Use `PLAIN_FIELDS` only for an identifier that the
+description leaves without a type.
+
 The release of a connector stops when a tool that runs without a question shows a secret.
 Let the tool ask, or return named fields.
 

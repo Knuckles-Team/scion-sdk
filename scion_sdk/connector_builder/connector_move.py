@@ -509,9 +509,10 @@ def _state_effects(
     repo: Path, package: str, sign_in: list[tuple[str, str]], move: Move
 ) -> None:
     from scion_sdk.mcp.declared_effects import declared_effects
-    from scion_sdk.mcp.plain_fields import declared_plain_fields
     from scion_sdk.surface_contracts import names_an_effect
     from scion_sdk.testing.secret_answers import published_answers, secret_answers
+
+    from .readme_tools import stated_identifiers
 
     with _attempt(move, "effects"):
         found, _ = _judged(package, sign_in)
@@ -560,13 +561,15 @@ def _state_effects(
                 asks[name] = f"a read by its mark, an action by its words: {said}"
             else:
                 move.declared[name] = "hand-written tool"
+        plain = stated_identifiers(package)
         for line in secret_answers(
             [tool for name, tool in tools.items() if name not in asks],
             {each.tool: each.requests for each in found},
             published_answers(repo / package),
-            declared_plain_fields(package),
+            plain.places,
         ):
             move.decide.append(f"{line}: let the tool ask, or return named fields")
+        move.decide += plain.faults
         for name, sends in reads_stated_as_changes(
             guard_removal.tools_of(package).values(), package, sign_in=sign_in
         ).items():

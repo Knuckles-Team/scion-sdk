@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 import re
 import socket
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
 
 from scion_sdk.config import setting
 from scion_sdk.credentials.resolution import resolve_secret_reference
+from scion_sdk.plain_places import PlainPlaces
 from scion_sdk.secret_names import (
     is_certain_secret,
     is_secret_field,
@@ -155,14 +156,15 @@ def masked_secrets(
     field: str,
     item: Any,
     clean: Callable[[Any], Any],
-    plain: Collection[str] = (),
+    plain: PlainPlaces | None = None,
 ) -> Any:
     """What a container under the plural ``field`` of a secret shows (R025.7.2).
 
     A map from a name to a secret is hidden as a whole, because its keys can be the
     secrets. In a list each text is hidden, unless its field only labels the entry: a
     name, an id, a date. A list that shows nothing else is hidden as a whole. ``clean``
-    masks a label, which can hold a known secret too. ``tokens`` also counts words, so a
+    masks a label, which can hold a known secret too, and ``plain`` tells which fields of
+    the container are stated as identifiers. ``tokens`` also counts words, so a
     map of numbers under it stays.
     """
     if not item:
@@ -173,28 +175,35 @@ def masked_secrets(
             for key, value in item.items()
         )
         return item if counts else HIDDEN_SECRET
-    entries = [_unlabelled(entry, clean, plain) for entry in item]
+    below = (plain or PlainPlaces()).entry()
+    entries = [
+        clean(entry)
+        if below.is_plain and isinstance(entry, str)
+        else _unlabelled(entry, clean, below)
+        for entry in item
+    ]
     return entries if any(map(_shows, entries)) else HIDDEN_SECRET
 
 
-def _unlabelled(entry: Any, clean: Callable[[Any], Any], plain: Collection[str]) -> Any:
+def _unlabelled(entry: Any, clean: Callable[[Any], Any], plain: PlainPlaces) -> Any:
     """An entry in a list of secrets with its labels only."""
     if isinstance(entry, Mapping):
         return {
-            key: _entry_value(field_name(key), value, clean, plain)
+            key: _entry_value(field_name(key), value, clean, plain.field(str(key)))
             for key, value in entry.items()
         }
     if isinstance(entry, list | tuple):
-        return [_unlabelled(each, clean, plain) for each in entry]
+        return [_unlabelled(each, clean, plain.entry()) for each in entry]
     return entry if entry is None or isinstance(entry, bool) else HIDDEN_SECRET
 
 
 def _entry_value(
-    field: str, value: Any, clean: Callable[[Any], Any], plain: Collection[str]
+    field: str, value: Any, clean: Callable[[Any], Any], plain: PlainPlaces
 ) -> Any:
     if value is None or isinstance(value, bool) or value == "":
         return value
-    label = field in plain or (
+    named = field in plain.names
+    label = named or (
         not is_secret_field(field)
         # The id of a session is what opens it.
         and field != "session_id"
@@ -207,13 +216,14 @@ def _entry_value(
             else _unlabelled(value, clean, plain)
         )
     if isinstance(value, list | tuple):
+        below = plain.entry()
         return [
             clean(each)
-            if label and isinstance(each, str)
-            else _unlabelled(each, clean, plain)
+            if (label or below.is_plain) and isinstance(each, str)
+            else _unlabelled(each, clean, below)
             for each in value
         ]
-    if label:
+    if label or plain.is_plain:
         return clean(value)
     if isinstance(value, int | float) and not (
         field in _CODES or is_secret_field(field)

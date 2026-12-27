@@ -256,7 +256,7 @@ def check_log_tools(resolved: ResolvedConnector) -> None:
 
 def check_secret_answers(resolved: ResolvedConnector) -> None:
     """No tool that runs without a question shows the field of a secret."""
-    from scion_sdk.mcp.plain_fields import declared_plain_fields
+    from scion_sdk.mcp.secret_redaction import plain_table_of
     from scion_sdk.testing.secret_answers import (
         published_answers,
         secret_answers,
@@ -265,12 +265,14 @@ def check_secret_answers(resolved: ResolvedConnector) -> None:
 
     mcp = _server(resolved, "--transport", "stdio")
     tools = asyncio.run(mcp.list_tools(run_middleware=False))
+    plain = plain_table_of(mcp)
     found = secret_answers(
         tools,
         stated_requests(tools),
         published_answers(resolved.dirs.root),
-        declared_plain_fields(resolved.package),
+        plain.places,
     )
+    _require(not plain.faults, "a stated type is wrong: " + ", ".join(plain.faults))
     _require(
         not found,
         "let the tool ask, or return named fields: " + ", ".join(found),

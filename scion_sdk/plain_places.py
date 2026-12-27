@@ -1,0 +1,364 @@
+"""The places in an answer whose value the contract of the system calls an identifier.
+
+A published API description gives an identifier and a credential different types, also
+when both stand in fields of the same name. So a connector states types, and this module
+finds each place in an answer schema that refers to one (SCION-CONNECTOR-CONTROL-R025.7.10).
+In doubt a place is not plain: an unknown field, a bare text, a type that speaks of a
+credential, and a place where one of the possible forms is something else.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Collection, Iterator, Mapping
+from dataclasses import dataclass
+from functools import cached_property
+from itertools import product
+from typing import Any, Final
+
+__all__ = [
+    "PlainPlaces",
+    "opens_something",
+]
+
+#: What the name or the text of a type says when its value opens something.
+_OPENING_WORD = re.compile(
+    r"(?<![a-z])(?:o?auth(?![a-z])|authenticat|authori[sz]|bearer|cookie|credential|csrf"
+    r"|jwt|log[ _-]?in(?![a-z])|otp(?![a-z])|passcode|passphrase|passw|secret|sign(?:ed|ing)"
+    r"|totp|webhook|api[ _-]?keys?(?![a-z])|private[ _-]key)",
+    re.IGNORECASE,
+)
+#: The same in a name only: ``session`` in a text can be about anything.
+_OPENING_NAMES = frozenset(
+    {"access", "invitation", "invite", "key", "private", "recovery", "refresh"}
+    | {"reset", "session", "verification"}
+)
+_SPLIT = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[^A-Za-z0-9]+")
+#: Where a schema keeps its named types.
+_HOLDERS = frozenset({"$defs", "definitions", "schemas"})
+_TEXTS = ("title", "description", "format")
+_SCALARS = frozenset({"integer", "null", "string"})
+_NO_TEXTS = frozenset({"boolean", "integer", "null", "number", "object"})
+#: A schema with more possible forms at one place than this is not read there.
+_MOST_FORMS = 256
+_ENTRY: Final = "[]"
+
+type _Key = tuple[tuple[tuple[int, ...], tuple[str, ...], bool], ...]
+
+
+def _says_it_opens(schema: Mapping[str, Any]) -> bool:
+    return any(_OPENING_WORD.search(str(schema.get(name) or "")) for name in _TEXTS)
+
+
+def opens_something(name: str, schema: Mapping[str, Any]) -> bool:
+    """Whether a named type can be a credential, by its name or by its own text.
+
+    A type without a text tells nothing, and neither does the bare name ``Token``.
+    """
+    words = [word.casefold() for word in _SPLIT.split(name) if word]
+    return (
+        not str(schema.get("description") or "").strip()
+        or not set(words) - {"token"}
+        or bool(_OPENING_NAMES & set(words))
+        or bool(_OPENING_WORD.search("_".join(words)))
+        or _says_it_opens(schema)
+    )
+
+
+@dataclass(frozen=True)
+class _Form:
+    """One form that the value at a place can have."""
+
+    parts: tuple[Mapping[str, Any], ...] = ()
+    types: tuple[str, ...] = ()
+    known: bool = True
+
+    def also(self, other: _Form) -> _Form:
+        """The form that fulfils both."""
+        return _Form(
+            self.parts + other.parts,
+            self.types + other.types,
+            self.known and other.known,
+        )
+
+    @property
+    def said(self) -> frozenset[str]:
+        """The JSON types that the form names; empty when it names none."""
+        found: set[str] = set()
+        for part in self.parts:
+            type_ = part.get("type")
+            found |= {type_} if isinstance(type_, str) else {*(type_ or ())}
+        return frozenset(found)
+
+    def can_be(self, type_: str) -> bool:
+        return not self.said or type_ in self.said
+
+    def children(self, key: str) -> list[Any]:
+        """The schemas of the field ``key``."""
+        return [
+            fields[key]
+            for part in self.parts
+            if isinstance(fields := part.get("properties"), Mapping) and key in fields
+        ]
+
+    @property
+    def is_open(self) -> bool:
+        """Whether the form says that it can hold fields that it does not name."""
+        return not any("properties" in part for part in self.parts) or any(
+            part.get("additionalProperties", False) is not False
+            or "patternProperties" in part
+            for part in self.parts
+        )
+
+
+_UNKNOWN = _Form(known=False)
+
+
+class _Schema:
+    """An answer schema and the types that the connector states."""
+
+    def __init__(
+        self, root: Mapping[str, Any], stated: Collection[str], names: Collection[str]
+    ) -> None:
+        self.root = root
+        self.stated = frozenset(stated)
+        self.names = names
+        self.places: dict[_Key, PlainPlaces] = {}
+        self._opening: dict[str, bool] = {}
+
+    def forms(
+        self, schema: Any, met: frozenset[str] = frozenset()
+    ) -> tuple[_Form, ...]:
+        """Each form that ``schema`` allows, with the names it goes through."""
+        if not isinstance(schema, Mapping):
+            return (_UNKNOWN,)
+        found: tuple[_Form, ...] = (_Form((schema,)),)
+        if isinstance(reference := schema.get("$ref"), str):
+            found = _both(found, self._referred(reference, met))
+        for name in ("anyOf", "oneOf"):
+            if options := schema.get(name):
+                found = _both(
+                    found, tuple(f for each in options for f in self.forms(each, met))
+                )
+        for each in schema.get("allOf") or ():
+            found = _both(found, self.forms(each, met))
+        return found
+
+    def _referred(self, reference: str, met: frozenset[str]) -> tuple[_Form, ...]:
+        steps = [
+            step.replace("~1", "/").replace("~0", "~")
+            for step in reference.removeprefix("#/").split("/")
+        ]
+        target: Any = self.root
+        for step in steps:
+            target = target.get(step) if isinstance(target, Mapping) else None
+        if (
+            not reference.startswith("#/")
+            or reference in met
+            or not isinstance(target, Mapping)
+        ):
+            return (_UNKNOWN,)
+        named = len(steps) > 1 and steps[-2] in _HOLDERS
+        name = steps[-1] if named else ""
+        if name:
+            self._opening[name] = opens_something(name, target)
+        own = _Form(types=(name,) if name else ())
+        return tuple(own.also(f) for f in self.forms(target, met | {reference}))
+
+    def place(self, forms: tuple[_Form, ...]) -> PlainPlaces:
+        """The place with ``forms``; the same one when a schema comes back to it."""
+        key = tuple((tuple(map(id, f.parts)), f.types, f.known) for f in forms)
+        if key not in self.places:
+            self.places[key] = PlainPlaces(self.names, schema=self, forms=forms)
+        return self.places[key]
+
+    def is_identifier(self, form: _Form) -> bool:
+        """Whether ``form`` is a single value of a stated type, and nothing speaks against."""
+        return (
+            form.known
+            and bool(form.said)
+            and form.said <= _SCALARS
+            and any(name in self.stated for name in form.types)
+            and not any(self._opening[name] for name in form.types)
+            and not any(map(_says_it_opens, form.parts))
+        )
+
+
+def _both(some: tuple[_Form, ...], others: tuple[_Form, ...]) -> tuple[_Form, ...]:
+    if len(some) * len(others) > _MOST_FORMS:
+        return (_UNKNOWN,)
+    return tuple(one.also(other) for one, other in product(some, others))
+
+
+class PlainPlaces:
+    """What is stated as plain at one place of an answer and below it.
+
+    ``names`` are fields that a person stated by hand for the whole answer. The rest
+    comes from the answer schema: :meth:`field` and :meth:`entry` go one step down it.
+    """
+
+    def __init__(
+        self,
+        names: Collection[str] = (),
+        *,
+        schema: _Schema | None = None,
+        forms: tuple[_Form, ...] = (),
+    ) -> None:
+        self.names = frozenset(names)
+        self._schema = schema
+        self._forms = forms
+        self._below: dict[str, PlainPlaces] = {}
+
+    @classmethod
+    def of(cls, stated: Collection[str] | PlainPlaces) -> PlainPlaces:
+        """``stated`` as places; a collection holds names of fields."""
+        return stated if isinstance(stated, PlainPlaces) else cls(stated)
+
+    @classmethod
+    def in_answer(
+        cls,
+        schema: Mapping[str, Any],
+        types: Collection[str],
+        names: Collection[str] = (),
+    ) -> PlainPlaces:
+        """The places of an answer schema that refer to one of ``types``."""
+        read = _Schema(schema, types, names)
+        return read.place(read.forms(schema))
+
+    @cached_property
+    def is_plain(self) -> bool:
+        """Whether every form of the value here is an identifier, or nothing."""
+        held = [form for form in self._forms if form.said != {"null"}]
+        return (
+            self._schema is not None
+            and bool(held)
+            and all(map(self._schema.is_identifier, held))
+        )
+
+    def field(self, key: str) -> PlainPlaces:
+        """The place of the field ``key`` of a record that stands here."""
+        return self._step(key, "object")
+
+    def entry(self) -> PlainPlaces:
+        """The place of each entry of a list that stands here."""
+        return self._step(_ENTRY, "array")
+
+    def _step(self, key: str, holder: str) -> PlainPlaces:
+        if self._schema is None:
+            return self
+        index = f"{holder}:{key}"
+        if index in self._below:
+            return self._below[index]
+        found: tuple[_Form, ...] = ()
+        for form in self._forms:
+            found += self._forms_below(form, key, holder)
+        place = self._schema.place(found)
+        if holder == "array" or any(form.children(key) for form in self._forms):
+            # The keys of a map have no end, so only a known field is kept.
+            self._below[index] = place
+        return place
+
+    def _forms_below(self, form: _Form, key: str, holder: str) -> tuple[_Form, ...]:
+        assert self._schema is not None
+        if not form.known:
+            return (_UNKNOWN,)
+        if not form.can_be(holder):
+            return ()
+        if holder == "array":
+            if any("prefixItems" in part for part in form.parts):
+                return (_UNKNOWN,)
+            schemas = [part["items"] for part in form.parts if "items" in part]
+        else:
+            schemas = form.children(key)
+            if not schemas and not form.is_open:
+                return ()
+        if not schemas:
+            return (_UNKNOWN,)
+        found: tuple[_Form, ...] = (_Form(),)
+        for schema in schemas:
+            found = _both(found, self._schema.forms(schema))
+        return found
+
+    def _steps(self) -> Iterator[tuple[str, PlainPlaces]]:
+        keys = {
+            str(key)
+            for form in self._forms
+            for part in form.parts
+            if isinstance(fields := part.get("properties"), Mapping)
+            for key in fields
+        }
+        for key in sorted(keys):
+            yield key, self.field(key)
+        if any("items" in part for form in self._forms for part in form.parts):
+            yield _ENTRY, self.entry()
+
+    def _all(self) -> list[PlainPlaces]:
+        """This place and every other below it, each once."""
+        found, waiting = {id(self): self}, [self]
+        while waiting:
+            for _, place in waiting.pop()._steps():
+                if id(place) not in found:
+                    found[id(place)] = place
+                    waiting.append(place)
+        return list(found.values())
+
+    @cached_property
+    def shows_any(self) -> bool:
+        """Whether anything here or below is plain by its type."""
+        return any(place.is_plain for place in self._all())
+
+    @cached_property
+    def shown_names(self) -> frozenset[str]:
+        """The fields that hold no secret at any place where they can hold a text."""
+        shown, others = set(), set()
+        for place in self._all():
+            for key, below in place._steps():
+                if key == _ENTRY:
+                    continue
+                if below.is_plain or below._lists_identifiers:
+                    shown.add(key)
+                elif below._can_hold_a_text:
+                    others.add(key)
+        return frozenset(shown - others)
+
+    @property
+    def _lists_identifiers(self) -> bool:
+        said = {name for form in self._forms for name in form.said}
+        return "array" in said and said <= {"array", "null"} and self.entry().is_plain
+
+    @property
+    def _can_hold_a_text(self) -> bool:
+        return any(
+            not form.known or not form.said or bool(form.said - _NO_TEXTS)
+            for form in self._forms
+            if not any(part.get("x-redacted") for part in form.parts)
+        )
+
+    def paths(self) -> Iterator[tuple[str, str]]:
+        """Each plain place, as ``files[].owner.token``, with its type."""
+        yield from self._paths("", ())
+
+    def _paths(
+        self, before: str, above: tuple[PlainPlaces, ...]
+    ) -> Iterator[tuple[str, str]]:
+        if any(self is each for each in above):
+            return
+        for key, place in self._steps() if self.shows_any else ():
+            step = key if key == _ENTRY else f".{key}" if before else key
+            path = before + step
+            if place.is_plain:
+                yield path, " or ".join(sorted(place._stated))
+            yield from place._paths(path, (*above, self))
+
+    @property
+    def _stated(self) -> set[str]:
+        stated = self._schema.stated if self._schema else frozenset()
+        return {t for form in self._forms for t in form.types if t in stated}
+
+    def types(self) -> set[str]:
+        """Every named type that the answer refers to."""
+        return {t for place in self._all() for form in place._forms for t in form.types}
+
+    def plain_types(self) -> set[str]:
+        """The stated types of the plain places."""
+        return {t for place in self._all() if place.is_plain for t in place._stated}

@@ -37,6 +37,7 @@ from scion_sdk.mcp.answer_bound import (
 )
 from scion_sdk.mcp.call_context import _refusal_of
 from scion_sdk.mcp.dispatch_lookup import dispatched_tool
+from scion_sdk.mcp.plain_types import PlainTable, plain_table
 from scion_sdk.mcp.secret_arguments import (
     SECRET_ARGUMENTS_META_KEY,
     mask_arguments,
@@ -44,6 +45,7 @@ from scion_sdk.mcp.secret_arguments import (
     masking,
     secret_values,
 )
+from scion_sdk.plain_places import PlainPlaces
 from scion_sdk.privacy import sanitize_tool_response
 from scion_sdk.privacy_rules import (
     RETURNS_SECRET_META_KEY,
@@ -59,6 +61,7 @@ __all__ = [
     "SecretBearing",
     "SecretBearingDeclarationError",
     "SecretRedactionMiddleware",
+    "plain_table_of",
     "secret_bearing_meta",
     "stamp_secret_bearing",
 ]
@@ -146,7 +149,11 @@ def stamp_secret_bearing(tools: Iterable[Any]) -> None:
             props[field]["x-secret-bearing"] = True
 
 
-def _keep(value: Any, fields: tuple[str, ...], plain: Collection[str] = ()) -> Any:
+#: No field of the answer is stated as an identifier.
+_NOTHING = PlainPlaces()
+
+
+def _keep(value: Any, fields: tuple[str, ...], plain: PlainPlaces = _NOTHING) -> Any:
     """Sanitize ``value`` but leave top-level ``fields`` of a mapping in place."""
     if (
         isinstance(value, dict)
@@ -154,7 +161,7 @@ def _keep(value: Any, fields: tuple[str, ...], plain: Collection[str] = ()) -> A
         and isinstance(value["result"], str)
     ):
         # A tool that answers with a text: its text block is read the same way.
-        return {"result": _text(value["result"], fields, plain)}
+        return {"result": _text(value["result"], fields, plain.field("result"))}
     if not fields or not isinstance(value, dict):
         return sanitize_tool_response(value, plain=plain)
     kept = {name: value[name] for name in fields if name in value}
@@ -173,9 +180,9 @@ class SecretRedactionMiddleware(Middleware):
     def __init__(
         self,
         max_answer_bytes: int = MAX_ANSWER_BYTES,
-        plain_fields: Mapping[str, Collection[str]] | None = None,
+        plain: PlainTable | None = None,
     ) -> None:
-        self._plain = plain_fields or {}
+        self.plain = plain or PlainTable()
         self._limit = max_answer_bytes
         # Read before the first call: a wrong setting stops the start and never
         # takes the answer from a write that has already run.
@@ -187,7 +194,7 @@ class SecretRedactionMiddleware(Middleware):
         call_next: Any,
     ) -> ToolResult:
         name = context.message.name
-        plain = self._plain.get(name, ())
+        plain = self.plain.of(name)
         arguments = context.message.arguments or {}
         server = context.fastmcp_context.fastmcp if context.fastmcp_context else None
         tool = (
@@ -240,7 +247,11 @@ class SecretRedactionMiddleware(Middleware):
         structured = mask_values(result.structured_content, secrets)
         content = [
             block.model_copy(
-                update={"text": mask_values(_text(block.text, fields, plain), secrets)}
+                update={
+                    "text": mask_values(
+                        _text(block.text, fields, plain, _is_wrapped(tool)), secrets
+                    )
+                }
             )
             if isinstance(block, mt.TextContent)
             else block
@@ -288,6 +299,12 @@ class SecretRedactionMiddleware(Middleware):
         )
 
 
+def _is_wrapped(tool: Any) -> bool:
+    """Whether the structured form holds the answer of ``tool`` under ``result``."""
+    schema = getattr(tool, "output_schema", None) or {}
+    return bool(schema.get("x-fastmcp-wrap-result"))
+
+
 def _said(error: Exception) -> str:
     """The words of an error; a client that was not built says why it was refused."""
     if "Failed to resolve dependency" in str(error):
@@ -305,7 +322,7 @@ def _parted(
     fields: tuple[str, ...],
     limit: int,
     wish: Wish,
-    plain: Collection[str] = (),
+    plain: PlainPlaces = _NOTHING,
 ) -> tuple[Any, list[Any], tuple[int, int] | None]:
     """The answer within ``limit`` characters; at the end its size when nothing fits."""
     texts = [block for block in content if isinstance(block, mt.TextContent)]
@@ -381,7 +398,7 @@ def _bounded(
     fields: tuple[str, ...],
     limit: int,
     tool: Any,
-    plain: Collection[str] = (),
+    plain: PlainPlaces = _NOTHING,
 ) -> str | None:
     """The error text of an answer over the limit; ``None`` within it."""
     text = sum(
@@ -411,13 +428,20 @@ def _mask_questions(result: Any, secrets: frozenset[str]) -> None:
             params.message = mask_values(message, secrets)
 
 
-def _text(text: str, fields: tuple[str, ...], plain: Collection[str] = ()) -> str:
+def _text(
+    text: str,
+    fields: tuple[str, ...],
+    plain: PlainPlaces = _NOTHING,
+    wrapped: bool = False,
+) -> str:
     """Sanitize one text block; a JSON document is redacted by field name."""
     try:
         document = json.loads(text)
     except ValueError:
         return str(sanitize_tool_response(text))
     if isinstance(document, dict | list):
+        if wrapped and not (isinstance(document, dict) and set(document) == {"result"}):
+            plain = plain.field("result")  # The text can hold the bare answer.
         return json.dumps(_keep(document, fields, plain), separators=(",", ":"))
     return str(sanitize_tool_response(text))
 
@@ -427,13 +451,27 @@ def install(
     *,
     max_answer_bytes: int = MAX_ANSWER_BYTES,
     plain_fields: Mapping[str, Collection[str]] | None = None,
+    plain_types: Mapping[str, str] | None = None,
 ) -> None:
     """Install the middleware and validate declarations at server build."""
+
+    async def read() -> tuple[list[Any], PlainTable]:
+        tools = await _list_tools(mcp)
+        return tools, await plain_table(tools, plain_fields or {}, plain_types or {})
+
     with ThreadPoolExecutor(max_workers=1) as pool:
-        tools = pool.submit(asyncio.run, _list_tools(mcp)).result()
+        tools, plain = pool.submit(asyncio.run, read()).result()
     stamp_secret_bearing(tools)
     mcp.add_transform(OfferAnswerParts())
-    mcp.add_middleware(SecretRedactionMiddleware(max_answer_bytes, plain_fields))
+    mcp.add_middleware(SecretRedactionMiddleware(max_answer_bytes, plain))
+
+
+def plain_table_of(mcp: Any) -> PlainTable:
+    """The identifiers by which ``mcp`` masks its answers; the checks read the same."""
+    return next(
+        (m.plain for m in mcp.middleware if isinstance(m, SecretRedactionMiddleware)),
+        PlainTable(),
+    )
 
 
 async def _list_tools(mcp: Any) -> list[Any]:

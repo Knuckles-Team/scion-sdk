@@ -842,6 +842,7 @@ units = [
     "pack_place",
     "paths",
     "payments",
+    "plain_places",
     "privacy_pii",
     "privacy_reference",
     "privacy_rules",
