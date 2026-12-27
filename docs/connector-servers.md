@@ -243,11 +243,11 @@ its token, state the tool, the field and the reason in `connector_contracts`. Th
 of answers read this table:
 
 ```python
-PLAIN_FIELDS = {"get_job": {"job_token": "the identifier of a job; it opens nothing"}}
+PLAIN_FIELDS = {"get_file": {"file_token": "the identifier of a file; it opens nothing"}}
 ```
 
-Only the token of a record can be stated, such as a job, a file or an order. A bare `token`,
-the token of a user, a password, a key, credentials and a webhook cannot, and a value in the
+Only the token of a record can be stated, such as a file, an item or an order. A bare `token`,
+the token of a user or a job, a password, a key, credentials and a webhook cannot, and a value in the
 form of a known secret is masked all the same. `scion-connector check` prints each entry.
 
 The release of a connector stops when a tool that runs without a question shows a secret.

@@ -26,6 +26,7 @@ __all__ = [
     "needs_approval",
     "stated_effect",
     "tool_labels",
+    "tools_behind",
 ]
 
 NOT_DECLARED = "not declared"
@@ -155,17 +156,23 @@ def functions_behind(tool: Any) -> Iterator[Any]:
     The tool of a mounted server hides its function, and a renamed tool stands before
     another one, so both are looked through.
     """
-    if (function := getattr(tool, "fn", None)) is not None:
-        yield function
+    for each in tools_behind(tool):
+        if (function := getattr(each, "fn", None)) is not None:
+            yield function
+
+
+def tools_behind(tool: Any) -> Iterator[Any]:
+    """``tool`` and each tool that a call of it goes through."""
+    yield tool
     if (before := getattr(tool, "parent_tool", None)) is not None:
-        yield from functions_behind(before)
+        yield from tools_behind(before)
     server = getattr(tool, "_server", None)
     name = getattr(tool, "_original_name", None)
     if server is not None and name:
-        yield from _functions_in(server, str(name), 0)
+        yield from _tools_in(server, str(name), 0)
 
 
-def _functions_in(server: Any, name: str, depth: int) -> Iterator[Any]:
+def _tools_in(server: Any, name: str, depth: int) -> Iterator[Any]:
     """The same of a mounted server; each mount can put a word before the name."""
     for provider in getattr(server, "providers", ()):
         while (inner := getattr(provider, "_inner", None)) is not None:
@@ -173,10 +180,10 @@ def _functions_in(server: Any, name: str, depth: int) -> Iterator[Any]:
         for held in (getattr(provider, "_components", None) or {}).values():
             own = str(getattr(held, "name", ""))
             if own and (name == own or name.endswith(f"_{own}")):
-                yield from functions_behind(held)
+                yield from tools_behind(held)
         below = getattr(provider, "server", None)
         if below is not None and depth < 8:
-            yield from _functions_in(below, name, depth + 1)
+            yield from _tools_in(below, name, depth + 1)
 
 
 def needs_approval(tool: Any) -> bool:

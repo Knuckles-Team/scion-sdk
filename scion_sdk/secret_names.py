@@ -136,10 +136,10 @@ _NO_SECRET = re.compile(
 
 
 #: The records whose identifier a system can call a token. A name that is not here can
-#: open something: a bare ``token`` or the token of a user, a vault or a cluster.
+#: open something: a bare ``token`` or the token of a user, a vault or a build job.
 _IDENTIFIERS = re.compile(
     r"(?:^|_)(?:album|batch|bookmark|category|comment|entity|entry|event|file|folder"
-    r"|image|item|job|ledger|media|model|order|page_layout|picture|post|product|prompt"
+    r"|image|item|ledger|media|model|order|page_layout|picture|post|product|prompt"
     r"|record|refund|source|tag|task|track|video|weight)_tokens?$"
 )
 

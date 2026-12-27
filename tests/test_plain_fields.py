@@ -16,14 +16,14 @@ from scion_sdk.secret_names import can_be_plain
 from scion_sdk.testing.secret_answers import secret_answers
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.8")
-REASON = "the identifier of a job; it opens nothing"
+REASON = "the identifier of a file; it opens nothing"
 MASKED = "[REDACTED_SECRET]"
 type Plain = dict[str, dict[str, str]]
 KNOWN = "ghp_" + "a" * 36
 
 
 class Job(BaseModel):
-    job_token: str
+    file_token: str
     user_token: str
 
 
@@ -53,19 +53,19 @@ def _server(answer: Any, plain: Plain) -> FastMCP[Any]:
 async def test_a_stated_identifier_reaches_the_caller_and_a_secret_does_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    plain = _state(monkeypatch, {"jobToken": REASON, "file_tokens": REASON})
+    plain = _state(monkeypatch, {"fileToken": REASON, "media_tokens": REASON})
     answer = {
-        "job_token": "jobs-1f",
-        "jobs": [{"job_token": KNOWN, "password": "a-Pass-9"}],
-        "file_tokens": ["file-1", "file-2"],
+        "file_token": "jobs-1f",
+        "jobs": [{"file_token": KNOWN, "password": "a-Pass-9"}],
+        "media_tokens": ["file-1", "file-2"],
         "user_token": "nobody-stated-it",
     }
     async with Client(_server(answer, plain)) as client:
         result = await client.call_tool("get_job")
     shown = result.structured_content
     assert shown is not None
-    assert shown["job_token"] == "jobs-1f"  # an identifier
-    assert shown["file_tokens"] == ["file-1", "file-2"]
+    assert shown["file_token"] == "jobs-1f"  # an identifier
+    assert shown["media_tokens"] == ["file-1", "file-2"]
     assert shown["user_token"] == MASKED
     assert shown["jobs"][0]["password"] == MASKED
     text = result.content[0].text  # type: ignore[union-attr]
@@ -83,15 +83,15 @@ async def test_the_check_reads_the_same_table(monkeypatch: pytest.MonkeyPatch) -
 
     tools = await server.list_tools()
     assert len(secret_answers(tools)) == 2
-    plain = _state(monkeypatch, {"job_token": REASON})
+    plain = _state(monkeypatch, {"file_token": REASON})
     assert secret_answers(tools, plain=plain) == ["SECRET_IN_READ get_job: user_token"]
 
 
 @pytest.mark.parametrize(
     ("table", "said"),
     [
-        ({"job_token": "harmless"}, "half a sentence"),
-        ({"job_token": None}, "half a sentence"),
+        ({"file_token": "harmless"}, "half a sentence"),
+        ({"file_token": None}, "half a sentence"),
         ({"job_name": REASON}, "nothing masks"),
         ({"password": REASON}, "can open something"),
         ({"api_key": REASON}, "can open something"),
@@ -99,6 +99,8 @@ async def test_the_check_reads_the_same_table(monkeypatch: pytest.MonkeyPatch) -
         ({"session_token": REASON}, "can open something"),
         ({"token": REASON}, "can open something"),
         ({"private_token": REASON}, "can open something"),
+        ({"job_token": REASON}, "can open something"),
+        ({"CI_JOB_TOKEN": REASON}, "can open something"),
         ({"admin_token": REASON}, "can open something"),
         ({"root_token": REASON}, "can open something"),
         ({"vault_token": REASON}, "can open something"),
@@ -125,17 +127,17 @@ def test_only_an_ambiguous_name_can_be_plain() -> None:
 async def test_a_statement_counts_for_its_tool_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    plain = _state(monkeypatch, {"job_token": REASON}, tool="list_jobs")
-    async with Client(_server({"job_token": "jobs-1f"}, plain)) as client:
+    plain = _state(monkeypatch, {"file_token": REASON}, tool="list_jobs")
+    async with Client(_server({"file_token": "jobs-1f"}, plain)) as client:
         result = await client.call_tool("get_job")
-    assert result.structured_content == {"job_token": MASKED}
+    assert result.structured_content == {"file_token": MASKED}
 
 
 def test_a_field_without_its_tool_stops_the_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _state(monkeypatch, {"job_token": REASON})
+    _state(monkeypatch, {"file_token": REASON})
     contracts = sys.modules["democonn.connector_contracts"]
-    vars(contracts)["PLAIN_FIELDS"] = {"job_token": REASON}
+    vars(contracts)["PLAIN_FIELDS"] = {"file_token": REASON}
     with pytest.raises(ValueError, match="no tool with its fields"):
         declared_plain_fields("democonn")

@@ -15,7 +15,7 @@ from types import FunctionType
 from typing import Any
 from weakref import WeakKeyDictionary, WeakSet
 
-from scion_sdk.tool_labels import functions_behind
+from scion_sdk.tool_labels import functions_behind, tools_behind
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
@@ -84,13 +84,27 @@ def record_passing_class[T: type](made: T) -> T:
     return made
 
 
+def _runs_its_function(tool: Any) -> bool:
+    from fastmcp.server.providers.fastmcp_provider import FastMCPProviderTool
+    from fastmcp.tools.function_tool import FunctionTool
+    from fastmcp.tools.tool_transform import TransformedTool
+
+    known = (FunctionTool, TransformedTool, FastMCPProviderTool)
+    return type(tool) in known and "run" not in vars(tool)
+
+
 def is_own_tool(tool: Any) -> bool:
     """Whether the SDK registered ``tool`` and nobody lowered its effect since.
 
-    Every function that a call can run must be in the record.
+    Every function that a call can run must be in the record, and each tool on its way
+    must be of an exact class of FastMCP or of the SDK: a subclass can run something else
+    and keep the recorded function. A transformed tool is weighed again, because it can
+    change the arguments.
     """
     if type(tool) in _SILENT:
         return True
+    if not all(map(_runs_its_function, tools_behind(tool))):
+        return False
     functions = [*functions_behind(tool)]
     if not functions or any(each not in _REGISTERED for each in functions):
         return False

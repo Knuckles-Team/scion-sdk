@@ -1,6 +1,6 @@
 """Fields with the name of a secret that hold a harmless identifier (R025.7.7).
 
-Some systems call the identifier of a job or a file its token. The server would mask it,
+Some systems call the identifier of a record or a file its token. The server would mask it,
 and the other tools of the connector could not be called with it. So ``PLAIN_FIELDS`` of
 ``<package>.connector_contracts`` names each such field of each tool with the reason. The
 mask of the server and the check of answers read this one table. It never uncovers a

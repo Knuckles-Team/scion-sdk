@@ -920,3 +920,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T590 [US1] SCION-CONNECTOR-CONTROL-R960.27 A plain write states that it has no known consequence.
 - [ ] T591 [US1] SCION-CONNECTOR-CONTROL-R025.12 Only the sub of a token gives a configured right.
 - [ ] T592 [US1] SCION-CONNECTOR-CONTROL-R960.28 Only a tool that the SDK registered itself is trusted without a check.
+- [ ] T593 [US1] SCION-CONNECTOR-CONTROL-R025.7.9 A label in a list of secrets does not show the secret itself.
