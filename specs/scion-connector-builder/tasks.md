@@ -161,6 +161,7 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T146 SCION-CONNECTOR-BUILDER-R015.7 An operation carries what its description states.
 - [ ] T147 SCION-CONNECTOR-BUILDER-R015.8 A description is read from the disk as one document, and nothing is fetched.
 - [ ] T148 SCION-CONNECTOR-BUILDER-R062.8 A move takes out a confirm guard only where the tool is proven to ask without it.
+- [ ] T138 [US7] SCION-CONNECTOR-BUILDER-R048.10 Replace written prompts by roles with a checked plan.
   - Files: `scion_sdk/connector_builder/agents.py`, new: `tests/connector_builder/test_agent_replacement.py`.
   - Outcome: The command must remove a prompt only when its tools, its callers and its text each have a named place.
   - Refusal triggers: AGENT_TOOL_UNCOVERED, AGENT_REPLACEMENT_MISSING, AGENT_TEXT_UNPLACED, AGENT_MIXED_WITHOUT_REASON.
