@@ -170,6 +170,7 @@ The storage tests need no network. An in-process S3 double, fake cloud clients a
 - `SCION-CENTRALIZED-CAPABILITIES-R059.4`: `tests/test_dependency_extras.py::test_the_lock_resolves_every_floor`
 - `SCION-CENTRALIZED-CAPABILITIES-R059.5`: `tests/test_dependency_extras.py::test_the_installed_testing_stack_satisfies_the_extra`
 - `SCION-CENTRALIZED-CAPABILITIES-R059.6`: `tests/test_dependency_extras.py::test_the_sdk_groups_install_the_shared_tools_through_its_own_extras`
+- `SCION-CENTRALIZED-CAPABILITIES-R053.1`: `tests/test_instance_profile_served.py::test_a_sync_hands_the_profile_to_the_engine` (planned): the served way of the row.
 
 ## TLS minimum version (R008.1)
 

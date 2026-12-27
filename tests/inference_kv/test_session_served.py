@@ -71,7 +71,6 @@ class FakeKVListener:
         self.calls.append(("end", (session,)))
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R937")
 def test_attention_report_applies_the_plan_and_a_transport_failure_keeps_the_promoted_set() -> (
     None
 ):

@@ -49,7 +49,6 @@ def test_models_round_trip_and_reject_invalid_offsets() -> None:
         LexicalQuery(term="", max_hits=1, max_scan_bytes=1)
 
 
-@pytest.mark.spec("SCION-SOURCE-INGEST-R903.2")
 async def test_search_span_check_and_ceiling_on_an_unindexed_fixture() -> None:
     provider = _provider()
     found = await provider.search(
@@ -119,7 +118,6 @@ async def test_responses_carry_revision_and_measured_scan() -> None:
     assert "needle" not in repr(result.over_ceiling)
 
 
-@pytest.mark.spec("SCION-SOURCE-INGEST-R903.2")
 def test_exact_search_helper_stops_before_the_document_that_passes_the_ceiling() -> (
     None
 ):

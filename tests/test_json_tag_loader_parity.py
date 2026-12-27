@@ -74,7 +74,6 @@ def test_unknown_registration_and_empty_mappings_are_rejected() -> None:
     assert any("no operation mapping" in p for p in problems)
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R054.1")
 def test_entries_validate_order_and_digest() -> None:
     from scion_sdk.testing.fleet_migration import (
         loader_inventory_digest,

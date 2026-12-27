@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from scion_sdk.testing.duplicate_symbol_scan import (
     MANIFEST_AND_CERTIFY_SURFACE_SYMBOLS,
     DuplicateDefinitionResult,
@@ -18,7 +16,6 @@ def _write(path: Path, source: str) -> None:
     path.write_text(source, encoding="utf-8")
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R015.1")
 def test_the_tracked_surface_names_the_sdks_manifest_and_certify_exports() -> None:
     assert (
         frozenset({"ConnectorManifest", "CertificationReport", "certify_connector"})
@@ -26,7 +23,6 @@ def test_the_tracked_surface_names_the_sdks_manifest_and_certify_exports() -> No
     )
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R015.1")
 def test_a_package_importing_the_sdk_symbol_is_clean(tmp_path: Path) -> None:
     _write(
         tmp_path / "clean_pkg" / "server.py",
@@ -40,7 +36,6 @@ def test_a_package_importing_the_sdk_symbol_is_clean(tmp_path: Path) -> None:
     assert result.offending_files == ()
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R015.1")
 def test_a_locally_defined_class_is_caught(tmp_path: Path) -> None:
     _write(
         tmp_path / "legacy_pkg" / "schema.py",
@@ -53,7 +48,6 @@ def test_a_locally_defined_class_is_caught(tmp_path: Path) -> None:
     assert result.offending_files == ("schema.py",)
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R015.1")
 def test_a_locally_defined_function_is_caught(tmp_path: Path) -> None:
     _write(
         tmp_path / "legacy_pkg" / "publisher.py",
@@ -66,7 +60,6 @@ def test_a_locally_defined_function_is_caught(tmp_path: Path) -> None:
     assert result.offending_files == ("publisher.py",)
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R015.1")
 def test_a_mention_in_a_string_or_comment_is_not_a_false_positive(
     tmp_path: Path,
 ) -> None:
@@ -80,7 +73,6 @@ def test_a_mention_in_a_string_or_comment_is_not_a_false_positive(
     assert result.clean
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R015.1")
 def test_a_file_that_fails_to_parse_is_skipped_not_fabricated_clean(
     tmp_path: Path,
 ) -> None:
@@ -93,7 +85,6 @@ def test_a_file_that_fails_to_parse_is_skipped_not_fabricated_clean(
     assert not result.clean
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R015.1")
 def test_incomplete_duplicate_scan_is_not_clean(tmp_path: Path) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()

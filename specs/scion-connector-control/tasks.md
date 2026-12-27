@@ -17,11 +17,11 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T010 [US1] SCION-CONNECTOR-CONTROL-R011 Connector batch K-O migrates fully onto the SDK client.
 - [x] T011 [US1] SCION-CONNECTOR-CONTROL-R012 Connector batch P-S migrates fully onto the SDK client.
 - [x] T012 [US1] SCION-CONNECTOR-CONTROL-R013 Connector batch T-Z migrates fully onto the SDK client.
-- [x] T013 [US1] SCION-CONNECTOR-CONTROL-R014.27 Fleet migration evidence.
-- [x] T014 [US1] SCION-CONNECTOR-CONTROL-R014.28 Refuse incomplete migration scans.
-- [x] T015 [US1] SCION-CONNECTOR-CONTROL-R014.29 Inspect common dynamic imports.
-- [x] T016 [US1] SCION-CONNECTOR-CONTROL-R014.1 One reusable cross-repository import-scan call site.
-- [x] T017 [US1] SCION-CONNECTOR-CONTROL-R015.1 A duplicate-definition scan for the manifest/certify surface.
+- [ ] T013 [US1] SCION-CONNECTOR-CONTROL-R014.27 Fleet migration evidence.
+- [ ] T014 [US1] SCION-CONNECTOR-CONTROL-R014.28 Refuse incomplete migration scans.
+- [ ] T015 [US1] SCION-CONNECTOR-CONTROL-R014.29 Inspect common dynamic imports.
+- [ ] T016 [US1] SCION-CONNECTOR-CONTROL-R014.1 One reusable cross-repository import-scan call site.
+- [ ] T017 [US1] SCION-CONNECTOR-CONTROL-R015.1 A duplicate-definition scan for the manifest/certify surface.
 - [x] T018 [US1] SCION-CONNECTOR-CONTROL-R016 Connector base settings live in the SDK's own config module.
 - [x] T019 [US1] SCION-CONNECTOR-CONTROL-R018 SDK source and test suite build cleanly from a fresh checkout.
 - [x] T020 [US1] SCION-CONNECTOR-CONTROL-R019.1 The SDK runs the connector server from its declared identity.
@@ -40,12 +40,12 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T031 [US1] SCION-CONNECTOR-CONTROL-R025.5 No actor bootstrap: an unbound context resolves from the transport.
 - [x] T032 [US1] SCION-CONNECTOR-CONTROL-R025.6 The rate limiter keys on the bound actor; the trusted local principal is not throttled.
 - [x] T033 [US1] SCION-CONNECTOR-CONTROL-R025.7 Tool responses and tool errors redact secrets only.
-- [x] T034 [US1] SCION-CONNECTOR-CONTROL-R020.1 JSON tag-loader migration inventory and parity gate.
+- [ ] T034 [US1] SCION-CONNECTOR-CONTROL-R020.1 JSON tag-loader migration inventory and parity gate.
 - [x] T035 [US1] SCION-CONNECTOR-CONTROL-R020.2 A split action never duplicates or collides with an operation tool.
 - [x] T036 [US1] SCION-CONNECTOR-CONTROL-R020.3 A router tool is split, never dropped.
 - [x] T037 [US1] SCION-CONNECTOR-CONTROL-R020.5 A split tool inherits its parent's risk class and never gains read-only by inheritance.
 - [x] T038 [US1] SCION-CONNECTOR-CONTROL-R020.4 A successor release keeps every predecessor tool.
-- [x] T039 [US1] SCION-CONNECTOR-CONTROL-R027 SDK resolves the selected provider-runtime profile for a multi-backend connector.
+- [ ] T039 [US1] SCION-CONNECTOR-CONTROL-R027 SDK resolves the selected provider-runtime profile for a multi-backend connector.
 - [x] T040 [US1] SCION-CONNECTOR-CONTROL-R028.1 A standalone, typed SSRF egress-destination check and pinned-address transport.
 - [x] T041 [US1] SCION-CONNECTOR-CONTROL-R028.2 create_http_client wires the SSRF egress policy into construction.
 - [x] T042 [US1] SCION-CONNECTOR-CONTROL-R028.3 API-key identity stays header-based.
@@ -171,7 +171,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Outcome: The test must compare each entry of the table with the reader of the setting.
   - Accept: `pytest tests/test_environment_declarations.py -q`.
 - [ ] T153 [US1] SCION-CONNECTOR-CONTROL-R053.6 Hot-path proof.
-- [x] T154 [US1] SCION-CONNECTOR-CONTROL-R054.1 Model.
+- [ ] T154 [US1] SCION-CONNECTOR-CONTROL-R054.1 Model.
 - [x] T155 [US1] SCION-CONNECTOR-CONTROL-R054.2 Behavior.
 - [ ] T156 [US1] SCION-CONNECTOR-CONTROL-R054.3 Wiring.
 - [ ] T157 [US1] SCION-CONNECTOR-CONTROL-R054.4 Refusal.
@@ -186,7 +186,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T166 [US1] SCION-CONNECTOR-CONTROL-R026.1 Require explicit destructive confirmation across both supported MCP eras.
 - [x] T167 [US1] SCION-CONNECTOR-CONTROL-R026.2 A manifest field named after a Python keyword keeps its wire name in the schema.
 - [x] T168 [US1] SCION-CONNECTOR-CONTROL-R014.2 Cross-platform advisory file locks.
-- [x] T169 [US1] SCION-CONNECTOR-CONTROL-R014.3 Tool version metadata.
+- [ ] T169 [US1] SCION-CONNECTOR-CONTROL-R014.3 Tool version metadata.
 - [x] T170 [US1] SCION-CONNECTOR-CONTROL-R014.4 Reference-only CLI secrets.
 - [x] T171 [US1] SCION-CONNECTOR-CONTROL-R014.5 Operator base-URL egress guard.
 - [x] T172 [US1] SCION-CONNECTOR-CONTROL-R014.6 PII sanitizer.
@@ -225,7 +225,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T205 [US1] SCION-CONNECTOR-CONTROL-R014.21.3 Correlated A2A responses.
 - [x] T206 [US1] SCION-CONNECTOR-CONTROL-R014.21.2 Prove the optional server composition.
 - [ ] T207 [US1] SCION-CONNECTOR-CONTROL-R017.1 Load the enterprise root bundle in the shared TLS profile.
-- [x] T208 [US1] SCION-CONNECTOR-CONTROL-R700 Declared semantic coverage refusal.
+- [ ] T208 [US1] SCION-CONNECTOR-CONTROL-R700 Declared semantic coverage refusal.
 - [x] T209 [US1] SCION-CONNECTOR-CONTROL-R900.1 Model.
 - [x] T210 [US1] SCION-CONNECTOR-CONTROL-R900.2 Behavior.
 - [x] T211 [US1] SCION-CONNECTOR-CONTROL-R900.3 Wiring.

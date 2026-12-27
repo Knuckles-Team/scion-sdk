@@ -35,7 +35,6 @@ def _wire(profile: str = "small") -> dict[str, Any]:
     return json.loads(conformance_request(profile).model_dump_json())
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R051.3")
 async def test_registered_tool_reaches_provisioner() -> None:
     backend = DisposableBackend()
     async with Client(_served(backend)) as client:

@@ -93,7 +93,6 @@ def test_a_file_that_fails_to_parse_is_skipped_not_fabricated_clean(
     assert not result.migrated
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.28")
 def test_incomplete_or_ambiguous_fleet_scans_never_prove_migration(
     tmp_path: Path,
 ) -> None:
@@ -139,7 +138,6 @@ def test_traversal_error_prevents_migration(
     assert not result.migrated
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.29")
 @pytest.mark.parametrize(
     "source",
     [
@@ -169,7 +167,6 @@ def test_fleet_scan_marks_unknown_dynamic_import_incomplete(tmp_path: Path) -> N
     assert scan_for_meristem_imports(root).migrated
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.1")
 def test_scan_many_packages_reports_each_root_by_name(tmp_path: Path) -> None:
     """SCION-CONNECTOR-CONTROL-R014.1: one call site scans a whole fleet of
     connector package roots and keys each result by package name, so a
@@ -256,7 +253,6 @@ def _git_init(root: Path) -> str:
     return run("rev-parse", "HEAD").stdout.strip()
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.27")
 def test_census_receipt_names_revisions_and_flags_unresolved(tmp_path: Path) -> None:
     from scion_sdk.testing.fleet_migration import CensusReceipt, fleet_census_receipt
 
@@ -277,7 +273,6 @@ def test_census_receipt_names_revisions_and_flags_unresolved(tmp_path: Path) -> 
     assert not receipts["ghost"].clean and receipts["ghost"].revision == ""
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R020.1")
 def test_loader_inventory_complete_and_parity_rejects_differences(
     tmp_path: Path,
 ) -> None:

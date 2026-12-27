@@ -389,6 +389,7 @@ secret. The refusal contains its reason but no requested path or query value.
 R005.46 blocks one fake robots load while concurrent checks enter. They share
 one load for that origin; a different origin completes independently.
 - `SCION-SOURCE-INGEST-R005.47`: `tests/test_evm_chain_models.py` checks model bounds and refusal before discovery or extraction.
+- `SCION-SOURCE-INGEST-R903.2`: `tests/test_raw_source_served.py::test_a_served_connector_searches_and_stops_at_the_ceiling` (planned): the served way of the row.
 
 R803.7 mutates the exposed plan view and asserts that both execution paths retain their original plan and evidence.
 
