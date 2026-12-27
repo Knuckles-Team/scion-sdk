@@ -69,7 +69,6 @@ def _client(handler: Any = _endpoint) -> SparqlClient:
     )
 
 
-@pytest.mark.spec("SCION-CENTRALIZED-CAPABILITIES-R053.1")
 def test_three_queries_bounds_and_truncation_refusal() -> None:
     queries: list[str] = []
 

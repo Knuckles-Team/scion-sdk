@@ -50,7 +50,6 @@ def test_r014_2_file_lock_exclusive_and_nonblocking(tmp_path):
         os.close(second)
 
 
-@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R014.3")
 def test_r014_3_tool_version_stamps_async_tool():
     @tool_version("1.2.0")
     async def search(query: str) -> str:

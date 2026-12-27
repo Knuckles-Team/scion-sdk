@@ -287,6 +287,7 @@ Missing host or AU producer implementation keeps the corresponding served accept
 
 - `SCION-CONNECTOR-CONTROL-R014.2`: `tests/test_connector_runtime_from_au.py::test_r014_2_file_lock_exclusive_and_nonblocking` holds a lock, proves a second descriptor is refused, then acquires it after release.
 - `SCION-CONNECTOR-CONTROL-R014.3`: `test_r014_3_tool_version_stamps_async_tool`.
+- `SCION-CONNECTOR-CONTROL-R014.3`: `tests/test_tool_version_served.py::test_the_listed_tool_shows_its_version` (planned): the served way of the row.
 - `SCION-CONNECTOR-CONTROL-R014.4`: `test_r014_4_runtime_secret_references` covers resolution, refusal, non-disclosure and the argparse action.
 - `SCION-CONNECTOR-CONTROL-R014.5`: `test_r014_5_validate_base_url` covers literal and resolved refusal and loopback control.
 - `SCION-CONNECTOR-CONTROL-R014.6`: `test_r014_6_pii_sanitizer_redacts`.
@@ -745,6 +746,17 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | Planned | `SCION-CONNECTOR-CONTROL-R960.5` | `tests/test_effect_migration.py::test_a_connector_moves_or_keeps_its_last_image` (L2): a fixture connector without exceptions builds with the new rule, one with a declaration file and an unknown verb does not build and is named, one without the file builds with the mark, and the comparison lists the stronger effects. |
 | Planned | `SCION-CONNECTOR-CONTROL-R960.5` | `tests/test_effect_migration.py::test_a_table_from_an_older_sdk_is_admitted_and_one_from_a_newer_sdk_is_refused` (L2): a table stamped with an older release loads and serves its entries; a table stamped with a newer release, or with text that is not a release number, is refused `EFFECT_TABLE_SDK_MISMATCH`. |
 - `SCION-CONNECTOR-CONTROL-R961.9`: `tests/test_agent_coverage.py::test_the_pack_facts_equal_the_coverage_table` (planned) — the query over the rendered Turtle gives the pairs and the acting agents of the table; `tests/test_agent_coverage.py::test_the_agent_properties_roll_up_to_core` (planned) — the two subproperty chains end in core terms that the core catalog holds; `tests/test_agent_coverage.py::test_two_acting_agents_break_the_shape` (planned) — the finding is `ACTING_AGENT_CONFLICT`.
+- `SCION-CONNECTOR-CONTROL-R014.27`: `tests/test_rollout_command_scans.py::test_census_receipt` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R014.28`: `tests/test_rollout_command_scans.py::test_incomplete_scan` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R014.29`: `tests/test_rollout_command_scans.py::test_dynamic_imports` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R014.1`: `tests/test_rollout_command_scans.py::test_many_roots` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R015.1`: `tests/test_rollout_command_scans.py::test_duplicate_definitions` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R020.1`: `tests/test_rollout_command_scans.py::test_loader_parity` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R027`: `tests/test_provider_profile_served.py::test_an_unknown_provider_stops_the_connector_start` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R051.3`: `tests/test_sandbox_tools_of_a_connector.py::test_a_served_connector_provisions_and_releases` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R054.1`: `tests/test_rollout_command_scans.py::test_loader_entries` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R700`: `tests/test_certify_cli_coverage.py::test_a_connector_without_a_provenance_path_is_not_certified` (planned): the served way of the row.
+- `SCION-CONNECTOR-CONTROL-R937`: `tests/inference_kv/test_connector_session_served.py::test_a_decode_step_of_a_connector_applies_the_plan` (planned): the served way of the row.
 
 ## Reads for the caller only (SCION-CONNECTOR-CONTROL-R968)
 
