@@ -16,8 +16,6 @@ from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from scion_sdk.upstream_wire import UPSTREAM_META_KEY
-
 __all__ = [
     "NOT_SEEN",
     "READ_STATED_AS_CHANGE",
@@ -153,9 +151,9 @@ def _followed(
     from fastmcp.server.dependencies import get_context
     from uncalled_for import get_dependency_parameters
 
-    from scion_sdk.mcp.method_tools import OPERATION_TAG
+    from scion_sdk.mcp._own_tools import is_own_tool, is_upstream_tool
 
-    from ._verb_sources import GRAPHQL_QUERY
+    from ._verb_sources import GRAPHQL_QUERY, top_package
     from .guard_removal import functions_of
     from .verb_statements import review_digest
     from .verb_trace import followed_tool
@@ -164,7 +162,7 @@ def _followed(
     reviews = _reviews(package)
     found = {}
     for tool in tools:
-        if OPERATION_TAG in (tool.tags or ()) or UPSTREAM_META_KEY in (tool.meta or {}):
+        if is_own_tool(tool) or is_upstream_tool(tool):
             continue
         sends: set[str] = set()
         reasons = []
@@ -172,7 +170,7 @@ def _followed(
         own = [
             function
             for function in functions_of(tool)
-            if function.__module__.partition(".")[0] != "fastmcp"
+            if top_package(function) != "fastmcp"
         ]
         for function in own:
             given: dict[str, tuple[Callable[..., Any], type | None]] = {}

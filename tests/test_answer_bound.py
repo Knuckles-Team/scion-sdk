@@ -167,13 +167,19 @@ async def test_the_list_offers_the_arguments_where_they_help() -> None:
     assert ANSWER_PART in tools["typed"].output_schema["properties"]
 
 
-async def test_a_page_of_the_sdk_itself_is_never_cut() -> None:
-    from scion_sdk.adapters.paper_ingest_tool import __name__ as module
+async def test_a_page_of_the_sdk_itself_is_never_cut(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scion_sdk.adapters import paper_ingest_tool as module
 
-    def page() -> dict[str, Any]:
-        return {"items": _records(), "cursor": "next"}
-
-    page.__module__ = module
+    source = "def page() -> dict[str, Any]:\n    return _made_page()\n"
+    space = vars(module)
+    monkeypatch.setitem(
+        space, "_made_page", lambda: {"items": _records(), "cursor": "next"}
+    )
+    monkeypatch.setitem(space, "page", None)
+    exec(compile(source, str(module.__file__), "exec"), space)
+    page = space["page"]
     server: FastMCP[Any] = FastMCP("own")
     made = server.tool(page, annotations=_READ)
     install(server)

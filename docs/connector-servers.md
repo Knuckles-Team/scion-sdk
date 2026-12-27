@@ -239,15 +239,19 @@ lazy `find` and load. The SDK tags every tool `gated`, and the gateway reveals i
 ### Fields that only look like a secret
 
 The server masks every field with the name of a secret. When a system calls an identifier
-its token, state the field and the reason in `connector_contracts`. The mask and the check
+its token, state the tool, the field and the reason in `connector_contracts`. The mask and the check
 of answers read this table:
 
 ```python
-PLAIN_FIELDS = {"job_token": "the identifier of a job; it opens nothing"}
+PLAIN_FIELDS = {"get_job": {"job_token": "the identifier of a job; it opens nothing"}}
 ```
 
-A password, a key, a cookie and a token that opens something cannot be stated, and a value
-in the form of a known secret is masked all the same.
+Only the token of a record can be stated, such as a job, a file or an order. A bare `token`,
+the token of a user, a password, a key, credentials and a webhook cannot, and a value in the
+form of a known secret is masked all the same. `scion-connector check` prints each entry.
+
+The release of a connector stops when a tool that runs without a question shows a secret.
+Let the tool ask, or return named fields.
 
 ### Move to a new SDK
 
@@ -370,10 +374,12 @@ request without a token gets HTTP 401. A token that names no tenant claim is in 
 issuer's tenant.
 
 Grant a principal capabilities through config, not code: its IdP roles and groups, or
-`CONNECTOR_PRINCIPAL_GRANTS`, for example `arbora=ssh:*;backup-bot=ssh:nas`. A
-principal matches only the token's `sub`, `client_id` or `azp`. A user name, a mail
-address and a name can change hands, so they give no right. The start logs one warning for
-each entry, and one more when an entry equals the user name of a caller.
+`CONNECTOR_PRINCIPAL_GRANTS`, for example `7f1c2b9e=ssh:*;0a4d11c7=ssh:nas`. A
+principal matches only the `sub` of the token; for a service account, write the `sub` of
+that account. The client in `client_id` or `azp` is no principal, because each person who
+signs in through it carries it. A user name, a mail address and a name can change hands, so
+they give no right either. The start logs one warning for each entry, and one more when an
+entry equals the client or the user name of a caller.
 
 On Windows, a file inside a configured directory is checked and then opened in two steps,
 because the platform has no open relative to a directory handle. Who can write to that

@@ -16,14 +16,16 @@ secret behind ``PERSISTENCE_IDENTITY_HMAC_KEY_REF`` when set.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from scion_sdk.httpsupport.redaction import redact_text
 from scion_sdk.privacy._urls import _public_hostname, _split_http_url
 from scion_sdk.privacy_reference import persistence_reference
 from scion_sdk.privacy_rules import (
+    HIDDEN_SECRET,
     PATTERNS,
     STRUCTURAL_ID_FIELDS,
     field_name,
@@ -31,9 +33,11 @@ from scion_sdk.privacy_rules import (
     holds_secret,
     infrastructure_value_field,
     is_secret_field,
+    masked_secrets,
     runtime_deny_terms,
     usable_terms,
 )
+from scion_sdk.secret_names import is_secret_list
 
 __all__ = [
     "PersistencePrivacyGuard",
@@ -167,6 +171,11 @@ class PersistencePrivacyGuard:
             label, replacement = redaction
             counts[label] = counts.get(label, 0) + 1
             return replacement
+        if is_secret_list(field) and isinstance(item, dict | list | tuple):
+            shown = masked_secrets(field, item, lambda each: each)
+            if shown != item:
+                counts["secret_field"] = counts.get("secret_field", 0) + 1
+            item = shown
         if field in STRUCTURAL_ID_FIELDS and isinstance(item, str):
             return item
         if isinstance(item, str) and infrastructure_value_field(
@@ -196,9 +205,7 @@ def sanitize_for_persistence(
     return PersistencePrivacyGuard(deny_terms=deny_terms).sanitize(value)
 
 
-def sanitize_tool_response(
-    value: Any, *, plain: Collection[str] = (), _within: str = ""
-) -> Any:
+def sanitize_tool_response(value: Any, *, plain: Collection[str] = ()) -> Any:
     """Redact only secrets from a tool response or tool error; keep the cause visible.
 
     A tool result goes back to the caller that asked for it, not into a store,
@@ -210,18 +217,15 @@ def sanitize_tool_response(
     in URLs, well-known token shapes, ``key=value`` secret assignments, the pair of a
     header and the value of a command-line option with a secret name.
     ``plain`` holds the fields that the connector states as harmless identifiers; a
-    value in the form of a known secret is removed there too. ``_within`` is the field
-    that holds the value.
+    value in the form of a known secret is removed there too.
     """
     if isinstance(value, str):
         text = _USER_IN_TEXT.sub(r"\1[REDACTED_SECRET]", redact_text(value))
         return _OPTION_IN_TEXT.sub(_masked_option, text)
     if isinstance(value, dict):
+        clean = partial(sanitize_tool_response, plain=plain)
         return {
-            key: "[REDACTED_SECRET]"
-            if holds_secret(field_name(str(key)), item, value, _within)
-            and field_name(str(key)) not in plain
-            else sanitize_tool_response(item, plain=plain, _within=field_name(str(key)))
+            key: _shown_field(field_name(str(key)), item, value, clean, plain)
             for key, item in value.items()
         }
     if isinstance(value, list | tuple):
@@ -232,10 +236,27 @@ def sanitize_tool_response(
         return [
             "[REDACTED_SECRET]"
             if after and isinstance(item, str) and not item.startswith("-")
-            else sanitize_tool_response(item, plain=plain, _within=_within)
+            else sanitize_tool_response(item, plain=plain)
             for after, item in zip(named, value, strict=False)
         ]
     return value
+
+
+def _shown_field(
+    field: str,
+    item: Any,
+    record: dict[Any, Any],
+    clean: Callable[[Any], Any],
+    plain: Collection[str],
+) -> Any:
+    """One field of a record without the secrets that its name tells of."""
+    if field in plain:
+        return clean(item)
+    if holds_secret(field, item, record):
+        return HIDDEN_SECRET
+    if is_secret_list(field) and isinstance(item, dict | list | tuple):
+        return masked_secrets(field, item, clean, plain)
+    return clean(item)
 
 
 def _is_header_pair(value: list[Any] | tuple[Any, ...]) -> bool:

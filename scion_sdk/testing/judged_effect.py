@@ -11,10 +11,10 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from typing import Any, NamedTuple
 
-from scion_sdk.mcp.method_tools import EFFECT_NOT_STATED, OPERATION_TAG
+from scion_sdk.mcp._own_tools import is_own_tool, is_upstream_tool
+from scion_sdk.mcp.method_tools import EFFECT_NOT_STATED
 from scion_sdk.mcp.plain_writes import plain_writes, settled_write
 from scion_sdk.tool_labels import stated_effect
-from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = ["READ_SENDS_MORE", "READ_UNPROVEN", "JudgedEffect", "judged_effect"]
 
@@ -50,7 +50,7 @@ def judged_effect(
         if effect == "read":
             return JudgedEffect(effect, READ_UNPROVEN)
         return JudgedEffect(None, EFFECT_NOT_STATED, "only a hint says that it writes")
-    weighed = OPERATION_TAG in (tool.tags or ()) or UPSTREAM_META_KEY in meta
+    weighed = is_own_tool(tool) or is_upstream_tool(tool)
     more = sorted(set(sends) - {"GET", "HEAD", "OPTIONS"})
     if effect == "read" and more and not weighed:
         return JudgedEffect(effect, READ_SENDS_MORE, f"it sends {', '.join(more)}")

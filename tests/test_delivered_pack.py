@@ -38,7 +38,11 @@ from scion_sdk.mcp.content import ConnectorContent, register_pack_resource
 from scion_sdk.ports.errors import MalformedArtifactError, McpTransportError
 from scion_sdk.ports.session import TransportEndpoint
 from scion_sdk.testing import pack_cli
-from scion_sdk.testing.release_pack import PackBuildError, build_release_pack
+from scion_sdk.testing.release_pack import (
+    PackBuildError,
+    build_release_pack,
+    require_no_secret_answers,
+)
 from scion_sdk.transports.mcp import McpTransport
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R650.1.6")
@@ -271,6 +275,47 @@ def test_the_release_pack_holds_every_tool_and_names_the_setting_it_needs(
         "utf-8"
     ) == f"include democonn/{PACK_FILE}\n"
     assert pack_cli.main([str(tree), "--check"]) == 0
+
+
+_SHOWS_A_SECRET = """
+import dataclasses
+
+def _hook(context):
+    from pydantic import BaseModel
+    from scion_sdk.config import setting
+
+    class Trial(BaseModel):
+        api_keys: list[str]
+
+    if setting("DEMO_ENABLE_REPORTS", "") == "true":
+        @context.server.tool(annotations={"readOnlyHint": True}, meta={"effect": "read"})
+        def demo_report() -> Trial:
+            "Give the report."
+            raise NotImplementedError
+
+connector = dataclasses.replace(connector, extra_registrations=(_hook,))
+"""
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.26")
+def test_a_tool_that_shows_a_secret_stops_the_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    tree = _tree(tmp_path / "tree")
+    init = tree / "democonn" / "__init__.py"
+    init.write_text(init.read_text("utf-8") + _SHOWS_A_SECRET, encoding="utf-8")
+    for prompt in (tree / "democonn" / "prompts").glob("*.json"):
+        text = prompt.read_text("utf-8")
+        names = '["demo_list_items", "demo_re*"]'
+        prompt.write_text(text.replace('["demo_list_items"]', names), encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tree))
+    require_no_secret_answers("democonn", {})
+    with pytest.raises(PackBuildError, match="demo_report"):
+        require_no_secret_answers("democonn", {"DEMO_ENABLE_REPORTS": "true"})
+    # The tool is served only with a setting; the release reads it all the same.
+    assert pack_cli.main([str(tree)]) == 2
+    assert "SECRET_IN_READ demo_report: api_keys" in caplog.text
+    assert not (tree / "democonn" / PACK_FILE).exists()
 
 
 def test_a_pack_that_another_build_does_not_give_is_refused(

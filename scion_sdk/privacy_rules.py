@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import socket
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
@@ -20,6 +20,7 @@ from scion_sdk.secret_names import (
 from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
+    "HIDDEN_SECRET",
     "PATTERNS",
     "RETURNS_SECRET_META_KEY",
     "SECRET_FIELDS_META_KEY",
@@ -30,6 +31,7 @@ __all__ = [
     "holds_secret",
     "infrastructure_value_field",
     "is_secret_field",
+    "masked_secrets",
     "record_type",
     "runtime_deny_terms",
     "schema_properties",
@@ -102,22 +104,18 @@ def _names_a_secret(record: Mapping[Any, Any], one_name: bool) -> bool:
     )
 
 
-def holds_secret(
-    field: str, item: Any, record: Mapping[Any, Any], within: str = ""
-) -> bool:
+def holds_secret(field: str, item: Any, record: Mapping[Any, Any]) -> bool:
     """Whether ``item`` under ``field`` of ``record`` is redacted by name.
 
     A ``value`` is secret when a sibling names a secret one, and so are ``data``,
-    ``content`` and ``text``. In a list of secrets (``within``) it is the ``key`` or the
-    ``value`` of an entry. A flag, a number under a name that is not clearly a
-    credential, and an object stay: the fields of an object are judged by their own names.
+    ``content`` and ``text``. A flag, a number under a name that is not clearly a
+    credential, and an object stay: the fields of an object are judged by their own
+    names, and :func:`masked_secrets` reads what stands under a plural.
     """
     if field == "value" and _names_a_secret(record, False):
         return populated(item)
     if field in _NAMED_FIELDS and _names_a_secret(record, True):
         return populated(item) and not isinstance(item, bool)
-    if field in {"key", "value"} and is_secret_list(within):
-        return isinstance(item, str) and bool(item)
     if field == "auth" and any(field_name(key) == "p256dh" for key in record):
         # The two keys of a push subscription.
         return isinstance(item, str) and bool(item)
@@ -127,8 +125,110 @@ def holds_secret(
         return True
     if isinstance(item, list | tuple):
         objects = is_secret_list(field) or field.endswith("webhook")
-        return not (objects and any(isinstance(entry, dict) for entry in item))
+        return not (objects and any(isinstance(entry, dict | list) for entry in item))
+    if _ONE_TIME.search(field) and isinstance(item, int) and not isinstance(item, bool):
+        return True
     return isinstance(item, str)
+
+
+#: A code that a system can also send as a number.
+_ONE_TIME = re.compile(r"(?:otp|pwd)(?:_?\d+)?$")
+HIDDEN_SECRET: Final = "[REDACTED_SECRET]"  # nosec B105 # the mark, not a secret
+#: What tells one secret from another in a list, and opens nothing.
+_LABELS = re.compile(
+    r"(?:active|algorithm|client|comment|created|description|domain|email|enabled"
+    r"|environment|expir(?:ation|es|y)|id|kind|label|last_used|modified|name|note"
+    r"|object|owner|path|permissions?|project|provider|purpose|roles?|scopes?|state"
+    r"|status|title|type|updated|user|username|uuid|version"
+    r"|(?:\w+_)?(?:at|by|date|id|name|on|time|type))"
+)
+_NUMBERS_OF = re.compile(r"(?:^|_)tokens$")
+_COUNTED = re.compile(r"[a-z]{1,20}(?:_[a-z]{1,20}){0,3}")
+_CODES = frozenset({"code", "hash", "key", "pin", "value"})
+
+
+def _number(item: Any) -> bool:
+    return item is None or isinstance(item, bool | int | float)
+
+
+def masked_secrets(
+    field: str,
+    item: Any,
+    clean: Callable[[Any], Any],
+    plain: Collection[str] = (),
+) -> Any:
+    """What a container under the plural ``field`` of a secret shows (R025.7.2).
+
+    A map from a name to a secret is hidden as a whole, because its keys can be the
+    secrets. In a list each text is hidden, unless its field only labels the entry: a
+    name, an id, a date. A list that shows nothing else is hidden as a whole. ``clean``
+    masks a label, which can hold a known secret too. ``tokens`` also counts words, so a
+    map of numbers under it stays.
+    """
+    if not item:
+        return item
+    if isinstance(item, Mapping):
+        counts = _NUMBERS_OF.search(field) and all(
+            _number(value) and _COUNTED.fullmatch(field_name(key))
+            for key, value in item.items()
+        )
+        return item if counts else HIDDEN_SECRET
+    entries = [_unlabelled(entry, clean, plain) for entry in item]
+    return entries if any(map(_shows, entries)) else HIDDEN_SECRET
+
+
+def _unlabelled(entry: Any, clean: Callable[[Any], Any], plain: Collection[str]) -> Any:
+    """An entry in a list of secrets with its labels only."""
+    if isinstance(entry, Mapping):
+        return {
+            key: _entry_value(field_name(key), value, clean, plain)
+            for key, value in entry.items()
+        }
+    if isinstance(entry, list | tuple):
+        return [_unlabelled(each, clean, plain) for each in entry]
+    return entry if entry is None or isinstance(entry, bool) else HIDDEN_SECRET
+
+
+def _entry_value(
+    field: str, value: Any, clean: Callable[[Any], Any], plain: Collection[str]
+) -> Any:
+    if value is None or isinstance(value, bool) or value == "":
+        return value
+    label = field in plain or (
+        not is_secret_field(field)
+        # The id of a session is what opens it.
+        and field != "session_id"
+        and bool(_LABELS.fullmatch(field))
+    )
+    if isinstance(value, Mapping):
+        return (
+            HIDDEN_SECRET
+            if is_secret_field(field)
+            else _unlabelled(value, clean, plain)
+        )
+    if isinstance(value, list | tuple):
+        return [
+            clean(each)
+            if label and isinstance(each, str)
+            else _unlabelled(each, clean, plain)
+            for each in value
+        ]
+    if label:
+        return clean(value)
+    if isinstance(value, int | float) and not (
+        field in _CODES or is_secret_field(field)
+    ):
+        return value
+    return HIDDEN_SECRET
+
+
+def _shows(value: Any) -> bool:
+    """Whether anything is left to read."""
+    if isinstance(value, Mapping):
+        return any(map(_shows, value.values()))
+    if isinstance(value, list | tuple):
+        return any(map(_shows, value))
+    return value not in (None, "", HIDDEN_SECRET)
 
 
 _LOCATION_FIELDS = frozenset(
@@ -463,7 +563,7 @@ def field_redaction(
 ) -> tuple[str, str] | None:
     if not populated(item):
         return None
-    if holds_secret(field, item, record or {}, context[-1] if context else ""):
+    if holds_secret(field, item, record or {}):
         return "secret_field", "[REDACTED_SECRET]"
     if infrastructure_value_field(field, context, record, declared):
         return None

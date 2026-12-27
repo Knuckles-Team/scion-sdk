@@ -31,6 +31,8 @@ HTTP_LIBRARIES = frozenset({"requests", "httpx", "aiohttp"})
 #: Generated clients that build an address attribute by attribute; the last call,
 #: ``client.users.by_user_id(x).get()``, is the HTTP method.
 BUILDER_LIBRARIES = frozenset({"kiota_abstractions", "kiota_http", "msgraph"})
+#: Code that says it is of one of these is not followed as code of the connector.
+_UNFOLLOWED = HTTP_LIBRARIES | BUILDER_LIBRARIES | {"builtins", "fastmcp", "scion_sdk"}
 _SESSIONS = frozenset(
     {
         ("requests.sessions", "Session"),
@@ -195,7 +197,42 @@ def is_pure_module(module: str) -> bool:
 
 def top_package(value: Any) -> str:
     """The top package a function or class is defined in."""
-    return str(getattr(value, "__module__", "") or "").partition(".")[0]
+    return actual_module(value).partition(".")[0]
+
+
+#: Stands for a module that the code only claims to come from.
+_CLAIMED = "claimed"
+_HEAP_TYPE = 1 << 9
+
+
+def actual_module(value: Any) -> str:
+    """The module that ``value`` comes from; a claim that hides its code is not taken.
+
+    ``__module__`` can be written. A function that claims to be of a library or of the
+    SDK is the one of the module that its code belongs to. The claim of a decorated
+    function to be of the connector stands: that code is followed.
+    """
+    claim = str(getattr(value, "__module__", "") or "")
+    root = claim.partition(".")[0]
+    if root and root not in _UNFOLLOWED | VALUE_LIBRARIES | sys.stdlib_module_names:
+        return claim
+    if isinstance(value, FunctionType):
+        name = str(value.__globals__.get("__name__") or "")
+        held = sys.modules.get(name)
+        if held is None or vars(held) is not value.__globals__:
+            return _CLAIMED
+        return claim if name.partition(".")[0] == root else name
+    if isinstance(value, type) and value.__flags__ & _HEAP_TYPE and root:
+        found: Any = sys.modules.get(claim)
+        for part in value.__qualname__.split("."):
+            found = getattr(found, part, None)
+        if found is not value and "<locals>" not in value.__qualname__:
+            source = getattr(value, "__init__", None)
+            if isinstance(source, FunctionType) and source.__qualname__.startswith(
+                value.__qualname__
+            ):
+                return actual_module(source)
+    return claim
 
 
 #: What a caller may set on a generated operation without another request.
@@ -271,7 +308,7 @@ def is_harmless(value: Any) -> bool:
         plain = (BaseException, BaseModel, enum.Enum)
         if issubclass(value, plain) or dataclasses.is_dataclass(value):
             return True
-    module = str(getattr(value, "__module__", "") or "")
+    module = actual_module(value)
     name = str(getattr(value, "__qualname__", "") or getattr(value, "__name__", ""))
     if module in ("", "builtins") or value in (getattr(builtins, name, None),):
         return name not in _UNSAFE_BUILTINS

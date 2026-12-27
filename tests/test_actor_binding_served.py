@@ -330,7 +330,9 @@ async def test_a_service_principal_is_entitled_by_config(
             with pytest.raises(MCPError) as denied:
                 await client.call_tool("get_host", {"alias": "lab"})
             assert denied.value.message == "not_entitled: not entitled to ssh:lab"
-            monkeypatch.setenv(PRINCIPAL_GRANTS_SETTING, "other=admin;arbora=ssh:*")
+            monkeypatch.setenv(
+                PRINCIPAL_GRANTS_SETTING, "other=admin;7f1c2b9e-service-account=ssh:*"
+            )
             assert (await client.call_tool("list_hosts", {})).data == list(INVENTORY)
             assert (await client.call_tool("get_host", {"alias": "lab"})).data == "lab"
 
@@ -406,7 +408,7 @@ async def test_the_binding_middleware_refuses_typed_on_a_bare_server() -> None:
 def test_a_tenantless_token_is_in_its_issuers_tenant(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(PRINCIPAL_GRANTS_SETTING, "arbora=ssh:*")
+    monkeypatch.setenv(PRINCIPAL_GRANTS_SETTING, "svc-1=ssh:*")
     token = SimpleNamespace(
         client_id="arbora",
         claims={"sub": "svc-1", "iss": ISSUER, "azp": "arbora"},
@@ -455,7 +457,31 @@ def test_a_user_name_gives_no_configured_right(
     assert roles("id-9", preferred_username="lee") == ("ssh:lab",)
     assert roles("id-9", preferred_username="kim") == ("ssh:lab",)
     warned = [r.getMessage() for r in caplog.records if "'kim'" in r.getMessage()]
-    assert len(warned) == 1 and "write the id instead of the user name" in warned[0]
+    assert len(warned) == 1 and "write the sub of the service account" in warned[0]
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.12")
+def test_a_person_gets_no_right_of_the_client_that_signed_them_in(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv(PRINCIPAL_GRANTS_SETTING, "arbora=ssh:*;svc-7=ssh:lab")
+
+    def roles(client: str, **claims: Any) -> tuple[str, ...]:
+        return token_actor(SimpleNamespace(claims=claims, client_id=client)).roles
+
+    # The client is the program; each way in which a token can name it gives nothing.
+    assert roles("web", sub="person", azp="arbora") == ()
+    assert roles("web", sub="person", client_id="arbora") == ()
+    assert roles("arbora", sub="person") == ()
+    # An exchanged token keeps the person in its sub.
+    assert roles("arbora", sub="person", azp="arbora", act={"sub": "svc-7"}) == ()
+    # Without a sub nobody knows who calls, so this is no proof of a machine.
+    assert roles("arbora", client_id="arbora", azp="arbora") == ()
+    # The service account has its right by its own sub.
+    assert roles("arbora", sub="svc-7", azp="arbora") == ("ssh:lab",)
+    assert roles("svc-7", sub="svc-7", azp="svc-7") == ("ssh:lab",)
+    warned = [r.getMessage() for r in caplog.records if "'arbora'" in r.getMessage()]
+    assert len(warned) == 1 and "the client" in warned[0]
 
 
 @pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.12")

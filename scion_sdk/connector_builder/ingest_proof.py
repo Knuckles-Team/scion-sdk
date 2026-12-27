@@ -42,6 +42,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ._verb_sources import actual_module
 from .verb_statements import READS, Judgement
 
 __all__ = ["IngestProof", "ingest_proofs", "prove_ingest"]
@@ -183,7 +184,7 @@ def ingest_proofs(
     The tools ``asking`` are no reads, whatever they are served as until now.
     """
     from scion_sdk.connector import build_server, resolve_connector
-    from scion_sdk.mcp.method_tools import OPERATION_TAG
+    from scion_sdk.mcp._own_tools import is_own_tool
     from scion_sdk.mcp.tool_surface import registered_tools
 
     name = resolve_connector(package).name
@@ -200,7 +201,7 @@ def ingest_proofs(
     found = {}
     for tool in tools.values():
         function = getattr(tool, "fn", None)
-        if function is None or OPERATION_TAG in (tool.tags or ()):
+        if function is None or (is_own_tool(tool) and _declared_tool(function) is None):
             continue
         proof = prove_ingest(package, name, function, operations)
         proof.ingests |= "ingest" in (tool.tags or ())
@@ -226,7 +227,7 @@ def _closed(function: Any) -> dict[str, Any]:
 
 def _declared_tool(function: Any) -> Any:
     """The declaration of a tool that ``ingest_registration`` built."""
-    if getattr(function, "__module__", "") != "scion_sdk.ingest.tools":
+    if actual_module(function) != "scion_sdk.ingest.tools":
         return None
     return _closed(function).get("spec")
 

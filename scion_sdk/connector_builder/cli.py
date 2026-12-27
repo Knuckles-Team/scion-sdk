@@ -245,7 +245,11 @@ def _tell_secrets(
         {each.tool: each.requests for each in judged},
         secret_answers.published_answers(repo / package),
     )
-    shown = secret_answers.secret_answers(*known, declared_plain_fields(package))
+    plain = declared_plain_fields(package)
+    for tool, fields in sorted(plain.items()):
+        for field, reason in sorted(fields.items()):
+            print(f"plain field: {tool}: {field}: {reason}")
+    shown = secret_answers.secret_answers(*known, plain)
     print(f"secret answers: {'passed' if not shown else 'FAILED'}")
     for each in shown:
         print(f"  {each}: let the tool ask, or return named fields")

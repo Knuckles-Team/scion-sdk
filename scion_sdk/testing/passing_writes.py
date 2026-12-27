@@ -21,7 +21,7 @@ from typing import Any
 
 from scion_sdk.connector import ResolvedConnector, build_server
 from scion_sdk.ingest import KnowledgeIngest, SourceStream
-from scion_sdk.mcp.method_tools import OPERATION_TAG
+from scion_sdk.mcp._own_tools import is_own_tool
 from scion_sdk.mcp.tool_surface import registered_tools
 from scion_sdk.tool_labels import stated_effect
 
@@ -222,7 +222,7 @@ def passing_writes(resolved: ResolvedConnector) -> list[str]:
                 found.add(f"{INGEST_SAYS_READ} {tool.name}")
             continue
         function = getattr(tool, "fn", None)
-        if function is None or OPERATION_TAG in tags:
+        if function is None or is_own_tool(tool):
             continue
         if call := graph_writes(function, package, clients):
             found.add(f"{INGEST_IN_PASSING} {tool.name}: {call}")

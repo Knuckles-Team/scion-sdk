@@ -29,9 +29,10 @@ __all__ = [
 ]
 
 #: Operator config granting capabilities to token principals, for example
-#: ``arbora=ssh:*;backup-bot=ssh:nas,ssh:lab``. A principal matches the token's
-#: ``sub``, ``client_id`` or ``azp``. A user name, a mail address and a name can change
-#: hands, so they never give a right (SCION-CONNECTOR-CONTROL-R025.12).
+#: ``7f1c2b9e=ssh:*;0a4d11c7=ssh:nas,ssh:lab``. A principal matches only the ``sub`` of
+#: a token. The client in ``client_id`` or ``azp`` can act for any person, and a user
+#: name, a mail address and a name can change hands, so they never give a right
+#: (SCION-CONNECTOR-CONTROL-R025.12).
 PRINCIPAL_GRANTS_SETTING = "CONNECTOR_PRINCIPAL_GRANTS"
 
 _ROLE_KEYS = ("roles", "role")
@@ -40,7 +41,9 @@ _TENANT_KEYS = ("tenant_id", "tenant", "org_id", "tid", "org")
 _SUBJECT_KEYS = ("sub", "client_id", "azp")
 #: Claims that an old setting may name; they are compared only to say so.
 _CHANGEABLE_KEYS = ("preferred_username", "email", "name", "username", "upn")
-_ACTION = "Action needed: write the id instead of the user name"
+#: The program that asked for a token, not who holds it.
+_CLIENT_KEYS = ("client_id", "azp")
+_ACTION = "Action needed: write the sub of the service account"
 _logger = logging.getLogger(__name__)
 _told: set[str] = set()
 
@@ -67,12 +70,15 @@ def _roles(claims: Mapping[str, Any]) -> list[str]:
 
 
 def _configured_grants(claims: Mapping[str, Any], client_id: object) -> list[str]:
-    """Capabilities ``CONNECTOR_PRINCIPAL_GRANTS`` gives the token's principal."""
-    names = {str(client_id or "").strip()}
-    names.update(name for key in _SUBJECT_KEYS for name in _strings(claims.get(key)))
-    names.discard("")
-    changeable = {
-        name for key in _CHANGEABLE_KEYS for name in _strings(claims.get(key))
+    """The capabilities that the setting gives the ``sub`` of a token.
+
+    The client is no caller: a person who signs in through it carries its id too.
+    """
+    names = set(_strings(claims.get("sub")))
+    changeable = {str(client_id)} | {
+        name
+        for key in (*_CLIENT_KEYS, *_CHANGEABLE_KEYS)
+        for name in _strings(claims.get(key))
     }
     grants: list[str] = []
     for principal, capabilities in _grant_entries():
@@ -81,8 +87,8 @@ def _configured_grants(claims: Mapping[str, Any], client_id: object) -> list[str
         elif principal in changeable and principal not in _told:
             _told.add(principal)
             _logger.warning(
-                "%s: the entry %r is the user name, mail or name of a caller and gives "
-                "nothing. %s",
+                "%s: the entry %r is the client, user name, mail or name of a caller and "
+                "gives nothing. %s",
                 PRINCIPAL_GRANTS_SETTING,
                 principal,
                 _ACTION,
@@ -101,8 +107,8 @@ def announce_principal_grants() -> None:
     """Warn once for each entry that no caller has matched, as at every start."""
     for principal, _ in _grant_entries():
         _logger.warning(
-            "%s: the entry %r has matched no caller yet; it matches only the sub, "
-            "client_id or azp of a token. %s",
+            "%s: the entry %r has matched no caller yet; it matches only the sub of a "
+            "token. %s",
             PRINCIPAL_GRANTS_SETTING,
             principal,
             _ACTION,

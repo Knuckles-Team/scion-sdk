@@ -108,7 +108,8 @@ _JOINED_NAME_ASSIGNMENT_RE = re.compile(
     r"(?P<key>\b(?![A-Za-z0-9]*(?:[Cc]ontinuation|[Pp]age|[Ff]encing|[Cc]ancellation"
     r"|[Nn]ext|[Ss]ync|[Cc]ursor)Token\b)"
     rf"[A-Za-z][A-Za-z0-9]*(?:{joined_names()}|Authorization|AuthorizationHeader"
-    rf"|WebhookUrl|(?:{joined_names()})s{_NO_NUMBER})\b" + _ASSIGNED_VALUE
+    rf"|WebhookUrls?|SecretText|SecretId|PrivateKeyPem|Cookies"
+    rf"|(?:{joined_names()})s{_NO_NUMBER})(?:_?\d+)?\b" + _ASSIGNED_VALUE
 )
 
 #: ``token=...`` / ``"api_key": "..."`` style assignments. A scheme keyword
@@ -123,9 +124,10 @@ _SECRET_ASSIGNMENT_RE = re.compile(
     # A key is a secret by the word before it: ``primary_key`` and
     # ``access_key_id`` are none.
     rf"(?:(?:[A-Za-z0-9]+[_-])*(?:{spelled_names('[_-]?')}"
-    r"|authorization(?:[_-]?header)?|webhook[_-]?url"
+    r"|authorization(?:[_-]?header)?|webhook[_-]?urls?|cookies"
+    r"|secret[_-]?(?:text|id)|private[_-]?key[_-]?pem"
     rf"|(?:{spelled_names('[_-]?')})s{_NO_NUMBER})"
-    r"|(?:[A-Za-z0-9]+[_-])+pass)\b" + _ASSIGNED_VALUE,
+    r"|(?:[A-Za-z0-9]+[_-])+pass)(?:[_-]?\d+)?\b" + _ASSIGNED_VALUE,
     re.IGNORECASE,
 )
 

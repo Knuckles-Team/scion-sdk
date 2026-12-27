@@ -48,6 +48,7 @@ from scion_sdk.connector_builder._verb_sources import (
     VERBS,
     WRAPPING_LIBRARIES,
     WRITE_VERBS,
+    actual_module,
     generated_request,
     holds_objects,
     is_harmless,
@@ -459,7 +460,7 @@ def _widened(value: _Value) -> _Value:
 def _is_graphql_sender(function: Any) -> bool:
     """Whether the function is the one of the SDK that sends a GraphQL document."""
     return (
-        getattr(function, "__module__", "") == "scion_sdk.transports.graphql"
+        actual_module(function) == "scion_sdk.transports.graphql"
         and getattr(function, "__qualname__", "") in GRAPHQL_SENDERS
     )
 
@@ -1810,7 +1811,7 @@ class _Frame:
                 return _LIBRARY
             named = (*sends, node.attr)
             return _Value(_Kind.SEND, of=named, owner=base.of, name="generated")
-        local = str(base.of.__module__).startswith(SDK_LOCAL)
+        local = actual_module(base.of).startswith(SDK_LOCAL)
         if (
             not local
             and base.kind is _Kind.INSTANCE
@@ -2211,7 +2212,7 @@ class _Frame:
         lost: _Value | None = None,
     ) -> _Value:
         function = callee.of
-        module = str(getattr(function, "__module__", "") or "")
+        module = actual_module(function)
         if module.split(".")[0] in HTTP_LIBRARIES:
             return self._library_request(node, function, positional, named, lost)
         if function is urljoin and len(positional) == 2:

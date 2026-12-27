@@ -18,6 +18,7 @@ from scion_sdk.testing.secret_answers import secret_answers
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.8")
 REASON = "the identifier of a job; it opens nothing"
 MASKED = "[REDACTED_SECRET]"
+type Plain = dict[str, dict[str, str]]
 KNOWN = "ghp_" + "a" * 36
 
 
@@ -26,16 +27,18 @@ class Job(BaseModel):
     user_token: str
 
 
-def _state(monkeypatch: pytest.MonkeyPatch, table: dict[str, Any]) -> frozenset[str]:
+def _state(
+    monkeypatch: pytest.MonkeyPatch, table: dict[str, Any], tool: str = "get_job"
+) -> Plain:
     package = ModuleType("democonn")
     contracts = ModuleType("democonn.connector_contracts")
-    vars(contracts)["PLAIN_FIELDS"] = table
+    vars(contracts)["PLAIN_FIELDS"] = {tool: table}
     monkeypatch.setitem(sys.modules, "democonn", package)
     monkeypatch.setitem(sys.modules, "democonn.connector_contracts", contracts)
     return declared_plain_fields("democonn")
 
 
-def _server(answer: Any, plain: frozenset[str]) -> FastMCP[Any]:
+def _server(answer: Any, plain: Plain) -> FastMCP[Any]:
     server: FastMCP[Any] = FastMCP("demo")
 
     @server.tool(annotations={"readOnlyHint": True})
@@ -50,11 +53,11 @@ def _server(answer: Any, plain: frozenset[str]) -> FastMCP[Any]:
 async def test_a_stated_identifier_reaches_the_caller_and_a_secret_does_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    plain = _state(monkeypatch, {"jobToken": REASON, "owner_tokens": REASON})
+    plain = _state(monkeypatch, {"jobToken": REASON, "file_tokens": REASON})
     answer = {
         "job_token": "jobs-1f",
         "jobs": [{"job_token": KNOWN, "password": "a-Pass-9"}],
-        "owner_tokens": ["user-1", "user-2"],
+        "file_tokens": ["file-1", "file-2"],
         "user_token": "nobody-stated-it",
     }
     async with Client(_server(answer, plain)) as client:
@@ -62,7 +65,7 @@ async def test_a_stated_identifier_reaches_the_caller_and_a_secret_does_not(
     shown = result.structured_content
     assert shown is not None
     assert shown["job_token"] == "jobs-1f"  # an identifier
-    assert shown["owner_tokens"] == ["user-1", "user-2"]
+    assert shown["file_tokens"] == ["file-1", "file-2"]
     assert shown["user_token"] == MASKED
     assert shown["jobs"][0]["password"] == MASKED
     text = result.content[0].text  # type: ignore[union-attr]
@@ -90,10 +93,20 @@ async def test_the_check_reads_the_same_table(monkeypatch: pytest.MonkeyPatch) -
         ({"job_token": "harmless"}, "half a sentence"),
         ({"job_token": None}, "half a sentence"),
         ({"job_name": REASON}, "nothing masks"),
-        ({"password": REASON}, "always names a secret"),
-        ({"api_key": REASON}, "always names a secret"),
-        ({"accessToken": REASON}, "always names a secret"),
-        ({"session_token": REASON}, "always names a secret"),
+        ({"password": REASON}, "can open something"),
+        ({"api_key": REASON}, "can open something"),
+        ({"accessToken": REASON}, "can open something"),
+        ({"session_token": REASON}, "can open something"),
+        ({"token": REASON}, "can open something"),
+        ({"private_token": REASON}, "can open something"),
+        ({"admin_token": REASON}, "can open something"),
+        ({"root_token": REASON}, "can open something"),
+        ({"vault_token": REASON}, "can open something"),
+        ({"join_token": REASON}, "can open something"),
+        ({"user_token": REASON}, "can open something"),
+        ({"credentials": REASON}, "can open something"),
+        ({"webhook": REASON}, "can open something"),
+        ({"webhook_url": REASON}, "can open something"),
     ],
 )
 def test_an_entry_that_could_uncover_a_secret_stops_the_start(
@@ -107,3 +120,22 @@ def test_only_an_ambiguous_name_can_be_plain() -> None:
     assert can_be_plain("media_file_token")
     assert not can_be_plain("refresh_token")
     assert not can_be_plain("private_key")
+
+
+async def test_a_statement_counts_for_its_tool_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plain = _state(monkeypatch, {"job_token": REASON}, tool="list_jobs")
+    async with Client(_server({"job_token": "jobs-1f"}, plain)) as client:
+        result = await client.call_tool("get_job")
+    assert result.structured_content == {"job_token": MASKED}
+
+
+def test_a_field_without_its_tool_stops_the_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _state(monkeypatch, {"job_token": REASON})
+    contracts = sys.modules["democonn.connector_contracts"]
+    vars(contracts)["PLAIN_FIELDS"] = {"job_token": REASON}
+    with pytest.raises(ValueError, match="no tool with its fields"):
+        declared_plain_fields("democonn")

@@ -68,6 +68,7 @@ from scion_sdk.mcp._method_params import (
     _method_parameters,
     _ParamShape,
 )
+from scion_sdk.mcp._own_tools import record_own_tool
 from scion_sdk.mcp.consequences import stated_row
 from scion_sdk.mcp.declared_effects import (
     CONSEQUENCES_META_KEY,
@@ -276,12 +277,15 @@ def _register_tool(
     try:
         if typed is None:
             raise TypeError("no typed parameters")
-        mcp.tool(**options)(typed())
+        function = typed()
+        mcp.tool(**options)(function)
     except (TypeError, ValueError) as error:
         if name in _registered_names(mcp):
             raise ValueError(f"operation tool {name!r}: {error}") from error
         mcp.tool(**options)(untyped)
+        record_own_tool(untyped, options["meta"]["effect"])
         return False
+    record_own_tool(function, options["meta"]["effect"])
     return True
 
 

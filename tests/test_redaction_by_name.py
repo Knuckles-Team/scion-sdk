@@ -58,7 +58,7 @@ def test_a_secret_name_hides_its_value(name):
 def test_keys_of_a_list_are_hidden_with_it():
     answer = {"streamKeys": [{"key": MADE_UP}], "recoveryCodes": [MADE_UP]}
     assert sanitize_tool_response(answer) == {
-        "streamKeys": [{"key": HIDDEN}],
+        "streamKeys": HIDDEN,
         "recoveryCodes": HIDDEN,
     }
 

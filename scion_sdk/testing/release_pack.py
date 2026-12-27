@@ -26,6 +26,7 @@ from scion_sdk.artifacts.delivered_pack import (
 from scion_sdk.environment_census import census
 from scion_sdk.ontology.retired_addresses import retired_in_pack
 from scion_sdk.ports.sink import CapturedConnectorPack
+from scion_sdk.testing._conformance_static import ConformanceFailure
 from scion_sdk.testing.agent_coverage import coverage_faults
 from scion_sdk.testing.conformance_run import package_folder, run_apart
 from scion_sdk.testing.no_backend import no_backend
@@ -38,6 +39,7 @@ __all__ = [
     "made_with",
     "require_agent_coverage",
     "require_current_addresses",
+    "require_no_secret_answers",
     "require_safe_addresses",
     "whole_pack",
 ]
@@ -71,10 +73,11 @@ def build_release_pack(package: str) -> bytes:
     Raises:
         PackBuildError: the server did not start, serves an entry that no pack takes,
             names an address that the ontology has retired, holds a credential or a
-            path of the host in an address, or serves something that none of its
-            agents has.
+            path of the host in an address, serves something that none of its
+            agents has, or shows a secret in the answer of a tool that does not ask.
     """
     whole, chosen, given = _whole(package)
+    require_no_secret_answers(package, chosen)
     require_current_addresses(whole.pack)
     require_safe_addresses(whole.pack)
     require_agent_coverage(whole.pack)
@@ -125,6 +128,27 @@ def require_safe_addresses(pack: CapturedConnectorPack) -> None:
     """No pack is released with a credential or a host path in an address (R074.10)."""
     if found := address_faults(str(entry.uri) for entry in pack.archive.entries):
         raise PackBuildError("RESOURCE_ADDRESS_UNSAFE:\n" + "\n".join(found))
+
+
+def require_no_secret_answers(package: str, settings: Mapping[str, str]) -> None:
+    """No pack is released whose tools show a secret unasked (R960.26).
+
+    The connector is read in a process of its own, with each switch on that adds a tool.
+    """
+    with tempfile.TemporaryDirectory(
+        prefix="release-answers-", ignore_cleanup_errors=True
+    ) as folder:
+        home, result = Path(folder), Path(folder) / "findings"
+        environment = {
+            **clean_environment(package_folder(package), home),
+            **settings,
+        }
+        order = {"package": package, "result": str(result), "answers": True}
+        ended, said = run_apart(_START, order, environment, home)
+        if not result.is_file():
+            raise PackBuildError(f"SECRET_ANSWERS_UNREAD: {ended}\n{said}")
+        if found := result.read_text("utf-8"):
+            raise PackBuildError(found)
 
 
 def require_agent_coverage(pack: CapturedConnectorPack) -> None:
@@ -214,12 +238,27 @@ def _built(package: str, settings: Mapping[str, str | None]) -> DeliveredPack | 
 def child(run: dict[str, Any]) -> None:
     """The program of the child: the guard first, the connector after it."""
     with no_backend():
-        document = asyncio.run(_served(run["package"]))
+        if run.get("answers"):
+            document = _secret_answers(run["package"]).encode()
+        else:
+            document = asyncio.run(_served(run["package"]))
     target = Path(run["result"])
     target.with_suffix(".part").write_bytes(document)
     target.with_suffix(".part").replace(target)
     # A thread that the connector left behind does not hold the run up.
     os._exit(0)
+
+
+def _secret_answers(package: str) -> str:
+    """What the release check of secret answers finds; empty when it passes."""
+    from scion_sdk.connector import resolve_connector
+    from scion_sdk.testing.conformance import check_secret_answers
+
+    try:
+        check_secret_answers(resolve_connector(package))
+    except ConformanceFailure as failure:
+        return str(failure)
+    return ""
 
 
 async def _served(package: str) -> bytes:

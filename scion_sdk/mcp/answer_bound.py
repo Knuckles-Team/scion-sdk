@@ -18,6 +18,7 @@ from fastmcp.server.transforms import Transform
 from scion_sdk.config import setting
 from scion_sdk.exceptions import RefusalError
 from scion_sdk.mcp._method_introspect import OPERATION_TAG
+from scion_sdk.mcp._own_tools import is_sdk_function
 from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.tool_labels import stated_effect
 
@@ -91,8 +92,8 @@ _NO_WISH = Wish()
 
 def own_page(tool: Any) -> bool:
     """A page of the SDK itself: a program reads it, and it has a bound of its own."""
-    module = str(getattr(getattr(tool, "fn", None), "__module__", ""))
-    return module.startswith("scion_sdk.") and OPERATION_TAG not in (tool.tags or ())
+    function = getattr(tool, "fn", None)
+    return is_sdk_function(function) and OPERATION_TAG not in (tool.tags or ())
 
 
 def _offered(tool: Any) -> list[str]:

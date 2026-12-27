@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
@@ -173,9 +173,9 @@ class SecretRedactionMiddleware(Middleware):
     def __init__(
         self,
         max_answer_bytes: int = MAX_ANSWER_BYTES,
-        plain_fields: Collection[str] = (),
+        plain_fields: Mapping[str, Collection[str]] | None = None,
     ) -> None:
-        self._plain = plain_fields
+        self._plain = plain_fields or {}
         self._limit = max_answer_bytes
         # Read before the first call: a wrong setting stops the start and never
         # takes the answer from a write that has already run.
@@ -187,6 +187,7 @@ class SecretRedactionMiddleware(Middleware):
         call_next: Any,
     ) -> ToolResult:
         name = context.message.name
+        plain = self._plain.get(name, ())
         arguments = context.message.arguments or {}
         server = context.fastmcp_context.fastmcp if context.fastmcp_context else None
         tool = (
@@ -239,9 +240,7 @@ class SecretRedactionMiddleware(Middleware):
         structured = mask_values(result.structured_content, secrets)
         content = [
             block.model_copy(
-                update={
-                    "text": mask_values(_text(block.text, fields, self._plain), secrets)
-                }
+                update={"text": mask_values(_text(block.text, fields, plain), secrets)}
             )
             if isinstance(block, mt.TextContent)
             else block
@@ -250,15 +249,13 @@ class SecretRedactionMiddleware(Middleware):
         cut = None
         if not result.is_error and not own_page(tool):
             structured, content, cut = _parted(
-                structured, content, fields, self._characters, wish, self._plain
+                structured, content, fields, self._characters, wish, plain
             )
         if not result.is_error:
             vendor = meta.get(VENDOR_OUTPUT_META_KEY) == "vendor"
             limit = min(self._limit, _VENDOR_LIMIT) if vendor else self._limit
             clean = cut and _too_long(cut, tool)
-            clean = clean or _bounded(
-                content, structured, fields, limit, tool, self._plain
-            )
+            clean = clean or _bounded(content, structured, fields, limit, tool, plain)
             if clean is not None:
                 _logger.info(
                     "tool_call",
@@ -283,7 +280,7 @@ class SecretRedactionMiddleware(Middleware):
         )
         return ToolResult(
             content=content,
-            structured_content=_keep(structured, fields, self._plain)
+            structured_content=_keep(structured, fields, plain)
             if structured is not None
             else None,
             meta=result.meta,
@@ -429,7 +426,7 @@ def install(
     mcp: Any,
     *,
     max_answer_bytes: int = MAX_ANSWER_BYTES,
-    plain_fields: Collection[str] = (),
+    plain_fields: Mapping[str, Collection[str]] | None = None,
 ) -> None:
     """Install the middleware and validate declarations at server build."""
     with ThreadPoolExecutor(max_workers=1) as pool:

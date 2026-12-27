@@ -1,7 +1,7 @@
 """Each entry of a connector's tool tables names a tool that it serves.
 
-``EFFECTS``, ``CONSEQUENCES``, ``PLAIN_WRITES``, ``SENSITIVE`` and ``VERB_ARGUMENTS`` make a
-tool ask, or weigh what it does. An entry with a typing error, or with the inner name of a
+``EFFECTS``, ``CONSEQUENCES``, ``PLAIN_FIELDS``, ``PLAIN_WRITES``, ``SENSITIVE`` and
+``VERB_ARGUMENTS`` make a tool ask, or weigh what it does. An entry with a typing error, or with the inner name of a
 mounted tool, would make nothing ask and nobody would see it. So the server does not start
 (SCION-CONNECTOR-CONTROL-R960.21).
 """
@@ -22,7 +22,14 @@ __all__ = [
 ]
 
 ENTRY_NAMES_NO_TOOL: Final = "ENTRY_NAMES_NO_TOOL"
-_TABLES = ("EFFECTS", "CONSEQUENCES", "PLAIN_WRITES", "SENSITIVE", "VERB_ARGUMENTS")
+_TABLES = (
+    "EFFECTS",
+    "CONSEQUENCES",
+    "PLAIN_FIELDS",
+    "PLAIN_WRITES",
+    "SENSITIVE",
+    "VERB_ARGUMENTS",
+)
 _logger = logging.getLogger(__name__)
 
 

@@ -23,12 +23,11 @@ from fastmcp.server.transforms import Transform
 from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 
-from scion_sdk.mcp._method_introspect import OPERATION_TAG
+from scion_sdk.mcp._own_tools import is_own_tool
 from scion_sdk.mcp.listing_memo import ListingMemo
 from scion_sdk.tool_labels import (
     NOT_STATED,
     declares_destructive,
-    functions_behind,
     needs_approval,
     stated_effect,
 )
@@ -203,16 +202,7 @@ def _write_by_hand(tool: Any) -> Any:
     from scion_sdk.mcp.plain_writes import WRITE_NOT_STATED
 
     meta = tool.meta or {}
-    if meta.get("effect") != "write" or OPERATION_TAG in (tool.tags or ()):
-        return tool
-    functions = [*functions_behind(tool)]
-    # A tool whose function nobody finds was not proven to be one of the SDK. Only a
-    # recorded answer has none and runs nothing.
-    recorded = type(tool).__module__.startswith("scion_sdk.fixtures.")
-    if (functions or recorded) and all(
-        str(getattr(function, "__module__", "")).startswith("scion_sdk.")
-        for function in functions
-    ):
+    if meta.get("effect") != "write" or is_own_tool(tool):
         return tool
     reason = {"effect_unresolved_reason": WRITE_NOT_STATED}
     return _left_open(tool.model_copy(update={"meta": {**meta, **reason}}))
@@ -426,7 +416,7 @@ class DeclareToolEffects(Transform):
                 named = sorted({*held, *named})
             meta = {**(tool.meta or {}), CONSEQUENCES_META_KEY: named}
             tool = tool.model_copy(update={"meta": meta})
-            if named and OPERATION_TAG in (tool.tags or ()):
+            if named and is_own_tool(tool):
                 tool = _with_a_consequence(tool)
         effect = self._effects.get(tool.name)
         if self._meant_another(tool.name):
@@ -435,7 +425,7 @@ class DeclareToolEffects(Transform):
             return _write_by_hand(tool)
         if effect == NOT_STATED:
             return _left_open(tool)
-        if effect != "destructive" and OPERATION_TAG in (tool.tags or ()):
+        if effect != "destructive" and is_own_tool(tool):
             # Registration weighed this declaration against the stated verb.
             return tool
         if effect == "write":

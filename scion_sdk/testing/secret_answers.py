@@ -16,7 +16,12 @@ from typing import Any
 import yaml
 
 from scion_sdk.privacy_rules import field_name
-from scion_sdk.secret_names import KEY_HOLDERS, is_secret_field
+from scion_sdk.secret_names import (
+    KEY_HOLDERS,
+    is_certain_secret,
+    is_secret_field,
+    is_secret_list,
+)
 from scion_sdk.tool_labels import needs_approval
 
 __all__ = [
@@ -80,6 +85,38 @@ def _may_hold_a_text(schema: Any, root: Any) -> bool:
     return bool((_types(schema) or {"unknown"}) - _HOLDS_NONE)
 
 
+def _holds_secrets(name: str, schema: Any, root: Any) -> bool:
+    """Whether a map under the plural of a secret can hold one: ``passwords``.
+
+    The server hides such a map unless it only counts, as ``tokens`` does.
+    """
+    if (
+        not is_secret_list(name)
+        or is_certain_secret(name)
+        or not isinstance(schema, Mapping)
+    ):
+        return False
+    if isinstance(reference := schema.get("$ref"), str):
+        schema = _target(root, reference)
+    if not isinstance(schema, Mapping):
+        return True
+    if any(
+        _holds_secrets(name, part, root)
+        for form in ("anyOf", "oneOf", "allOf")
+        for part in schema.get(form) or ()
+    ):
+        return True
+    if "object" not in _types(schema):
+        return False
+    inner = schema.get("properties") or {}
+    more = schema.get("additionalProperties", not inner)
+    return more is True or any(
+        bool((_types(part) or {"unknown"}) - (_HOLDS_NONE - {"object"}))
+        for part in (*inner.values(), *([more] if more else []))
+        if isinstance(part, Mapping)
+    )
+
+
 def answer_fields(schema: Any, root: Any = None) -> dict[str, bool]:
     """Each field of an answer at any depth, and whether it may hold a text."""
     root = schema if root is None else root
@@ -100,6 +137,7 @@ def answer_fields(schema: Any, root: Any = None) -> dict[str, bool]:
         if isinstance(properties, Mapping):
             for name, field in properties.items():
                 holds = _may_hold_a_text(field, root)
+                holds = holds or _holds_secrets(field_name(name), field, root)
                 found[str(name)] = found.get(str(name), False) or holds
             waiting += properties.values()
         waiting += [
@@ -229,14 +267,14 @@ def secret_answers(
     tools: Iterable[Any],
     requests: Requests | None = None,
     published: Answers | None = None,
-    plain: Collection[str] = (),
+    plain: Mapping[str, Collection[str]] | None = None,
 ) -> list[str]:
     """What a tool that runs without a question shows of a secret, one line for each.
 
     ``SECRET_IN_READ tool: field`` names a field. ``KEY_HOLDER_OPEN tool: record`` names
     a record that is known to hold keys and whose fields the answer leaves open.
     ``requests`` holds the method and the address of what each tool sends, and ``plain``
-    the harmless fields that the connector states (``PLAIN_FIELDS``).
+    the harmless fields that the connector states for each tool (``PLAIN_FIELDS``).
     """
     found = []
     for tool in _runs(tools):
@@ -246,7 +284,7 @@ def secret_answers(
             for name, holds in fields.items()
             if holds
             and is_secret_field(field_name(name))
-            and field_name(name) not in plain
+            and field_name(name) not in (plain or {}).get(tool.name, ())
         ]
         said = [tool.name, *(each[1] for each in (requests or {}).get(tool.name, ()))]
         if _is_open(tool) and (record := _HOLDER.search(" ".join(said))):

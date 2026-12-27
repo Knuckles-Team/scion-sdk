@@ -113,7 +113,11 @@ def ingest_registration(
             raise ValueError(f"paged ingest tool {spec.name!r} needs a kind")
 
     def register(context: RegistrationContext) -> None:
+        # The domain layer knows no server; the record belongs to the serving side.
+        from scion_sdk.mcp._own_tools import record_own_tool
+
         for spec in tools:
+            function = _tool_function(stream, spec, get_client)
             context.server.tool(
                 name=spec.name,
                 annotations={
@@ -126,6 +130,7 @@ def ingest_registration(
                 tags=set(INGEST_TOOL_TAGS),
                 # The SDK builds the tool, and it writes to the graph only.
                 meta={"effect": "write", "scion/consequences": []},
-            )(_tool_function(stream, spec, get_client))
+            )(function)
+            record_own_tool(function, "write")
 
     return register

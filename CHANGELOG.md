@@ -4,8 +4,11 @@
 
 ### Changed
 
-- **Action needed: write the id instead of the user name** in `CONNECTOR_PRINCIPAL_GRANTS`. An entry matches only the `sub`, `client_id` or `azp` of a token; `preferred_username` no longer gives a right. The start logs a warning for each entry (SCION-CONNECTOR-CONTROL-R025.12).
-- A connector states in `PLAIN_FIELDS` which field named like a secret holds a harmless identifier, with the reason; the mask and the check of answers read this one table. A known secret stays masked there too (SCION-CONNECTOR-CONTROL-R025.7.8).
+- **Action needed: write the `sub` of the service account** in `CONNECTOR_PRINCIPAL_GRANTS`. An entry matches only the `sub` of a token; `client_id`, `azp` and `preferred_username` no longer give a right, because a person can carry them. The start logs a warning for each entry (SCION-CONNECTOR-CONTROL-R025.12).
+- A connector states in `PLAIN_FIELDS`, by tool and field, which field named like a secret holds a harmless identifier, with the reason; the mask and the check of answers read this one table. A known secret stays masked there too (SCION-CONNECTOR-CONTROL-R025.7.8).
+- Only a tool that the SDK registered itself is trusted without a check of its effect. The tag `operation`, a module name and metadata on a tool written by hand count for nothing (SCION-CONNECTOR-CONTROL-R960.28).
+- Texts in a list and a map under the plural of a secret name (`api_keys`, `tokens`, `passwords`) are masked at every depth, except the labels of an entry. `jwt`, `otp`, `pwd`, `cookies`, `secret_id`, `secret_text`, `private_key_pem`, `webhook_urls` and numbered names such as `api_key_1` count as secret names (SCION-CONNECTOR-CONTROL-R025.7.2).
+- `connector-release-pack` stops with `SECRET_IN_READ` when a tool that runs without a question shows a secret (SCION-CONNECTOR-CONTROL-R960.26).
 - A broken server package refuses to name the caller with `actor_unknown`; it returned the system actor (SCION-CONNECTOR-CONTROL-R025.11).
 - A connector whose composed ontology is over 2 MiB does not build its pack (`PACK_SCHEMA_TOO_LARGE`); the build only warned (SCION-CONNECTOR-CONTROL-R999.4).
 - The release check names each write without a list in `CONSEQUENCES`, and `scion-connector check` prints how many tools are read, change, other write and single (SCION-CONNECTOR-CONTROL-R960.27).
