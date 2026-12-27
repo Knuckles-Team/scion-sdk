@@ -915,3 +915,6 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T585 [US1] SCION-CONNECTOR-CONTROL-R960.12 A read is proven only when no caller, operator or session can make another request of it.
 - [ ] T586 [US1] SCION-CONNECTOR-CONTROL-R960.15 An entry of the table settles its tool, and the metadata of a tool settles nothing.
 - [ ] T587 [US1] SCION-CONNECTOR-CONTROL-R960.26 A tool that runs without a question shows no field of a secret.
+- [ ] T588 [US1] SCION-CONNECTOR-CONTROL-R025.7.8 A stated identifier passes the mask and the check, and a known secret does not.
+- [ ] T589 [US1] SCION-CONNECTOR-CONTROL-R025.11 A broken server package gives nobody the rights of the system.
+- [ ] T590 [US1] SCION-CONNECTOR-CONTROL-R960.27 A plain write states that it has no known consequence.

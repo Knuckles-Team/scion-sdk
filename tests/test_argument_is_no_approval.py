@@ -249,6 +249,39 @@ def test_the_release_check_names_a_payment_that_does_not_say_so() -> None:
     ) == [f"{MONEY_NOT_DECLARED} shop_send_payment"]
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R960.27")
+def test_a_write_without_a_list_of_consequences_is_named() -> None:
+    from scion_sdk.testing.asking_tools import tool_classes
+    from scion_sdk.testing.money_tools import (
+        CONSEQUENCES_NOT_STATED,
+        writes_without_consequences,
+    )
+
+    tools = []
+    for name, meta in (
+        ("shop_note", {"effect": "write"}),
+        ("shop_tag", {"effect": "write", "scion/consequences": []}),
+        ("shop_wipe", {"effect": "destructive"}),
+        ("shop_list", {"effect": "read"}),
+    ):
+        tool = _tool(name, {}, meta["effect"] == "read")
+        tool.meta = meta
+        hints = tool.annotations
+        assert hints is not None
+        hints.destructive_hint = meta["effect"] == "destructive"
+        hints.read_only_hint = meta["effect"] == "read"
+        tools.append(tool)
+    assert writes_without_consequences(tools) == [
+        f"{CONSEQUENCES_NOT_STATED} shop_note"
+    ]
+    assert tool_classes(tools) == {
+        "read": 1,
+        "change": 1,
+        "other write": 1,
+        "single": 1,
+    }
+
+
 async def test_an_approval_of_the_call_is_its_answer_and_nothing_else_is() -> None:
     with pytest.raises(MCPError, match="approval_required"):
         await confirm_this_call(None, "wipe", {"confirm": True})

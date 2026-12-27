@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -229,12 +229,14 @@ def secret_answers(
     tools: Iterable[Any],
     requests: Requests | None = None,
     published: Answers | None = None,
+    plain: Collection[str] = (),
 ) -> list[str]:
     """What a tool that runs without a question shows of a secret, one line for each.
 
     ``SECRET_IN_READ tool: field`` names a field. ``KEY_HOLDER_OPEN tool: record`` names
     a record that is known to hold keys and whose fields the answer leaves open.
-    ``requests`` holds the method and the address of what each tool sends.
+    ``requests`` holds the method and the address of what each tool sends, and ``plain``
+    the harmless fields that the connector states (``PLAIN_FIELDS``).
     """
     found = []
     for tool in _runs(tools):
@@ -242,7 +244,9 @@ def secret_answers(
         found += [
             f"{SECRET_IN_READ} {tool.name}: {name}"
             for name, holds in fields.items()
-            if holds and is_secret_field(field_name(name))
+            if holds
+            and is_secret_field(field_name(name))
+            and field_name(name) not in plain
         ]
         said = [tool.name, *(each[1] for each in (requests or {}).get(tool.name, ()))]
         if _is_open(tool) and (record := _HOLDER.search(" ".join(said))):

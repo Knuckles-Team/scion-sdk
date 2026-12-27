@@ -13,6 +13,7 @@ __all__ = [
     "KEY_HOLDERS",
     "KEY_KINDS",
     "SECRET_WORDS",
+    "can_be_plain",
     "is_certain_secret",
     "is_secret_field",
     "is_secret_list",
@@ -121,6 +122,21 @@ _NO_SECRET = re.compile(
     r"(?:^|_)(?:continuation|page|fencing|cancellation|next|sync|cursor)_tokens?$"
     r"|^(?:has|is)_"
 )
+
+
+#: The words that also name an identifier; ``token`` of a job, a user or a file.
+_AMBIGUOUS = re.compile(r"(?:^|_)(?:tokens?|webhooks?|credentials?)$")
+#: A token that opens something is no identifier, whatever a connector says.
+_OPENS = re.compile(
+    r"(?:^|_)(?:access|api|auth|authorization|bearer|bot|csrf|deploy|id|jwt|login"
+    r"|magic_link|oauth|refresh|registration|reset|runners?|secret|session|sign_?in"
+    r"|webhook)_tokens?$"
+)
+
+
+def can_be_plain(field: str) -> bool:
+    """Whether a normalized secret name can also be that of a harmless identifier."""
+    return bool(_AMBIGUOUS.search(field)) and not _OPENS.search(field)
 
 
 def is_certain_secret(field: str) -> bool:

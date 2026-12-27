@@ -256,6 +256,7 @@ def check_log_tools(resolved: ResolvedConnector) -> None:
 
 def check_secret_answers(resolved: ResolvedConnector) -> None:
     """No tool that runs without a question shows the field of a secret."""
+    from scion_sdk.mcp.plain_fields import declared_plain_fields
     from scion_sdk.testing.secret_answers import (
         published_answers,
         secret_answers,
@@ -265,11 +266,29 @@ def check_secret_answers(resolved: ResolvedConnector) -> None:
     mcp = _server(resolved, "--transport", "stdio")
     tools = asyncio.run(mcp.list_tools(run_middleware=False))
     found = secret_answers(
-        tools, stated_requests(tools), published_answers(resolved.dirs.root)
+        tools,
+        stated_requests(tools),
+        published_answers(resolved.dirs.root),
+        declared_plain_fields(resolved.package),
     )
     _require(
         not found,
         "let the tool ask, or return named fields: " + ", ".join(found),
+    )
+
+
+def check_write_consequences(resolved: ResolvedConnector) -> None:
+    """Each plain write states that it has none of the known consequences."""
+    from scion_sdk.testing.money_tools import writes_without_consequences
+
+    mcp = _server(resolved, "--transport", "stdio")
+    found = writes_without_consequences(
+        asyncio.run(mcp.list_tools(run_middleware=False))
+    )
+    _require(
+        not found,
+        "give each its list in CONSEQUENCES, empty when none applies: "
+        + ", ".join(found),
     )
 
 
@@ -356,6 +375,11 @@ CHECKS: tuple[Check, ...] = (
     Check("dispatch_reach", "SCION-CONNECTOR-CONTROL-R916.10", check_dispatch_reach),
     Check("self_approval", "SCION-CONNECTOR-CONTROL-R994", check_self_approval),
     Check("money_declared", "SCION-CONNECTOR-CONTROL-R994.1", check_money_declared),
+    Check(
+        "write_consequences",
+        "SCION-CONNECTOR-CONTROL-R960.27",
+        check_write_consequences,
+    ),
     Check("returned_errors", "SCION-CONNECTOR-CONTROL-R967.1", check_returned_errors),
     Check("open_waits", "SCION-CONNECTOR-CONTROL-R984.2", check_open_waits),
     Check("secret_answers", "SCION-CONNECTOR-CONTROL-R960.26", check_secret_answers),

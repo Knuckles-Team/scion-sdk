@@ -84,10 +84,10 @@ def _check_schema_members(
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """The individuals of the schema members and the schemas too large to project.
 
-    Neither stops the pack. The states of a state machine are individuals and
-    still vocabulary. The engine imports a pack whose schema is over its bound
-    and leaves only the projection of that schema out
-    (SCION-CONNECTOR-CONTROL-R999.4).
+    Neither stops the capture of a released connector. The states of a state machine are
+    individuals and still vocabulary. The engine imports a pack whose schema is over its
+    bound and leaves only the projection of that schema out. A connector's own build
+    refuses such a schema (SCION-CONNECTOR-CONTROL-R999.4).
     """
     by_scheme: dict[str, list[tuple[str, str]]] = {"ontology": [], "shapes": []}
     for entry in entries:
@@ -400,4 +400,11 @@ async def build_connector_content_pack(
             session, connector=content.connector, kinds=kinds, declaration=declaration
         )
     _check_body_sizes(pack)
+    if pack.unprojected_schemas:
+        # The engine would take the pack and answer no question over its ontology.
+        raise MalformedArtifactError(
+            f"PACK_SCHEMA_TOO_LARGE: {content.connector}: "
+            + "; ".join(pack.unprojected_schemas)
+            + "; move individuals to the seed catalog"
+        )
     return pack

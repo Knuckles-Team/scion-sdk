@@ -1,0 +1,109 @@
+"""A stated identifier passes the mask and the check of answers (R025.7.8)."""
+
+from __future__ import annotations
+
+import sys
+from types import ModuleType
+from typing import Any
+
+import pytest
+from fastmcp import Client, FastMCP
+from pydantic import BaseModel
+
+from scion_sdk.mcp.plain_fields import declared_plain_fields
+from scion_sdk.mcp.secret_redaction import install
+from scion_sdk.secret_names import can_be_plain
+from scion_sdk.testing.secret_answers import secret_answers
+
+pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.8")
+REASON = "the identifier of a job; it opens nothing"
+MASKED = "[REDACTED_SECRET]"
+KNOWN = "ghp_" + "a" * 36
+
+
+class Job(BaseModel):
+    job_token: str
+    user_token: str
+
+
+def _state(monkeypatch: pytest.MonkeyPatch, table: dict[str, Any]) -> frozenset[str]:
+    package = ModuleType("democonn")
+    contracts = ModuleType("democonn.connector_contracts")
+    vars(contracts)["PLAIN_FIELDS"] = table
+    monkeypatch.setitem(sys.modules, "democonn", package)
+    monkeypatch.setitem(sys.modules, "democonn.connector_contracts", contracts)
+    return declared_plain_fields("democonn")
+
+
+def _server(answer: Any, plain: frozenset[str]) -> FastMCP[Any]:
+    server: FastMCP[Any] = FastMCP("demo")
+
+    @server.tool(annotations={"readOnlyHint": True})
+    def get_job() -> dict[str, Any]:
+        """Read a job."""
+        return answer
+
+    install(server, plain_fields=plain)
+    return server
+
+
+async def test_a_stated_identifier_reaches_the_caller_and_a_secret_does_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plain = _state(monkeypatch, {"jobToken": REASON, "owner_tokens": REASON})
+    answer = {
+        "job_token": "jobs-1f",
+        "jobs": [{"job_token": KNOWN, "password": "a-Pass-9"}],
+        "owner_tokens": ["user-1", "user-2"],
+        "user_token": "nobody-stated-it",
+    }
+    async with Client(_server(answer, plain)) as client:
+        result = await client.call_tool("get_job")
+    shown = result.structured_content
+    assert shown is not None
+    assert shown["job_token"] == "jobs-1f"  # an identifier
+    assert shown["owner_tokens"] == ["user-1", "user-2"]
+    assert shown["user_token"] == MASKED
+    assert shown["jobs"][0]["password"] == MASKED
+    text = result.content[0].text  # type: ignore[union-attr]
+    assert KNOWN not in str(shown) + text
+    assert "jobs-1f" in text and "nobody-stated-it" not in text
+
+
+async def test_the_check_reads_the_same_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    server: FastMCP[Any] = FastMCP("demo")
+
+    @server.tool(annotations={"readOnlyHint": True, "destructiveHint": False})
+    def get_job() -> Job:
+        """Read a job."""
+        raise NotImplementedError
+
+    tools = await server.list_tools()
+    assert len(secret_answers(tools)) == 2
+    plain = _state(monkeypatch, {"job_token": REASON})
+    assert secret_answers(tools, plain=plain) == ["SECRET_IN_READ get_job: user_token"]
+
+
+@pytest.mark.parametrize(
+    ("table", "said"),
+    [
+        ({"job_token": "harmless"}, "half a sentence"),
+        ({"job_token": None}, "half a sentence"),
+        ({"job_name": REASON}, "nothing masks"),
+        ({"password": REASON}, "always names a secret"),
+        ({"api_key": REASON}, "always names a secret"),
+        ({"accessToken": REASON}, "always names a secret"),
+        ({"session_token": REASON}, "always names a secret"),
+    ],
+)
+def test_an_entry_that_could_uncover_a_secret_stops_the_start(
+    monkeypatch: pytest.MonkeyPatch, table: dict[str, Any], said: str
+) -> None:
+    with pytest.raises(ValueError, match=said):
+        _state(monkeypatch, table)
+
+
+def test_only_an_ambiguous_name_can_be_plain() -> None:
+    assert can_be_plain("media_file_token")
+    assert not can_be_plain("refresh_token")
+    assert not can_be_plain("private_key")

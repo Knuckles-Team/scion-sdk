@@ -16,9 +16,15 @@ from typing import Any
 from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
 from scion_sdk.tool_labels import PAYING_NAME_WORDS, stated_effect
 
-__all__ = ["MONEY_NOT_DECLARED", "undeclared_payments"]
+__all__ = [
+    "CONSEQUENCES_NOT_STATED",
+    "MONEY_NOT_DECLARED",
+    "undeclared_payments",
+    "writes_without_consequences",
+]
 
 MONEY_NOT_DECLARED = "MONEY_NOT_DECLARED"
+CONSEQUENCES_NOT_STATED = "CONSEQUENCES_NOT_STATED"
 
 
 def undeclared_payments(tools: Iterable[Any]) -> list[str]:
@@ -29,4 +35,18 @@ def undeclared_payments(tools: Iterable[Any]) -> list[str]:
         if CONSEQUENCES_META_KEY not in (tool.meta or {})
         and stated_effect(tool) != "read"
         and PAYING_NAME_WORDS & set(re.split(r"[_\-.]+", tool.name.casefold()))
+    )
+
+
+def writes_without_consequences(tools: Iterable[Any]) -> list[str]:
+    """``CONSEQUENCES_NOT_STATED tool`` for each write without a list of consequences.
+
+    A host lets a write run in a group only when its list is there and empty
+    (SCION-CONNECTOR-CONTROL-R960.27). A missing list means that nobody has looked.
+    """
+    return sorted(
+        f"{CONSEQUENCES_NOT_STATED} {tool.name}"
+        for tool in tools
+        if stated_effect(tool) == "write"
+        and CONSEQUENCES_META_KEY not in (tool.meta or {})
     )

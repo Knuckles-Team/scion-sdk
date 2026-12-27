@@ -221,9 +221,12 @@ def _check(args: argparse.Namespace) -> int:
 
 def _tell_who_asks(package: str) -> None:
     """How many tools ask for each reason, and the name of each that nobody stated."""
-    from scion_sdk.testing.asking_tools import asking_tools
+    from scion_sdk.testing.asking_tools import asking_tools, tool_classes
 
-    for reason, names in asking_tools(served_tools(package)).items():
+    tools = served_tools(package)
+    counted = tool_classes(tools)
+    print("tools: " + ", ".join(f"{name} {count}" for name, count in counted.items()))
+    for reason, names in asking_tools(tools).items():
         print(f"asks, {reason}: {len(names)}")
         if reason == "unstated":
             for name in names:
@@ -234,6 +237,7 @@ def _tell_secrets(
     repo: Path, package: str, judged: Iterable[verb_statements.Judgement]
 ) -> list[str]:
     """Each secret that a tool shows without asking, and how many answers are unknown."""
+    from scion_sdk.mcp.plain_fields import declared_plain_fields
     from scion_sdk.testing import secret_answers
 
     known = (
@@ -241,7 +245,7 @@ def _tell_secrets(
         {each.tool: each.requests for each in judged},
         secret_answers.published_answers(repo / package),
     )
-    shown = secret_answers.secret_answers(*known)
+    shown = secret_answers.secret_answers(*known, declared_plain_fields(package))
     print(f"secret answers: {'passed' if not shown else 'FAILED'}")
     for each in shown:
         print(f"  {each}: let the tool ask, or return named fields")

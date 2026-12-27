@@ -347,6 +347,22 @@ def test_a_released_connector_with_a_large_document_is_still_captured(
     assert entries["seed://catalog"].body.length > MAX_PACK_BODY_BYTES
 
 
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R999.4")
+def test_a_schema_over_the_engine_bound_stops_the_own_pack(tmp_path: Path) -> None:
+    root = _big_catalog(tmp_path / "pkg", 10)
+    classes = "".join(
+        f"<https://example.org/big#C{n}> a <http://www.w3.org/2002/07/owl#Class> .\n"
+        for n in range(24_000)
+    )
+    (root / "ontology" / "big.ttl").write_text(classes, encoding="utf-8")
+    with pytest.raises(MalformedArtifactError) as refused:
+        asyncio.run(build_connector_content_pack(_content(root)))
+    message = str(refused.value)
+    size = re.search(r"ontology: (\d+) bytes composed", message)
+    assert message.startswith("PACK_SCHEMA_TOO_LARGE: pack-mcp") and size
+    assert int(size[1]) > MAX_PACK_BODY_BYTES
+
+
 async def _uris(server: FastMCP[object]) -> set[str]:
     async with Client(server) as client:
         return {str(r.uri) for r in await client.list_resources()}

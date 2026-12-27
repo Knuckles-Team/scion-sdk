@@ -8,6 +8,7 @@ mirror tunnel-manager's per-alias host inventory.
 
 from __future__ import annotations
 
+import sys
 import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
@@ -413,3 +414,20 @@ def test_a_tenantless_token_is_in_its_issuers_tenant(
     actor = token_actor(token)
     assert (actor.actor_id, actor.tenant_id) == ("svc-1", ISSUER)
     assert "ssh:*" in actor.roles
+
+
+@pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.11")
+def test_a_broken_server_package_gives_no_system_actor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib.util
+
+    from scion_sdk.identity import SYSTEM_ACTOR, ActorUnknownError, current_actor
+
+    monkeypatch.delitem(sys.modules, "scion_sdk.identity.transport", raising=False)
+    monkeypatch.setitem(sys.modules, "fastmcp.server.dependencies", None)
+    with pytest.raises(ActorUnknownError, match="does not fit"):
+        current_actor()
+    # Without any server package there is no served transport.
+    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
+    assert current_actor() is SYSTEM_ACTOR

@@ -509,6 +509,7 @@ def _state_effects(
     repo: Path, package: str, sign_in: list[tuple[str, str]], move: Move
 ) -> None:
     from scion_sdk.mcp.declared_effects import declared_effects
+    from scion_sdk.mcp.plain_fields import declared_plain_fields
     from scion_sdk.surface_contracts import names_an_effect
     from scion_sdk.testing.secret_answers import published_answers, secret_answers
 
@@ -563,6 +564,7 @@ def _state_effects(
             [tool for name, tool in tools.items() if name not in asks],
             {each.tool: each.requests for each in found},
             published_answers(repo / package),
+            declared_plain_fields(package),
         ):
             move.decide.append(f"{line}: let the tool ask, or return named fields")
         for name, sends in reads_stated_as_changes(

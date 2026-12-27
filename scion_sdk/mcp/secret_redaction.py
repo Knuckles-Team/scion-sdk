@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
@@ -146,7 +146,7 @@ def stamp_secret_bearing(tools: Iterable[Any]) -> None:
             props[field]["x-secret-bearing"] = True
 
 
-def _keep(value: Any, fields: tuple[str, ...]) -> Any:
+def _keep(value: Any, fields: tuple[str, ...], plain: Collection[str] = ()) -> Any:
     """Sanitize ``value`` but leave top-level ``fields`` of a mapping in place."""
     if (
         isinstance(value, dict)
@@ -154,11 +154,13 @@ def _keep(value: Any, fields: tuple[str, ...]) -> Any:
         and isinstance(value["result"], str)
     ):
         # A tool that answers with a text: its text block is read the same way.
-        return {"result": _text(value["result"], fields)}
+        return {"result": _text(value["result"], fields, plain)}
     if not fields or not isinstance(value, dict):
-        return sanitize_tool_response(value)
+        return sanitize_tool_response(value, plain=plain)
     kept = {name: value[name] for name in fields if name in value}
-    clean = sanitize_tool_response({k: v for k, v in value.items() if k not in kept})
+    clean = sanitize_tool_response(
+        {k: v for k, v in value.items() if k not in kept}, plain=plain
+    )
     return {**clean, **kept}
 
 
@@ -168,7 +170,12 @@ class SecretRedactionMiddleware(Middleware):
     It also bounds each answer, because it holds the form that is sent.
     """
 
-    def __init__(self, max_answer_bytes: int = MAX_ANSWER_BYTES) -> None:
+    def __init__(
+        self,
+        max_answer_bytes: int = MAX_ANSWER_BYTES,
+        plain_fields: Collection[str] = (),
+    ) -> None:
+        self._plain = plain_fields
         self._limit = max_answer_bytes
         # Read before the first call: a wrong setting stops the start and never
         # takes the answer from a write that has already run.
@@ -232,7 +239,9 @@ class SecretRedactionMiddleware(Middleware):
         structured = mask_values(result.structured_content, secrets)
         content = [
             block.model_copy(
-                update={"text": mask_values(_text(block.text, fields), secrets)}
+                update={
+                    "text": mask_values(_text(block.text, fields, self._plain), secrets)
+                }
             )
             if isinstance(block, mt.TextContent)
             else block
@@ -241,13 +250,15 @@ class SecretRedactionMiddleware(Middleware):
         cut = None
         if not result.is_error and not own_page(tool):
             structured, content, cut = _parted(
-                structured, content, fields, self._characters, wish
+                structured, content, fields, self._characters, wish, self._plain
             )
         if not result.is_error:
             vendor = meta.get(VENDOR_OUTPUT_META_KEY) == "vendor"
             limit = min(self._limit, _VENDOR_LIMIT) if vendor else self._limit
             clean = cut and _too_long(cut, tool)
-            clean = clean or _bounded(content, structured, fields, limit, tool)
+            clean = clean or _bounded(
+                content, structured, fields, limit, tool, self._plain
+            )
             if clean is not None:
                 _logger.info(
                     "tool_call",
@@ -272,7 +283,7 @@ class SecretRedactionMiddleware(Middleware):
         )
         return ToolResult(
             content=content,
-            structured_content=_keep(structured, fields)
+            structured_content=_keep(structured, fields, self._plain)
             if structured is not None
             else None,
             meta=result.meta,
@@ -292,22 +303,27 @@ def _said(error: Exception) -> str:
 
 
 def _parted(
-    structured: Any, content: list[Any], fields: tuple[str, ...], limit: int, wish: Wish
+    structured: Any,
+    content: list[Any],
+    fields: tuple[str, ...],
+    limit: int,
+    wish: Wish,
+    plain: Collection[str] = (),
 ) -> tuple[Any, list[Any], tuple[int, int] | None]:
     """The answer within ``limit`` characters; at the end its size when nothing fits."""
     texts = [block for block in content if isinstance(block, mt.TextContent)]
     rest = [block for block in content if not isinstance(block, mt.TextContent)]
     size = sum(len(block.text) for block in texts)
     if structured is not None:
-        value = _keep(structured, fields)
+        value = _keep(structured, fields, plain)
         size = max(size, len(json.dumps(value, ensure_ascii=False)))
     if size <= limit and not wish.stated:
         return structured, content, None
     if structured is not None:
-        plain = value.get("result") if set(value) == {"result"} else None
-        if isinstance(plain, str):
+        alone = value.get("result") if set(value) == {"result"} else None
+        if isinstance(alone, str):
             # A tool that answers with a text: both forms hold it.
-            said = text_part(plain, limit, wish)
+            said = text_part(alone, limit, wish)
             if said is None:
                 return structured, content, (size, limit)
             return (
@@ -368,6 +384,7 @@ def _bounded(
     fields: tuple[str, ...],
     limit: int,
     tool: Any,
+    plain: Collection[str] = (),
 ) -> str | None:
     """The error text of an answer over the limit; ``None`` within it."""
     text = sum(
@@ -377,7 +394,7 @@ def _bounded(
     )
     shaped = 0
     if structured is not None:
-        shaped = len(json.dumps(_keep(structured, fields)).encode("utf-8"))
+        shaped = len(json.dumps(_keep(structured, fields, plain)).encode("utf-8"))
     size = max(text, shaped)
     if size <= limit:
         return None
@@ -397,24 +414,29 @@ def _mask_questions(result: Any, secrets: frozenset[str]) -> None:
             params.message = mask_values(message, secrets)
 
 
-def _text(text: str, fields: tuple[str, ...]) -> str:
+def _text(text: str, fields: tuple[str, ...], plain: Collection[str] = ()) -> str:
     """Sanitize one text block; a JSON document is redacted by field name."""
     try:
         document = json.loads(text)
     except ValueError:
         return str(sanitize_tool_response(text))
     if isinstance(document, dict | list):
-        return json.dumps(_keep(document, fields), separators=(",", ":"))
+        return json.dumps(_keep(document, fields, plain), separators=(",", ":"))
     return str(sanitize_tool_response(text))
 
 
-def install(mcp: Any, *, max_answer_bytes: int = MAX_ANSWER_BYTES) -> None:
+def install(
+    mcp: Any,
+    *,
+    max_answer_bytes: int = MAX_ANSWER_BYTES,
+    plain_fields: Collection[str] = (),
+) -> None:
     """Install the middleware and validate declarations at server build."""
     with ThreadPoolExecutor(max_workers=1) as pool:
         tools = pool.submit(asyncio.run, _list_tools(mcp)).result()
     stamp_secret_bearing(tools)
     mcp.add_transform(OfferAnswerParts())
-    mcp.add_middleware(SecretRedactionMiddleware(max_answer_bytes))
+    mcp.add_middleware(SecretRedactionMiddleware(max_answer_bytes, plain_fields))
 
 
 async def _list_tools(mcp: Any) -> list[Any]:

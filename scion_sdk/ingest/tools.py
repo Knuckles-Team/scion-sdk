@@ -125,7 +125,7 @@ def ingest_registration(
                 },
                 tags=set(INGEST_TOOL_TAGS),
                 # The SDK builds the tool, and it writes to the graph only.
-                meta={"effect": "write"},
+                meta={"effect": "write", "scion/consequences": []},
             )(_tool_function(stream, spec, get_client))
 
     return register

@@ -4,6 +4,10 @@
 
 ### Changed
 
+- A connector states in `PLAIN_FIELDS` which field named like a secret holds a harmless identifier, with the reason; the mask and the check of answers read this one table. A known secret stays masked there too (SCION-CONNECTOR-CONTROL-R025.7.8).
+- A broken server package refuses to name the caller with `actor_unknown`; it returned the system actor (SCION-CONNECTOR-CONTROL-R025.11).
+- A connector whose composed ontology is over 2 MiB does not build its pack (`PACK_SCHEMA_TOO_LARGE`); the build only warned (SCION-CONNECTOR-CONTROL-R999.4).
+- The release check names each write without a list in `CONSEQUENCES`, and `scion-connector check` prints how many tools are read, change, other write and single (SCION-CONNECTOR-CONTROL-R960.27).
 - A POST, PUT or PATCH has no stated effect until a person states one, and asks until then; it was listed as destructive. A plain write runs without a question when `EFFECTS` says `write`, `PLAIN_WRITES` says why nothing is lost, and nothing in the operation speaks against it. A `write` from before this rule asks until its reason is given (SCION-CONNECTOR-CONTROL-R960.15).
 - An entry of `PLAIN_WRITES` can name the words and arguments that a person has weighed: `{"why": reason, "considered": ["status"]}`. What deletes, sends, pays, gives access or carries another method asks whatever the entry says (SCION-CONNECTOR-CONTROL-R960.15).
 - `scion_sdk.testing.judged_effect` gives the effect of a served tool to a check that has read its code (SCION-CONNECTOR-CONTROL-R960.17).

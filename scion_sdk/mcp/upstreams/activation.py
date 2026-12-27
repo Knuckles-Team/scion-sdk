@@ -13,6 +13,7 @@ from typing import Any
 
 from fastmcp.server.context import Context
 
+from scion_sdk.mcp.declared_effects import CONSEQUENCES_META_KEY
 from scion_sdk.mcp.upstreams.gate import session_active_namespaces
 from scion_sdk.mcp.upstreams.model import (
     UPSTREAM_ACTIVE_CAP,
@@ -94,8 +95,12 @@ def attach_registry_tools(
         list_namespaces
     )
     server.tool(
-        name=REGISTRY_TOOL_NAMES[1], annotations=session, meta={"effect": "write"}
+        name=REGISTRY_TOOL_NAMES[1],
+        annotations=session,
+        meta={"effect": "write", CONSEQUENCES_META_KEY: []},
     )(activate)
     server.tool(
-        name=REGISTRY_TOOL_NAMES[2], annotations=session, meta={"effect": "write"}
+        name=REGISTRY_TOOL_NAMES[2],
+        annotations=session,
+        meta={"effect": "write", CONSEQUENCES_META_KEY: []},
     )(deactivate)

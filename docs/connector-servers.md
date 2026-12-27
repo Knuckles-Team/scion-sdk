@@ -234,7 +234,20 @@ lazy `find` and load. The SDK tags every tool `gated`, and the gateway reveals i
 | Name | `<prefix>_<method>`; `prefix` is `tool_prefix` or the service name without `-mcp`/`-agent`/`-api`/`-server` |
 | Input schema | the OpenAPI operation manifest (`manifest=`), else the method signature and type hints |
 | Description | the manifest summary, else the docstring |
-| Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; DELETE is destructive; POST, PUT and PATCH ask until `EFFECTS` says `write` and `PLAIN_WRITES` says why nothing is lost. When a word or an argument speaks against it, the entry names what the person has weighed: `{"why": "...", "considered": ["status"]}`. An operation that deletes, sends, pays, gives access or carries another method always asks. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
+| Annotations | the HTTP method the connector states, never the name or the source: GET, HEAD, OPTIONS, PROPFIND and REPORT are reads; DELETE is destructive; POST, PUT and PATCH ask until `EFFECTS` says `write` and `PLAIN_WRITES` says why nothing is lost. When a word or an argument speaks against it, the entry names what the person has weighed: `{"why": "...", "considered": ["status"]}`. A write also states `CONSEQUENCES`, an empty list when none applies; the release check asks for it. An operation that deletes, sends, pays, gives access or carries another method always asks. State it in the manifest (`http`), as `__http_method__`, or as a `GET /path` line in the docstring. A tool that states none, or whose caller can choose the method, asks and carries `effect_unresolved`. `scion-connector check` refuses two statements that differ. A POST that only reads needs `read_operation` with its source |
+
+### Fields that only look like a secret
+
+The server masks every field with the name of a secret. When a system calls an identifier
+its token, state the field and the reason in `connector_contracts`. The mask and the check
+of answers read this table:
+
+```python
+PLAIN_FIELDS = {"job_token": "the identifier of a job; it opens nothing"}
+```
+
+A password, a key, a cookie and a token that opens something cannot be stated, and a value
+in the form of a known secret is masked all the same.
 
 ### Move to a new SDK
 

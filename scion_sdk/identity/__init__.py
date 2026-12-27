@@ -19,6 +19,7 @@ Actor type is descriptive provenance; it never grants authorization.
 from __future__ import annotations
 
 import contextvars
+import importlib.util
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -100,6 +101,12 @@ class ActorRequiredError(IdentityRequiredError):
     reason = "actor_required"
 
 
+class ActorUnknownError(IdentityRequiredError):
+    """The caller cannot be resolved, because the server package is broken."""
+
+    reason = "actor_unknown"
+
+
 class AuthenticationRequiredError(IdentityRequiredError):
     """An operation needs an authenticated actor and the bound one is not."""
 
@@ -126,9 +133,23 @@ def current_actor() -> ActorContext:
 def _transport_actor() -> ActorContext:
     try:
         from scion_sdk.identity.transport import request_actor
-    except ImportError:  # no [mcp] extra: no served transport can exist
-        return SYSTEM_ACTOR
+    except ImportError as error:
+        if _server_package_is_missing():
+            # No [mcp] extra: no served transport can exist.
+            return SYSTEM_ACTOR
+        raise ActorUnknownError(
+            "the installed server package does not fit this SDK, so nobody knows who "
+            f"calls ({type(error).__name__}); install scion-sdk[mcp] again"
+        ) from error
     return request_actor()
+
+
+def _server_package_is_missing() -> bool:
+    """Whether no server package is installed; a broken one is not missing."""
+    try:
+        return importlib.util.find_spec("fastmcp") is None
+    except ValueError:  # An import of it was blocked or left it half loaded.
+        return False
 
 
 def is_anonymous(actor: ActorContext) -> bool:

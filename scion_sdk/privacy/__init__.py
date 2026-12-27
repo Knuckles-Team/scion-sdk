@@ -16,7 +16,7 @@ secret behind ``PERSISTENCE_IDENTITY_HMAC_KEY_REF`` when set.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -196,7 +196,9 @@ def sanitize_for_persistence(
     return PersistencePrivacyGuard(deny_terms=deny_terms).sanitize(value)
 
 
-def sanitize_tool_response(value: Any, *, _within: str = "") -> Any:
+def sanitize_tool_response(
+    value: Any, *, plain: Collection[str] = (), _within: str = ""
+) -> Any:
     """Redact only secrets from a tool response or tool error; keep the cause visible.
 
     A tool result goes back to the caller that asked for it, not into a store,
@@ -207,7 +209,9 @@ def sanitize_tool_response(value: Any, *, _within: str = "") -> Any:
     ``api_key``, ...), scheme credentials (``Bearer ...``), credentials embedded
     in URLs, well-known token shapes, ``key=value`` secret assignments, the pair of a
     header and the value of a command-line option with a secret name.
-    ``_within`` is the field that holds the value.
+    ``plain`` holds the fields that the connector states as harmless identifiers; a
+    value in the form of a known secret is removed there too. ``_within`` is the field
+    that holds the value.
     """
     if isinstance(value, str):
         text = _USER_IN_TEXT.sub(r"\1[REDACTED_SECRET]", redact_text(value))
@@ -216,7 +220,8 @@ def sanitize_tool_response(value: Any, *, _within: str = "") -> Any:
         return {
             key: "[REDACTED_SECRET]"
             if holds_secret(field_name(str(key)), item, value, _within)
-            else sanitize_tool_response(item, _within=field_name(str(key)))
+            and field_name(str(key)) not in plain
+            else sanitize_tool_response(item, plain=plain, _within=field_name(str(key)))
             for key, item in value.items()
         }
     if isinstance(value, list | tuple):
@@ -227,7 +232,7 @@ def sanitize_tool_response(value: Any, *, _within: str = "") -> Any:
         return [
             "[REDACTED_SECRET]"
             if after and isinstance(item, str) and not item.startswith("-")
-            else sanitize_tool_response(item, _within=_within)
+            else sanitize_tool_response(item, plain=plain, _within=_within)
             for after, item in zip(named, value, strict=False)
         ]
     return value
