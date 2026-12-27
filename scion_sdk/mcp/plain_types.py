@@ -9,19 +9,21 @@ generated from a description states nothing by field.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
 from scion_sdk.mcp.declared_effects import _declared_table
-from scion_sdk.own_tools import is_upstream_tool
 from scion_sdk.plain_places import PlainPlaces
 from scion_sdk.privacy_rules import field_name
+from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 __all__ = [
     "PLAIN_FIELD_MASKED",
     "PLAIN_FIELD_TYPED",
     "PLAIN_FIELD_UNKNOWN",
+    "PLAIN_TOOL_TWICE",
     "PLAIN_TYPE_MASKED",
     "PLAIN_TYPE_UNKNOWN",
     "PlainTable",
@@ -39,6 +41,8 @@ PLAIN_FIELD_UNKNOWN: Final = "PLAIN_FIELD_UNKNOWN"
 PLAIN_FIELD_TYPED: Final = "PLAIN_FIELD_TYPED"
 #: One whose path is no single text, or whose own text speaks of a credential.
 PLAIN_FIELD_MASKED: Final = "PLAIN_FIELD_MASKED"
+#: A name that two tools share: nobody knows whose answer a call gives.
+PLAIN_TOOL_TWICE: Final = "PLAIN_TOOL_TWICE"
 
 
 @dataclass(frozen=True)
@@ -84,6 +88,10 @@ async def plain_table(
     }
     if not types and not fields:
         return PlainTable()
+    tools = list(tools)
+    twice = _twice(tools)
+    for name in twice:
+        places.pop(name, None)
     met: set[str] = set()
     plain: set[str] = set()
     faults: list[str] = []
@@ -91,8 +99,8 @@ async def plain_table(
     for tool in tools:
         name, by_hand = str(tool.name), fields.get(str(tool.name), ())
         # An upstream states no field of its answer as readable.
-        stated = () if is_upstream_tool(tool) else types
-        if not stated and not by_hand:
+        stated = () if await _is_marked(tool, listed) else types
+        if name in twice or (not stated and not by_hand):
             continue
         schema = await _with_types(tool, listed)
         if schema is None:
@@ -116,7 +124,28 @@ async def plain_table(
                 for path in sorted(by_hand)
                 if "." in path or "[]" in path
             )
+    faults += (
+        f"{PLAIN_TOOL_TWICE} {name}: two tools have this name, so nobody knows whose "
+        "answer a call gives; its fields stay masked, so give each a name of its own"
+        for name in sorted(twice)
+    )
     return PlainTable(places, (*_faults(types, met, plain), *faults))
+
+
+def _twice(tools: Iterable[Any]) -> set[str]:
+    """The names that more than one of ``tools`` has."""
+    counted = Counter(str(tool.name) for tool in tools)
+    return {name for name, count in counted.items() if count > 1}
+
+
+async def _is_marked(tool: Any, listed: dict[int, dict[str, Any]]) -> bool:
+    """Whether ``tool``, or one that a call of it goes through, is of an upstream."""
+    each = tool
+    while each is not None:
+        if UPSTREAM_META_KEY in (getattr(each, "meta", None) or {}):
+            return True
+        each = await _behind(each, listed)
+    return False
 
 
 def _path_faults(
@@ -183,5 +212,8 @@ async def _behind(tool: Any, listed: dict[int, dict[str, Any]]) -> Any:
         return None
     if id(server) not in listed:
         tools = await server.list_tools(run_middleware=False)
-        listed[id(server)] = {str(each.name): each for each in tools}
+        twice = _twice(tools)
+        listed[id(server)] = {
+            str(each.name): each for each in tools if str(each.name) not in twice
+        }
     return listed[id(server)].get(str(getattr(tool, "_original_name", "")))

@@ -17,6 +17,7 @@ from scion_sdk.mcp.plain_types import (
     PLAIN_FIELD_MASKED,
     PLAIN_FIELD_TYPED,
     PLAIN_FIELD_UNKNOWN,
+    PLAIN_TOOL_TWICE,
     PLAIN_TYPE_MASKED,
     PLAIN_TYPE_UNKNOWN,
     PlainTable,
@@ -27,12 +28,27 @@ from scion_sdk.mcp.secret_redaction import install, plain_table_of
 from scion_sdk.plain_places import PlainPlaces, opens_something
 from scion_sdk.privacy import sanitize_tool_response
 from scion_sdk.testing.secret_answers import secret_answers
+from scion_sdk.upstream_wire import UPSTREAM_META_KEY
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.10")
 REASON = "the primary key of a user"
 MASKED = "[REDACTED_SECRET]"
 KNOWN = "ghp_" + "a" * 36
 STATED = {"UserToken": REASON}
+OPENING = [
+    "ApiToken",
+    "VaultToken",
+    "RootToken",
+    "AdminToken",
+    "DeployToken",
+    "RunnerToken",
+    "RegistrationToken",
+    "IdToken",
+    "MagicLinkToken",
+    "MfaToken",
+    "ImpersonationToken",
+    "ActivationToken",
+]
 TYPES: dict[str, Any] = {
     "UserToken": {"type": "string", "description": "The primary key for users."},
     "SessionPrivateToken": {
@@ -174,6 +190,8 @@ async def test_the_type_of_a_credential_cannot_be_stated(name: str) -> None:
         ("AccessToken", "The primary key of a row."),
         ("Token", "The primary key of a row."),
         ("RowToken", ""),
+        *((name, "The primary key of a row.") for name in OPENING),
+        ("apitoken", "The primary key of a row."),
         ("RowToken", "Sent in the Authorization header."),
         ("RowToken", "Never authenticates anything."),
         ("RowToken", "The user's password."),
@@ -223,10 +241,73 @@ def test_an_open_form_beside_the_record_leaves_the_field_masked() -> None:
     schema = {"anyOf": [record, {"type": "object"}], "$defs": TYPES}
     places = PlainPlaces.in_answer(schema, STATED)
     assert sanitize_tool_response({"token": "x"}, plain=places) == {"token": MASKED}
-    # A form that names its own fields says nothing about this one.
+    # Nobody knows what the field is in a form that does not name it.
     schema["anyOf"][1] = _record(reason={"type": "string"})
     places = PlainPlaces.in_answer(schema, STATED)
+    assert sanitize_tool_response({"token": "x"}, plain=places) == {"token": MASKED}
+    # A form that says itself that it holds no other field cannot hold it.
+    shut = {**_record(reason={"type": "string"}), "additionalProperties": False}
+    schema["anyOf"][1] = {**shut, "patternProperties": {"^t": {}}}
+    places = PlainPlaces.in_answer(schema, STATED)
+    assert sanitize_tool_response({"token": "x"}, plain=places) == {"token": MASKED}
+    schema["anyOf"][1] = shut
+    places = PlainPlaces.in_answer(schema, STATED)
     assert sanitize_tool_response({"token": "x"}, plain=places) == {"token": "x"}
+    schema["anyOf"][1] = {"type": "null"}
+    places = PlainPlaces.in_answer(schema, STATED)
+    assert sanitize_tool_response({"token": "x"}, plain=places) == {"token": "x"}
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        {"patternProperties": {"^t": {"$ref": "#/$defs/SessionPrivateToken"}}},
+        {"if": _record(kind={"const": "s"}), "then": _record(token={"type": "string"})},
+        {"else": _record(token={"type": "string"})},
+        {"dependentSchemas": {"kind": _record(token={"type": "string"})}},
+        {"allOf": [{"if": {}, "then": _record(token={"type": "string"})}]},
+        {"allOf": [{"patternProperties": {"^t": {"type": "string"}}}]},
+    ],
+)
+async def test_a_condition_or_a_pattern_beside_the_type_leaves_it_masked(
+    more: dict[str, Any],
+) -> None:
+    text = {"type": "string"}
+    record = _record(token={"$ref": "#/$defs/UserToken"}, file_token=text)
+    places = PlainPlaces.in_answer(
+        {**record, **more, "$defs": TYPES}, STATED, ["file_token"]
+    )
+    value = {"token": "user-1", "file_token": "file-1"}
+    assert sanitize_tool_response(value, plain=places) == dict.fromkeys(value, MASKED)
+    assert not places.shown_names
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "password",
+        "apiKey",
+        "secret",
+        "credentials",
+        "cookie",
+        "token_value",
+        "access_token",
+        "refreshToken",
+        "deploy_token",
+        "session_tokens",
+        "dsn",
+    ],
+)
+def test_the_name_of_a_certain_secret_outweighs_every_type(name: str) -> None:
+    typed: dict[str, Any] = {"$ref": "#/$defs/UserToken"}
+    listed = name.endswith("s") and name != "credentials"
+    field = {"type": "array", "items": typed} if listed else typed
+    schema = {**_record(**{name: field}), "$defs": TYPES}
+    places = PlainPlaces.in_answer(schema, STATED)
+    value = ["opens-it"] if listed else "opens-it"
+    assert sanitize_tool_response({name: value}, plain=places) == {name: MASKED}
+    assert not places.shows_any
+    assert not places.shown_names
 
 
 def test_a_record_that_holds_itself_is_read_at_every_depth() -> None:
@@ -361,12 +442,60 @@ async def test_a_path_in_an_answer_without_a_schema_is_named() -> None:
     assert by_name.of("get_user").names == {"file_token"}
 
 
-async def test_an_upstream_states_no_type(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_an_upstream_states_no_type() -> None:
     server = _server(_described(_record(token=_ref("UserToken"))), {}, {}, False)
     tools = await server.list_tools(run_middleware=False)
     assert (await plain_table(tools, {}, STATED)).places
-    monkeypatch.setattr("scion_sdk.mcp.plain_types.is_upstream_tool", lambda _: True)
+    # The mark alone denies, whatever the class of the tool is.
+    tools[0].meta = {UPSTREAM_META_KEY: {"namespace": "other"}}
     assert not (await plain_table(tools, {}, STATED)).places
+
+
+async def test_an_upstream_behind_a_mount_states_no_type() -> None:
+    server = _server(_described(_record(token=_ref("UserToken"))), {}, {})
+    tools = await server.list_tools(run_middleware=False)
+    (behind,) = await tools[0]._server.list_tools(run_middleware=False)
+    behind.meta = {UPSTREAM_META_KEY: {"namespace": "other"}}
+    assert UPSTREAM_META_KEY not in (tools[0].meta or {})
+    assert not (await plain_table(tools, {}, STATED)).places
+
+
+def _pair(first: dict[str, Any], second: dict[str, Any], answer: Any) -> FastMCP[Any]:
+    """A server that mounts two others, each with a tool of the same name."""
+    server: FastMCP[Any] = FastMCP("demo")
+    for described in (first, second):
+        transport = httpx2.MockTransport(lambda _: httpx2.Response(200, json=answer))
+        client = httpx2.AsyncClient(
+            base_url="https://demo.example", transport=transport
+        )
+        inner: FastMCP[Any] = FastMCP("backend")
+        inner.add_provider(OpenAPIProvider(_described(described), client=client))
+        server.mount(inner)
+    return server
+
+
+@pytest.mark.parametrize("turned", [False, True])
+@pytest.mark.parametrize("nested", [False, True])
+async def test_a_name_that_two_tools_share_shows_nothing(
+    turned: bool, nested: bool
+) -> None:
+    session = _record(token=_ref("SessionPrivateToken"), file_token={"type": "string"})
+    user = _record(token=_ref("UserToken"), file_token={"type": "string"})
+    pair = (user, session) if turned else (session, user)
+    server = _pair(*pair, {"token": "opens-it", "file_token": "opens-it"})
+    name = "get_user"
+    if nested:
+        outer: FastMCP[Any] = FastMCP("outer")
+        outer.mount(server, namespace="demo")
+        server, name = outer, "demo_get_user"
+    install(server, plain_types=STATED, plain_fields={name: {"file_token": REASON}})
+    async with Client(server) as client:
+        shown = (await client.call_tool(name)).structured_content
+    assert shown == {"token": MASKED, "file_token": MASKED}
+    table = plain_table_of(server)
+    assert not table.of(name).shows_any
+    assert not table.of(name).names
+    assert any(f.startswith(f"{PLAIN_TOOL_TWICE} {name}: ") for f in table.faults)
 
 
 async def test_a_mount_that_changes_the_answer_leaves_it_masked() -> None:

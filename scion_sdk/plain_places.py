@@ -9,31 +9,19 @@ credential, and a place where one of the possible forms is something else.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import product
 from typing import Any, Final
 
+from scion_sdk.secret_names import OPENING_WORD, opens_by_name, outweighs_a_type
+
 __all__ = [
     "PlainPlaces",
     "opens_something",
 ]
 
-#: What the name or the text of a type says when its value opens something.
-_OPENING_WORD = re.compile(
-    r"(?<![a-z])(?:o?auth(?![a-z])|authenticat|authori[sz]|bearer|cookie|credential|csrf"
-    r"|jwt|log[ _-]?in(?![a-z])|otp(?![a-z])|passcode|passphrase|passw|secret|sign(?:ed|ing)"
-    r"|totp|webhook|api[ _-]?keys?(?![a-z])|private[ _-]key)",
-    re.IGNORECASE,
-)
-#: The same in a name only: ``session`` in a text can be about anything.
-_OPENING_NAMES = frozenset(
-    {"access", "invitation", "invite", "key", "private", "recovery", "refresh"}
-    | {"reset", "session", "verification"}
-)
-_SPLIT = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[^A-Za-z0-9]+")
 #: Where a schema keeps its named types.
 _HOLDERS = frozenset({"$defs", "definitions", "schemas"})
 _TEXTS = ("title", "description", "format")
@@ -41,6 +29,8 @@ _SCALARS = frozenset({"integer", "null", "string"})
 _NO_TEXTS = frozenset({"boolean", "integer", "null", "number", "object"})
 #: A schema with more possible forms at one place than this is not read there.
 _MOST_FORMS = 256
+#: What gives a field another form that depends on the value.
+_CONDITIONS = frozenset({"if", "then", "else", "dependentSchemas", "dependencies"})
 _ENTRY: Final = "[]"
 
 type _Key = tuple[tuple[tuple[int, ...], tuple[str, ...], bool], ...]
@@ -59,7 +49,7 @@ def _steps_of(path: str) -> _Path:
 
 
 def _says_it_opens(schema: Mapping[str, Any]) -> bool:
-    return any(_OPENING_WORD.search(str(schema.get(name) or "")) for name in _TEXTS)
+    return any(OPENING_WORD.search(str(schema.get(name) or "")) for name in _TEXTS)
 
 
 def opens_something(name: str, schema: Mapping[str, Any]) -> bool:
@@ -67,12 +57,10 @@ def opens_something(name: str, schema: Mapping[str, Any]) -> bool:
 
     A type without a text tells nothing, and neither does the bare name ``Token``.
     """
-    words = [word.casefold() for word in _SPLIT.split(name) if word]
     return (
         not str(schema.get("description") or "").strip()
-        or not set(words) - {"token"}
-        or bool(_OPENING_NAMES & set(words))
-        or bool(_OPENING_WORD.search("_".join(words)))
+        or name.casefold() in {"token", "tokens"}
+        or opens_by_name(name)
         or _says_it_opens(schema)
     )
 
@@ -113,6 +101,15 @@ class _Form:
             if isinstance(fields := part.get("properties"), Mapping) and key in fields
         ]
 
+    def shuts_out(self, key: str) -> bool:
+        """Whether the form says itself that it cannot hold the field ``key``."""
+        return any(
+            part.get("additionalProperties") is False
+            and "patternProperties" not in part
+            and key not in (part.get("properties") or {})
+            for part in self.parts
+        )
+
     @property
     def is_open(self) -> bool:
         """Whether the form says that it can hold fields that it does not name."""
@@ -151,7 +148,8 @@ class _Schema:
                 )
         for each in schema.get("allOf") or ():
             found = _both(found, self.forms(each, met))
-        return found
+        # Nobody reads here which form a condition leaves, so nothing below is certain.
+        return (*found, _UNKNOWN) if _CONDITIONS & set(schema) else found
 
     def _referred(self, reference: str, met: frozenset[str]) -> tuple[_Form, ...]:
         steps = [
@@ -309,12 +307,32 @@ class PlainPlaces:
         found: tuple[_Form, ...] = ()
         for form in self._forms:
             found += self._forms_below(form, key, holder)
+        if holder == "object" and self._is_doubted(key):
+            found += (_UNKNOWN,)
         paths = frozenset(path[1:] for path in self._paths_below if path[:1] == (key,))
         place = self._schema.place(found, paths)
         if holder == "array" or any(form.children(key) for form in self._forms):
             # The keys of a map have no end, so only a known field is kept.
             self._below[index] = place
         return place
+
+    def _is_doubted(self, key: str) -> bool:
+        """Whether the type of the field ``key`` decides nothing here.
+
+        Its name leaves no other meaning than a secret, a pattern can give it another
+        type, or one of the forms of the record does not name it and could hold it.
+        """
+        records = [
+            form
+            for form in self._forms
+            if form.can_be("object") and not form.shuts_out(key)
+        ]
+        naming = [form for form in records if form.children(key)]
+        return bool(naming) and (
+            outweighs_a_type(key)
+            or len(naming) < len(records)
+            or any("patternProperties" in p for form in naming for p in form.parts)
+        )
 
     def _forms_below(self, form: _Form, key: str, holder: str) -> tuple[_Form, ...]:
         assert self._schema is not None

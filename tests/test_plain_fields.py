@@ -12,7 +12,12 @@ from pydantic import BaseModel
 
 from scion_sdk.mcp.plain_fields import declared_plain_fields
 from scion_sdk.mcp.secret_redaction import install
-from scion_sdk.secret_names import can_be_plain
+from scion_sdk.secret_names import (
+    OPENING_WORD,
+    can_be_plain,
+    opens_by_name,
+    outweighs_a_type,
+)
 from scion_sdk.testing.secret_answers import secret_answers
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.8")
@@ -124,6 +129,11 @@ def test_only_an_ambiguous_name_can_be_plain() -> None:
     assert can_be_plain("media_file_token")
     assert not can_be_plain("refresh_token")
     assert not can_be_plain("private_key")
+    for word in ("api", "vault", "root", "admin", "deploy", "runner", "registration"):
+        assert not can_be_plain(f"{word}_file_token"), word
+    for word in ("id", "magic_link", "mfa", "impersonation", "activation", "session"):
+        assert not can_be_plain(f"{word}_file_token"), word
+    assert not can_be_plain("webhook_event_token")
 
 
 async def test_a_statement_counts_for_its_tool_only(
@@ -143,3 +153,19 @@ def test_a_field_without_its_tool_stops_the_start(
     vars(contracts)["PLAIN_FIELDS"] = {"file_token": REASON}
     with pytest.raises(ValueError, match="no tool with its fields"):
         declared_plain_fields("democonn")
+
+
+@pytest.mark.parametrize("word", ["Api", "Vault", "Mfa", "MagicLink", "Session", "Id"])
+def test_one_list_judges_a_type_and_a_field(word: str) -> None:
+    assert opens_by_name(f"{word}Token")
+    assert not can_be_plain(f"{word.lower()}_file_token")
+    assert outweighs_a_type(f"{word}Token")
+
+
+def test_the_type_decides_only_for_a_token_that_says_nothing() -> None:
+    for name in ("token", "user_token", "walletTokens", "owner"):
+        assert not outweighs_a_type(name), name
+    for name in ("password", "token_value", "api_keys", "client_secret"):
+        assert outweighs_a_type(name), name
+    assert OPENING_WORD.search("sent in the Authorization header")
+    assert not OPENING_WORD.search("the author of a file")

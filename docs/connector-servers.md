@@ -259,8 +259,12 @@ PLAIN_TYPES = {"FileToken": "the primary key of a file; it opens nothing"}
 
 The server finds the fields. A field is readable only where the answer schema of the tool
 refers to a stated type; an unknown field, a text without a type and every other type stay
-masked. A type whose name or description speaks of a credential, a session or a key does not
-count. The check prints each place, and it fails for a type that no answer refers to, such
+masked. A type whose name or description speaks of a credential, a session, a key or another
+thing that a value opens (`ApiToken`, `DeployToken`, `MfaToken`) does not count, and a field such
+as `password`, `api_key` or `access_token` stays masked whatever its type. The field also stays
+masked under `if` and `then`, beside `patternProperties`, and in a union where another form does
+not name it; write `"additionalProperties": false` in a form that never holds it. Give each tool
+a name of its own: two tools with one name show nothing, and the release stops. The check prints each place, and it fails for a type that no answer refers to, such
 as one that the service has renamed. Use `PLAIN_FIELDS` only for an identifier that the
 description leaves without a type, with the full path to it:
 

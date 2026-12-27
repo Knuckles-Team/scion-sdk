@@ -14,6 +14,7 @@ from scion_sdk.connector import build_server, resolve_connector
 from scion_sdk.connector_builder.cli import _tell_secrets
 from scion_sdk.connector_builder.readme_tools import stated_identifiers
 from scion_sdk.testing.conformance import ConformanceFailure, check_secret_answers
+from scion_sdk.testing.release_pack import PackBuildError, require_no_secret_answers
 
 pytestmark = pytest.mark.spec("SCION-CONNECTOR-CONTROL-R025.7.10")
 
@@ -50,6 +51,43 @@ connector = Connector(
 _REASON = "the primary key of a user"
 
 
+_PAIR = (
+    _INIT[: _INIT.index("OWNER = ")]
+    + """
+from functools import partial
+
+from fastmcp import FastMCP
+
+
+class Session(BaseModel):
+    token: str
+
+
+def _mount(context):
+    for answer, value in ((Session, "opens-it"), (User, "user-1")):
+        inner = FastMCP("inner")
+
+        made = FunctionTool.from_function(
+            partial(answer, token=value),
+            name="get_owner",
+            description="Read the owner.",
+            output_schema=answer.model_json_schema(),
+            annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+        )
+        inner.add_tool(made)
+        context.server.mount(inner)
+
+
+connector = Connector(
+    api=Api,
+    get_client=get_client,
+    instructions="Demo connector.",
+    extra_registrations=(_mount,),
+)
+"""
+)
+
+
 def _forget() -> None:
     for name in [m for m in sys.modules if m.split(".")[0] == "democonn"]:
         sys.modules.pop(name)
@@ -58,12 +96,12 @@ def _forget() -> None:
 @pytest.fixture
 def connector(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[Callable[[str], Path]]:
-    def make(stated: str) -> Path:
+) -> Iterator[Callable[..., Path]]:
+    def make(stated: str, init: str = _INIT) -> Path:
         table = f'PLAIN_TYPES = {{"{stated}": "{_REASON}"}}\n'
         build(
             tmp_path,
-            extra_files={"__init__.py": _INIT, "connector_contracts.py": table},
+            extra_files={"__init__.py": init, "connector_contracts.py": table},
         )
         monkeypatch.syspath_prepend(str(tmp_path))
         _forget()
@@ -80,14 +118,14 @@ async def _owner() -> object:
 
 
 async def test_the_stated_type_reaches_the_caller(
-    connector: Callable[[str], Path],
+    connector: Callable[..., Path],
 ) -> None:
     connector("UserToken")
     assert await _owner() == {"token": "user-1"}
 
 
 def test_the_check_and_the_command_accept_and_print_it(
-    connector: Callable[[str], Path], capsys: pytest.CaptureFixture[str]
+    connector: Callable[..., Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = connector("UserToken")
     check_secret_answers(resolve_connector("democonn"))
@@ -99,7 +137,7 @@ def test_the_check_and_the_command_accept_and_print_it(
 
 
 def test_a_renamed_type_fails_the_check(
-    connector: Callable[[str], Path], capsys: pytest.CaptureFixture[str]
+    connector: Callable[..., Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = connector("PersonToken")
     (fault,) = stated_identifiers("democonn").faults
@@ -108,3 +146,18 @@ def test_a_renamed_type_fails_the_check(
     shown = _tell_secrets(repo, "democonn", [])
     assert shown == [fault, "SECRET_IN_READ get_owner: token"]
     assert "secret answers: FAILED" in capsys.readouterr().out
+
+
+async def test_two_tools_of_one_name_show_nothing(
+    connector: Callable[..., Path],
+) -> None:
+    connector("UserToken", _PAIR)
+    assert await _owner() == {"token": "[REDACTED_SECRET]"}
+
+
+def test_the_release_stops_at_two_tools_of_one_name(
+    connector: Callable[..., Path],
+) -> None:
+    connector("UserToken", _PAIR)
+    with pytest.raises(PackBuildError, match="PLAIN_TOOL_TWICE get_owner"):
+        require_no_secret_answers("democonn", {})

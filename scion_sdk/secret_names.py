@@ -12,12 +12,15 @@ from typing import Final
 __all__ = [
     "KEY_HOLDERS",
     "KEY_KINDS",
+    "OPENING_WORD",
     "SECRET_WORDS",
     "can_be_plain",
     "is_certain_secret",
     "is_secret_field",
     "is_secret_list",
     "joined_names",
+    "opens_by_name",
+    "outweighs_a_type",
     "spelled_names",
 ]
 
@@ -144,9 +147,52 @@ _IDENTIFIERS = re.compile(
 )
 
 
+#: What the name or the text of a type, or the name of a field, says when the value opens
+#: something. One list, so that a type and an entry by hand are judged alike.
+OPENING_WORD: Final = re.compile(
+    r"(?<![a-z])(?:o?auth(?![a-z])|authenticat|authori[sz]|bearer|cookie|credential|csrf"
+    r"|jwt|log[ _-]?in(?![a-z])|otp(?![a-z])|passcode|passphrase|passw|secret|sign(?:ed|ing)"
+    r"|totp|webhook|api[ _-]?keys?(?![a-z])|private[ _-]key)",
+    re.IGNORECASE,
+)
+#: The same in a name only: ``session`` in a text can be about anything.
+_OPENING_NAMES = frozenset(
+    {"access", "activation", "admin", "api", "deploy", "id", "impersonation"}
+    | {"invitation", "invite", "key", "magic", "magiclink", "mfa", "private"}
+    | {"recovery", "refresh", "registration", "reset", "root", "runner", "session"}
+    | {"vault", "verification"}
+)
+_SPLIT = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[^A-Za-z0-9]+")
+
+
+def _words(name: str) -> list[str]:
+    return [word.casefold() for word in _SPLIT.split(name) if word]
+
+
+def opens_by_name(name: str) -> bool:
+    """Whether the name of a type or of a field says that its value opens something."""
+    words = _words(name)
+    # ``apitoken`` and ``ApiToken`` are one name, and so are ``key`` and ``keys``.
+    bare = {word.removesuffix("s").removesuffix("token") for word in words} | {*words}
+    return bool(_OPENING_NAMES & bare) or bool(OPENING_WORD.search("_".join(words)))
+
+
+def outweighs_a_type(name: str) -> bool:
+    """Whether a field is a secret whatever type its schema refers to.
+
+    Every certain secret is one. Only for a ``token`` the type can tell the key of a
+    record from a credential, and not for one whose name says what it opens.
+    """
+    field = "_".join(_words(name))
+    is_token = _NUMBER.sub("", field).endswith(("token", "tokens"))
+    return is_secret_field(field) and (
+        opens_by_name(name) or (is_certain_secret(field) and not is_token)
+    )
+
+
 def can_be_plain(field: str) -> bool:
     """Whether a normalized secret name can also be that of a harmless identifier."""
-    return bool(_IDENTIFIERS.search(field))
+    return bool(_IDENTIFIERS.search(field)) and not opens_by_name(field)
 
 
 def is_certain_secret(field: str) -> bool:
