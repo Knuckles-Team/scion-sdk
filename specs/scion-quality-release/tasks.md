@@ -25,3 +25,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
   - Refusal triggers: MCP_REVISION_UNPROVEN.
   - Accept: `pytest tests/test_certified_revisions.py -q`.
 - [ ] T016 [US1] SCION-QUALITY-RELEASE-R005.2 End the child with its caller and isolate a hanging check.
+- [ ] T017 [US1] SCION-QUALITY-RELEASE-R021 Remove every suppression comment, then switch lint-type on.

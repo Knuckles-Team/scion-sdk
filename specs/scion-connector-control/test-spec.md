@@ -1401,6 +1401,7 @@ Rows that carry no pytest spec marker are proven by the test named in their own 
 | `SCION-CONNECTOR-CONTROL-R045.17` | `SCION-CONNECTOR-CONTROL-R045.17` | n/a: no new dependency | n/a: resources are built from immutable schemas | n/a: the row writes nothing | n/a: reads can be repeated | `SCION-CONNECTOR-CONTROL-R045.17` | n/a: the resource is read with the rights of the tool list | `SCION-CONNECTOR-CONTROL-R045.17` |
 | `SCION-CONNECTOR-CONTROL-R961.15` | `SCION-CONNECTOR-CONTROL-R961.15` | n/a: the check reads the built pack | n/a: the check writes nothing | `SCION-CONNECTOR-CONTROL-R961.15` | n/a: each run gives the same result | n/a: no external call | n/a: the row adds no permission | n/a: no stored data |
 | `SCION-CONNECTOR-CONTROL-R961.16` | `SCION-CONNECTOR-CONTROL-R961.16` | `SCION-CONNECTOR-CONTROL-R961.16` | n/a: the build is one process | n/a: a failed build writes no pack | n/a: the same input gives the same pack | n/a: the build sets its own limits | n/a: the row adds no permission | `SCION-CONNECTOR-CONTROL-R961.16` |
+| `SCION-CONNECTOR-CONTROL-R998` | SCION-CONNECTOR-CONTROL-R998 (a token for another audience is refused) | SCION-CONNECTOR-CONTROL-R998 (a missing token file sends nothing) | SCION-CONNECTOR-CONTROL-R998 (a file replaced during a read is read again) | SCION-CONNECTOR-CONTROL-R998 (a refused connection writes nothing) | SCION-CONNECTOR-CONTROL-R998 (a repeated connection reads the file anew) | n/a: the connect limit is unchanged | SCION-CONNECTOR-CONTROL-R998 (the token never reaches a log) | SCION-CONNECTOR-CONTROL-R998 (a shared secret beside the token refuses the start) |
 
 ## Row test entries
 
@@ -1666,3 +1667,4 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-CONNECTOR-CONTROL-R045.17`: `tests/test_tool_schema_size.py::test_method_answers_are_read_from_a_resource` (planned). A tool with two methods: no union in the list, each schema readable.
 - `SCION-CONNECTOR-CONTROL-R961.15`: `tests/test_prompt_names_in_pack.py::test_a_tool_missing_from_the_pack_is_named` (planned). A prompt that names a missing tool fails the check with both names.
 - `SCION-CONNECTOR-CONTROL-R961.16`: `tests/test_pack_lists_lazy_tools.py::test_tools_of_a_lazy_application_are_in_the_pack` (planned). A connector with a lazy application: its tools are in the pack; a missing application is stated.
+- `SCION-CONNECTOR-CONTROL-R998`: planned L2 `tests/ingest/test_workload_token.py::test_each_connection_reads_the_token_file_anew`.

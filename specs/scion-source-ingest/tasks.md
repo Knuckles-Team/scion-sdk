@@ -439,3 +439,6 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T431 [US1] SCION-SOURCE-INGEST-R017.8 Compare a named digest with the accepted pack.
 - [x] T432 [US1] SCION-SOURCE-INGEST-R926.27 Name the record types and values that the engine would refuse.
 - [x] T433 [US1] SCION-SOURCE-INGEST-R926.28 The builder proposes the links that the records of a connector can take.
+- [ ] T434 [US1] SCION-SOURCE-INGEST-R008.1 Bind the shipped admitted weather MCP source to its row: the registration, the pre-request authorization and the checkpoint binding, with the proving test.
+- [ ] T435 [US1] SCION-SOURCE-INGEST-R902.7 Bind the shipped connector-parity catalog to its row: the preset listing and the parity map with its summary, with the proving test.
+- [ ] T436 [US1] SCION-SOURCE-INGEST-R010.1 Acknowledge retryable refusals with `Retry`.
