@@ -43,6 +43,7 @@ Source PR checks include pytest, Ruff, mypy, CCCC, KISS, Dupehound, jscpd, wirin
 | `SCION-QUALITY-RELEASE-R022` | `SCION-QUALITY-RELEASE-R022` (the specifier admits no 1.x) | n/a: a resolver refuses, the SDK runs nothing | n/a: a dependency line shares no state | n/a: nothing is written | n/a: resolving again gives the same result | n/a: no wait | n/a: no new access | n/a: nothing to migrate |
 | `SCION-QUALITY-RELEASE-R023` | `SCION-QUALITY-RELEASE-R023` (the import works on 1.x) | n/a: an import either works or fails | n/a: import shares no state | n/a: nothing is written | n/a: importing again is the same | n/a: no wait | n/a: no new access | `SCION-QUALITY-RELEASE-R023` (the bound is lifted) |
 | `SCION-QUALITY-RELEASE-R024` | SCION-QUALITY-RELEASE-R024 (a revision that the SDK does not know is refused by name) | SCION-QUALITY-RELEASE-R024 (a connector that does not start gets no certificate) | SCION-QUALITY-RELEASE-R024 (two calls reach two processes) | SCION-QUALITY-RELEASE-R024 (a revision that fails is not in the certificate) | SCION-QUALITY-RELEASE-R024 (a second run gives the same revisions) | SCION-QUALITY-RELEASE-R024 (a connector that does not answer fails at the deadline) | SCION-QUALITY-RELEASE-R024 (a call without a sign-in is refused in each revision) | SCION-QUALITY-RELEASE-R024 (an older certificate without revisions is read as not stated) |
+| `SCION-QUALITY-RELEASE-R005.2` | n/a: the row takes no input | n/a: no new dependency | `SCION-QUALITY-RELEASE-R005.2` | `SCION-QUALITY-RELEASE-R005.2` | n/a: a new run starts clean | `SCION-QUALITY-RELEASE-R005.2` | n/a: the row adds no permission | n/a: no stored data |
 
 ## Row test entries
 
@@ -62,3 +63,4 @@ Each row and the test that proves it, as its Verification cell states.
 - `SCION-QUALITY-RELEASE-R022`: `tests/test_http_dependency_bound.py::test_the_project_and_the_lock_bound_httpx_below_one`.
 - `SCION-QUALITY-RELEASE-R023`: `tests/test_http_dependency_bound.py::test_the_package_imports_on_a_final_1x_client` (planned) imports the package with a final httpx 1.x installed.
 - `SCION-QUALITY-RELEASE-R024`: planned L3 `tests/test_certified_revisions.py::test_a_connector_answers_in_the_newest_and_the_oldest_revision` and `::test_two_calls_reach_two_processes`.
+- `SCION-QUALITY-RELEASE-R005.2`: `tests/test_conformance_child.py::test_a_killed_or_hanging_run_leaves_the_rest_working` (planned). Kill the caller and hang one check: no child or folder remains, the rest report.

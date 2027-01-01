@@ -19,8 +19,9 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T011 [US1] SCION-QUALITY-RELEASE-R020 One script names the engine release everywhere.
 - [x] T012 [US1] SCION-QUALITY-RELEASE-R022 The HTTP client dependency stays below the next major.
 - [ ] T013 [US1] SCION-QUALITY-RELEASE-R023 The SDK supports httpx 1.x once it is final.
-- [ ] T014 [US1] SCION-QUALITY-RELEASE-R024 Each connector states the MCP revisions it serves, and they are proven.
+- [ ] T015 [US1] SCION-QUALITY-RELEASE-R024 Each connector states the MCP revisions it serves, and they are proven.
   - Files: `scion_sdk/certify/certification.py`, `scion_sdk/certify/evidence.py`, `docs/`, `tests/test_certified_revisions.py`.
   - Outcome: A stated revision must have been spoken.
   - Refusal triggers: MCP_REVISION_UNPROVEN.
   - Accept: `pytest tests/test_certified_revisions.py -q`.
+- [ ] T016 [US1] SCION-QUALITY-RELEASE-R005.2 End the child with its caller and isolate a hanging check.

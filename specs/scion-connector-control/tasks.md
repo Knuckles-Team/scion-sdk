@@ -925,3 +925,9 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T592 [US1] SCION-CONNECTOR-CONTROL-R960.28 Only a tool that the SDK registered itself is trusted without a check.
 - [ ] T593 [US1] SCION-CONNECTOR-CONTROL-R025.7.9 A label in a list of secrets does not show the secret itself.
 - [ ] T594 [US1] SCION-CONNECTOR-CONTROL-R025.7.10 A stated type shows its identifier, and a credential in the same answer stays masked.
+- [ ] T598 [US1] SCION-CONNECTOR-CONTROL-R019.4 Keep a package beside a connector from taking its name.
+- [ ] T599 [US1] SCION-CONNECTOR-CONTROL-R045.15 Replace long patterns in the tool list and keep the check.
+- [ ] T600 [US1] SCION-CONNECTOR-CONTROL-R045.16 Add the schema size check to conformance.
+- [ ] T601 [US1] SCION-CONNECTOR-CONTROL-R045.17 Move per-method answer schemas to resources.
+- [ ] T602 [US1] SCION-CONNECTOR-CONTROL-R961.15 Check prompt names against the pack.
+- [ ] T491 [US1] SCION-CONNECTOR-CONTROL-R961.16 Load lazy applications when the tool list of a release is taken.

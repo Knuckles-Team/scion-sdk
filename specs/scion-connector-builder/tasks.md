@@ -184,3 +184,7 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T599 [US1] SCION-CONNECTOR-BUILDER-R065.4 An app declares its own record types. Size: M, 1 PR, 6 hours.
 - [ ] T600 [US1] SCION-CONNECTOR-BUILDER-R065.5 Data in an app is shown as text. Size: S, 1 PR, 4 hours.
 - [ ] T601 [US1] SCION-CONNECTOR-BUILDER-R065.6 The tools of an app follow from its description. Size: M, 1 PR, 6 hours.
+- [ ] T602 [US1] SCION-CONNECTOR-BUILDER-R047.1 Add the statement to the profile, its check and the declaration.
+- [ ] T603 [US1] SCION-CONNECTOR-BUILDER-R047.2 Compare required settings with declared defaults in the connector check.
+- [ ] T604 [US1] SCION-CONNECTOR-BUILDER-R067 Write the output schema of each built tool from the client models.
+- [ ] T605 [US1] SCION-CONNECTOR-BUILDER-R066 Fail a tool without result fields in the connector check.
