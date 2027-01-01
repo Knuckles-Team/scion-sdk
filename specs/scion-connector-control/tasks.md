@@ -52,6 +52,9 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T043 [US1] SCION-CONNECTOR-CONTROL-R028.4 A connector declares its outbound auth in one line and the SDK builds the governed client.
 - [x] T044 [US1] SCION-CONNECTOR-CONTROL-R028.5 Bind session cookies to their origin.
 - [x] T045 [US1] SCION-CONNECTOR-CONTROL-R028.6 Freeze retry policy controls.
+- [ ] T595 [US1] SCION-CONNECTOR-CONTROL-R028.7 A connector states whose account it uses.
+- [ ] T596 [US1] SCION-CONNECTOR-CONTROL-R028.8 A call with an own account builds its client from this account alone.
+- [ ] T597 [US1] SCION-CONNECTOR-CONTROL-R028.9 The kit proves for each connector that no account is mixed up.
 - [x] T046 [US1] SCION-CONNECTOR-CONTROL-R029 SDK exposes a structured configuration singleton, not only a flat setting() lookup.
 - [x] T047 [US1] SCION-CONNECTOR-CONTROL-R030.1 SDK owns the one GraphQL client for connectors.
 - [x] T048 [US1] SCION-CONNECTOR-CONTROL-R031 SDK's client-credentials token provider accepts a literal client secret, matching the signature connectors already call.

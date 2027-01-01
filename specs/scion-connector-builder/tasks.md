@@ -165,3 +165,22 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
   - Outcome: The command must remove a prompt only when its tools, its callers and its text each have a named place.
   - Refusal triggers: AGENT_TOOL_UNCOVERED, AGENT_REPLACEMENT_MISSING, AGENT_TEXT_UNPLACED, AGENT_MIXED_WITHOUT_REASON.
   - Accept: `pytest tests/connector_builder/test_agent_replacement.py::test_a_written_prompt_goes_only_with_a_named_replacement -q`.
+- [ ] T149 [US1] SCION-CONNECTOR-BUILDER-R065 Each connector is built with a description of its app. Size: L, 1 PR, 8 hours.
+  - Files: new: `tests/connector_builder/test_app_description.py`.
+  - Outcome: The pack must hold the description that belongs to its operations.
+  - Refusal triggers: APP_DESCRIPTION_INVALID.
+  - Accept: `tests/connector_builder/test_app_description.py::test_three_protocols_give_one_form_of_description`.
+- [ ] T150 [US1] SCION-CONNECTOR-BUILDER-R065.1 A connector orders and names its app with words, never with page code. Size: M, 1 PR, 6 hours.
+  - Files: new: `tests/connector_builder/test_app_description.py`.
+  - Outcome: Its app must follow them at every front end.
+  - Refusal triggers: APP_DESCRIPTION_INVALID.
+  - Accept: `tests/connector_builder/test_app_description.py::test_words_order_the_app_and_a_wrong_name_refuses`.
+- [ ] T151 [US1] SCION-CONNECTOR-BUILDER-R065.2 Every operation of a connector stands in its app or has a stated reason. Size: S, 1 PR, 4 hours.
+  - Files: new: `tests/certify/test_app_coverage.py`.
+  - Outcome: No operation must be missing without a word.
+  - Refusal triggers: APP_OPERATION_MISSING.
+  - Accept: `tests/certify/test_app_coverage.py::test_an_operation_without_a_place_or_a_reason_fails`.
+- [ ] T598 [US1] SCION-CONNECTOR-BUILDER-R065.3 One schema describes every app. Size: L, 1 PR, 12 hours.
+- [ ] T599 [US1] SCION-CONNECTOR-BUILDER-R065.4 An app declares its own record types. Size: M, 1 PR, 6 hours.
+- [ ] T600 [US1] SCION-CONNECTOR-BUILDER-R065.5 Data in an app is shown as text. Size: S, 1 PR, 4 hours.
+- [ ] T601 [US1] SCION-CONNECTOR-BUILDER-R065.6 The tools of an app follow from its description. Size: M, 1 PR, 6 hours.
