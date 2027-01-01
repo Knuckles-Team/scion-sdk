@@ -442,3 +442,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T434 [US1] SCION-SOURCE-INGEST-R008.1 Bind the shipped admitted weather MCP source to its row: the registration, the pre-request authorization and the checkpoint binding, with the proving test.
 - [ ] T435 [US1] SCION-SOURCE-INGEST-R902.7 Bind the shipped connector-parity catalog to its row: the preset listing and the parity map with its summary, with the proving test.
 - [ ] T436 [US1] SCION-SOURCE-INGEST-R010.1 Acknowledge retryable refusals with `Retry`.
+- [ ] T437 [US1] SCION-SOURCE-INGEST-R004.58 Answer refused best-effort writes with their code.
+- [ ] T438 [US1] SCION-SOURCE-INGEST-R004.59 Compare, declare the missing types, then remove the code.

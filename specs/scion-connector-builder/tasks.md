@@ -188,3 +188,4 @@ Governing spec: [spec.md](spec.md). Design: [plan.md](plan.md). Rows: [requireme
 - [ ] T603 [US1] SCION-CONNECTOR-BUILDER-R047.2 Compare required settings with declared defaults in the connector check.
 - [ ] T604 [US1] SCION-CONNECTOR-BUILDER-R067 Write the output schema of each built tool from the client models.
 - [ ] T605 [US1] SCION-CONNECTOR-BUILDER-R066 Fail a tool without result fields in the connector check.
+- [ ] T606 [US1] SCION-CONNECTOR-BUILDER-R068 Check that each preset names its text

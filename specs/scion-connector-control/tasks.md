@@ -932,3 +932,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T602 [US1] SCION-CONNECTOR-CONTROL-R961.15 Check prompt names against the pack.
 - [ ] T491 [US1] SCION-CONNECTOR-CONTROL-R961.16 Load lazy applications when the tool list of a release is taken.
 - [ ] T604 [US1] SCION-CONNECTOR-CONTROL-R998 Read the workload token for each engine connection.
+- [ ] T605 [US1] SCION-CONNECTOR-CONTROL-R959 Bind the shipped fleet-registration lease to its row: the registry port, the renewal loop, the lifespan wiring, the TTL floor and the endpoint reference, with the proving tests.
