@@ -447,3 +447,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T439 [US1] SCION-SOURCE-INGEST-R954 A reference to a record that the same pack loads finds that record.
 - [ ] T440 [US1] SCION-SOURCE-INGEST-R955 One referenced thing is one node across the sources of a connector.
 - [ ] T441 [US1] SCION-SOURCE-INGEST-R956 A record read once per parent links to that parent.
+- [ ] T647 [US1] SCION-SOURCE-INGEST-R960 The pack build refuses a source whose record type has no mapping.
+- [ ] T648 [US1] SCION-SOURCE-INGEST-R961 A record is typed by the value of a field.

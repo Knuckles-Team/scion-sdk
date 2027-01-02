@@ -191,6 +191,8 @@ A connector author or host integrator relies on the SDK for this capability: One
 - **FR-032**: External graph and GraphQL discovery probe. Rows: SCION-SOURCE-INGEST-R909.
 - **FR-033**: Coreference before extraction: mentions resolve inside a 2,000-token window and each fact carries its mention context while its evidence span still points at the original bytes. Rows: SCION-SOURCE-INGEST-R931.
 - **FR-034**: Verifier callbacks: the SDK carries the contradiction and entity-match questions to the caller's model with a fallback and holds no catalog or threshold. Rows: SCION-SOURCE-INGEST-R932.
+- **FR-035**: The pack build refuses a source whose record type has no mapping. Rows: SCION-SOURCE-INGEST-R960.
+- **FR-036**: A record is typed by the value of a field. Rows: SCION-SOURCE-INGEST-R961.
 
 ## Success Criteria
 
