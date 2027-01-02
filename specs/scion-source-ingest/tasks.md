@@ -444,3 +444,6 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T436 [US1] SCION-SOURCE-INGEST-R010.1 Acknowledge retryable refusals with `Retry`.
 - [ ] T437 [US1] SCION-SOURCE-INGEST-R004.58 Answer refused best-effort writes with their code.
 - [ ] T438 [US1] SCION-SOURCE-INGEST-R004.59 Compare, declare the missing types, then remove the code.
+- [ ] T439 [US1] SCION-SOURCE-INGEST-R954 A reference to a record that the same pack loads finds that record.
+- [ ] T440 [US1] SCION-SOURCE-INGEST-R955 One referenced thing is one node across the sources of a connector.
+- [ ] T441 [US1] SCION-SOURCE-INGEST-R956 A record read once per parent links to that parent.
