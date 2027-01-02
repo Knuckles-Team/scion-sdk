@@ -45,6 +45,7 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [x] T036 [US1] SCION-CONNECTOR-CONTROL-R020.3 A router tool is split, never dropped.
 - [x] T037 [US1] SCION-CONNECTOR-CONTROL-R020.5 A split tool inherits its parent's risk class and never gains read-only by inheritance.
 - [x] T038 [US1] SCION-CONNECTOR-CONTROL-R020.4 A successor release keeps every predecessor tool.
+- [ ] T646 [US1] SCION-CONNECTOR-CONTROL-R020.13 A successor release never loses a tool name silently.
 - [ ] T039 [US1] SCION-CONNECTOR-CONTROL-R027 SDK resolves the selected provider-runtime profile for a multi-backend connector.
 - [x] T040 [US1] SCION-CONNECTOR-CONTROL-R028.1 A standalone, typed SSRF egress-destination check and pinned-address transport.
 - [x] T041 [US1] SCION-CONNECTOR-CONTROL-R028.2 create_http_client wires the SSRF egress policy into construction.

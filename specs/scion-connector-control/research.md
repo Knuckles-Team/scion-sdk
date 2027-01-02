@@ -249,6 +249,7 @@ The one connector found that does this is `immich-api`: `immich_api/openapi_runt
 - D-8: Message limits are `ChannelSpec` fields with a 1 MiB default and an 8 MiB ceiling.
 - D-9: A session has a `session_id` bound to its principal. A resume through a new door connection reaches the same ring, and no other caller can. A detached session closes after `idle_timeout_s`.
 - D-10: `secret_bearing` is a required `ChannelSpec` field. The four exec kinds must declare it true, and the runtime and adapter then log no payload.
+- D-22: A release may rename, join or drop tools, never silently. It declares for each gone name its successor or `none`, and the pack carries these entries (`SCION-CONNECTOR-CONTROL-R020.13`, which replaces `SCION-CONNECTOR-CONTROL-R020.4`).
 
 ## Alternatives
 

@@ -657,7 +657,7 @@ Arbora's the Arbora ops row R021.4.5 remains responsible for authenticated tenan
 
 ### Never-drop splitter, successor parity and actor forwarding (R020.3, R020.4, R902)
 
-SDK 0.3.4 split action-routed tools instead of dropping them. SDK 0.3.5 and 0.3.6 stopped split tools from colliding with operation tools (R020.2). R020.3 states the never-drop rule. R020.4 states the successor parity rule: a release keeps, splits or covers each predecessor tool.
+SDK 0.3.4 split action-routed tools instead of dropping them. SDK 0.3.5 and 0.3.6 stopped split tools from colliding with operation tools (R020.2). R020.3 states the never-drop rule. R020.13 states the successor rule: a release may rename, join or drop tools, and declares for each gone name its successor or `none` (it replaces R020.4).
 
 R902 lets a tool declare that it needs an acting user. arbora forwards a delegated token for such tools (the Arbora identity row R028). The transport binds the user before the tool body runs.
 
@@ -700,12 +700,13 @@ deliver the host grant and authority binding in R035.1 through R035.6.
 
 # Amendment: successor tool identity evidence
 
-For SCION-CONNECTOR-CONTROL-R020.4, certification may compare two live connector
+For SCION-CONNECTOR-CONTROL-R020.13, certification may compare two live connector
 listings supplied by the operator. The check requires the same connector
-identity and exact predecessor tool names. It rejects missing or duplicate
-names and retained action-dispatch tools. Split and equivalent operations need
-trusted operation identities. The connector release owner must enforce the
-check against an authenticated predecessor release. R020.4 remains open.
+identity and exact predecessor tool names. It rejects duplicate names and any
+gone name that has no declared successor or `none`. The connector release owner
+must enforce the check against an authenticated predecessor release. R020.13
+remains open.
+
 # Canonical tool schema estimate
 
 R045.3 counts UTF-8 bytes in the canonical tool body and rounds up by the named
