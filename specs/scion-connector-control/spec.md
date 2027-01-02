@@ -406,6 +406,8 @@ A connector author states that the system keeps stock and that a body weight is 
 - **FR-123**: The coverage table is byte-identical for one surface, and its digest is served. Rows: SCION-CONNECTOR-CONTROL-R961.5, SCION-CONNECTOR-CONTROL-R961.6, SCION-CONNECTOR-CONTROL-R961.7, SCION-CONNECTOR-CONTROL-R961.9.
 - **FR-119**: The fleet takes the coverage with one version propagation. Rows: SCION-CONNECTOR-CONTROL-R961.8.
 - **FR-124**: A connector declares the role of its system and the privacy class of each sensitive result. Rows: `SCION-CONNECTOR-CONTROL-R995`.
+- **FR-126**: The inference connector keeps and restores every typed part of a state. Rows: `SCION-CONNECTOR-CONTROL-R937.1`.
+- **FR-127**: The inference connector applies the chosen translator or edit and reports what took part. Rows: `SCION-CONNECTOR-CONTROL-R937.2`.
 
 ## Success Criteria
 

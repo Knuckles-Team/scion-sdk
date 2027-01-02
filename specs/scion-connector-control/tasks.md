@@ -935,3 +935,5 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. The task nu
 - [ ] T604 [US1] SCION-CONNECTOR-CONTROL-R998 Read the workload token for each engine connection.
 - [ ] T605 [US1] SCION-CONNECTOR-CONTROL-R959 Bind the shipped fleet-registration lease to its row: the registry port, the renewal loop, the lifespan wiring, the TTL floor and the endpoint reference, with the proving tests.
 - [ ] T606 [US1] SCION-CONNECTOR-CONTROL-R950 Declare the work kinds of a connector in its pack manifest.
+- [ ] T647 [US1] SCION-CONNECTOR-CONTROL-R937.1 The inference connector keeps and restores every typed part of a state. Size: M, 1 PR, 6 hours.
+- [ ] T648 [US1] SCION-CONNECTOR-CONTROL-R937.2 The inference connector applies the chosen translator or edit and reports what took part. Size: M, 1 PR, 6 hours.
